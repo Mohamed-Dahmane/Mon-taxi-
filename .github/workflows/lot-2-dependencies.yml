@@ -44,6 +44,32 @@ jobs:
               }
           }
           GRADLE
+      - name: Selectionner une version Bouncy Castle commune sans alerte OSV
+        run: |
+          python3 - <<'PY'
+          import urllib.request, json, xml.etree.ElementTree as ET, pathlib, re
+          modules=['bcprov-jdk18on','bcpkix-jdk18on','bcutil-jdk18on']
+          versions=[]
+          for m in modules:
+              url='https://repo.maven.apache.org/maven2/org/bouncycastle/'+m+'/maven-metadata.xml'
+              with urllib.request.urlopen(url,timeout=60) as r:
+                  versions.append({e.text for e in ET.fromstring(r.read()).findall('.//version')})
+          candidates=sorted((v for v in set.intersection(*versions) if re.fullmatch(r'1\.\d+(?:\.\d+)?',v) and tuple(map(int,v.split('.')))>(1,77)),key=lambda v:tuple(map(int,v.split('.'))))
+          for v in candidates:
+              payload={'queries':[{'package':{'ecosystem':'Maven','name':'org.bouncycastle:'+m},'version':v} for m in modules]}
+              req=urllib.request.Request('https://api.osv.dev/v1/querybatch',data=json.dumps(payload).encode(),headers={'Content-Type':'application/json'})
+              with urllib.request.urlopen(req,timeout=60) as r: results=json.load(r)['results']
+              if len(results)!=len(modules): raise SystemExit('OSV response incomplete')
+              if all(not x.get('vulns') for x in results):
+                  print('Bouncy Castle candidate:',v)
+                  p=pathlib.Path.home()/'.gradle/init.d/lot2-netty.gradle'
+                  s=p.read_text()
+                  needle='resolutionStrategy.eachDependency { d ->'
+                  s=s.replace(needle,needle+"\n            if (d.requested.group == 'org.bouncycastle' && d.requested.name in "+str(modules)+") d.useVersion('"+v+"')")
+                  p.write_text(s)
+                  break
+          else: raise SystemExit('No common Bouncy Castle candidate without OSV alerts')
+          PY
       - uses: gradle/actions/dependency-submission@v6
         with:
           gradle-version: '8.10.2'
