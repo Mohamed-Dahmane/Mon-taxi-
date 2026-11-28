@@ -23,6 +23,14 @@ jobs:
           cache-disabled: true
           build-scan-publish: false
           dependency-graph-report-dir: dependency-graph-reports
+      - name: Identifier les origines Android et compilation
+        run: |
+          set -euo pipefail
+          mkdir -p dependency-origins
+          gradle --no-daemon --console=plain :app:dependencies --configuration releaseRuntimeClasspath > dependency-origins/android-runtime.txt
+          gradle --no-daemon --console=plain buildEnvironment :app:buildEnvironment > dependency-origins/build-tools.txt
+          cat dependency-origins/android-runtime.txt
+          cat dependency-origins/build-tools.txt
       - name: Audit OSV des versions Maven resolues
         run: |
           python3 - <<'PY'
@@ -56,5 +64,8 @@ jobs:
         if: always()
         with:
           name: lot-2-audit
-          path: lot-2-audit.json
+          path: |
+            lot-2-audit.json
+            dependency-origins/
+            dependency-graph-reports/
           if-no-files-found: warn
