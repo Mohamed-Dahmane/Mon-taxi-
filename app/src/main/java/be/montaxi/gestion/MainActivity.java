@@ -512,7 +512,7 @@ public class MainActivity extends Activity {
   new Thread(()->{
    try{
     String credential=new TaxiReceiptPublishCredentials(this).load();
-    if(!TaxiReceiptPublisher.valid(credential))return;
+    if(!TaxiReceiptPublisher.valid(credential)){runOnUiThread(()->configureReceiptPublication());return;}
     java.io.File dir=new java.io.File(getFilesDir(),"confirmed-receipts");
     java.io.File[] files=dir.listFiles();if(files==null)return;
     for(java.io.File png:files){
@@ -534,7 +534,7 @@ public class MainActivity extends Activity {
         }
        }catch(Exception ignored){}
       });
-     }catch(Exception ex){break;}
+     }catch(Exception ex){android.util.Log.w("TaxiReceiptPublish","Pending receipt publication failed: "+ex.getClass().getSimpleName());continue;}
     }
    }catch(Exception ignored){}finally{receiptRetryRunning.set(false);}
   },"TaxiReceiptRetry").start();
@@ -556,6 +556,7 @@ public class MainActivity extends Activity {
   try{
    java.io.File archived=receiptArchive(raw,card);
    if(!archived.isFile()||!new java.io.File(archived.getParentFile(),archived.getName()+".published").isFile()){
+    if(!archived.isFile()){confirmReceiptPng(token,raw,card);Toast.makeText(this,"Préparation du reçu PNG. Réessaie après publication.",Toast.LENGTH_LONG).show();return;}
     Toast.makeText(this,"QR en attente de publication. Réessaie dans un instant.",Toast.LENGTH_LONG).show();retryReceiptPublications();return;
    }
    java.util.Map<com.google.zxing.EncodeHintType,Object> hints=new java.util.EnumMap<>(com.google.zxing.EncodeHintType.class);
