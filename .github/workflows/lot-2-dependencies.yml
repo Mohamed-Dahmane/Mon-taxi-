@@ -151,6 +151,17 @@ jobs:
           assert s.count(needle)==3
           p.write_text(s.replace(needle,needle+'\n            '+rule))
           PY
+      - name: Tester Protobuf Java 3.25.5
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          p=pathlib.Path.home()/'.gradle/init.d/lot2-netty.gradle'
+          s=p.read_text()
+          needle='resolutionStrategy.eachDependency { d ->'
+          rule="if (d.requested.group == 'com.google.protobuf' && d.requested.name == 'protobuf-java' && d.requested.version == '3.22.3') d.useVersion('3.25.5')"
+          assert s.count(needle)==3
+          p.write_text(s.replace(needle,needle+'\n            '+rule))
+          PY
       - uses: gradle/actions/dependency-submission@v6
         with:
           gradle-version: '8.10.2'
