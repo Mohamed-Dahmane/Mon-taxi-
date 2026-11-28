@@ -118,6 +118,17 @@ jobs:
                   break
           else: raise SystemExit('No common Guava candidate without OSV alerts')
           PY
+      - name: Tester OpenTelemetry 1.67.0 et composants alpha correspondants
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          p=pathlib.Path.home()/'.gradle/init.d/lot2-netty.gradle'
+          s=p.read_text()
+          needle='resolutionStrategy.eachDependency { d ->'
+          rule="if (d.requested.group == 'io.opentelemetry' && d.requested.version in ['1.60.1','1.60.1-alpha']) { d.useVersion(d.requested.version.endsWith('-alpha') ? '1.67.0-alpha' : '1.67.0') }"
+          assert s.count(needle)==3
+          p.write_text(s.replace(needle,needle+'\n            '+rule))
+          PY
       - uses: gradle/actions/dependency-submission@v6
         with:
           gradle-version: '8.10.2'
