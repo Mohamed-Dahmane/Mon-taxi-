@@ -1,4 +1,4 @@
-// Fixed versions from successful OSV audit 46178542789. Use with Gradle 8.14.4.
+// Fixed versions from successful OSV audit 46178542789. Validate with Gradle 9.4.1.
 gradle.beforeSettings { s ->
     s.buildscript.configurations.configureEach {
         resolutionStrategy.eachDependency { d ->

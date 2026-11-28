@@ -1,7 +1,7 @@
 plugins { id 'com.android.application' }
 android {
  namespace 'be.montaxi.gestion'
- compileSdk 35
+ compileSdk 37
  compileOptions { coreLibraryDesugaringEnabled true; sourceCompatibility JavaVersion.VERSION_21; targetCompatibility JavaVersion.VERSION_21 }
  defaultConfig { applicationId 'be.montaxi.pro'; minSdk 26; targetSdk 35; versionCode 2204; versionName 'Mon Taxi Pro 2204' }
 }
@@ -56,6 +56,7 @@ if (signingFile && signingPassword && signingAlias && signingKeyPassword) {
 
 // SDK SumUp pour encaissement direct sur un terminal compatible (Air ou Solo Lite).
 dependencies {
+ implementation platform('com.squareup.okhttp3:okhttp-bom:5.5.1')
  implementation 'com.sumup:merchant-sdk:7.2.0'
  implementation 'com.google.zxing:core:3.5.3'
  implementation 'androidx.core:core:1.15.0'
