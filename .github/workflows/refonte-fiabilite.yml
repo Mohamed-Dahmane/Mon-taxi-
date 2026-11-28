@@ -189,8 +189,9 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
+          package-manager-cache: false
           node-version: '22'
       - run: npm install --no-save playwright
       - run: command -v google-chrome || npx playwright install --with-deps chromium
@@ -486,8 +487,9 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
+          package-manager-cache: false
           node-version: '22'
       - name: Tests du parcours sans terminal ni données réelles
         run: |
@@ -536,8 +538,9 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
+          package-manager-cache: false
           node-version: '22'
       - name: Vérifier la séparation permanente des sources et des accès réseau
         run: |
@@ -658,8 +661,9 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
+          package-manager-cache: false
           node-version: '22'
       - name: Interdire la réintroduction des anciennes routes et données
         run: |
@@ -1043,8 +1047,9 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
+          package-manager-cache: false
           node-version: '22'
       - run: node tests/sumup-oauth-receipt-contract.mjs
       - run: node tests/sumup-oauth-transport.mjs
@@ -1055,8 +1060,9 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
+          package-manager-cache: false
           node-version: '22'
       - run: npm install --no-save playwright
       - run: command -v google-chrome || npx playwright install --with-deps chromium
