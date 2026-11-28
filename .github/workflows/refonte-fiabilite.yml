@@ -477,7 +477,7 @@ jobs:
           })().catch(e=>{console.error(e);process.exitCode=1});
           JS
           node .interface-test.cjs
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: always()
         with:
           name: prototype-fold
@@ -1024,7 +1024,7 @@ jobs:
         run: rm -f "$RUNNER_TEMP/taxi-refonte-release.jks"
       - name: Publier le dossier de contrôle de signature
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: Point-11-controles-APK
           path: |
@@ -1035,7 +1035,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
       - name: Conserver le candidat APK signé et son empreinte
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: Mon-Taxi-Pro-2123-signe
           path: |
