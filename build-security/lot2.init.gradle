@@ -1,0 +1,53 @@
+// Fixed versions from successful OSV audit 46178542789. Use with Gradle 8.14.4.
+gradle.beforeSettings { s ->
+    s.buildscript.configurations.configureEach {
+        resolutionStrategy.eachDependency { d ->
+            if (d.requested.group == 'org.bouncycastle' && d.requested.name in ['bcprov-jdk18on','bcpkix-jdk18on','bcutil-jdk18on']) d.useVersion('1.85')
+            if (d.requested.group == 'com.squareup.wire' && d.requested.name in ['wire-runtime','wire-runtime-jvm']) d.useVersion('6.4.5')
+            if (d.requested.group == 'com.google.guava' && d.requested.name == 'guava') d.useVersion('33.7.2-' + (d.requested.version?.endsWith('-android') ? 'android' : 'jre'))
+            if (d.requested.group == 'io.opentelemetry' && d.requested.version in ['1.60.1','1.60.1-alpha']) { d.useVersion(d.requested.version.endsWith('-alpha') ? '1.67.0-alpha' : '1.67.0') }
+            if (d.requested.group == 'org.apache.commons' && d.requested.name == 'commons-compress' && d.requested.version == '1.21') d.useVersion('1.26.2')
+            if (d.requested.group == 'org.apache.commons' && d.requested.name == 'commons-lang3' && d.requested.version == '3.14.0') d.useVersion('3.18.0')
+            if (d.requested.group == 'com.google.protobuf' && d.requested.name == 'protobuf-java' && d.requested.version == '3.22.3') d.useVersion('3.25.5')
+            if (d.requested.group == 'commons-io' && d.requested.name == 'commons-io' && d.requested.version == '2.13.0') d.useVersion('2.14.0')
+            if (d.requested.group == 'org.bitbucket.b_c' && d.requested.name == 'jose4j' && d.requested.version == '0.9.5') d.useVersion('0.9.6')
+            if (d.requested.group == 'org.jdom' && d.requested.name == 'jdom2' && d.requested.version == '2.0.6') d.useVersion('2.0.6.1')
+            if (d.requested.group == 'io.netty' && d.requested.version?.startsWith('4.1.')) d.useVersion('4.1.140.Final')
+        }
+    }
+}
+gradle.beforeProject { p ->
+    p.configurations.configureEach {
+        resolutionStrategy.eachDependency { d ->
+            if (d.requested.group == 'org.bouncycastle' && d.requested.name in ['bcprov-jdk18on','bcpkix-jdk18on','bcutil-jdk18on']) d.useVersion('1.85')
+            if (d.requested.group == 'com.squareup.wire' && d.requested.name in ['wire-runtime','wire-runtime-jvm']) d.useVersion('6.4.5')
+            if (d.requested.group == 'com.google.guava' && d.requested.name == 'guava') d.useVersion('33.7.2-' + (d.requested.version?.endsWith('-android') ? 'android' : 'jre'))
+            if (d.requested.group == 'io.opentelemetry' && d.requested.version in ['1.60.1','1.60.1-alpha']) { d.useVersion(d.requested.version.endsWith('-alpha') ? '1.67.0-alpha' : '1.67.0') }
+            if (d.requested.group == 'org.apache.commons' && d.requested.name == 'commons-compress' && d.requested.version == '1.21') d.useVersion('1.26.2')
+            if (d.requested.group == 'org.apache.commons' && d.requested.name == 'commons-lang3' && d.requested.version == '3.14.0') d.useVersion('3.18.0')
+            if (d.requested.group == 'com.google.protobuf' && d.requested.name == 'protobuf-java' && d.requested.version == '3.22.3') d.useVersion('3.25.5')
+            if (d.requested.group == 'commons-io' && d.requested.name == 'commons-io' && d.requested.version == '2.13.0') d.useVersion('2.14.0')
+            if (d.requested.group == 'org.bitbucket.b_c' && d.requested.name == 'jose4j' && d.requested.version == '0.9.5') d.useVersion('0.9.6')
+            if (d.requested.group == 'org.jdom' && d.requested.name == 'jdom2' && d.requested.version == '2.0.6') d.useVersion('2.0.6.1')
+            if (d.requested.group == 'io.netty' && d.requested.version?.startsWith('4.1.')) d.useVersion('4.1.140.Final')
+        }
+    }
+    p.buildscript.configurations.configureEach {
+        resolutionStrategy.eachDependency { d ->
+            if (d.requested.group == 'org.bouncycastle' && d.requested.name in ['bcprov-jdk18on','bcpkix-jdk18on','bcutil-jdk18on']) d.useVersion('1.85')
+            if (d.requested.group == 'com.squareup.wire' && d.requested.name in ['wire-runtime','wire-runtime-jvm']) d.useVersion('6.4.5')
+            if (d.requested.group == 'com.google.guava' && d.requested.name == 'guava') d.useVersion('33.7.2-' + (d.requested.version?.endsWith('-android') ? 'android' : 'jre'))
+            if (d.requested.group == 'io.opentelemetry' && d.requested.version in ['1.60.1','1.60.1-alpha']) { d.useVersion(d.requested.version.endsWith('-alpha') ? '1.67.0-alpha' : '1.67.0') }
+            if (d.requested.group == 'org.apache.commons' && d.requested.name == 'commons-compress' && d.requested.version == '1.21') d.useVersion('1.26.2')
+            if (d.requested.group == 'org.apache.commons' && d.requested.name == 'commons-lang3' && d.requested.version == '3.14.0') d.useVersion('3.18.0')
+            if (d.requested.group == 'com.google.protobuf' && d.requested.name == 'protobuf-java' && d.requested.version == '3.22.3') d.useVersion('3.25.5')
+            if (d.requested.group == 'commons-io' && d.requested.name == 'commons-io' && d.requested.version == '2.13.0') d.useVersion('2.14.0')
+            if (d.requested.group == 'org.bitbucket.b_c' && d.requested.name == 'jose4j' && d.requested.version == '0.9.5') d.useVersion('0.9.6')
+            if (d.requested.group == 'org.jdom' && d.requested.name == 'jdom2' && d.requested.version == '2.0.6') d.useVersion('2.0.6.1')
+            if (d.requested.group == 'io.netty' && d.requested.version?.startsWith('4.1.')) {
+                d.useVersion('4.1.140.Final')
+                d.because('Lot 2 security candidate')
+            }
+        }
+    }
+}
