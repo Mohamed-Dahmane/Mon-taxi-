@@ -33,6 +33,23 @@ jobs:
           base64 -d app/icon/mon_taxi.jpg.base64 > app/src/main/res/drawable-nodpi/mon_taxi_icon.jpg
           cmp refonte/interface.html app/src/main/assets/index.html
           ! grep -rE 'taxi_management_backups|taxi_hotel_sync|github[.]io|taxi_sumup_transactions' app/src/main/assets --include='*.html' --include='*.js'
+      - name: Tester OkHttp 5.3.2 demande par le SDK et verifier OSV
+        run: |
+          python3 - <<'PY'
+          import json, urllib.request
+          modules=['okhttp','okhttp-android','okhttp-jvm']
+          req=urllib.request.Request('https://api.osv.dev/v1/querybatch',data=json.dumps({'queries':[{'package':{'ecosystem':'Maven','name':'com.squareup.okhttp3:'+m},'version':'5.3.2'} for m in modules]}).encode(),headers={'Content-Type':'application/json'})
+          with urllib.request.urlopen(req,timeout=90) as r: results=json.load(r)['results']
+          if len(results)!=len(modules) or any(x.get('vulns') for x in results): raise SystemExit('OkHttp candidate not cleared by OSV')
+          from pathlib import Path
+          p=Path('build-security/lot2.init.gradle')
+          s=p.read_text()
+          needle='resolutionStrategy.eachDependency { d ->'
+          assert s.count(needle)==3
+          p.write_text(s.replace(needle,needle+"\n            if (d.requested.group == 'com.squareup.okhttp3' && d.requested.name in ['okhttp','okhttp-android','okhttp-jvm']) d.useVersion('5.3.2')"))
+          PY
+      - name: Identifier origine OkHttp
+        run: gradle --init-script build-security/lot2.init.gradle --no-daemon --console=plain :app:dependencyInsight --dependency okhttp --configuration releaseRuntimeClasspath
       - name: Compiler Android sans signature de production et executer les tests
         run: |
           set -euo pipefail
