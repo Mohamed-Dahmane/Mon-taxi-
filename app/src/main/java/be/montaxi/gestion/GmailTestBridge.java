@@ -90,6 +90,26 @@ final class GmailTestBridge {
             throw new UserError("Demande un lien pour le compte Maral.");
         return session;
     }
+    void sendReceipt(String to, byte[] pdf) {
+        if (!unlocked.getAsBoolean()) return;
+        if (busy) { android.widget.Toast.makeText(activity,"Un envoi est déjà en cours.",android.widget.Toast.LENGTH_SHORT).show(); return; }
+        if (to == null || to.length()>254 || !to.matches("^[^\\s@<>,;]+@[^\\s@<>,;]+\\.[^\\s@<>,;]+$") || pdf == null || pdf.length>5250000) {
+            finish("Adresse ou PDF invalide."); return;
+        }
+        if (!prefs.contains("session")) { finish("Connecte-toi d’abord dans Tester Gmail."); return; }
+        busy=true;
+        new Thread(() -> {
+            try {
+                JSONObject session=post("/auth/v1/token?grant_type=refresh_token",new JSONObject().put("refresh_token",readSession()),null);
+                saveSession(session.getString("refresh_token"));
+                JSONObject mail=new JSONObject().put("to",to).put("subject","Taximo Transport — reçu de paiement")
+                    .put("text","Bonjour, veuillez trouver votre reçu de paiement en pièce jointe. Merci. Taximo Transport.")
+                    .put("pdfBase64",Base64.encodeToString(pdf,Base64.NO_WRAP));
+                JSONObject result=post("/functions/v1/taxi-gmail-send-v1",mail,session.getString("access_token"));
+                finish("sent".equals(result.optString("code")) ? "Reçu PDF envoyé à "+to : "Envoi non confirmé. Vérifie avant de réessayer.");
+            } catch(Exception e) { finish("Envoi non confirmé. "+(e instanceof UserError ? e.getMessage() : "Vérifie la connexion et la boîte du destinataire avant de réessayer.")); }
+        }).start();
+    }
     private void runTest(boolean login, String input) {
         try {
             JSONObject session = login ? verifyLink(input) : post("/auth/v1/token?grant_type=refresh_token",
