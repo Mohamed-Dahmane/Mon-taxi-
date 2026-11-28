@@ -426,6 +426,10 @@ jobs:
                   await emit({...second,status:'success',transactionCode:'TX-TEST',amountCents:5999});
                   assert.equal(await page.locator('#sumup').isVisible(),true);
                   await emit({...second,status:'success',transactionCode:'TX-TEST'});
+                  await page.locator('#receipt').waitFor({state:'visible'});
+                  await inspect('receipt');
+                  assert.match(await page.locator('#receipt-summary').innerText(),/60[,.]00/);
+                  await page.locator('#receipt-back').click();
                   await inspect('success');
                   assert.match(await page.locator('#success-amount').innerText(),/60,00/);
                   assert.equal(await page.evaluate(()=>window.paymentSounds),1);
