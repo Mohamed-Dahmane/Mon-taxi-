@@ -916,7 +916,7 @@ jobs:
           gradle-version: '9.4.1'
       - uses: android-actions/setup-android@v4
         with:
-          packages: 'platform-tools platforms;android-37 build-tools;35.0.0'
+          packages: 'platform-tools platforms;android-37.0 build-tools;36.0.0'
       - name: Préparer exclusivement les ressources Android de refonte
         run: |
           set -euo pipefail
@@ -987,7 +987,7 @@ jobs:
         run: |
           set -euo pipefail
           apk=app/build/outputs/apk/release/app-release.apk
-          sdk="$ANDROID_HOME/build-tools/35.0.0"
+          sdk="$ANDROID_HOME/build-tools/36.0.0"
           "$sdk/apksigner" verify --verbose --print-certs "$apk" | tee signature-verification.txt
           # Une signature valide ne prouve pas qu'elle est compatible avec l'APK installée.
           # Exiger l'empreinte SHA-256 relevée sur l'APK stable avant de publier un candidat.
