@@ -15,7 +15,7 @@ jobs:
   clean-data-gate:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Règle bloquante - aucune reprise implicite des données anciennes
         run: |
           node <<'JS'
@@ -113,14 +113,14 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Point 10 - redémarrages, écritures interrompues, doublons et parcours répétés
         run: node tests/refonte-reliability.cjs
   point8-precheck:
     needs: point10-reliability
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Calculs en centimes, bilan, sauvegarde locale et restauration contrôlée
         run: |
           node <<'JS'
@@ -188,7 +188,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -485,7 +485,7 @@ jobs:
     needs: point8-precheck
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -535,7 +535,7 @@ jobs:
     needs: point8-precheck
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -565,7 +565,7 @@ jobs:
     needs: point8-precheck
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Vérifier les barrières du pont Waze et le retour par identifiant
         run: |
           node <<'JS'
@@ -588,7 +588,7 @@ jobs:
     needs: point8-precheck
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Vérifier l’écriture atomique et l’autonomie des espèces
         run: |
           node <<'JS'
@@ -612,7 +612,7 @@ jobs:
     needs: point8-precheck
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Vérifier le journal natif et les garde-fous du terminal
         run: |
           node <<'JS'
@@ -657,7 +657,7 @@ jobs:
     needs: point8-precheck
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -697,7 +697,7 @@ jobs:
     needs: point8-precheck
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Vérifier la suppression de l'import général et la conservation du paiement individuel
         run: |
           node <<'JS'
@@ -768,7 +768,7 @@ jobs:
     needs: point8-precheck
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Calculs en centimes, bilan, sauvegarde locale et restauration contrôlée
         run: |
           node <<'JS'
@@ -826,7 +826,7 @@ jobs:
     needs: point8-precheck
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Répertoire vierge, catégories, défauts, doublons et conservation des courses
         run: |
           node <<'JS'
@@ -868,7 +868,7 @@ jobs:
     needs: point8-precheck
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Test remboursements isolés sans API réelle
         run: |
           node tests/refund-bank-2112.mjs
@@ -902,7 +902,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -1042,7 +1042,7 @@ jobs:
   receipt-contract:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -1054,7 +1054,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
