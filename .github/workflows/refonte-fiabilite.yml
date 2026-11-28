@@ -221,7 +221,7 @@ jobs:
                     window.wazeCalls=[];window.wazeAcks=[];window.overlayRequests=0;window.terminalCalls=0;
                     window.sumupAttempts=[];window.sumupAcks=[];window.savedBackup=null;window.paymentSounds=0;window.TaxiPaymentSound={play:()=>window.paymentSounds++};
                     window.TaxiBackup={exportJson:raw=>{window.savedBackup=raw;window.dispatchEvent(new CustomEvent('taxi-backup-result',{detail:{action:'exported'}}));},pickJson:()=>window.dispatchEvent(new CustomEvent('taxi-backup-result',{detail:{action:'imported',content:window.savedBackup}})),approveRestore:()=>window.dispatchEvent(new CustomEvent('taxi-backup-result',{detail:{action:'restore-approved'}}))};
-                    window.TaxiSumUp={checkout:(courseId,attemptId,amountCents)=>{window.terminalCalls++;window.sumupAttempts.push({courseId,attemptId,amountCents,currency:'EUR'});},recover:()=>{},ack:id=>window.sumupAcks.push(id)};
+                    window.TaxiSumUp={checkout:(courseId,attemptId,amountCents)=>{window.terminalCalls++;window.sumupAttempts.push({courseId,attemptId,amountCents,currency:'EUR'});},recover:()=>{},ack:id=>window.sumupAcks.push(id)};window.TaxiSumUp.checkoutWithLocalReceipt=(...args)=>window.TaxiSumUp.checkout(...args);
                     window.TaxiContacts={
                       pick:requestId=>{window.contactPicks=(window.contactPicks||0)+1;window.dispatchEvent(new CustomEvent('taxi-contacts-result',{detail:{requestId,contacts:[{nativeId:'demo-'+window.contactPicks,name:'Personne fictive '+window.contactPicks,phone:'+3247000000'+window.contactPicks}]}}));},
                       navigateWaze:(id,destination)=>{window.wazeCalls.push({id,destination});window.dispatchEvent(new CustomEvent('taxi-waze-result',{detail:{courseId:id,status:'opened',overlay:true}}));},
@@ -360,12 +360,15 @@ jobs:
                   await page.locator('#ride-next').click();await page.locator('#ride-next').click();
                   assert.equal(await page.evaluate(()=>window.wazeCalls[2].destination),'Destination directe');
                   await page.locator('[data-page=planning]').click();
-                  const pending=page.locator('#course-list article').filter({hasText:'Client réservation fictif'});
-                  assert.match(await pending.innerText(),/En attente de paiement/);
+                  const pending=page.locator('#archive-list article').filter({hasText:'Client réservation fictif'});
+                  assert.equal(await page.locator('#course-list article').filter({hasText:'Client réservation fictif'}).count(),0);
+                  await page.locator('[data-go=archives]:not([data-jump])').click();
+                  assert.match(await pending.innerText(),/Effectuée.*Non encaissée/);
+                  await page.locator('[data-page=planning]').click();
                   const untouched=page.locator('#course-list article').filter({hasText:'Client direct fictif'});
                   assert.match(await untouched.innerText(),/Course en cours/);
-                  await page.reload();await page.locator('[data-page=planning]').click();
-                  await page.locator('#course-list article').filter({hasText:'Client réservation fictif'}).locator('button[data-course]').click();
+                  await page.reload();await page.locator('[data-go=archives]:not([data-jump])').click();
+                  await page.locator('#archive-list article').filter({hasText:'Client réservation fictif'}).locator('button[data-course]').click();
                   assert.equal(await page.locator('#payment').isVisible(),true);
                   await page.locator('#amount').fill('50,25');
                   await page.evaluate(()=>{window.originalSetItem=Storage.prototype.setItem;Storage.prototype.setItem=function(){throw Error('Écriture locale impossible');};});
