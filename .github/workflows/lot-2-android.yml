@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [isolation/sumup-oauth-only-20261127]
-    paths: ['.github/workflows/lot-2-android.yml', 'build-security/**', 'app/src/main/java/**']
+    paths: ['.github/workflows/lot-2-android.yml', 'build-security/**', 'app/src/main/java/**', 'app/src/test/**', 'app/build.gradle', 'build.gradle']
 permissions:
   contents: read
 jobs:
