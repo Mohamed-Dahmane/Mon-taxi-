@@ -16,9 +16,15 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Tester AGP 8.13.2 uniquement dans le runner
+        run: |
+          set -euo pipefail
+          grep -F "version '8.7.3'" build.gradle
+          sed -i "s/version '8.7.3'/version '8.13.2'/" build.gradle
+          grep -F "version '8.13.2'" build.gradle
       - uses: gradle/actions/dependency-submission@v6
         with:
-          gradle-version: '8.10.2'
+          gradle-version: '8.13'
           dependency-graph: generate-and-upload
           cache-disabled: true
           build-scan-publish: false
