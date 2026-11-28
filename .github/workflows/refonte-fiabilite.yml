@@ -362,6 +362,7 @@ jobs:
                   await page.locator('[data-page=planning]').click();
                   const pending=page.locator('#archive-list article').filter({hasText:'Client réservation fictif'});
                   assert.equal(await page.locator('#course-list article').filter({hasText:'Client réservation fictif'}).count(),0);
+                  await page.locator('[data-page=home]').click();
                   await page.locator('[data-go=archives]:not([data-jump])').click();
                   assert.match(await pending.innerText(),/Effectuée.*Non encaissée/);
                   await page.locator('[data-page=planning]').click();
