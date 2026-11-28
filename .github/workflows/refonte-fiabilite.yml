@@ -419,7 +419,7 @@ jobs:
                   const second=await page.evaluate(()=>window.sumupAttempts[1]);assert.notEqual(first.attemptId,second.attemptId);
                   await emit({...second,status:'uncertain'});
                   assert.match(await page.locator('#status').innerText(),/Statut incertain/);
-                  await page.reload();await page.locator('[data-page=planning]').click();await page.locator('#course-list article button').click();
+                  await page.reload();await page.locator('[data-page=planning]').click();await page.locator('#course-list article').filter({hasText:'Client direct fictif'}).getByRole('button',{name:'Ouvrir le paiement',exact:true}).click();
                   assert.equal(await page.locator('#sumup-confirm').isVisible(),false);
                   await emit({...second,status:'success',transactionCode:'TX-TEST',amountCents:5999});
                   assert.equal(await page.locator('#sumup').isVisible(),true);
