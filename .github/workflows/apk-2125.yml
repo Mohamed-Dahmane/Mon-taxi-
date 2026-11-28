@@ -1,9 +1,6 @@
 name: APK Mon Taxi Pro 2204
 on:
   workflow_dispatch:
-  push:
-    branches: [isolation/sumup-oauth-only-20261127]
-    paths: ['.github/workflows/apk-2125.yml', 'refonte/**', 'app/**', 'settings.gradle', 'build.gradle', 'gradle.properties']
 permissions:
   contents: read
 jobs:
@@ -18,7 +15,7 @@ jobs:
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.10.2'
+          gradle-version: '8.14.4'
       - uses: android-actions/setup-android@v4
         with:
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
@@ -66,7 +63,7 @@ jobs:
           JAVA_TOOL_OPTIONS: "-Dfile.encoding=UTF-8"
         run: |
           set -euo pipefail
-          gradle --no-daemon --console=plain --max-workers=2 assembleRelease 2>&1 | tee android-release-build.log
+          gradle --init-script build-security/lot2.init.gradle --no-daemon --console=plain --max-workers=2 assembleRelease 2>&1 | tee android-release-build.log
           test -s app/build/outputs/apk/release/app-release.apk
       - name: Vérifier le contenu réellement embarqué dans l'APK
         run: |
