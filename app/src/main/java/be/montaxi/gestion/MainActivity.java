@@ -911,6 +911,14 @@ public class MainActivity extends Activity {
    showLockAction(true);
    return;
   }
+  showSystemPromptApi30(useCode);
+ }
+ @android.annotation.TargetApi(30)
+ private void showSystemPromptApi30(boolean useCode){
+  if(Build.VERSION.SDK_INT<30){
+   showLockAction(true);
+   return;
+  }
   prompting=true;
   credentialPrompt=useCode;
   if(lockAction!=null)lockAction.setVisibility(View.INVISIBLE);
