@@ -501,12 +501,14 @@ function card(c,archived=false){
   if(selected===c.id)selected=null;
   renderLists();message("Course supprimée.");
  }));
+ remove.hidden=true;
  menu.append(more,remove);
  const heading=document.createElement("div");heading.style.cssText="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start";
  h.style.overflowWrap="anywhere";more.style.cssText="min-width:48px;min-height:48px;display:grid;place-items:center;cursor:pointer";
  remove.style.cssText="color:#ffb4b4;border-color:#a64b4b;width:100%";
  heading.append(h,menu);box.append(heading,p,detail);
- menu.addEventListener("toggle",()=>{if(menu.open){heading.style.gridTemplateColumns="minmax(0,1fr)";}else{heading.style.gridTemplateColumns="minmax(0,1fr) auto";}});
+ menu.addEventListener("toggle",()=>{remove.hidden=!menu.open;heading.style.gridTemplateColumns=menu.open?"minmax(0,1fr)":"minmax(0,1fr) auto";});
+ remove.style.marginTop="8px";
  if(c.startedAt||c.finishedAt){const times=document.createElement("p");times.className="muted";const format=t=>t?new Date(t).toLocaleString("fr-BE",{timeZone:"Europe/Brussels",dateStyle:"short",timeStyle:"short"}):"—";times.textContent="Début : "+format(c.startedAt)+" · Fin : "+format(c.finishedAt);box.append(times);}
  if(c.hotelName||c.driverName){const a=document.createElement("p");a.textContent=[c.hotelName,c.driverName,c.commissionCents?euros(c.commissionCents):""].filter(Boolean).join(" · ");box.append(a);}
  if(archived&&c.payment){
