@@ -21,7 +21,19 @@ jobs:
           set -euo pipefail
           mkdir -p ~/.gradle/init.d
           cat > ~/.gradle/init.d/lot2-netty.gradle <<'GRADLE'
+          gradle.beforeSettings { s ->
+              s.buildscript.configurations.configureEach {
+                  resolutionStrategy.eachDependency { d ->
+                      if (d.requested.group == 'io.netty' && d.requested.version?.startsWith('4.1.')) d.useVersion('4.1.140.Final')
+                  }
+              }
+          }
           gradle.beforeProject { p ->
+              p.configurations.configureEach {
+                  resolutionStrategy.eachDependency { d ->
+                      if (d.requested.group == 'io.netty' && d.requested.version?.startsWith('4.1.')) d.useVersion('4.1.140.Final')
+                  }
+              }
               p.buildscript.configurations.configureEach {
                   resolutionStrategy.eachDependency { d ->
                       if (d.requested.group == 'io.netty' && d.requested.version?.startsWith('4.1.')) {
@@ -54,9 +66,11 @@ jobs:
           packages=set()
           for f in pathlib.Path('dependency-graph-reports').rglob('*.json'):
               d=json.loads(f.read_text())
-              for manifest in d.get('manifests',{}).values():
+              for manifest_name, manifest in d.get('manifests',{}).items():
                   for dep in manifest.get('resolved',{}).values():
                       p=dep.get('package_url','')
+                      if p.startswith('pkg:maven/io.netty'):
+                          print('NETTY ORIGIN', f.name, manifest_name, p, 'scope=', dep.get('scope'), 'relationship=', dep.get('relationship'))
                       if p.startswith('pkg:maven/') and '@' in p:
                           name,version=p[len('pkg:maven/'):].split('@',1)
                           packages.add((urllib.parse.unquote(name).replace('/',':'),urllib.parse.unquote(version.split('?')[0].split('#')[0])))
