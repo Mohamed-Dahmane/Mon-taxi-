@@ -47,18 +47,32 @@ jobs:
       - name: Selectionner une version Bouncy Castle commune sans alerte OSV
         run: |
           python3 - <<'PY'
+          import time, urllib.error, urllib.request
+          def open_with_retry(request, timeout):
+              for attempt in range(5):
+                  try:
+                      return urllib.request.urlopen(request, timeout=timeout)
+                  except urllib.error.HTTPError as e:
+                      if e.code not in (429, 502, 503, 504) or attempt == 4:
+                          raise
+                      retry=e.headers.get('Retry-After','')
+                      delay=max(5 * 2**attempt, int(retry) if retry.isdigit() else 0)
+                      if delay > 120:
+                          raise
+                      print(f'HTTP {e.code}: nouvelle tentative dans {delay}s', flush=True)
+                      time.sleep(delay)
           import urllib.request, json, xml.etree.ElementTree as ET, pathlib, re
           modules=['bcprov-jdk18on','bcpkix-jdk18on','bcutil-jdk18on']
           versions=[]
           for m in modules:
               url='https://repo.maven.apache.org/maven2/org/bouncycastle/'+m+'/maven-metadata.xml'
-              with urllib.request.urlopen(url,timeout=60) as r:
+              with open_with_retry(url,timeout=60) as r:
                   versions.append({e.text for e in ET.fromstring(r.read()).findall('.//version')})
           candidates=sorted((v for v in set.intersection(*versions) if re.fullmatch(r'1\.\d+(?:\.\d+)?',v) and tuple(map(int,v.split('.')))>(1,77)),key=lambda v:tuple(map(int,v.split('.'))))
           for v in candidates:
               payload={'queries':[{'package':{'ecosystem':'Maven','name':'org.bouncycastle:'+m},'version':v} for m in modules]}
               req=urllib.request.Request('https://api.osv.dev/v1/querybatch',data=json.dumps(payload).encode(),headers={'Content-Type':'application/json'})
-              with urllib.request.urlopen(req,timeout=60) as r: results=json.load(r)['results']
+              with open_with_retry(req,timeout=60) as r: results=json.load(r)['results']
               if len(results)!=len(modules): raise SystemExit('OSV response incomplete')
               if all(not x.get('vulns') for x in results):
                   print('Bouncy Castle candidate:',v)
@@ -73,18 +87,32 @@ jobs:
       - name: Selectionner une version Wire Runtime commune sans alerte OSV
         run: |
           python3 - <<'PY'
+          import time, urllib.error, urllib.request
+          def open_with_retry(request, timeout):
+              for attempt in range(5):
+                  try:
+                      return urllib.request.urlopen(request, timeout=timeout)
+                  except urllib.error.HTTPError as e:
+                      if e.code not in (429, 502, 503, 504) or attempt == 4:
+                          raise
+                      retry=e.headers.get('Retry-After','')
+                      delay=max(5 * 2**attempt, int(retry) if retry.isdigit() else 0)
+                      if delay > 120:
+                          raise
+                      print(f'HTTP {e.code}: nouvelle tentative dans {delay}s', flush=True)
+                      time.sleep(delay)
           import urllib.request, json, xml.etree.ElementTree as ET, pathlib, re
           modules=['wire-runtime','wire-runtime-jvm']
           versions=[]
           for m in modules:
               url='https://repo.maven.apache.org/maven2/com/squareup/wire/'+m+'/maven-metadata.xml'
-              with urllib.request.urlopen(url,timeout=60) as r:
+              with open_with_retry(url,timeout=60) as r:
                   versions.append({e.text for e in ET.fromstring(r.read()).findall('.//version')})
           candidates=sorted((v for v in set.intersection(*versions) if re.fullmatch(r'6\.\d+\.\d+',v) and tuple(map(int,v.split('.')))>(6,2,0)),key=lambda v:tuple(map(int,v.split('.'))))
           for v in candidates:
               payload={'queries':[{'package':{'ecosystem':'Maven','name':'com.squareup.wire:'+m},'version':v} for m in modules]}
               req=urllib.request.Request('https://api.osv.dev/v1/querybatch',data=json.dumps(payload).encode(),headers={'Content-Type':'application/json'})
-              with urllib.request.urlopen(req,timeout=60) as r: results=json.load(r)['results']
+              with open_with_retry(req,timeout=60) as r: results=json.load(r)['results']
               if len(results)!=len(modules): raise SystemExit('OSV response incomplete')
               if all(not x.get('vulns') for x in results):
                   print('Wire Runtime candidate:',v)
@@ -99,14 +127,28 @@ jobs:
       - name: Selectionner Guava Android et JRE sans alerte OSV
         run: |
           python3 - <<'PY'
+          import time, urllib.error, urllib.request
+          def open_with_retry(request, timeout):
+              for attempt in range(5):
+                  try:
+                      return urllib.request.urlopen(request, timeout=timeout)
+                  except urllib.error.HTTPError as e:
+                      if e.code not in (429, 502, 503, 504) or attempt == 4:
+                          raise
+                      retry=e.headers.get('Retry-After','')
+                      delay=max(5 * 2**attempt, int(retry) if retry.isdigit() else 0)
+                      if delay > 120:
+                          raise
+                      print(f'HTTP {e.code}: nouvelle tentative dans {delay}s', flush=True)
+                      time.sleep(delay)
           import urllib.request, json, xml.etree.ElementTree as ET, pathlib, re
-          with urllib.request.urlopen('https://repo.maven.apache.org/maven2/com/google/guava/guava/maven-metadata.xml',timeout=60) as r:
+          with open_with_retry('https://repo.maven.apache.org/maven2/com/google/guava/guava/maven-metadata.xml',timeout=60) as r:
               versions={e.text for e in ET.fromstring(r.read()).findall('.//version')}
           candidates=sorted({v[:-8] for v in versions if re.fullmatch(r'\d+\.\d+\.\d+-android',v) and v[:-8]+'-jre' in versions and tuple(map(int,v[:-8].split('.')))>(33,0,0)},key=lambda v:tuple(map(int,v.split('.'))))
           for v in candidates:
               payload={'queries':[{'package':{'ecosystem':'Maven','name':'com.google.guava:guava'},'version':v+'-'+suffix} for suffix in ['android','jre']]}
               req=urllib.request.Request('https://api.osv.dev/v1/querybatch',data=json.dumps(payload).encode(),headers={'Content-Type':'application/json'})
-              with urllib.request.urlopen(req,timeout=60) as r: results=json.load(r)['results']
+              with open_with_retry(req,timeout=60) as r: results=json.load(r)['results']
               if len(results)!=2: raise SystemExit('OSV response incomplete')
               if all(not x.get('vulns') for x in results):
                   print('Guava candidate:',v)
@@ -202,6 +244,20 @@ jobs:
       - name: Audit OSV des versions Maven resolues
         run: |
           python3 - <<'PY'
+          import time, urllib.error, urllib.request
+          def open_with_retry(request, timeout):
+              for attempt in range(5):
+                  try:
+                      return urllib.request.urlopen(request, timeout=timeout)
+                  except urllib.error.HTTPError as e:
+                      if e.code not in (429, 502, 503, 504) or attempt == 4:
+                          raise
+                      retry=e.headers.get('Retry-After','')
+                      delay=max(5 * 2**attempt, int(retry) if retry.isdigit() else 0)
+                      if delay > 120:
+                          raise
+                      print(f'HTTP {e.code}: nouvelle tentative dans {delay}s', flush=True)
+                      time.sleep(delay)
           import json, pathlib, urllib.request, urllib.parse
           packages=set()
           for f in pathlib.Path('dependency-graph-reports').rglob('*.json'):
@@ -221,7 +277,7 @@ jobs:
               batch=ordered[start:start+100]
               payload={'queries':[{'package':{'ecosystem':'Maven','name':n},'version':v} for n,v in batch]}
               req=urllib.request.Request('https://api.osv.dev/v1/querybatch',data=json.dumps(payload).encode(),headers={'Content-Type':'application/json'})
-              with urllib.request.urlopen(req,timeout=90) as response: results=json.load(response)['results']
+              with open_with_retry(req,timeout=90) as response: results=json.load(response)['results']
               if len(results)!=len(batch): raise SystemExit('Reponse OSV incomplete')
               for (n,v),result in zip(batch,results):
                   for issue in result.get('vulns',[]): found.append({'name':n,'version':v,'id':issue['id']})
