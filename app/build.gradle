@@ -1,6 +1,8 @@
 plugins { id 'com.android.application' }
 android {
  namespace 'be.montaxi.gestion'
+ buildFeatures { buildConfig = true }
+ testOptions { unitTests { includeAndroidResources = false } }
  compileSdk {
   version = release(37) { minorApiLevel = 0 }
  }
@@ -58,6 +60,7 @@ if (signingFile && signingPassword && signingAlias && signingKeyPassword) {
 
 // SDK SumUp pour encaissement direct sur un terminal compatible (Air ou Solo Lite).
 dependencies {
+ testImplementation 'junit:junit:4.13.2'
  implementation platform('com.squareup.okhttp3:okhttp-bom:5.5.1')
  implementation 'com.sumup:merchant-sdk:7.2.0'
  implementation 'com.google.zxing:core:3.5.3'
