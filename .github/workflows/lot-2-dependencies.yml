@@ -96,6 +96,28 @@ jobs:
                   break
           else: raise SystemExit('No common Wire Runtime candidate without OSV alerts')
           PY
+      - name: Selectionner Guava Android et JRE sans alerte OSV
+        run: |
+          python3 - <<'PY'
+          import urllib.request, json, xml.etree.ElementTree as ET, pathlib, re
+          with urllib.request.urlopen('https://repo.maven.apache.org/maven2/com/google/guava/guava/maven-metadata.xml',timeout=60) as r:
+              versions={e.text for e in ET.fromstring(r.read()).findall('.//version')}
+          candidates=sorted({v[:-8] for v in versions if re.fullmatch(r'\d+\.\d+\.\d+-android',v) and v[:-8]+'-jre' in versions and tuple(map(int,v[:-8].split('.')))>(33,0,0)},key=lambda v:tuple(map(int,v.split('.'))))
+          for v in candidates:
+              payload={'queries':[{'package':{'ecosystem':'Maven','name':'com.google.guava:guava'},'version':v+'-'+suffix} for suffix in ['android','jre']]}
+              req=urllib.request.Request('https://api.osv.dev/v1/querybatch',data=json.dumps(payload).encode(),headers={'Content-Type':'application/json'})
+              with urllib.request.urlopen(req,timeout=60) as r: results=json.load(r)['results']
+              if len(results)!=2: raise SystemExit('OSV response incomplete')
+              if all(not x.get('vulns') for x in results):
+                  print('Guava candidate:',v)
+                  p=pathlib.Path.home()/'.gradle/init.d/lot2-netty.gradle'
+                  s=p.read_text()
+                  needle='resolutionStrategy.eachDependency { d ->'
+                  rule="if (d.requested.group == 'com.google.guava' && d.requested.name == 'guava') { d.useVersion('"+v+"-' + (d.requested.version?.endsWith('-android') ? 'android' : 'jre')) }"
+                  p.write_text(s.replace(needle,needle+'\n            '+rule))
+                  break
+          else: raise SystemExit('No common Guava candidate without OSV alerts')
+          PY
       - uses: gradle/actions/dependency-submission@v6
         with:
           gradle-version: '8.10.2'
