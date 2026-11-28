@@ -907,6 +907,10 @@ public class MainActivity extends Activity {
   else showLockAction(true);
  }
  private void showSystemPrompt(boolean useCode){
+  if(Build.VERSION.SDK_INT<30){
+   showLockAction(true);
+   return;
+  }
   prompting=true;
   credentialPrompt=useCode;
   if(lockAction!=null)lockAction.setVisibility(View.INVISIBLE);
