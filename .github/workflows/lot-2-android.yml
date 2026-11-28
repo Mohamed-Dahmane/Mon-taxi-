@@ -16,7 +16,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: '9.4.1'
       - uses: android-actions/setup-android@v4
@@ -55,7 +55,7 @@ jobs:
           set -euo pipefail
           gradle --version
           gradle --init-script build-security/lot2.init.gradle --no-daemon --console=plain :app:tasks --all
-          gradle --init-script build-security/lot2.init.gradle --no-daemon --console=plain --max-workers=2 :app:assembleRelease :app:testReleaseUnitTest :app:lintRelease 2>&1 | tee android-compatibility.log
+          gradle --init-script build-security/lot2.init.gradle --no-daemon --console=plain --max-workers=2 :app:assembleRelease :app:testDebugUnitTest :app:lintRelease 2>&1 | tee android-compatibility.log
       - uses: actions/upload-artifact@v6
         if: always()
         with:
