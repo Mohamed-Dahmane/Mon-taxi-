@@ -61,7 +61,7 @@ if (signingFile && signingPassword && signingAlias && signingKeyPassword) {
 // SDK SumUp pour encaissement direct sur un terminal compatible (Air ou Solo Lite).
 dependencies {
  // Align transitive SumUp Compose dependencies using the official AndroidX BOM.
- implementation platform('androidx.compose:compose-bom:2026.10.00')
+ implementation platform('androidx.compose:compose-bom:2026.09.00')
  testImplementation 'junit:junit:4.13.2'
  implementation platform('com.squareup.okhttp3:okhttp-bom:5.5.1')
  implementation 'com.sumup:merchant-sdk:7.2.0'
