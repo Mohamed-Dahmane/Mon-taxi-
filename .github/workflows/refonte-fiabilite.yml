@@ -235,9 +235,9 @@ jobs:
                     const visible=page.locator('.screen:not([hidden])');
                     assert.equal(await visible.getAttribute('id'),screen);
                     const result=await page.evaluate(()=>{
-                      const controls=[...document.querySelectorAll('button,input,select')].filter(e=>e.getClientRects().length);
+                      const controls=[...document.querySelectorAll('button,input,select,textarea,summary')].filter(e=>e.getClientRects().length);
                       const rs=controls.map(e=>({e,r:e.getBoundingClientRect()})),problems=[];
-                      const routes=controls.map(e=>e.dataset.page||e.dataset.go).filter(Boolean);
+                      const routes=controls.filter(e=>(e.dataset.page||e.dataset.go)&&!e.closest('#main-menu')).map(e=>e.dataset.page||e.dataset.go);
                       if(new Set(routes).size!==routes.length)problems.push('Accès redondants sur la même page');
                       const name=e=>e.id||e.textContent.trim()||e.placeholder||e.type;
                       for(const {e,r} of rs){
@@ -254,7 +254,7 @@ jobs:
                       if(document.documentElement.scrollWidth>innerWidth+1)problems.push('Débordement horizontal');
                       return {problems,controls:controls.length};
                     });
-                    for(const control of await page.locator('button:visible:not(:disabled),input:visible,select:visible').all()){
+                    for(const control of await page.locator('button:visible:not(:disabled),input:visible,select:visible,textarea:visible,summary:visible').all()){
                       await control.scrollIntoViewIfNeeded();
                       assert.ok(await control.evaluate(e=>{const r=e.getBoundingClientRect();const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return !!hit&&(e===hit||e.contains(hit));}),'Cible tactile masquée '+await control.getAttribute('id'));
                     }
@@ -268,6 +268,7 @@ jobs:
                     if(height>=640&&(width===360||width===720))await page.screenshot({path:'interface-report/'+width+'-'+screen+'.png',fullPage:true});
                   };
                   await inspect('home');
+                  await page.locator('#menu-toggle').click();await inspect('home');await page.locator('#menu-toggle').click();
                   await page.locator('#home [data-go=reservation]').click();await inspect('reservation');
                   await page.locator('#reservation-client').fill('Client réservation fictif');
                   await page.locator('#reservation-from').fill('Départ test');
@@ -365,6 +366,7 @@ jobs:
                   await page.locator('[data-page=home]').click();
                   await page.locator('[data-go=archives]:not([data-jump])').click();
                   assert.match(await pending.innerText(),/Effectuée.*Non encaissée/);
+                  await inspect('archives');await pending.locator('summary').click();await inspect('archives');await pending.locator('summary').click();
                   await page.locator('[data-page=planning]').click();
                   const untouched=page.locator('#course-list article').filter({hasText:'Client direct fictif'});
                   assert.match(await untouched.innerText(),/Course en cours/);
