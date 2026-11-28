@@ -239,7 +239,7 @@ jobs:
           PY
       - uses: gradle/actions/dependency-submission@v6
         with:
-          gradle-version: '8.10.2'
+          gradle-version: '8.14.4'
           dependency-graph: generate-and-upload
           cache-disabled: true
           build-scan-publish: false
