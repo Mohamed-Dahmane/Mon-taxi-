@@ -1412,7 +1412,10 @@ public class MainActivity extends Activity {
   return fraction*fraction*(3f-2f*fraction);
  }
  private void setStartupBlur(View view,float radius){
-  view.setRenderEffect(radius>0f?RenderEffect.createBlurEffect(radius,radius,Shader.TileMode.CLAMP):null);
+  // RenderEffect is a public Android API available from Android 12 only.
+  if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.S){
+   view.setRenderEffect(radius>0f?RenderEffect.createBlurEffect(radius,radius,Shader.TileMode.CLAMP):null);
+  }
  }
  private void enableExactTaxiReminders(){
   TaxiReminderReceiver.restore(this);
