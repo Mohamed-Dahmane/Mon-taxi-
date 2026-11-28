@@ -129,6 +129,17 @@ jobs:
           assert s.count(needle)==3
           p.write_text(s.replace(needle,needle+'\n            '+rule))
           PY
+      - name: Tester Commons Compress 1.26.2
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          p=pathlib.Path.home()/'.gradle/init.d/lot2-netty.gradle'
+          s=p.read_text()
+          needle='resolutionStrategy.eachDependency { d ->'
+          rule="if (d.requested.group == 'org.apache.commons' && d.requested.name == 'commons-compress' && d.requested.version == '1.21') d.useVersion('1.26.2')"
+          assert s.count(needle)==3
+          p.write_text(s.replace(needle,needle+'\n            '+rule))
+          PY
       - uses: gradle/actions/dependency-submission@v6
         with:
           gradle-version: '8.10.2'
