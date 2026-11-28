@@ -758,6 +758,13 @@ document.addEventListener("click",e=>{
  if(b.id==="receipt-share-pdf"){safe(()=>{if(!previewConfirmed||!previewReady||$("receipt").hidden||typeof window.TaxiReceipt?.sharePdf!=="function")throw Error("Confirme d’abord le reçu.");const cash=controller.snapshot().courses.find(x=>x.id===receiptCourse)?.payment?.method==="cash";const raw=JSON.stringify(cash?cashReceipt(receiptCourse):cardReceipt(receiptCourse));if(typeof window.TaxiReceipt.sharePng==="function")window.TaxiReceipt.sharePng(String(previewSequence),raw,!cash);else window.TaxiReceipt.sharePdf(String(previewSequence),raw,!cash);});return;}
  if(b.id==="receipt-verify"){safe(()=>{receiptData(receiptCourse);const p=controller.snapshot().courses.find(x=>x.id===receiptCourse).payment;if($("receipt").hidden||typeof window.TaxiReceipt?.retrieve!=="function")throw Error("Consultation disponible sur Android.");window.TaxiReceipt.retrieve(p.reference,p.amountCents);});return;}
  if(b.id==="receipt-configure"){safe(()=>{receiptData(receiptCourse);const p=controller.snapshot().courses.find(x=>x.id===receiptCourse).payment;if($("receipt").hidden||typeof window.TaxiReceipt?.configure!=="function")throw Error("Configuration disponible sur Android.");window.TaxiReceipt.configure(p.reference,p.amountCents);});return;}
+ if(b.dataset.receiptChannel==="email"){safe(()=>{
+  if(!previewConfirmed||!previewReady||$("receipt").hidden||typeof window.TaxiReceipt?.emailPdf!=="function")throw Error("Envoi PDF disponible sur Android après confirmation du reçu.");
+  const to=$("receipt-email").value.trim();
+  if(to.length>254||!/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(to))throw Error("Saisis une adresse e-mail valide.");
+  const cash=controller.snapshot().courses.find(x=>x.id===receiptCourse)?.payment?.method==="cash";
+  window.TaxiReceipt.emailPdf(String(previewSequence),JSON.stringify(cash?cashReceipt(receiptCourse):cardReceipt(receiptCourse)),!cash,to);
+ });return;}
  if(b.dataset.receiptChannel){message("Envoi sécurisé non encore disponible.",true);return;}
  if(b.id==="success-home"){safe(()=>show("home"));return;}
  if(b.id==="ride-next"){safe(()=>{
