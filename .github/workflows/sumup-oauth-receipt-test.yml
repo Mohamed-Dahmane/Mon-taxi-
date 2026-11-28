@@ -9,9 +9,10 @@ jobs:
   receipt-contract:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
+          package-manager-cache: false
           node-version: '22'
       - run: node tests/sumup-oauth-receipt-contract.mjs
       - run: node tests/sumup-oauth-transport.mjs
@@ -21,9 +22,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
+          package-manager-cache: false
           node-version: '22'
       - run: npm install --no-save playwright
       - run: command -v google-chrome || npx playwright install --with-deps chromium
