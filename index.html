@@ -2519,7 +2519,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")closeAll()});
   activePayment=null;
   if(!pending)return;
   if(result.status==='success'){
-   if(!finishFare(pending.id,'sumup',pending.amount,pending.tip))alert('Paiement confirmé sur SumUp, mais archivage impossible : vérifie la course avant toute nouvelle tentative.');
+   if(!finishFare(pending.id,'sumup',pending.amount,pending.tip))alert('SumUp indique un paiement réussi, mais Mon Taxi Pro ne l’a pas enregistré. Vérifie la transaction dans SumUp avant toute nouvelle tentative pour éviter un double débit.');
   }else if(result.status==='uncertain'){
    alert('Statut SumUp incertain. Vérifie la transaction avant de réessayer. Course conservée.');
   }
