@@ -512,7 +512,7 @@ function card(c,archived=false){
   const panel=document.createElement("form");panel.hidden=true;
   for(const [key,label,type] of [["client","Client","text"],["phone","Téléphone","tel"],["from","Départ","text"],["to","Destination","text"],["date","Date","date"],["time","Heure","time"]]){
    const wrapper=document.createElement("label");wrapper.className="field";wrapper.textContent=label;
-   const input=document.createElement("input");input.name=key;input.type=type;input.value=c[key]||"";input.maxLength=250;
+   const input=document.createElement("input");input.name=key;input.type=type;input.defaultValue=c[key]||"";input.value=input.defaultValue;input.maxLength=250;
    if(c.kind!=="free"&&["from","to"].includes(key))input.required=true;
    wrapper.append(input);panel.append(wrapper);
   }
