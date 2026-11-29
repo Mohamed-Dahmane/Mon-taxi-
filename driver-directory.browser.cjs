@@ -141,7 +141,7 @@ async function checkBookingRoom(frame,id){
  const manualCommission=integrated.locator('#commissionInput');
  assert.equal(await manualCommission.getAttribute('enterkeyhint'),'done');
  // Isolate the actual registration path from keyboard/focus handling.
- const direct=await integrated.evaluate(()=>{
+ const directCommissionResult=await integrated.evaluate(()=>{
   const input=document.querySelector('#commissionInput');
   input.value='5';
   let result={};
@@ -154,11 +154,11 @@ async function checkBookingRoom(frame,id){
   try{result.saved=paymentData()?.[selectedDay]?.commission}catch(error){result.readError=String(error)}
   return result;
  });
- console.log('COMMISSION_DIRECT_CALL_DIAGNOSTIC',JSON.stringify(direct));
- assert.ok(!direct.error,'Direct addPayment failed: '+JSON.stringify(direct));
- assert.equal(direct.returned,true,'Direct addPayment rejected valid commission: '+JSON.stringify(direct));
- assert.equal(direct.input,'','Direct addPayment did not clear input: '+JSON.stringify(direct));
- assert.equal(Number(direct.saved),5,'Direct addPayment did not store commission: '+JSON.stringify(direct));
+ console.log('COMMISSION_DIRECT_CALL_DIAGNOSTIC',JSON.stringify(directCommissionResult));
+ assert.ok(!directCommissionResult.error,'Direct addPayment failed: '+JSON.stringify(directCommissionResult));
+ assert.equal(directCommissionResult.returned,true,'Direct addPayment rejected valid commission: '+JSON.stringify(directCommissionResult));
+ assert.equal(directCommissionResult.input,'','Direct addPayment did not clear input: '+JSON.stringify(directCommissionResult));
+ assert.equal(Number(directCommissionResult.saved),5,'Direct addPayment did not store commission: '+JSON.stringify(directCommissionResult));
  const cashEntry=integrated.locator('#cashInput');
  assert.equal(await cashEntry.getAttribute('enterkeyhint'),'done');
  await cashEntry.fill('32,75');
@@ -382,7 +382,7 @@ async function checkBookingRoom(frame,id){
   $('hotel').value='The Standard';refreshContacts();$('contact').value='Fal';setVehicle('Voiture normale',false);selected=10;$('add').onclick();
   return {count,first,second:data.at(-1),cleared,total:data.length-initial,error:$('message').textContent};
  });
- assert.equal(direct.count,1,direct.error);assert.equal(direct.first.room,'0240');assert.equal(direct.first.clientName,'Mme Test');assert.equal(direct.first.clientPhone,'+32470000000');assert.equal(direct.first.passengers,4);assert.equal(direct.first.flight,'SN123');assert.equal(direct.first.company,'Brussels Airlines');assert.equal(direct.cleared,true);assert.equal(direct.total,2);assert.equal(direct.second.clientName,'');assert.equal(direct.second.clientPhone,'');assert.equal(direct.second.passengers,null);
+ assert.equal(direct.count,1,directCommissionResult.error);assert.equal(direct.first.room,'0240');assert.equal(direct.first.clientName,'Mme Test');assert.equal(direct.first.clientPhone,'+32470000000');assert.equal(direct.first.passengers,4);assert.equal(direct.first.flight,'SN123');assert.equal(direct.first.company,'Brussels Airlines');assert.equal(direct.cleared,true);assert.equal(direct.total,2);assert.equal(direct.second.clientName,'');assert.equal(direct.second.clientPhone,'');assert.equal(direct.second.passengers,null);
  const reservation=await frame.evaluate(()=>{
   openReservations($('openTodayReservations'));
   const today=reservationClock().slice(0,10);const future=reservationClock(new Date(Date.now()+86400000)).slice(0,10);
