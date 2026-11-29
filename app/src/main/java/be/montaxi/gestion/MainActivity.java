@@ -1,5 +1,10 @@
 package be.montaxi.gestion;
 import android.app.Activity;
+import android.content.Intent;
+import com.sumup.merchant.reader.api.SumUpAPI;
+import com.sumup.merchant.reader.api.SumUpLogin;
+import com.sumup.merchant.reader.api.SumUpPayment;
+import java.math.BigDecimal;
 import android.app.AlertDialog;
 import android.os.Bundle;
 import android.os.SystemClock;
@@ -44,6 +49,242 @@ import javax.crypto.spec.PBEKeySpec;
 import android.util.Base64;
 
 public class MainActivity extends Activity {
+
+ // Isolated native SumUp bridge; only trusted app pages may request checkout.
+ private boolean isTrustedSumUpPage(String url){return url!=null&&(url.equals(APP_URL)||url.startsWith(APP_URL+"?")||url.startsWith(APP_URL+"#")||url.equals("file:///android_asset/index.html"));}
+ private static final int SUMUP_LOGIN=701, SUMUP_READER=702, SUMUP_CHECKOUT=703;
+ // Process-local marker: never cancel an SDK setup that may still be running.
+ private static String activeSumUpAttempt;
+ // One durable checkout at a time. No history import and no automatic retry.
+ private android.content.SharedPreferences sumUpState(){return getSharedPreferences("taxi_sumup_refonte_v1",MODE_PRIVATE);}
+ private org.json.JSONObject pendingSumUp(){
+  String raw=sumUpState().getString("pending",null);
+  if(raw==null)return null;
+  try{return new org.json.JSONObject(raw);}catch(Exception e){throw new IllegalStateException("Journal SumUp illisible",e);}
+ }
+ private void persistSumUp(org.json.JSONObject p){
+  if(!sumUpState().edit().putString("pending",p.toString()).commit())throw new IllegalStateException("Journal SumUp non enregistré");
+ }
+ private void showSumUpMessage(String message){Toast.makeText(this,message,Toast.LENGTH_LONG).show();}
+ private void publishSumUp(){
+  if(web==null||!unlocked||!isTrustedSumUpPage(web.getUrl()))return;
+  try{
+   org.json.JSONObject p=pendingSumUp();if(p==null)return;
+   web.evaluateJavascript("window.dispatchEvent(new CustomEvent('mon-taxi-sumup-result',{detail:"+p.toString()+"}))",null);
+  }catch(Exception e){showSumUpMessage("Journal SumUp à vérifier.");}
+ }
+ private void recoverInterruptedSumUp(String courseId,String attempt){
+  if(!unlocked||web==null||!isTrustedSumUpPage(web.getUrl()))return;
+  try{
+   org.json.JSONObject p=pendingSumUp();
+   if(p==null){showSumUpMessage("Journal natif absent : vérifier cette tentative dans SumUp avant toute nouvelle opération.");return;}
+   if(!attempt.equals(p.optString("attemptId"))||!courseId.equals(p.optString("courseId"))){showSumUpMessage("Tentative différente dans le journal natif : vérifier dans SumUp.");return;}
+   String stage=p.optString("stage");
+   if("result".equals(stage)){publishSumUp();return;}
+   // Only stages durably recorded BEFORE checkout can be cancelled after a process restart.
+   if(activeSumUpAttempt==null&&("setup".equals(stage)||"login".equals(stage)||"reconnecting".equals(stage)||"reader".equals(stage))){
+    finishSumUp("cancelled",null,null,null);return;
+   }
+   publishSumUp();
+   showSumUpMessage("checkout".equals(stage)?"Paiement potentiellement envoyé : vérifier dans SumUp. Aucun nouvel encaissement.":"Configuration encore active : fermer puis rouvrir Mon Taxi avant vérification.");
+  }catch(Exception e){showSumUpMessage("Journal SumUp à vérifier. Aucun nouvel encaissement.");}
+ }
+ // Read-only reconciliation; no checkout, no stored API credential, no history import.
+ private boolean sumUpLookupRunning;
+ private void lookupMessage(String courseId,String attempt,String message){
+  if(web==null||!unlocked||!isTrustedSumUpPage(web.getUrl()))return;
+  try{org.json.JSONObject d=new org.json.JSONObject();d.put("courseId",courseId);d.put("attemptId",attempt);d.put("message",message);
+   web.evaluateJavascript("window.dispatchEvent(new CustomEvent('taxi-sumup-diagnostic',{detail:"+d.toString()+"}))",null);
+  }catch(Exception ignored){}
+ }
+ private static org.json.JSONObject sumUpRead(String path,String key)throws Exception{
+  java.net.URL url=new java.net.URL("https://api.sumup.com"+path);
+  javax.net.ssl.HttpsURLConnection connection=(javax.net.ssl.HttpsURLConnection)url.openConnection();
+  try{
+   connection.setInstanceFollowRedirects(false);connection.setRequestMethod("GET");connection.setConnectTimeout(10000);connection.setReadTimeout(15000);
+   connection.setRequestProperty("Authorization","Bearer "+key);connection.setRequestProperty("Accept","application/json");
+   int code=connection.getResponseCode();if(code!=200)throw new IOException("HTTP "+code);
+   try(InputStream in=connection.getInputStream();java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){
+    byte[] buffer=new byte[4096];int n;while((n=in.read(buffer))!=-1){if(out.size()+n>262144)throw new IOException("Response too large");out.write(buffer,0,n);}
+    return new org.json.JSONObject(out.toString("UTF-8"));
+   }
+  }finally{connection.disconnect();}
+ }
+ private void verifySumUpOnline(String courseId,String attempt){
+  if(!unlocked||web==null||!isTrustedSumUpPage(web.getUrl())||sumUpLookupRunning)return;
+  try{
+   org.json.JSONObject p=pendingSumUp();
+   if(p==null||!attempt.equals(p.optString("attemptId"))||!courseId.equals(p.optString("courseId"))){lookupMessage(courseId,attempt,"Journal différent ou absent : aucune modification.");return;}
+   String stage=p.optString("stage"),status=p.optString("status");
+   if(activeSumUpAttempt!=null){lookupMessage(courseId,attempt,"SDK encore actif : fermer complètement Mon Taxi, puis rouvrir avant de vérifier.");return;}
+   if(!"checkout".equals(stage)&&!("result".equals(stage)&&"uncertain".equals(status))){publishSumUp();lookupMessage(courseId,attempt,"Ce stade doit être traité par la vérification locale.");return;}
+   final EditText field=new EditText(this);field.setSingleLine(true);field.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);field.setHint("Clé API SumUp");
+   new AlertDialog.Builder(this).setTitle("Vérification officielle SumUp")
+    .setMessage("Recherche en lecture seule, par référence unique. Saisis une clé API autorisée à lire les transactions. Elle ne sera ni enregistrée ni affichée dans les journaux.")
+    .setView(field).setNegativeButton("Annuler",(d,b)->field.setText(""))
+    .setPositiveButton("Vérifier",(d,b)->{
+     final String key=field.getText().toString().trim();field.setText("");
+     if(key.isEmpty()||key.length()>512||key.contains("\\n")||key.contains("\\r")){lookupMessage(courseId,attempt,"Clé API manquante ou invalide.");return;}
+     sumUpLookupRunning=true;lookupMessage(courseId,attempt,"Vérification officielle en cours. Ne pas relancer.");
+     new Thread(()->{
+      try{
+       org.json.JSONObject me=sumUpRead("/v0.1/me",key);org.json.JSONObject profile=me.optJSONObject("merchant_profile");
+       String merchant=me.optString("merchant_code",profile==null?"":profile.optString("merchant_code",""));
+       if(!merchant.matches("[A-Za-z0-9_-]{1,80}"))throw new IOException("Merchant unavailable");
+       org.json.JSONObject tx=sumUpRead("/v2.1/merchants/"+merchant+"/transactions?foreign_transaction_id="+android.net.Uri.encode(attempt),key);
+       if(!attempt.equals(tx.optString("foreign_transaction_id"))||!merchant.equals(tx.optString("merchant_code"))||!"EUR".equals(tx.optString("currency"))||new BigDecimal(tx.getString("amount")).movePointRight(2).intValueExact()!=p.getInt("requestedCents"))throw new IOException("Mismatch");
+       final String result=tx.optString("status"),reference=tx.optString("transaction_code"),timestamp=tx.optString("timestamp");
+       if(!reference.matches("[A-Za-z0-9_-]{1,128}"))throw new IOException("Missing reference");
+       if("SUCCESSFUL".equals(result))java.time.OffsetDateTime.parse(timestamp);
+       runOnUiThread(()->{
+        sumUpLookupRunning=false;
+        try{
+         org.json.JSONObject latest=pendingSumUp();
+         if(!unlocked||latest==null||activeSumUpAttempt!=null||!latest.toString().equals(p.toString())){lookupMessage(courseId,attempt,"Journal modifié : recommencer la vérification.");return;}
+         String mapped="SUCCESSFUL".equals(result)?"success":"FAILED".equals(result)?"declined":"CANCELLED".equals(result)?"cancelled":null;
+         if(mapped==null){lookupMessage(courseId,attempt,"SumUp : paiement non définitif. Aucun nouvel encaissement.");return;}
+         latest.put("stage","result");latest.put("status",mapped);latest.put("transactionCode",reference);latest.put("amountCents",p.getInt("requestedCents"));latest.put("currency","EUR");
+         latest.put("verifiedBy","sumup_transactions_api");if("success".equals(mapped))latest.put("paidAt",timestamp);
+         persistSumUp(latest);publishSumUp();lookupMessage(courseId,attempt,"Résultat officiel vérifié : "+result+" · "+reference);
+        }catch(Exception ex){lookupMessage(courseId,attempt,"Résultat non enregistré. Protection maintenue.");}
+       });
+      }catch(Exception ex){runOnUiThread(()->{sumUpLookupRunning=false;lookupMessage(courseId,attempt,"Vérification impossible (accès, réseau ou référence non concordante). Aucun nouvel encaissement.");});}
+     },"TaxiSumUpReadOnly").start();
+    }).show();
+  }catch(Exception ex){lookupMessage(courseId,attempt,"Journal non vérifiable. Protection maintenue.");}
+ }
+ private void ackSumUp(String attempt){
+  try{
+   org.json.JSONObject p=pendingSumUp();
+   if(p!=null&&attempt.equals(p.optString("attemptId"))&&"result".equals(p.optString("stage"))&&
+      ("success".equals(p.optString("status"))||"cancelled".equals(p.optString("status"))||"declined".equals(p.optString("status")))){
+    if(!sumUpState().edit().remove("pending").commit())showSumUpMessage("Journal SumUp conservé : réessayer la synchronisation locale.");
+   }
+  }catch(Exception e){showSumUpMessage("Journal SumUp à vérifier.");}
+ }
+ private void beginSumUpPayment(String courseId,String attempt,int cents,boolean localReceipt){
+  try{
+   if(courseId==null||!courseId.matches("[a-zA-Z0-9_-]{1,80}")||attempt==null||!attempt.matches("[a-zA-Z0-9_-]{1,80}")||cents<100||cents>9999900){showSumUpMessage("Demande SumUp invalide.");return;}
+   if(pendingSumUp()!=null){publishSumUp();showSumUpMessage("Une tentative SumUp reste à vérifier.");return;}
+   org.json.JSONObject p=new org.json.JSONObject();
+   p.put("courseId",courseId);p.put("attemptId",attempt);p.put("requestedCents",cents);p.put("stage","setup");p.put("status","pending");p.put("localReceipt",localReceipt);
+   persistSumUp(p);
+   activeSumUpAttempt=attempt;
+   if(SumUpAPI.isLoggedIn())openSumUpReader();else askSumUpAffiliateKey();
+  }catch(Exception e){showSumUpMessage("SumUp non lancé ou statut à vérifier. Ne pas recommencer automatiquement.");}
+ }
+ private void finishSumUp(String status,String tx,Integer actualCents,String currency){
+  try{
+   org.json.JSONObject p=pendingSumUp();if(p==null||"result".equals(p.optString("stage")))return;
+   p.put("stage","result");p.put("status",status);
+   if(tx!=null)p.put("transactionCode",tx);
+   if(actualCents!=null)p.put("amountCents",actualCents);
+   if(currency!=null)p.put("currency",currency);
+   persistSumUp(p);activeSumUpAttempt=null;publishSumUp();
+   if("uncertain".equals(status))showSumUpMessage("Statut incertain : ne pas encaisser à nouveau avant vérification.");
+  }catch(Exception e){showSumUpMessage("Résultat SumUp non enregistré : vérification nécessaire.");}
+ }
+ private boolean sumUpStage(String stage){try{org.json.JSONObject p=pendingSumUp();return p!=null&&stage.equals(p.optString("stage"));}catch(Exception e){return false;}}
+ private void setSumUpStage(String stage)throws Exception{
+  org.json.JSONObject p=pendingSumUp();if(p==null)throw new IllegalStateException();p.put("stage",stage);persistSumUp(p);
+ }
+ private void cancelSumUpSetup(){finishSumUp("cancelled",null,null,null);}
+ private void askSumUpAffiliateKey(){
+  String saved=getSharedPreferences("taxi-sumup",MODE_PRIVATE).getString("affiliate","");
+  if(!saved.isEmpty()){openSumUpLogin(saved);return;}
+  EditText field=new EditText(this);field.setSingleLine(true);field.setHint("Clé d'affiliation SumUp");
+  new AlertDialog.Builder(this).setTitle("Configurer SumUp").setMessage("Saisis la clé d'affiliation une seule fois sur ton téléphone.")
+   .setView(field).setNegativeButton("Annuler",(d,w)->cancelSumUpSetup())
+   .setOnCancelListener(d->cancelSumUpSetup())
+   .setPositiveButton("Enregistrer",(d,w)->{
+     String key=field.getText().toString().trim();
+     if(key.isEmpty()){cancelSumUpSetup();return;}
+     getSharedPreferences("taxi-sumup",MODE_PRIVATE).edit().putString("affiliate",key).apply();openSumUpLogin(key);
+   }).show();
+ }
+ private void openSumUpLogin(String key){
+  try{setSumUpStage("login");SumUpAPI.openLoginActivity(this,SumUpLogin.builder(key).build(),SUMUP_LOGIN);}
+  catch(Exception e){cancelSumUpSetup();}
+ }
+ // Prepare only a previously paired reader, never initiate or retry a payment.
+ private void prepareIdleSumUpReader(){
+  if(!unlocked||!resumed)return;
+  try{
+   if(pendingSumUp()==null&&SumUpAPI.isLoggedIn()&&!SumUpAPI.isCardReaderConnected())SumUpAPI.prepareForCheckout();
+  }catch(RuntimeException e){android.util.Log.w("TaxiSumUp","Reader preparation unavailable",e);}
+ }
+ // Reconnect a remembered reader before opening manual settings. Never retry a debit.
+ private void openSumUpReader(){
+  try{
+   if(SumUpAPI.isCardReaderConnected()){openSumUpCheckout();return;}
+   org.json.JSONObject p=pendingSumUp();
+   if(p==null)return;
+   String attempt=p.getString("attemptId");
+   setSumUpStage("reconnecting");
+   try{SumUpAPI.prepareForCheckout();}
+   catch(RuntimeException e){android.util.Log.w("TaxiSumUp","Automatic reader preparation unavailable",e);}
+   awaitSumUpReader(attempt,android.os.SystemClock.elapsedRealtime()+8000L);
+  }catch(Exception e){cancelSumUpSetup();}
+ }
+ private void awaitSumUpReader(String attempt,long deadline){
+  try{
+   org.json.JSONObject p=pendingSumUp();
+   if(p==null||!"reconnecting".equals(p.optString("stage"))||!attempt.equals(p.optString("attemptId")))return;
+   if(isFinishing()||isDestroyed()||!unlocked){cancelSumUpSetup();return;}
+   if(resumed&&SumUpAPI.isCardReaderConnected()){openSumUpCheckout();return;}
+   if(android.os.SystemClock.elapsedRealtime()>=deadline){
+    if(!resumed){cancelSumUpSetup();return;}
+    setSumUpStage("reader");
+    SumUpAPI.openCardReaderPage(this,SUMUP_READER);
+    return;
+   }
+   new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->awaitSumUpReader(attempt,deadline),400L);
+  }catch(Exception e){cancelSumUpSetup();}
+ }
+ private void openSumUpCheckout(){
+  try{
+   org.json.JSONObject p=pendingSumUp();if(p==null||"checkout".equals(p.optString("stage"))||"result".equals(p.optString("stage")))return;
+   var builder=SumUpPayment.builder().total(BigDecimal.valueOf(p.getInt("requestedCents"),2))
+    .currency(SumUpPayment.Currency.EUR).title("Course Mon Taxi Pro")
+    .foreignTransactionId(p.getString("attemptId")).configureRetryPolicy(2000,60000,true);
+   if(p.optBoolean("localReceipt",false))builder.skipSuccessScreen();
+   SumUpPayment payment=builder.build();
+   setSumUpStage("checkout"); // Durable before any external debit is possible.
+   SumUpAPI.checkout(this,payment,SUMUP_CHECKOUT);
+  }catch(Exception e){if(sumUpStage("checkout"))finishSumUp("uncertain",null,null,null);else cancelSumUpSetup();}
+ }
+ private static Object transactionField(Object info,String... names)throws Exception{
+  if(info==null)throw new IllegalArgumentException("Transaction info missing");
+  for(String name:names)try{return info.getClass().getMethod(name).invoke(info);}catch(NoSuchMethodException ignored){}
+  throw new IllegalArgumentException("Transaction field missing");
+ }
+ private void handleSumUpCheckout(android.content.Intent data){
+  if(!sumUpStage("checkout"))return;
+  try{
+   org.json.JSONObject p=pendingSumUp();
+   int code=data==null?-1:data.getIntExtra(SumUpAPI.Response.RESULT_CODE,-1);
+   String foreign=data==null?null:data.getStringExtra(SumUpAPI.Param.FOREIGN_TRANSACTION_ID);
+   if(!p.getString("attemptId").equals(foreign)){finishSumUp("uncertain",null,null,null);return;}
+   if(code==SumUpAPI.Response.ResultCode.SUCCESSFUL){
+    String tx=data.getStringExtra(SumUpAPI.Response.TX_CODE);
+    Object info=data.getParcelableExtra(SumUpAPI.Response.TX_INFO);
+    int cents=new BigDecimal(String.valueOf(transactionField(info,"getAmount"))).movePointRight(2).intValueExact();
+    String currency=String.valueOf(transactionField(info,"getCurrency"));
+    String status=String.valueOf(transactionField(info,"getPaymentStatus","getStatus"));
+    if(tx==null||tx.trim().isEmpty()||cents!=p.getInt("requestedCents")||!"EUR".equals(currency)||!"SUCCESSFUL".equals(status)){
+     finishSumUp("uncertain",tx,cents,currency);return;
+    }
+    finishSumUp("success",tx,cents,currency);
+   }else if(code==SumUpAPI.Response.ResultCode.ERROR_TRANSACTION_FAILED){
+    // Retry policy enabled; require a definitive transaction status, not a generic error.
+    Object info=data.getParcelableExtra(SumUpAPI.Response.TX_INFO);
+    String status=String.valueOf(transactionField(info,"getPaymentStatus","getStatus"));
+    if("FAILED".equals(status)||"CANCELLED".equals(status))finishSumUp("FAILED".equals(status)?"declined":"cancelled",null,null,null);
+    else finishSumUp("uncertain",null,null,null);
+   }else finishSumUp("uncertain",null,null,null);
+  }catch(Exception e){finishSumUp("uncertain",null,null,null);}
+ }
+
  private WebView web;
  private TaxiContactsBridge taxiContacts;
  private boolean recoveryShown=false;
@@ -328,6 +569,9 @@ public class MainActivity extends Activity {
  }
  @Override protected void onActivityResult(int requestCode,int resultCode,android.content.Intent data){
   super.onActivityResult(requestCode,resultCode,data);
+  if(requestCode==SUMUP_LOGIN){if(sumUpStage("login")){int code=data==null?-1:data.getIntExtra(SumUpAPI.Response.RESULT_CODE,-1);if(code==SumUpAPI.Response.ResultCode.SUCCESSFUL)openSumUpReader();else cancelSumUpSetup();}return;}
+  if(requestCode==SUMUP_READER){if(sumUpStage("reader")){if(SumUpAPI.isCardReaderConnected())openSumUpCheckout();else cancelSumUpSetup();}return;}
+  if(requestCode==SUMUP_CHECKOUT){handleSumUpCheckout(data);return;}
   if(requestCode==TaxiContactsBridge.CONTACT_PICK&&taxiContacts!=null)taxiContacts.picked(resultCode,data);
   if(requestCode==91){
    prompting=false;
@@ -454,6 +698,18 @@ public class MainActivity extends Activity {
      }
     }catch(Exception e){Toast.makeText(this,"Export impossible : "+e.getMessage(),Toast.LENGTH_LONG).show();}
    });
+   web.addJavascriptInterface(new Object(){
+    @android.webkit.JavascriptInterface public void checkout(String courseId,String attemptId,int cents){
+     runOnUiThread(()->{if(unlocked&&web!=null&&isTrustedSumUpPage(web.getUrl()))beginSumUpPayment(courseId,attemptId,cents,false);});
+    }
+    @android.webkit.JavascriptInterface public void checkoutWithLocalReceipt(String courseId,String attemptId,int cents){
+     runOnUiThread(()->{if(unlocked&&web!=null&&isTrustedSumUpPage(web.getUrl()))beginSumUpPayment(courseId,attemptId,cents,true);});
+    }
+    @android.webkit.JavascriptInterface public void recover(){runOnUiThread(()->publishSumUp());}
+    @android.webkit.JavascriptInterface public void recoverInterrupted(String courseId,String attemptId){runOnUiThread(()->recoverInterruptedSumUp(courseId,attemptId));}
+    @android.webkit.JavascriptInterface public void verifyOnline(String courseId,String attemptId){runOnUiThread(()->verifySumUpOnline(courseId,attemptId));}
+    @android.webkit.JavascriptInterface public void ack(String attemptId){runOnUiThread(()->{if(unlocked&&web!=null&&isTrustedSumUpPage(web.getUrl()))ackSumUp(attemptId);});}
+   },"TaxiSumUp");
    web.addJavascriptInterface(new Object(){
     @android.webkit.JavascriptInterface public void save(String dataUrl){
      try{
