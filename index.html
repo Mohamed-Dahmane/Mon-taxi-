@@ -1493,16 +1493,25 @@ function renderPaymentAdjustments(){
  $("paymentAdjustments").hidden=!visible;
 }
 function renderPayments(){renderPaymentAdjustments();const t=paymentTotals();const cardDay=sumupDayAmounts(selectedDay);$("cardNetToday").textContent=sumupReady?money(cardDay.net/100):"—";$("cardFeeToday").textContent=sumupReady?money(cardDay.fee/100):"—";$("cashRealToday").textContent=money(t.cashReal);$("cashRealMonth").textContent=money(t.cashRealMonth);document.querySelectorAll(".payment-month-label").forEach(el=>el.textContent="Total "+months[Number(monthSel.value)].toLowerCase()+" "+yearSel.value);$("cashMonthCard").textContent=money(t.cashMonth);$("appeleMonthCard").textContent=money(t.appeleMonth);$("commissionMonthCard").textContent=money(t.commissionMonth);const cardMonth=sumupMonthAmounts();$("cardMonthTotal").textContent=sumupReady?money(cardMonth.gross/100):"—";$("cardMonthNetIndicative").textContent=sumupReady?money(cardMonth.net/100):"—";$("cardMonthFeeEstimate").textContent=sumupReady?money(cardMonth.fee/100):"—";const date=costDate(selectedDay),today=new Date();const isToday=selectedDay===today.getDate()&&Number(monthSel.value)===today.getMonth()&&Number(yearSel.value)===today.getFullYear();$("entryDate").textContent=date;$("selectedReceiptLabel").textContent=isToday?"Recette du jour":"Recette du "+date;$("cashToday").textContent=money(t.cash);$("appeleToday").textContent=money(t.appele);$("commissionToday").textContent=money(number(current().payments?.[selectedDay]?.commission));$("invoiceToday").textContent=money(t.invoice/100);$("invoiceReceiptToday").textContent=money(t.invoice/100);$("invoiceMonthCard").textContent=money(t.invoiceMonth/100);$("paymentNetToday").textContent=money(dailyReceiptBreakdown(selectedDay,current(),key()).total/100);$("dailyCash").textContent=money(t.cash);$("dailyCommission").textContent=money(t.commission+t.hotelCommission);$("dailyApp").textContent=money(t.appele);$("sumupToday").textContent=sumupReady?money(sumupForDay(selectedDay)):"—";}
-// Règle métier : les commissions manuelles sont saisies en euros entiers.
+// Validation commune des montants : centimes autorisés sauf commissions.
+function taxiValidateAmount(raw,field,{adjustment=false}={}){
+ const normalized=String(raw??"").trim().replace(",",".");
+ const wholeEuros=field==="commission";
+ const format=wholeEuros?(adjustment?/^-?\d+$/:/^\d+$/):(adjustment?/^-?\d*\.?\d+$/:/^\d*\.?\d+$/);
+ const cents=Math.round(Number(normalized)*100);
+ if(!format.test(normalized)||!Number.isFinite(Number(normalized))||!Number.isSafeInteger(cents))return null;
+ return {normalized,cents};
+}
 function addPayment(field,input){
  const raw=input.value.trim().replace(",",".");
- if(field==="commission"&&raw&&!/^\d+$/.test(raw)){
+ if(field==="commission"&&raw&&!taxiValidateAmount(raw,field)){
   toast("Commission : entre un montant en euros entiers, sans centimes");
   return false;
  }
  if(!raw){input.value="";return true}
- const value=Number(raw);
- if(!/^\d*\.?\d+$/.test(raw)||!Number.isFinite(value)||Math.round(value*100)<=0||!Number.isSafeInteger(Math.round(value*100))){
+ const validated=taxiValidateAmount(raw,field);
+ const value=validated?validated.cents/100:NaN;
+ if(!validated||validated.cents<=0){
   toast("Entre un montant supérieur à zéro");
   return false;
  }
@@ -1542,14 +1551,14 @@ function correctPayment(field,label,adjustment=false){
   ? months[Number(monthSel.value)]+" "+yearSel.value
   : costDate(selectedDay);
  const caption=(adjustment?"Ajustement ":"")+label;
- const raw=window.prompt("Corriger · "+caption+" · "+period+" (€)",previous.toFixed(2).replace(".",","));
+ const raw=window.prompt("Corriger · "+caption+" · "+period+" (€)",field==="commission"?String(previous):previous.toFixed(2).replace(".",","));
  if(raw===null)return;
  const normalized=raw.trim().replace(",",".");
- const cents=Math.round(Number(normalized)*100);
- const format=adjustment?/^-?\d*\.?\d+$/:/^\d*\.?\d+$/;
- if(!format.test(normalized)||!Number.isSafeInteger(cents)){
-  toast("Montant invalide : correction annulée");return;
+ const validated=taxiValidateAmount(normalized,field,{adjustment});
+ if(!validated){
+  toast(field==="commission"?"Commission : euros entiers uniquement":"Montant invalide : correction annulée");return;
  }
+ const {cents}=validated;
  if(!window.confirm("Confirmer "+caption+" · "+period+" : "+money(previous)+" → "+money(cents/100)+" ?"))return;
  if(adjustment){
   const adjustments=ensure().paymentAdjustments??={};
