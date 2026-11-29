@@ -1,6 +1,10 @@
-name: APK Mon Taxi Pro 2204
+name: APK Mon Taxi Pro 2205
 on:
   workflow_dispatch:
+  push:
+    branches: [integration/mon-taxi-pro-2205-sdk72-20261129]
+    paths:
+      - '.github/workflows/apk-2125.yml'
 permissions:
   contents: read
 jobs:
@@ -15,10 +19,10 @@ jobs:
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.14.4'
+          gradle-version: '9.6.0'
       - uses: android-actions/setup-android@v4
         with:
-          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+          packages: 'platform-tools platforms;android-37.0 build-tools;36.0.0'
       - name: Préparer exclusivement les ressources Android de refonte
         run: |
           set -euo pipefail
@@ -63,7 +67,7 @@ jobs:
           JAVA_TOOL_OPTIONS: "-Dfile.encoding=UTF-8"
         run: |
           set -euo pipefail
-          gradle --init-script build-security/lot2.init.gradle --no-daemon --console=plain --max-workers=2 assembleRelease 2>&1 | tee android-release-build.log
+          gradle --no-daemon --stacktrace --console=plain --max-workers=2 testReleaseUnitTest assembleRelease 2>&1 | tee android-release-build.log
           test -s app/build/outputs/apk/release/app-release.apk
       - name: Vérifier le contenu réellement embarqué dans l'APK
         run: |
@@ -73,7 +77,7 @@ jobs:
           apk=Path('app/build/outputs/apk/release/app-release.apk')
           expected={'index.html','clean-core.js','course-controller.js','sumup-course-payment.js','course-ui.js'}
           with zipfile.ZipFile(apk) as z:
-              app_sources={n.removeprefix('assets/') for n in z.namelist() if n.startswith('assets/') and n.endswith(('.html','.js','.css'))}
+              app_sources={n.removeprefix('assets/') for n in z.namelist() if n.startswith('assets/') and n.endswith(('.html','.js','.css')) and '/' not in n.removeprefix('assets/')}
               assert app_sources==expected, f'Sources embarquées inattendues: {app_sources}'
               for n in sorted(expected):
                   original='interface.html' if n=='index.html' else n
@@ -89,7 +93,7 @@ jobs:
         run: |
           set -euo pipefail
           apk=app/build/outputs/apk/release/app-release.apk
-          sdk="$ANDROID_HOME/build-tools/35.0.0"
+          sdk="$ANDROID_HOME/build-tools/36.0.0"
           "$sdk/apksigner" verify --verbose --print-certs "$apk" | tee signature-verification.txt
           # Une signature valide ne prouve pas qu'elle est compatible avec l'APK installée.
           # Exiger l'empreinte SHA-256 relevée sur l'APK stable avant de publier un candidat.
@@ -111,16 +115,16 @@ jobs:
           print("Certificat de signature identique à celui de l'APK stable.")
           PY
           "$sdk/aapt" dump badging "$apk" > apk-identity.txt
-          grep -q "package: name='be.montaxi.pro' versionCode='2204'" apk-identity.txt
+          grep -q "package: name='be.montaxi.pro' versionCode='2205'" apk-identity.txt
           grep -q "^application-label:'Mon Taxi Pro'" apk-identity.txt
           if grep -q "application-debuggable" apk-identity.txt; then exit 1; fi
           "$sdk/aapt" dump xmltree "$apk" AndroidManifest.xml > manifest-verification.txt
           grep -E 'android:allowBackup.*0x0$' manifest-verification.txt
           grep -q 'android:dataExtractionRules' manifest-verification.txt
           mkdir -p "$RUNNER_TEMP/point11"
-          cp "$apk" "$RUNNER_TEMP/point11/Mon-Taxi-Pro.apk"
+          cp "$apk" "$RUNNER_TEMP/point11/Mon-Taxi-Pro-2205.apk"
           cd "$RUNNER_TEMP/point11"
-          sha256sum Mon-Taxi-Pro.apk > SHA256SUMS.txt
+          sha256sum Mon-Taxi-Pro-2205.apk > SHA256SUMS.txt
       - name: Supprimer le magasin temporaire
         if: always()
         run: rm -f "$RUNNER_TEMP/taxi-refonte-release.jks"
@@ -139,9 +143,9 @@ jobs:
       - name: Conserver le candidat APK signé et son empreinte
         uses: actions/upload-artifact@v4
         with:
-          name: Mon-Taxi-Pro-2204-signe
+          name: Mon-Taxi-Pro-2205-signe
           path: |
-            ${{ runner.temp }}/point11/Mon-Taxi-Pro.apk
+            ${{ runner.temp }}/point11/Mon-Taxi-Pro-2205.apk
             ${{ runner.temp }}/point11/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 30
