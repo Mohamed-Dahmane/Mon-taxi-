@@ -68,11 +68,11 @@ function makeCore(){
   courses[index]={...courses[index],status:"archived",payment,...(receiptIdentity?{receiptIdentity}: {})};
   return {...state,courses,ledger:[...state.ledger,{courseId:id,...payment}]};
  }
- function savePaymentDraft(state,id,cents){
+ function savePaymentDraft(state,id,cents,explicit=false){
   if(!Number.isSafeInteger(cents)||cents<100||cents>9999900)throw Error("Montant terminal invalide");
   const index=state.courses.findIndex(c=>c.id===id);
   if(index<0||state.courses[index].status!=="awaiting_payment")throw Error("Course non disponible pour la saisie du montant");
-  const courses=state.courses.slice();courses[index]={...courses[index],paymentDraftCents:cents,unpaidExplicit:true};
+  const courses=state.courses.slice();courses[index]={...courses[index],paymentDraftCents:cents,unpaidExplicit:explicit===true};
   return {...state,courses};
  }
  function addCourse(state,course){
