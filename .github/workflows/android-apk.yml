@@ -33,6 +33,15 @@ jobs:
       - uses: android-actions/setup-android@v4
         with:
           packages: 'platform-tools platforms;android-37.0 build-tools;36.0.0'
+      - name: Inventaire de la chaîne Android
+        run: |
+          set -euo pipefail
+          java -version
+          gradle --version
+          command -v android || true
+          command -v sdkmanager || true
+          test -d "$ANDROID_HOME/platforms/android-37.0"
+          test -x "$ANDROID_HOME/build-tools/36.0.0/apksigner"
       - name: Vérifier les ressources sources
         run: |
           set -euo pipefail
@@ -77,10 +86,23 @@ jobs:
               assert z.testzip() is None
               print('APK : seules les sources Android de refonte sont embarquées, aucun ancien flux partagé.')
           PY
+      - name: Inventaire des dépendances Android
+        run: |
+          set -o pipefail
+          gradle --no-daemon --console=plain :app:dependencies --configuration debugRuntimeClasspath > android-dependencies.log
+          gradle --no-daemon --console=plain :app:dependencyInsight --dependency merchant-sdk --configuration debugRuntimeClasspath >> android-dependencies.log
+      - name: Essai sans Jetifier (diagnostic non bloquant)
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          gradle --no-daemon --console=plain --warning-mode all -Pandroid.enableJetifier=false :app:testDebugUnitTest :app:assembleDebug 2>&1 | tee android-no-jetifier.log
       - uses: actions/upload-artifact@v5
         if: always()
         with:
           name: journal-compilation-technique
-          path: android-build.log
+          path: |
+            android-build.log
+            android-dependencies.log
+            android-no-jetifier.log
           if-no-files-found: ignore
           retention-days: 7
