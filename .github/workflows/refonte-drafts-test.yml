@@ -73,14 +73,14 @@ jobs:
               for(let i=0;i<3;i++)await page.locator('#ride-next').click();
               await page.locator('#amount').fill('25,00');
               await page.locator('#finish-unpaid').click();
-              await page.locator('[data-page=archives]').click();
+              await page.locator('#home [data-go=archives]').click();
               card=page.locator('#archive-list article').filter({hasText:'Départ modifié'});
               await card.getByText('Action',{exact:true}).click();
               await card.getByRole('button',{name:'Modifier',exact:true}).click();
               await card.locator('form input[name=to]').fill('Destination historique');
               await card.getByRole('button',{name:'Enregistrer les modifications'}).click();
               await page.reload();
-              await page.locator('[data-page=archives]').click();
+              await page.locator('#home [data-go=archives]').click();
               assert.match(await page.locator('#archive-list').innerText(),/Destination historique/);
               console.log('Action, edit cancellation, persistence and unpaid archive edit OK');
               for(const kind of ['reservation','free-ride']){
