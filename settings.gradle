@@ -12,7 +12,12 @@ dependencyResolutionManagement {
         google()
         maven { url = uri("https://maven-central-eu.storage-download.googleapis.com/maven2/") }
         mavenCentral()
-        maven { url = uri("https://maven.sumup.com/releases") }
+        exclusiveContent {
+            forRepository {
+                maven { url = uri("https://maven.sumup.com/releases") }
+            }
+            filter { includeGroupByRegex("com\\\\.sumup(\\\\..*)?") }
+        }
     }
 }
 rootProject.name = "MonTaxi"
