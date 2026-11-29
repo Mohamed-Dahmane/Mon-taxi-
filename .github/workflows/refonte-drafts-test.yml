@@ -1,0 +1,62 @@
+name: Tests fonctionnels des brouillons
+on:
+  push:
+    branches: [integration/mon-taxi-pro-2205-sdk72-20261129]
+    paths: ['refonte/**', '.github/workflows/refonte-drafts-test.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  drafts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - name: Test draft persistence and cancellation
+        run: |
+          node <<'JS'
+          const {chromium}=require('playwright');
+          const assert=require('node:assert/strict');
+          const fs=require('node:fs');
+          (async()=>{
+            const browser=await chromium.launch();
+            try {
+              const context=await browser.newContext();
+              await context.route('http://draft.test/**',r=>{
+                const file=new URL(r.request().url()).pathname.slice(1)||'interface.html';
+                if(!['interface.html','clean-core.js','course-controller.js','sumup-course-payment.js','course-ui.js'].includes(file))return r.abort();
+                return r.fulfill({contentType:file.endsWith('.js')?'application/javascript':'text/html',body:fs.readFileSync('refonte/'+file)});
+              });
+              let page=await context.newPage();
+              await page.goto('http://draft.test/');
+              await page.locator('#home [data-go=direct]').click();
+              await page.locator('#direct-from').fill('Départ brouillon');
+              await page.locator('#direct-to').fill('Destination brouillon');
+              await page.close();
+              page=await context.newPage();
+              await page.goto('http://draft.test/');
+              await page.locator('#home [data-go=direct]').click();
+              assert.equal(await page.locator('#direct-from').inputValue(),'Départ brouillon');
+              assert.equal(await page.locator('#direct-to').inputValue(),'Destination brouillon');
+              page.once('dialog',d=>d.dismiss());
+              await page.locator('#direct').getByRole('button',{name:'Annuler l’encodage'}).click();
+              assert.equal(await page.locator('#direct-from').inputValue(),'Départ brouillon');
+              page.once('dialog',d=>d.accept());
+              await page.locator('#direct').getByRole('button',{name:'Annuler l’encodage'}).click();
+              assert.equal(await page.evaluate(()=>localStorage.getItem('mon-taxi-pro:draft:v1:direct')),null);
+              await page.locator('#home [data-go=direct]').click();
+              await page.locator('#direct-from').fill('Départ définitif');
+              await page.locator('#direct-to').fill('Destination définitive');
+              await page.locator('#direct button[type=submit]').click();
+              assert.equal(await page.evaluate(()=>localStorage.getItem('mon-taxi-pro:draft:v1:direct')),null);
+              await page.locator('[data-page=planning]').click();
+              assert.equal(await page.locator('#course-list button[data-course]').count(),1);
+              console.log('Draft persistence, cancellation and single planning entry OK');
+            } finally {await browser.close();}
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          JS
