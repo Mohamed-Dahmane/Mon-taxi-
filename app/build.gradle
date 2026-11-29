@@ -52,3 +52,6 @@ if (signingFile && signingPassword && signingAlias && signingKeyPassword) {
  } }
  android.buildTypes { release { signingConfig android.signingConfigs.taxiRelease; minifyEnabled false } }
 }
+
+// Isolated SDK dependency-resolution experiment; checkout integration not enabled.
+dependencies { implementation 'com.sumup:merchant-sdk:7.2.0' }
