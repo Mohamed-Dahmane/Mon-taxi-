@@ -1,0 +1,24 @@
+name: Vérifier Affiliate Key SumUp sans paiement
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/sumup-affiliate-presence.yml'
+permissions:
+  contents: read
+jobs:
+  affiliate-presence:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Vérifier uniquement la présence de la clé sans divulguer sa valeur
+        shell: bash
+        env:
+          AFFILIATE_KEY: ${{ secrets.SUMUP_AFFILIATE_KEY }}
+        run: |
+          set +x
+          if [ -z "$AFFILIATE_KEY" ]; then
+            echo "::error::SUMUP_AFFILIATE_KEY absent ou inaccessible dans GitHub Actions"
+            exit 1
+          fi
+          echo "SUMUP_AFFILIATE_KEY accessible dans GitHub Actions (valeur non affichée)"
+          echo "Ce contrôle ne valide pas la clé auprès de SumUp et ne lance aucun paiement."
