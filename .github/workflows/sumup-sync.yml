@@ -1,8 +1,8 @@
 name: Synchroniser SumUp vers Mon Taxi V11
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '2-57/5 * * * *'
+  # Automatic schedule paused by user request (2026-11-29).
+  # Manual workflow_dispatch remains available when synchronization is needed.
 permissions:
   contents: read
 concurrency:
