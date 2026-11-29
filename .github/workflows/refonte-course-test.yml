@@ -52,6 +52,16 @@ jobs:
           assert.throws(()=>c.receiveSumUp('duplicate',{attemptId:'c',status:'success',transactionCode:'t',amountCents:5000,currency:'EUR'}));
           assert.equal(c.snapshot().ledger.length,3);
           assert.equal(c.snapshot().courses.find(x=>x.id==='duplicate').status,'payment_pending');
+          c.plan({id:'edit',kind:'direct',from:'A',to:'B',date:'2026-12-01',time:'10:00'});
+          const edited=c.editCourse('edit',{from:'C',to:'D',date:'2026-12-02',time:'11:30',client:'Test'});
+          assert.equal(edited.id,'edit');
+          assert.equal(edited.status,'planned');
+          assert.equal(edited.from,'C');
+          assert.equal(edited.scheduledAt,'2026-12-02T11:30');
+          assert.throws(()=>c.editCourse('edit',{from:''}));
+          assert.throws(()=>c.editCourse('cash',{from:'C'}));
+          assert.throws(()=>c.editCourse('duplicate',{from:'C'}));
+          assert.equal(c.snapshot().ledger.length,3);
           ready('draft');
           assert.equal(c.savePaymentDraft('draft',1200).unpaidExplicit,false);
           assert.equal(c.savePaymentDraft('draft',1200,true).unpaidExplicit,true);
