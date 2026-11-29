@@ -2510,14 +2510,36 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")closeAll()});
  }
  window.taxiFinishFare=finishFare;
  window.taxiBeginFareSumUp=function(id,amount,tip){
-  activePayment={id,amount,tip};
-  return true;
+  // Never claim a payment or open a checkout in Chrome without the native SDK.
+  if(activePayment)return false;
+  const total=Number(amount)+Number(tip||0);
+  const cents=Math.round(total*100);
+  if(!window.TaxiSumUp||typeof window.TaxiSumUp.checkout!=='function'){
+   alert('Terminal SumUp disponible uniquement dans Mon Taxi Pro Android. Aucun paiement effectué.');
+   return false;
+  }
+  if(!Number.isSafeInteger(cents)||cents<100||cents>9999900||
+     typeof window.taxiFareCanPay!=='function'||!window.taxiFareCanPay(id,'sumup',Number(amount),Number(tip||0))){
+   alert('Course ou montant invalide. Aucun paiement lancé.');
+   return false;
+  }
+  const courseId=String(id);
+  if(!/^[a-zA-Z0-9_-]{1,80}$/.test(courseId)){
+   alert('Identifiant de course incompatible. Aucun paiement lancé.');
+   return false;
+  }
+  const attemptId='taxi_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,12);
+  activePayment={id,amount:Number(amount),tip:Number(tip||0),attemptId};
+  try{window.TaxiSumUp.checkout(courseId,attemptId,cents);return true;}
+  catch(error){activePayment=null;alert('Ouverture du terminal impossible. Vérifie SumUp avant de réessayer.');return false;}
  };
  window.addEventListener('mon-taxi-sumup-result',event=>{
   const result=event.detail||{};
   const pending=activePayment;
+  if(!pending||result.attemptId!==pending.attemptId)return;
+  // Keep unresolved attempts blocked; never trigger a second debit.
+  if(result.status==='uncertain'||result.stage==='checkout')return;
   activePayment=null;
-  if(!pending)return;
   if(result.status==='success'){
    if(!finishFare(pending.id,'sumup',pending.amount,pending.tip))alert('SumUp indique un paiement réussi, mais Mon Taxi Pro ne l’a pas enregistré. Vérifie la transaction dans SumUp avant toute nouvelle tentative pour éviter un double débit.');
   }else if(result.status==='uncertain'){
