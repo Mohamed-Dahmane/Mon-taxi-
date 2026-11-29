@@ -950,3 +950,29 @@ html.taxi-clean {
 .taxi-clean.taxi-hotel #planningEditActions:empty {
   margin-top: 0;
 }
+
+/* Lot 3: semantic, restrained colors. Destructive actions stay unmistakable. */
+.taxi-clean {
+  --clean-danger: #b42336;
+  --clean-danger-border: #ff8995;
+  --clean-danger-tint: #42212b;
+  --clean-warning: #e9bd76;
+}
+.taxi-clean :is(.button.danger, button.danger, [data-action="delete"], [data-action="refund"], [data-action="cancel-ride"]) {
+  background: var(--clean-danger);
+  border: 2px solid var(--clean-danger-border);
+  color: #fff;
+  font-weight: 750;
+  box-shadow: none;
+}
+.taxi-clean :is(.button.danger, button.danger, [data-action="delete"], [data-action="refund"], [data-action="cancel-ride"]):focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+.taxi-clean :is([data-status="cancelled"], [data-status="refunded"]) {
+  border-color: var(--clean-danger-border);
+  background: var(--clean-danger-tint);
+}
+@media (prefers-reduced-motion: reduce) {
+  .taxi-clean :is(button, .button) { transition: none; }
+}
