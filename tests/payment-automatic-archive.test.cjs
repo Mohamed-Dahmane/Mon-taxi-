@@ -7,10 +7,10 @@ const status=section('function setReservationStatus(', 'let reservationTimePage'
 const cash=section('window.taxiRecordCashFare=function(', 'function correctPayment(');
 const bridge=section('function finishFare(id,method,amount,tip)', 'window.taxiFinishFare=finishFare');
 assert.match(payment,/entry\.paidAt=reservationClock\(\)/);
-assert.match(payment,/setReservationStatus\(entry\.id,'validated'/);
-assert.match(status,/status==='validated'&&!entry\.paidAt/);
+assert.doesNotMatch(payment,/setReservationStatus\(entry\.id,'validated'/);
+assert.doesNotMatch(status,/status==='validated'&&!entry\.paidAt/);
 assert.match(cash,/cashFareReceipts\[receiptId\]\.amount===cents/);
 assert.match(bridge,/if\(!window\.taxiFarePayment\(id,method,amount,tip\)\)/);
 assert.match(html,/if\(result\.status==='success'\)/);
-console.log('PASS: recorded payment precedes automatic archival; duplicate cash amount protected');
+console.log('PASS: payment stays separate from course closure; cash duplicate amount protected');
 console.log('WARNING: SumUp success event authenticity requires Android integration verification');
