@@ -506,7 +506,24 @@ function card(c,archived=false){
   renderLists();message("Course supprimée.");
  }));
  remove.hidden=true;
- menu.append(more,remove);
+ menu.append(more);
+ if(!c.payment&&!c.refundPending&&["planned","loaded","in_progress","awaiting_payment"].includes(c.status)){
+  const edit=document.createElement("button");edit.type="button";edit.textContent="Modifier";
+  const panel=document.createElement("form");panel.hidden=true;
+  for(const [key,label,type] of [["client","Client","text"],["phone","Téléphone","tel"],["from","Départ","text"],["to","Destination","text"],["date","Date","date"],["time","Heure","time"]]){
+   const wrapper=document.createElement("label");wrapper.className="field";wrapper.textContent=label;
+   const input=document.createElement("input");input.name=key;input.type=type;input.value=c[key]||"";input.maxLength=250;
+   if(c.kind!=="free"&&["from","to"].includes(key))input.required=true;
+   wrapper.append(input);panel.append(wrapper);
+  }
+  const save=document.createElement("button");save.type="submit";save.textContent="Enregistrer les modifications";
+  const cancel=document.createElement("button");cancel.type="button";cancel.textContent="Annuler les modifications";
+  panel.append(save,cancel);menu.append(edit,panel);
+  edit.addEventListener("click",()=>{panel.hidden=false;edit.hidden=true;});
+  cancel.addEventListener("click",()=>{panel.reset();panel.hidden=true;edit.hidden=false;});
+  panel.addEventListener("submit",e=>{e.preventDefault();safe(()=>{if(!panel.reportValidity())return;controller.editCourse(c.id,Object.fromEntries(new FormData(panel)));renderLists();message("Course modifiée.");});});
+ }
+ menu.append(remove);
  const heading=document.createElement("div");heading.style.cssText="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start";
  h.style.overflowWrap="anywhere";more.style.cssText="min-width:48px;min-height:48px;display:grid;place-items:center;cursor:pointer";
  remove.style.cssText="color:#ffb4b4;border-color:#a64b4b;width:100%";
