@@ -142,6 +142,9 @@ async function checkBookingRoom(frame,id){
  assert.equal(await manualCommission.getAttribute('enterkeyhint'),'done');
  await manualCommission.fill('12,50');
  await manualCommission.press('Enter');
+ if(await manualCommission.inputValue()!==''){
+  console.error('Commission Enter diagnostic',JSON.stringify(await integrated.evaluate(()=>({value:document.querySelector('#commissionInput').value,active:document.activeElement?.id,errors:window.__testErrors||[],today:document.querySelector('#commissionToday')?.textContent,ready:document.readyState}))));
+ }
  assert.equal(await manualCommission.inputValue(),'');
  assert.equal(await integrated.evaluate(()=>document.activeElement.tagName),'BODY');
  assert.match(await integrated.locator('#commissionToday').innerText(),/12,50/);
