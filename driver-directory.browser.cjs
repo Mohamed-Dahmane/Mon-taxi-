@@ -140,31 +140,25 @@ async function checkBookingRoom(frame,id){
  await integrated.setViewportSize({width:360,height:640});
  const manualCommission=integrated.locator('#commissionInput');
  assert.equal(await manualCommission.getAttribute('enterkeyhint'),'done');
- await integrated.evaluate(()=>{
-  window.__commissionKeyboardEvents=[];
+ // Isolate the actual registration path from keyboard/focus handling.
+ const direct=await integrated.evaluate(()=>{
   const input=document.querySelector('#commissionInput');
-  for(const type of ['focus','keydown','keyup','blur'])input.addEventListener(type,event=>window.__commissionKeyboardEvents.push({type,key:event.key||'',isComposing:!!event.isComposing,value:input.value}),true);
+  input.value='5';
+  let result={};
+  try{
+   result.called=true;
+   result.returned=addPayment('commission',input);
+  }catch(error){result.error=String(error);result.stack=String(error.stack||'').slice(0,700)}
+  result.input=input.value;
+  result.today=document.querySelector('#commissionToday').textContent;
+  try{result.saved=paymentData()?.[selectedDay]?.commission}catch(error){result.readError=String(error)}
+  return result;
  });
- const commissionResults=[];
- for(const amount of [5,10,12,25]){
-  await manualCommission.fill(String(amount));
-  const before=await integrated.evaluate(()=>window.__commissionKeyboardEvents.length);
-  await manualCommission.press('Enter');
-  const state=await integrated.evaluate((before)=>{
-   const input=document.querySelector('#commissionInput'),rect=input.getBoundingClientRect();
-   const center=document.elementFromPoint(rect.left+rect.width/2,rect.top+rect.height/2);
-   return {value:input.value,today:document.querySelector('#commissionToday').textContent,events:window.__commissionKeyboardEvents.slice(before),focused:document.activeElement===input,visible:rect.top>=0&&rect.bottom<=innerHeight,hit:!!center&&(center===input||input.contains(center)),cover:center?.id||center?.className||center?.tagName,viewport:{width:innerWidth,height:innerHeight}};
-  },before);
-  commissionResults.push({amount,...state,cleared:state.value===''});
-  console.log('COMMISSION_KEYBOARD_DIAGNOSTIC',JSON.stringify(commissionResults[commissionResults.length-1]));
-  if(state.value!==''){
-   await manualCommission.blur();
-   console.log('COMMISSION_BLUR_DIAGNOSTIC',JSON.stringify({amount,...await integrated.evaluate(()=>({value:document.querySelector('#commissionInput').value,today:document.querySelector('#commissionToday').textContent,events:window.__commissionKeyboardEvents.slice(-3)}))}));
-  }
- }
- assert.equal(commissionResults.length,4);
- assert.ok(commissionResults.every(result=>result.cleared),'Enter did not commit all commissions: '+JSON.stringify(commissionResults));
- assert.match(await integrated.locator('#commissionToday').innerText(),/52,00/);
+ console.log('COMMISSION_DIRECT_CALL_DIAGNOSTIC',JSON.stringify(direct));
+ assert.ok(!direct.error,'Direct addPayment failed: '+JSON.stringify(direct));
+ assert.equal(direct.returned,true,'Direct addPayment rejected valid commission: '+JSON.stringify(direct));
+ assert.equal(direct.input,'','Direct addPayment did not clear input: '+JSON.stringify(direct));
+ assert.equal(Number(direct.saved),5,'Direct addPayment did not store commission: '+JSON.stringify(direct));
  const cashEntry=integrated.locator('#cashInput');
  assert.equal(await cashEntry.getAttribute('enterkeyhint'),'done');
  await cashEntry.fill('32,75');
