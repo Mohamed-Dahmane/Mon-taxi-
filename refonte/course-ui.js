@@ -268,7 +268,7 @@ function renderCashTotals(){
 function loadAccountFields(){
  const day=$('account-day').value||today();$('account-day').value=day;
  const state=controller.snapshot();
- for(const k of window.TaxiCleanCore.fields){const n=state.entries?.[day]?.[k]||0;$('entry-'+k).value=n?(n/100).toFixed(2).replace(".",","):"";}
+ for(const k of window.TaxiCleanCore.fields)$('entry-'+k).value="";
  const fixed=state.fixed?.[day.slice(0,7)]||0;$('monthly-fixed').value=fixed?(fixed/100).toFixed(2).replace(".",","):"";
  renderCashTotals();
 }
@@ -276,7 +276,11 @@ $('account-day').value=today();
 $('account-day').addEventListener("change",()=>safe(loadAccountFields));
 $('accounts-entry').addEventListener("submit",e=>{e.preventDefault();safe(()=>{
  const entry=Object.fromEntries(window.TaxiCleanCore.fields.map(k=>[k,entryCents($('entry-'+k).value)]));
- controller.setDay($('account-day').value,entry);loadAccountFields();message("Journal enregistré.");
+ const day=$('account-day').value,previous=controller.snapshot().entries?.[day]||{};
+ const total=Object.fromEntries(window.TaxiCleanCore.fields.map(k=>[k,(previous[k]||0)+entry[k]]));
+ controller.setDay(day,total);
+ for(const k of window.TaxiCleanCore.fields)$('entry-'+k).value="";
+ renderCashTotals();message("Encodage supplémentaire enregistré.");
 });});
 $('fixed-entry').addEventListener("submit",e=>{e.preventDefault();safe(()=>{
  controller.setFixed($('account-day').value.slice(0,7),entryCents($('monthly-fixed').value));loadAccountFields();message("Frais fixes enregistrés.");
