@@ -1,7 +1,7 @@
 name: Vérifier le parcours de course refondu
 on:
   push:
-    branches: [refonte/base-saine-20261124]
+    branches: [refonte/base-saine-20261124, integration/mon-taxi-pro-2205-sdk72-20261129]
     paths: ['refonte/clean-core.js','refonte/course-controller.js','refonte/sumup-course-payment.js','.github/workflows/refonte-course-test.yml']
   workflow_dispatch:
 permissions:
@@ -52,5 +52,10 @@ jobs:
           assert.throws(()=>c.receiveSumUp('duplicate',{attemptId:'c',status:'success',transactionCode:'t',amountCents:5000,currency:'EUR'}));
           assert.equal(c.snapshot().ledger.length,3);
           assert.equal(c.snapshot().courses.find(x=>x.id==='duplicate').status,'payment_pending');
+          ready('draft');
+          assert.equal(c.savePaymentDraft('draft',1200).unpaidExplicit,false);
+          assert.equal(c.savePaymentDraft('draft',1200,true).unpaidExplicit,true);
+          assert.equal(c.savePaymentDraft('draft',1300).unpaidExplicit,false);
+          assert.equal(c.snapshot().ledger.length,3);
           console.log('Parcours cash autonome, SumUp simulé, refus, statut incertain et dédoublonnage : OK');
           JS
