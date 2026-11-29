@@ -140,19 +140,21 @@ async function checkBookingRoom(frame,id){
  await integrated.setViewportSize({width:360,height:640});
  const manualCommission=integrated.locator('#commissionInput');
  assert.equal(await manualCommission.getAttribute('enterkeyhint'),'done');
- await manualCommission.fill('12');
- await manualCommission.press('Enter');
- console.log('Commission valid input',JSON.stringify(await integrated.evaluate(()=>({value:document.querySelector('#commissionInput').value,today:document.querySelector('#commissionToday').textContent}))));
- assert.equal(await manualCommission.inputValue(),'');
- assert.match(await integrated.locator('#commissionToday').innerText(),/12,00/);
+ const commissionResults=[];
+ for(const amount of [5,10,12,25]){
+  await manualCommission.fill(String(amount));
+  await manualCommission.press('Enter');
+  const state=await integrated.evaluate(()=>({value:document.querySelector('#commissionInput').value,today:document.querySelector('#commissionToday').textContent}));
+  commissionResults.push({amount,...state,cleared:state.value===''});
+  console.log('COMMISSION_TEST_RESULT',JSON.stringify(commissionResults[commissionResults.length-1]));
+ }
+ assert.equal(commissionResults.length,4);
+ assert.ok(commissionResults.every(result=>result.cleared),'Some valid whole-euro commissions were not accepted: '+JSON.stringify(commissionResults));
+ assert.match(await integrated.locator('#commissionToday').innerText(),/52,00/);
  await manualCommission.fill('12,50');
  await manualCommission.press('Enter');
  assert.equal(await manualCommission.inputValue(),'12,50');
- assert.match(await integrated.locator('#commissionToday').innerText(),/12,00/);
- await manualCommission.fill('13');
- await manualCommission.press('Enter');
- assert.equal(await manualCommission.inputValue(),'');
- assert.match(await integrated.locator('#commissionToday').innerText(),/25,00/);
+ assert.match(await integrated.locator('#commissionToday').innerText(),/52,00/);
  const cashEntry=integrated.locator('#cashInput');
  assert.equal(await cashEntry.getAttribute('enterkeyhint'),'done');
  await cashEntry.fill('32,75');
