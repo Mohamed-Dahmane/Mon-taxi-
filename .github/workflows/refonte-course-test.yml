@@ -65,6 +65,13 @@ jobs:
           ready('draft');
           assert.equal(c.savePaymentDraft('draft',1200).unpaidExplicit,false);
           assert.equal(c.savePaymentDraft('draft',1200,true).unpaidExplicit,true);
+          const beforeEdit=c.snapshot();
+          const archivedEdit=c.editCourse('draft',{from:'A',to:'B',client:'Historique'});
+          assert.equal(archivedEdit.unpaidExplicit,true);
+          assert.equal(archivedEdit.status,'awaiting_payment');
+          assert.deepEqual(c.snapshot().ledger,beforeEdit.ledger);
+          assert.deepEqual(c.snapshot().entries,beforeEdit.entries);
+          assert.equal(archivedEdit.id,'draft');
           assert.equal(c.savePaymentDraft('draft',1300).unpaidExplicit,false);
           assert.equal(c.snapshot().ledger.length,3);
           console.log('Parcours cash autonome, SumUp simulé, refus, statut incertain et dédoublonnage : OK');
