@@ -1,0 +1,47 @@
+name: SumUp SDK 7.2 binary API audit
+on:
+  push:
+    branches: [isolation/sumup-sdk72-toolchain-20261129]
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.4.1'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+      - name: Compile actual Java calls
+        run: timeout 15m gradle --no-daemon --console=plain --stacktrace :app:compileDebugJavaWithJavac
+      - name: Inspect actual SDK classes
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import pathlib, zipfile, io, subprocess, tempfile
+          root = pathlib.Path.home()/".gradle/caches/modules-2/files-2.1"
+          wanted = {"SumUpState", "SumUpAPI", "SumUpLogin", "SumUpPayment", "SumUpPayment$Builder", "SumUpAPI$Response", "SumUpAPI$Param", "SumUpAPI$Response$ResultCode"}
+          found=set()
+          for p in root.glob("com.sumup*/**/*.aar"):
+              with zipfile.ZipFile(p) as z:
+                  for n in z.namelist():
+                      if not n.endswith(".jar"): continue
+                      data=z.read(n)
+                      with zipfile.ZipFile(io.BytesIO(data)) as jar, tempfile.NamedTemporaryFile(suffix=".jar") as f:
+                          f.write(data); f.flush()
+                          for c in jar.namelist():
+                              if c.endswith(".class") and c.rsplit("/",1)[-1][:-6] in wanted:
+                                  cls=c[:-6].replace("/",".")
+                                  print(p, cls, flush=True)
+                                  subprocess.run(["javap","-public","-classpath",f.name,cls],check=True)
+                                  found.add(c.rsplit("/",1)[-1][:-6])
+          print("Missing classes:", wanted-found)
+          if wanted-found: raise SystemExit(1)
+          PY
