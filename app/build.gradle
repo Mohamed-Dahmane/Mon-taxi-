@@ -3,7 +3,9 @@ android {
  namespace 'be.montaxi.gestion'
  buildFeatures { buildConfig = true }
  testOptions { unitTests { includeAndroidResources = false } }
- compileSdk 36
+ compileSdk {
+  version = release(37) { minorApiLevel = 0 }
+ }
  compileOptions { coreLibraryDesugaringEnabled true; sourceCompatibility JavaVersion.VERSION_21; targetCompatibility JavaVersion.VERSION_21 }
  defaultConfig { applicationId 'be.montaxi.pro'; minSdk 26; targetSdk 35; versionCode 2205; versionName 'Mon Taxi Pro 2205' }
 }
