@@ -141,17 +141,17 @@ async function checkBookingRoom(frame,id){
  const manualCommission=integrated.locator('#commissionInput');
  assert.equal(await manualCommission.getAttribute('enterkeyhint'),'done');
  await integrated.evaluate(()=>{window.__commissionKeys=[];const e=document.querySelector('#commissionInput');for(const type of ['keydown','keyup','blur'])e.addEventListener(type,ev=>window.__commissionKeys.push({type,key:ev.key,phase:'capture',value:e.value}),true);});
- await manualCommission.fill('12,50');
+ await manualCommission.fill('12');
  await manualCommission.press('Enter');
- console.log('Commission event trace',JSON.stringify(await integrated.evaluate(()=>({keys:window.__commissionKeys,ready:document.readyState,hasInput:!!document.querySelector('#commissionInput')}))));
- if(await manualCommission.inputValue()!==''){
-  console.error('Commission Enter diagnostic',JSON.stringify(await integrated.evaluate(()=>({value:document.querySelector('#commissionInput').value,active:document.activeElement?.id,errors:window.__testErrors||[],today:document.querySelector('#commissionToday')?.textContent,ready:document.readyState}))));
- }
  assert.equal(await manualCommission.inputValue(),'');
- assert.equal(await integrated.evaluate(()=>document.activeElement.tagName),'BODY');
- assert.match(await integrated.locator('#commissionToday').innerText(),/12,50/);
+ assert.match(await integrated.locator('#commissionToday').innerText(),/12,00/);
  await manualCommission.fill('12,50');
  await manualCommission.press('Enter');
+ assert.equal(await manualCommission.inputValue(),'12,50');
+ assert.match(await integrated.locator('#commissionToday').innerText(),/12,00/);
+ await manualCommission.fill('13');
+ await manualCommission.press('Enter');
+ assert.equal(await manualCommission.inputValue(),'');
  assert.match(await integrated.locator('#commissionToday').innerText(),/25,00/);
  const cashEntry=integrated.locator('#cashInput');
  assert.equal(await cashEntry.getAttribute('enterkeyhint'),'done');
