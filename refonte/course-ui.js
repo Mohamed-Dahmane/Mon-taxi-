@@ -567,7 +567,7 @@ function renderLists(){
  const all=controller.snapshot().courses;
  // Les horaires du planning sont enregistrés en heure locale au format ISO.
  const planningTime=c=>c.scheduledAt || (c.date ? c.date+"T"+(c.time || "99:99") : "");
- const active=all.filter(c=>c.status!=="archived"&&c.status!=="awaiting_payment").sort((a,b)=>{
+ const active=all.filter(c=>c.status!=="archived"&&!(c.status==="awaiting_payment"&&c.unpaidExplicit===true)).sort((a,b)=>{
   const first=planningTime(a),second=planningTime(b);
   if(!first || !second)return Number(!first)-Number(!second);
   return first.localeCompare(second);
@@ -579,7 +579,7 @@ function renderLists(){
   }
   return -Infinity;
  };
- const archived=all.filter(c=>c.status==="archived"||c.status==="awaiting_payment").reverse().sort((a,b)=>executionTime(b)-executionTime(a));
+ const archived=all.filter(c=>c.status==="archived"||(c.status==="awaiting_payment"&&c.unpaidExplicit===true)).reverse().sort((a,b)=>executionTime(b)-executionTime(a));
  if($("planning-reverse").getAttribute("aria-pressed")==="true")active.reverse();
  if($("archives-reverse").getAttribute("aria-pressed")==="true")archived.reverse();
  $('course-list').replaceChildren(...active.map(c=>card(c)));
