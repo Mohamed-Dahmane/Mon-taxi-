@@ -29,10 +29,16 @@ jobs:
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.10.2'
+          gradle-version: '9.4.1'
       - uses: android-actions/setup-android@v4
         with:
-          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+      - name: Vérifier les ressources sources
+        run: |
+          set -euo pipefail
+          for f in refonte/interface.html refonte/clean-core.js refonte/course-controller.js refonte/sumup-course-payment.js refonte/course-ui.js app/mercedes-foreground.webp app/mercedes-studio.webp app/icon/mon_taxi.jpg.base64; do
+            test -s "$f"
+          done
       - name: Préparer exclusivement les ressources Android de refonte
         run: |
           set -euo pipefail
@@ -47,7 +53,7 @@ jobs:
       - name: Compiler uniquement pour validation technique
         run: |
           set -o pipefail
-          gradle --no-daemon --console=plain --max-workers=2 assembleDebug 2>&1 | tee android-build.log
+          gradle --no-daemon --console=plain --stacktrace --max-workers=2 testDebugUnitTest assembleDebug 2>&1 | tee android-build.log
         env:
           JAVA_TOOL_OPTIONS: "-Dfile.encoding=UTF-8"
       - name: Vérifier le contenu réellement embarqué dans l'APK
@@ -66,6 +72,9 @@ jobs:
                   assert data==Path('refonte',original).read_bytes(), n
                   for forbidden in (b'taxi_management_backups',b'taxi_hotel_sync',b'taxi_sumup_transactions',b'github.io'):
                       assert forbidden not in data,(n,forbidden)
+              for n in ('assets/app/mercedes-foreground.webp','assets/app/mercedes-studio.webp'):
+                  assert z.read(n)==Path(n.removeprefix('assets/')).read_bytes(), n
+              assert z.testzip() is None
               print('APK : seules les sources Android de refonte sont embarquées, aucun ancien flux partagé.')
           PY
       - uses: actions/upload-artifact@v4
