@@ -141,8 +141,12 @@ async function checkBookingRoom(frame,id){
  const manualCommission=integrated.locator('#commissionInput');
  assert.equal(await manualCommission.getAttribute('enterkeyhint'),'done');
  await integrated.evaluate(()=>{window.__commissionKeys=[];const e=document.querySelector('#commissionInput');for(const type of ['keydown','keyup','blur'])e.addEventListener(type,ev=>window.__commissionKeys.push({type,key:ev.key,phase:'capture',value:e.value}),true);});
+ const integratedErrors=[];
+ integrated.on('pageerror',error=>integratedErrors.push(error.message));
+ await integrated.evaluate(()=>{window.__commissionEvents=[];const e=document.querySelector('#commissionInput');for(const type of ['keydown','blur'])e.addEventListener(type,ev=>window.__commissionEvents.push({type,key:ev.key,value:e.value}),true);});
  await manualCommission.fill('12');
  await manualCommission.press('Enter');
+ console.log('Valid commission diagnostic',JSON.stringify(await integrated.evaluate(()=>({value:document.querySelector('#commissionInput').value,events:window.__commissionEvents,today:document.querySelector('#commissionToday')?.textContent,active:document.activeElement?.id,scriptCount:document.scripts.length,hasAddPayment:typeof addPayment,hasValidation:typeof taxiValidateAmount}))),JSON.stringify(integratedErrors));
  assert.equal(await manualCommission.inputValue(),'');
  assert.match(await integrated.locator('#commissionToday').innerText(),/12,00/);
  await manualCommission.fill('12,50');
