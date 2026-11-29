@@ -72,7 +72,7 @@ function makeCore(){
   if(!Number.isSafeInteger(cents)||cents<100||cents>9999900)throw Error("Montant terminal invalide");
   const index=state.courses.findIndex(c=>c.id===id);
   if(index<0||state.courses[index].status!=="awaiting_payment")throw Error("Course non disponible pour la saisie du montant");
-  const courses=state.courses.slice();courses[index]={...courses[index],paymentDraftCents:cents};
+  const courses=state.courses.slice();courses[index]={...courses[index],paymentDraftCents:cents,unpaidExplicit:true};
   return {...state,courses};
  }
  function addCourse(state,course){
