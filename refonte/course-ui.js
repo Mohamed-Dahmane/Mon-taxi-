@@ -708,7 +708,7 @@ document.addEventListener("submit",e=>{
    const fields=Object.fromEntries(new FormData(free)),now=new Date();
    const from=String(fields.from||"").trim().slice(0,250),to=String(fields.to||"").trim().slice(0,250);
    const id=newId();controller.startFree({id,from,to,client:String(fields.label||"").trim().slice(0,160),date:localDate(now),time:localTime(now),scheduledAt:localDate(now)+"T"+localTime(now)});
-   selected=id;$('amount').value="";free.reset();show("ride");if(to)launchWaze(current());
+   selected=id;$('amount').value="";clearCourseDraft(free);free.reset();show("ride");if(to)launchWaze(current());
  });return;}
  const form=e.target.closest("form[data-kind]");if(!form)return;e.preventDefault();
  safe(()=>{
@@ -721,7 +721,7 @@ document.addEventListener("submit",e=>{
   const s=controller.snapshot(),hotel=s.hotels.find(x=>x.id===fields.hotelId),contact=s.contacts.find(x=>x.id===fields.contactId&&x.hotelId===hotel?.id),driver=s.drivers.find(x=>x.id===fields.driverId);
   if((fields.hotelId&&!hotel)||(fields.contactId&&!contact)||(fields.driverId&&!driver))throw Error("Répertoire modifié : vérifier la sélection.");
   controller.plan({id:newId(),kind,direction:fields.direction,client:String(fields.client||"").trim(),phone:String(fields.phone||"").trim(),from,to,date,time,scheduledAt:date+"T"+time,hotelId:hotel?.id||null,hotelName:hotel?.name||"",contactId:contact?.id||null,contactName:contact?.name||"",driverId:driver?.id||null,driverName:driver?.name||"Moi",driverPhone:driver?.phone||"",driverIsMe:!driver,commissionCents:entryCents(fields.commission||"")});
-  form.reset();show("home");message("Course enregistrée dans le planning.");
+  clearCourseDraft(form);form.reset();show("home");message("Course enregistrée dans le planning.");
  });
 });
 document.addEventListener("click",e=>{
@@ -943,6 +943,25 @@ reservationTime.addEventListener("input",()=>reservationTime.setCustomValidity("
 reservationTime.addEventListener("blur",normalizeTime);
 reservationTime.form.addEventListener("submit",normalizeTime,true);
 
+// Persistent local drafts, separate from committed courses and accounting.
+const draftForms=Array.from(document.querySelectorAll("form[data-kind],#free-ride-form"));
+function draftKey(form){return "mon-taxi-pro:draft:v1:"+(form.dataset.kind||"free");}
+function saveCourseDraft(form){
+ const values=Object.fromEntries(new FormData(form));
+ localStorage.setItem(draftKey(form),JSON.stringify(values));
+}
+function clearCourseDraft(form){localStorage.removeItem(draftKey(form));}
+for(const form of draftForms){
+ const raw=localStorage.getItem(draftKey(form));
+ if(raw){try{const values=JSON.parse(raw);for(const [name,value] of Object.entries(values)){
+ const field=form.elements.namedItem(name);
+ if(field&&typeof value==="string"){field.value=value;if(name==="hotelId")field.dispatchEvent(new Event("change",{bubbles:true}));}
+ }}catch(e){message("Brouillon non récupéré : "+e.message,true);}}
+ for(const event of ["input","change"])form.addEventListener(event,()=>safe(()=>saveCourseDraft(form)));
+ const cancel=document.createElement("button");cancel.type="button";cancel.textContent="Annuler l’encodage";
+ cancel.addEventListener("click",()=>safe(()=>{if(!window.confirm("Supprimer définitivement ce brouillon ?"))return;clearCourseDraft(form);form.reset();show("home");message("Brouillon supprimé.");}));
+ form.append(cancel);
+}
 renderLists();
 renderCashTotals();
 resumeWaze();
