@@ -11,6 +11,8 @@ assert.doesNotMatch(payment,/setReservationStatus\(entry\.id,'validated'/);
 assert.doesNotMatch(status,/status==='validated'&&!entry\.paidAt/);
 assert.match(cash,/cashFareReceipts\[receiptId\]\.amount===cents/);
 assert.match(bridge,/if\(!window\.taxiFarePayment\(id,method,amount,tip\)\)/);
+assert.match(bridge,/window\.taxiFareCanPay\(id,method,amount,tip\)/);
+assert.ok(bridge.indexOf('window.taxiFareCanPay(id,method,amount,tip)')<bridge.indexOf('window.taxiRecordCashFare?.(id,amount)'), 'Cash credit must follow eligibility check');
 assert.match(html,/if\(result\.status==='success'\)/);
 console.log('PASS: payment stays separate from course closure; cash duplicate amount protected');
 console.log('WARNING: SumUp success event authenticity requires Android integration verification');
