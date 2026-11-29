@@ -35,6 +35,19 @@ function create(core,sumupEvent,storage){
       if(state.courses.some(c=>c.status==="payment_pending"||c.refundPending))throw Error("Paiement en attente : restauration interdite.");
       const next=core.readBackup(raw);commit(clone(next));
     },
+    editCourse(id,patch){
+      const c=get(id);
+      if(c.payment||c.refundPending||!["planned","loaded","in_progress","awaiting_payment"].includes(c.status))throw Error("Course encaissée ou paiement en attente : modification interdite.");
+      const allowed=["client","phone","from","to","date","time"];
+      const next={...c};
+      for(const key of allowed)if(Object.prototype.hasOwnProperty.call(patch,key)){
+        if(typeof patch[key]!=="string"||patch[key].length>250)throw Error("Champ invalide");
+        next[key]=patch[key].trim();
+      }
+      if(c.kind!=="free"&&(!next.from||!next.to))throw Error("Départ et destination obligatoires");
+      if(next.date&&next.time){if(!/^\d{4}-\d{2}-\d{2}$/.test(next.date)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(next.time)||!Number.isFinite(Date.parse(next.date+"T"+next.time)))throw Error("Date ou heure invalide");next.scheduledAt=next.date+"T"+next.time;}
+      commit({...state,courses:state.courses.map(x=>x.id===id?next:x)});return clone(get(id));
+    },
     plan(course){commit(core.addCourse(state,clone(course)));return clone(get(course.id))},
     startFree(course){
       const id=course?.id;
