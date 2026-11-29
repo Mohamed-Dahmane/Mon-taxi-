@@ -496,7 +496,7 @@ function card(c,archived=false){
  const p=document.createElement("p");p.textContent=route(c);
  const detail=document.createElement("p");detail.className="muted";detail.textContent=[c.kind==="reservation"?"Réservation":c.kind==="free"?"Course libre":"Course directe",c.direction==="pickup"?"Pick-up":"Dépose",c.date,c.time,labels[c.status]].filter(Boolean).join(" · ");
  const menu=document.createElement("details"),more=document.createElement("summary");
- more.textContent="⋮";more.setAttribute("aria-label","Actions pour "+h.textContent);
+ more.textContent="Action";more.setAttribute("aria-label","Actions pour "+h.textContent);
  const remove=document.createElement("button");remove.type="button";remove.textContent="Supprimer cette course";
  remove.addEventListener("click",()=>safe(()=>{
   const impact=c.status==="archived"?" et son encaissement dans les comptes locaux":archived?" de l’historique":" du planning";
