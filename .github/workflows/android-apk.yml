@@ -22,12 +22,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: '9.6.0'
       - uses: android-actions/setup-android@v4
@@ -53,7 +53,7 @@ jobs:
       - name: Compiler uniquement pour validation technique
         run: |
           set -o pipefail
-          gradle --no-daemon --console=plain --stacktrace --max-workers=2 testDebugUnitTest assembleDebug 2>&1 | tee android-build.log
+          gradle --no-daemon --console=plain --stacktrace --warning-mode all --max-workers=2 testDebugUnitTest assembleDebug 2>&1 | tee android-build.log
         env:
           JAVA_TOOL_OPTIONS: "-Dfile.encoding=UTF-8"
       - name: Vérifier le contenu réellement embarqué dans l'APK
@@ -77,7 +77,7 @@ jobs:
               assert z.testzip() is None
               print('APK : seules les sources Android de refonte sont embarquées, aucun ancien flux partagé.')
           PY
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: always()
         with:
           name: journal-compilation-technique
