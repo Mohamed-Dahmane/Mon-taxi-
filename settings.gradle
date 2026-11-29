@@ -16,7 +16,7 @@ dependencyResolutionManagement {
             forRepository {
                 maven { url = uri("https://maven.sumup.com/releases") }
             }
-            filter { includeGroupByRegex("com[.]sumup([.].*)?") } }
+            filter { includeGroupByRegex("com[.]sumup([.].*)?") }
         }
     }
 }
