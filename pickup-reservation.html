@@ -42,16 +42,22 @@
         <div id="pickupScheduleArrival" class="pickup-wide"><div id="pickupArrivalWrap"><div><label for="arrivalHour">Arrivée prévue</label><input id="arrival" type="hidden"><div class="clock"><input id="arrivalHour" inputmode="numeric" maxlength="2" placeholder="HH" aria-label="Heure arrivée"><span>:</span><input id="arrivalMinute" inputmode="numeric" maxlength="2" placeholder="MM" aria-label="Minutes arrivée"></div></div></div></div>
       </div>
     </section>
+    <section class="pickup-card" aria-labelledby="pickupDestinationTitle">
+      <h2 id="pickupDestinationTitle">Destination et prix</h2>
+      <div class="grid">
+        <div><label for="destination">Destination</label><select id="destination"><option value="hotel">Hôtel (DoubleTree, The Standard ou autre)</option><option value="other">Autre lieu (saisie libre)</option></select></div>
+        <div id="destinationOtherWrap" class="hidden"><label for="destinationOther">Adresse / destination</label><input id="destinationOther" placeholder="Nom ou adresse de destination"></div>
+        <div><label for="price">Prix annoncé (€) — facultatif</label><input id="price" type="number" min="0" step=".01"></div>
+      </div>
+    </section>
     <details class="pickup-details">
-      <summary>Véhicule, destination et commission</summary>
+      <summary>Véhicule et commission</summary>
       <div class="grid">
         <div><label for="vehicle">Véhicule</label><select id="vehicle"><option>Voiture normale</option><option>Van</option><option>Autre</option></select></div>
         <div><label for="vans">Véhicules</label><input id="vans" type="number" min="1" step="1" value="1"></div>
         <div><label for="passengers">Passagers</label><input id="passengers" type="number" min="1" value="1"></div>
         <div><label for="commissionUnit">Commission par véhicule (€)</label><input id="commissionUnit" type="number" min="0" step=".01" value="10"><div class="muted" id="commissionExplain"></div><input id="commission" type="hidden"></div>
-        <div><label for="destination">Destination</label><select id="destination"><option value="hotel">Hôtel (DoubleTree, The Standard ou autre)</option><option value="other">Autre lieu (saisie libre)</option></select></div>
-        <div id="destinationOtherWrap" class="hidden"><label for="destinationOther">Adresse / destination</label><input id="destinationOther" placeholder="Nom ou adresse de destination"></div>
-        <div><label for="price">Prix annoncé (€)</label><input id="price" type="number" min="0" step=".01"></div>
+
       </div>
     </details>
     <details class="pickup-details">
