@@ -1833,7 +1833,7 @@ setInterval(()=>{if(document.visibilityState==="visible")loadPrivatePayments()},
    const frame=document.getElementById('hotelCommissionsFrame');
    const row=[...(frame?.contentDocument?.querySelectorAll('[data-entry-id]')||[])]
     .find(x=>String(x.dataset.entryId)===String(ride.id));
-   if(row){row.scrollIntoView({behavior:'smooth',block:'center'});row.focus({preventScroll:true});}
+   if(row){const panel=row.querySelector('.planning-compact-panel');if(panel)panel.open=true;row.scrollIntoView({behavior:'smooth',block:'center'});row.focus({preventScroll:true});}
   },350);
  }
  activeButton.addEventListener('click',openActiveCourse);
