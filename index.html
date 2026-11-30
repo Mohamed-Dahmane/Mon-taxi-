@@ -2051,7 +2051,10 @@ function updatePlanningHighlight(){
   const todayKey=[now.getFullYear(),String(now.getMonth()+1).padStart(2,"0"),String(now.getDate()).padStart(2,"0")].join("-");
   const todayCount=remaining.filter(e=>(e.scheduledDate||e.date)===todayKey).length;
   setPlanningButtonCount(remaining.length,todayCount);
- }catch(error){console.warn("Couleur planning : données indisponibles",error)}
+ }catch(error){
+  console.warn("Compteurs planning : données indisponibles",error);
+  setPlanningButtonCount(0,0);
+ }
 }
 function refreshHotelCommissions(){
  hotelCommissions=readHotelCommissions();
