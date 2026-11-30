@@ -89,3 +89,34 @@ jobs:
           console.log('Course libre sans adresse, persistance et encaissement unique : OK');
           console.log('Parcours cash autonome, SumUp simulé, refus, statut incertain et dédoublonnage : OK');
           JS
+
+      - name: Recherche de proximité et syntaxe
+        run: |
+          node --check refonte/course-ui.js
+          node <<'JS'
+          const assert=require('node:assert/strict');
+          const fs=require('node:fs');
+          const vm=require('node:vm');
+          const source=fs.readFileSync('refonte/course-ui.js','utf8');
+          const start=source.indexOf('function receiveTaxiLocation(d)');
+          const end=source.indexOf('window.addEventListener("taxi-location"',start);
+          assert.ok(start>=0&&end>start);
+          const nodes=()=>({children:[],hidden:false,isConnected:true,textContent:'',append(...x){this.children.push(...x)},replaceChildren(){this.children=[]},addEventListener(k,f){this[k]=f}});
+          const result=nodes(),field={value:'',dispatchEvent(){}};
+          const target={result,field,form:{closest:()=>({hidden:false})}};
+          const p=(name,m)=>({lat:50.85+m/111195,lon:4.35,tags:{name}});
+          const context={locationTarget:target,document:{createElement:nodes},AbortController,URLSearchParams,setTimeout,clearTimeout,Event,fetch:async()=>({ok:true,json:async()=>({elements:[p('Loin',151),p('Deux',100),p('Un',10),p('Un',20)]})})};
+          vm.createContext(context);
+          vm.runInContext(source.slice(start,end)+';receiveTaxiLocation({latitude:50.85,longitude:4.35,accuracy:10});',context);
+          setImmediate(()=>{
+            const list=result.children[1];
+            assert.deepEqual(list.children.map(x=>x.textContent),['Un','Deux']);
+            list.children[0].click();assert.equal(field.value,'Un');
+            assert.equal(result.hidden,true);
+            console.log('Rayon, tri, doublons, noms seuls et sélection : OK');
+          });
+          JS
+      - name: Connexion réelle Overpass (coordonnées publiques de test)
+        run: |
+          curl --fail --silent --show-error --max-time 25 --data-urlencode 'data=[out:json][timeout:10];nwr(around:150,50.8467,4.3525)["name"]["amenity"];out center;' https://overpass.private.coffee/api/interpreter > /tmp/nearby.json
+          node -e "const d=require('/tmp/nearby.json');if(!Array.isArray(d.elements)||!d.elements.length)process.exit(1);console.log('Overpass :',d.elements.length,'résultats')"
