@@ -313,6 +313,23 @@ function makeCore(){
   if(pot==="Papa"&&schedule.period==="night")throw Error("Papa ne fait pas Night");
   return {period:schedule.period,pot,channel:pot?"pot":"sms",notify:pot===null};
  }
+ // Relevé des pots DoubleTree : calcul dérivé des courses, sans écriture comptable en double.
+ // Une commission n'entre dans le pot qu'après encaissement effectif.
+ function doubleTreePotTotals(state){
+  const totals={Day:0,Night:0,Papa:0};
+  const paid=new Set((state.ledger||[]).map(row=>row.courseId));
+  for(const course of state.courses||[]){
+   if(!paid.has(course.id)||!Number.isSafeInteger(course.commissionCents)||course.commissionCents<=0)continue;
+   const hotel=(state.hotels||[]).find(h=>h.id===course.hotelId);
+   if(!/double\\s*tree/i.test(hotel?.name||""))continue;
+   const assignee=course.doubleTreeAssignee;
+   if(!assignee)continue; // Anciennes courses : aucune attribution inventée.
+   const time=course.initialScheduledAt||course.scheduledAt||(course.date&&course.time?course.date+"T"+course.time:"");
+   const route=doubleTreeCommissionRouting(assignee,time);
+   if(route.pot)totals[route.pot]+=course.commissionCents;
+  }
+  return totals;
+ }
  function backup(s){
   validateState(s);if(s.courses.some(c=>c.status==="payment_pending"||c.refundPending))throw Error("Attendre la résolution du paiement avant sauvegarde.");
   return JSON.stringify({format:"mon-taxi-android-autonome",version:1,createdAt:new Date().toISOString(),state:s});
@@ -324,7 +341,7 @@ function makeCore(){
   if(s.courses.some(c=>c.status==="payment_pending"||c.refundPending))throw Error("Sauvegarde contenant un paiement incertain : restauration interdite.");
   return s;
  }
- return {doubleTreePriority,doubleTreePot,doubleTreeCommissionRouting,directoryMatches,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,setFixed,dayTotals,monthTotals,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory};
+ return {doubleTreePriority,doubleTreePot,doubleTreeCommissionRouting,doubleTreePotTotals,directoryMatches,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,setFixed,dayTotals,monthTotals,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory};
 }
 if(typeof module==='object'&&module.exports)module.exports=makeCore();
 else if(typeof window!=='undefined')window.TaxiCleanCore=makeCore();
