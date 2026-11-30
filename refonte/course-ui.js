@@ -797,27 +797,16 @@ document.addEventListener("click",e=>{
   const cash=controller.snapshot().courses.find(x=>x.id===receiptCourse)?.payment?.method==="cash";
   window.TaxiReceipt.showQr(String(previewSequence),JSON.stringify(cash?cashReceipt(receiptCourse):cardReceipt(receiptCourse)),!cash);
  });return;}
- if(b.dataset.receiptChannel==="whatsapp-link"){safe(()=>{
-  if(!previewConfirmed||$("receipt").hidden||typeof window.TaxiReceipt?.shareWhatsAppLink!=="function")throw Error("WhatsApp indisponible.");
-  let number=($("receipt-phone").value||"").replace(/[\s().-]/g,"");
-  if(number.startsWith("00"))number="+"+number.slice(2);
-  if(!/^\+[1-9][0-9]{6,14}$/.test(number))throw Error("Saisis le numéro international du client (+32…).");
-  const cash=controller.snapshot().courses.find(x=>x.id===receiptCourse)?.payment?.method==="cash";
-  window.TaxiReceipt.shareWhatsAppLink(String(previewSequence),JSON.stringify(cash?cashReceipt(receiptCourse):cardReceipt(receiptCourse)),!cash,number);
- });return;}
- if(b.dataset.receiptChannel==="whatsapp"){safe(()=>{
-  if(!previewConfirmed||$("receipt").hidden||typeof window.TaxiReceipt?.shareWhatsApp!=="function")throw Error("WhatsApp indisponible.");
+ if(["whatsapp-link","whatsapp"].includes(b.dataset.receiptChannel)){safe(()=>{
+  if(!previewConfirmed||$("receipt").hidden)throw Error("Confirme d’abord le reçu.");
   const cash=controller.snapshot().courses.find(x=>x.id===receiptCourse)?.payment?.method==="cash";
   const payload=JSON.stringify(cash?cashReceipt(receiptCourse):cardReceipt(receiptCourse));
   let number=($("receipt-phone").value||"").replace(/[\s().-]/g,"");
   if(number.startsWith("00"))number="+"+number.slice(2);
-  if(number&&!/^\+[1-9][0-9]{6,14}$/.test(number))throw Error("Saisis un numéro international valide (+32…).");
-  // Le lien cible le numéro déjà saisi. Le partage natif reste le secours si aucun numéro.
-  if(number&&typeof window.TaxiReceipt.shareWhatsAppLink==="function"){
-    window.TaxiReceipt.shareWhatsAppLink(String(previewSequence),payload,!cash,number);
-  }else{
-    window.TaxiReceipt.shareWhatsApp(String(previewSequence),payload,!cash);
-  }
+  else if(/^0[1-9][0-9]{7,8}$/.test(number))number="+32"+number.slice(1);
+  if(!/^\+[1-9][0-9]{6,14}$/.test(number))throw Error("Saisis le numéro du client (047… ou +32…).");
+  if(typeof window.TaxiReceipt?.shareWhatsAppLink!=="function")throw Error("Envoi WhatsApp ciblé indisponible. Aucun partage lancé.");
+  window.TaxiReceipt.shareWhatsAppLink(String(previewSequence),payload,!cash,number);
  });return;}
  if(b.dataset.receiptChannel==="whatsapp-png"){safe(()=>{
   if(!previewConfirmed||$("receipt").hidden||typeof window.TaxiReceipt?.shareWhatsApp!=="function")throw Error("Partage PNG indisponible.");
