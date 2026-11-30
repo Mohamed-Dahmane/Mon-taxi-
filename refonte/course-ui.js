@@ -591,6 +591,10 @@ function card(c,archived=false){
    yes.addEventListener("click",()=>safe(()=>{if($('archives').hidden)throw Error("Ouvre l’historique.");controller.refund(c.id,date.value,entryCents(amount.value));renderLists();renderCashTotals();message("Remboursement enregistré localement.");}));
   }
  }
+ if(c.doubleTreeAssignee==="Solat"&&/double\s*tree/i.test(c.hotelName||"")){
+  const sms=document.createElement("button");sms.type="button";sms.textContent="Préparer SMS Solat";sms.dataset.solatSms=c.id;
+  box.append(sms);
+ }
  if(archived&&c.status==="awaiting_payment"&&Number.isSafeInteger(c.paymentDraftCents)){const due=document.createElement("p");due.textContent="À encaisser : "+euros(c.paymentDraftCents);box.append(due);}
  if(!archived||c.status==="awaiting_payment"){const b=document.createElement("button");b.type="button";b.className="primary";b.dataset.course=c.id;b.textContent=c.status==="awaiting_payment"||c.status==="payment_pending"?"Ouvrir le paiement":"Ouvrir la course";box.append(b);}
  return box;
@@ -933,6 +937,15 @@ document.addEventListener("click",e=>{
  });return;}
  if(b.id==="waze-reopen"){safe(()=>{const c=current();if(!c)throw Error("Course inconnue");launchWaze(c);});return;}
  if(b.id==="waze-overlay"){safe(()=>{if(current()?.status!=="in_progress")throw Error("Aucune course en cours.");if(typeof window.TaxiContacts?.enableWazeOverlay!=="function")throw Error("Disponible uniquement sur Android.");window.TaxiContacts.enableWazeOverlay();});return;}
+ if(b.dataset.solatSms){safe(()=>{
+  const course=controller.snapshot().courses.find(c=>c.id===b.dataset.solatSms);
+  if(!course||course.doubleTreeAssignee!=="Solat")throw Error("Course Solat introuvable.");
+  const time=course.initialScheduledAt||course.scheduledAt;
+  $("dispatch-body").value=window.TaxiCleanCore.doubleTreeSolatSms(course.hotelName,time);
+  show("dispatch");
+  if(course.driverId&&controller.snapshot().drivers.some(d=>d.id===course.driverId))$("dispatch-driver").value=course.driverId;
+  message("SMS Solat préparé. Vérifie le destinataire avant l'envoi.");
+ });return;}
  if(b.id==="dispatch-call"||b.id==="dispatch-sms"){safe(()=>{
   const driver=controller.snapshot().drivers.find(d=>d.id===$("dispatch-driver").value);
   const number=(driver?.phone||"").replace(/[ ().-]/g,"");
