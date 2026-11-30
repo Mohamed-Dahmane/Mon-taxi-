@@ -61,7 +61,7 @@ jobs:
           ! grep -rE 'taxi_management_backups|taxi_hotel_sync|github[.]io|taxi_sumup_transactions' app/src/main/assets --include='*.html' --include='*.js'
       - name: Compiler Release signée et vérifier le certificat
         env:
-          STORE_B64: ${{ secrets.TAXI_SIGNING_STORE_BASE64 }}
+          STORE_B64: ${{ secrets.TAXI_KEYSTORE_B64 }}
           TAXI_SIGNING_STORE_PASSWORD: ${{ secrets.TAXI_SIGNING_STORE_PASSWORD }}
           TAXI_SIGNING_KEY_ALIAS: ${{ secrets.TAXI_SIGNING_KEY_ALIAS }}
           TAXI_SIGNING_KEY_PASSWORD: ${{ secrets.TAXI_SIGNING_KEY_PASSWORD }}
