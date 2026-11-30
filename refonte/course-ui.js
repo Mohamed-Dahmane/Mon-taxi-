@@ -793,7 +793,7 @@ document.addEventListener("submit",e=>{
   if(!date||!time)throw Error("Renseigne la date et l’heure.");
   const s=controller.snapshot(),hotel=s.hotels.find(x=>x.id===fields.hotelId),contact=s.contacts.find(x=>x.id===fields.contactId&&x.hotelId===hotel?.id),driver=s.drivers.find(x=>x.id===fields.driverId);
   if((fields.hotelId&&!hotel)||(fields.contactId&&!contact)||(fields.driverId&&!driver))throw Error("Répertoire modifié : vérifier la sélection.");
-  const isDoubleTree=/double\\s*tree/i.test(hotel?.name||"");
+  const isDoubleTree=/double\s*tree/i.test(hotel?.name||"");
   const doubleTreeAssignee=isDoubleTree?String(fields.doubleTreeAssignee||""):"";
   if(isDoubleTree){if(!doubleTreeAssignee)throw Error("Choisis un attributaire DoubleTree.");window.TaxiCleanCore.doubleTreeCommissionRouting(doubleTreeAssignee,time);}
   controller.plan({id:newId(),kind,direction:fields.direction,client:String(fields.client||"").trim(),phone:String(fields.phone||"").trim(),from,to,date,time,scheduledAt:date+"T"+time,initialScheduledAt:date+"T"+time,...(isDoubleTree?{doubleTreeAssignee}:{}),hotelId:hotel?.id||null,hotelName:hotel?.name||"",contactId:contact?.id||null,contactName:contact?.name||"",driverId:driver?.id||null,driverName:driver?.name||"Moi",driverPhone:driver?.phone||"",driverIsMe:!driver,commissionCents:commissionCents(fields.commission),vehicle:fields.vehicle==="van"?"van":"car"});
@@ -987,7 +987,7 @@ for(const form of document.querySelectorAll("form[data-kind]")){
  const assignee=form.elements.doubleTreeAssignee;
  function refreshDoubleTree(){
   if(!assignee)return;
-  const isDoubleTree=/double\\s*tree/i.test(hotelId.selectedOptions[0]?.text||"");
+  const isDoubleTree=/double\s*tree/i.test(hotelId.selectedOptions[0]?.text||"");
   assignee.closest("[data-doubletree-field]").hidden=!isDoubleTree;
   assignee.required=isDoubleTree;
   if(!isDoubleTree)assignee.value="";
@@ -995,8 +995,9 @@ for(const form of document.querySelectorAll("form[data-kind]")){
    const time=form.elements.time?.value||localTime(new Date());
    const order=window.TaxiCleanCore.doubleTreePriority(time).priority;
    for(const [i,name] of order.entries()){const option=Array.from(assignee.options).find(o=>o.value===name);if(option)option.dataset.priority=String(i);}
-   const placeholder=assignee.options[0];
-   assignee.replaceChildren(placeholder,...order.map(name=>Array.from(assignee.options).find(o=>o.value===name)).filter(Boolean));
+   const existing=Array.from(assignee.options);
+   const placeholder=existing.find(o=>!o.value);
+   assignee.replaceChildren(placeholder,...order.map(name=>existing.find(o=>o.value===name)).filter(Boolean));
    for(const option of assignee.options)option.disabled=option.value==="Papa"&&window.TaxiCleanCore.doubleTreePriority(time).period==="night";
    if(assignee.selectedOptions[0]?.disabled)assignee.value="";
   }
