@@ -63,3 +63,12 @@ test("restored free commissions preserve payer distinction and totals",()=>{
  assert.equal(row.commission,3500);
  assert.equal(row.cashCommission,1000);
 });
+
+// Les limites horaires utilisent l'heure initiale, jamais l'heure de prise en charge modifiée.
+test("DoubleTree day/night boundaries and Papa eligibility",()=>{
+ const cases=[["06:59","night"],["07:00","day"],["22:59","day"],["23:00","night"],["2026-11-30T23:15","night"]];
+ for(const [time,period] of cases){const result=core.doubleTreePriority(time);assert.equal(result.period,period);assert.equal(result.papaEligible,period==="day");}
+ assert.deepEqual(core.doubleTreePriority("14:00").priority,["Day","Papa","Solat","Night"]);
+ assert.deepEqual(core.doubleTreePriority("02:30").priority,["Night","Day","Papa","Solat"]);
+ assert.throws(()=>core.doubleTreePriority("25:00"),/invalide/);
+});
