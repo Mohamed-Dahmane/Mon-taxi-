@@ -1,0 +1,17 @@
+name: Euro amount entry regression
+on:
+  push:
+    branches:
+      - fix/android-toolchain-modernization-20261130
+  pull_request:
+  workflow_dispatch:
+jobs:
+  euro-entry:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify euro entry parsing
+        run: node --test tests/euro-entry.test.cjs
