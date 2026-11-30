@@ -105,7 +105,7 @@ jobs:
           const result=nodes(),field={value:'',dispatchEvent(){}};
           const target={result,field,form:{closest:()=>({hidden:false})}};
           const p=(name,m)=>({lat:50.85+m/111195,lon:4.35,tags:{name}});
-          const context={locationTarget:target,document:{createElement:nodes},AbortController,URLSearchParams,setTimeout,clearTimeout,Event,fetch:async()=>({ok:true,json:async()=>({elements:[p('Loin',151),p('Deux',100),p('Un',10),p('Un',20)]})})};
+          const context={locationTarget:target,document:{createElement:nodes},AbortController,AbortSignal,URLSearchParams,setTimeout,clearTimeout,Event,fetch:async()=>({ok:true,json:async()=>({elements:[p('Loin',151),p('Deux',100),p('Un',10),p('Un',20)]})})};
           vm.createContext(context);
           vm.runInContext(source.slice(start,end)+';receiveTaxiLocation({latitude:50.85,longitude:4.35,accuracy:10});',context);
           setImmediate(()=>{
@@ -117,6 +117,7 @@ jobs:
           });
           JS
       - name: Connexion réelle Overpass (coordonnées publiques de test)
+        if: always()
         run: |
           curl --get --fail --silent --show-error --max-time 15 --data-urlencode 'data=[out:json][timeout:10];nwr(around:150,50.8467,4.3525)["name"]["amenity"];out center;' https://overpass-api.de/api/interpreter > /tmp/nearby.json || curl --get --fail --silent --show-error --max-time 15 --data-urlencode 'data=[out:json][timeout:10];nwr(around:150,50.8467,4.3525)["name"]["amenity"];out center;' https://overpass.private.coffee/api/interpreter > /tmp/nearby.json
           node -e "const d=require('/tmp/nearby.json');if(!Array.isArray(d.elements)||!d.elements.length)process.exit(1);console.log('Overpass :',d.elements.length,'résultats')"
