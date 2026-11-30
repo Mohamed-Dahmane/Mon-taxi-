@@ -555,6 +555,20 @@ function card(c,archived=false){
  remove.style.marginTop="8px";
  if(c.startedAt||c.finishedAt){const times=document.createElement("p");times.className="muted";const format=t=>t?new Date(t).toLocaleString("fr-BE",{timeZone:"Europe/Brussels",dateStyle:"short",timeStyle:"short"}):"—";times.textContent="Début : "+format(c.startedAt)+" · Fin : "+format(c.finishedAt);box.append(times);}
  if(c.hotelName||c.driverName){const a=document.createElement("p");a.textContent=[c.hotelName,c.driverName,c.commissionCents?euros(c.commissionCents):""].filter(Boolean).join(" · ");box.append(a);}
+ if(archived){
+  const msg=window.TaxiCleanCore.commissionMessage(c);
+  if(msg){
+   const send=document.createElement("button");send.type="button";send.textContent=msg.channel==="whatsapp"?"Commission · WhatsApp":"Commission · SMS";
+   send.onclick=()=>safe(()=>{
+    const contact=controller.snapshot().contacts.find(x=>x.id===c.contactId);
+    const phone=String(contact?.phone||"").replace(/[^+0-9]/g,"");
+    if(!/^\+?[0-9]{3,20}$/.test(phone))throw Error("Numéro du bénéficiaire indisponible.");
+    if(typeof window.TaxiContacts?.open!=="function")throw Error("Envoi disponible sur Android.");
+    const url=msg.channel==="whatsapp"?"https://wa.me/"+phone.replace(/^\+/,"")+"?text="+encodeURIComponent(msg.text):"sms:"+phone+"?body="+encodeURIComponent(msg.text);
+    window.TaxiContacts.open(url);
+   });box.append(send);
+  }
+ }
  if(archived&&c.payment){
   if(["cash","sumup"].includes(c.payment.method)){const receipt=document.createElement("button");receipt.type="button";receipt.textContent="Justificatif de paiement";receipt.dataset.receiptCourse=c.id;box.append(receipt);}
   const pay=document.createElement("p");pay.textContent=(c.payment.method==="cash"?"Espèces":"Carte")+" · "+euros(c.payment.amountCents);if(c.payment.paidAt)pay.textContent+=" · Encaissée le "+new Date(c.payment.paidAt).toLocaleString("fr-BE",{timeZone:"Europe/Brussels",dateStyle:"short",timeStyle:"short"});
