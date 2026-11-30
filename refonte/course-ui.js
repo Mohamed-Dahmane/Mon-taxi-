@@ -556,6 +556,9 @@ function card(c,archived=false){
   panel.addEventListener("submit",e=>{e.preventDefault();safe(()=>{if(!panel.reportValidity())return;controller.editCourse(c.id,{...Object.fromEntries(new FormData(panel)),commissionCents:commissionCents(commissionInput.value)});renderLists();renderCashTotals();renderCommissions();message("Course modifiée.");});});
  }
  menu.append(remove);
+ const closeActions=document.createElement("button");closeActions.type="button";closeActions.textContent="Annuler / Fermer";closeActions.setAttribute("aria-label","Fermer les actions sans modifier la course");
+ closeActions.addEventListener("click",()=>{const form=menu.querySelector("form");if(form&&!form.hidden){form.reset();form.hidden=true;const edit=Array.from(menu.querySelectorAll("button")).find(b=>b.textContent==="Modifier");if(edit)edit.hidden=false;}menu.open=false;});
+ menu.append(closeActions);
  const heading=document.createElement("div");heading.style.cssText="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start";
  h.style.overflowWrap="anywhere";more.style.cssText="min-width:48px;min-height:48px;display:grid;place-items:center;cursor:pointer";
  remove.style.cssText="color:#ffb4b4;border-color:#a64b4b;width:100%";
