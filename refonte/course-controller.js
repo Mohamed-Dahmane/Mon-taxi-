@@ -70,10 +70,11 @@ function create(core,sumupEvent,storage){
         if((c.contactId||"")!==id){
           next.commissionPreviousContact={id:c.contactId||null,name:c.contactName||"",amountCents:c.commissionCents||0};
           const previous=core.commissionMessage(c);
-          const key="commission:"+JSON.stringify([c.contactId,c.commissionCents]);
+          const key="commission:"+JSON.stringify([c.contactId,c.commissionCents,...(c.commissionRevision?[c.commissionRevision]:[])]);
           if(previous&&(c.commissionMessagesSent||[]).includes(key)){
-            next.commissionCorrections=[...(c.commissionCorrections||[]),{id:c.contactId,name:c.contactName,channel:previous.channel,text:"Rectificatif : la commission de "+(c.commissionCents/100)+" € pour "+c.hotelName+" ne vous est plus attribuée.",key:"correction:"+String(Date.now())+":"+c.contactId}];
+            next.commissionCorrections=[...(c.commissionCorrections||[]),{id:c.contactId,name:c.contactName,channel:previous.channel,text:"Rectificatif : la commission de "+(c.commissionCents/100)+" € pour "+c.hotelName+" ne vous est plus attribuée.",key:"correction:"+String((c.commissionRevision||0)+1)+":"+c.contactId}];
           }
+          next.commissionRevision=(c.commissionRevision||0)+1;
           next.contactId=contact?.id||null;next.contactName=contact?.name||"";
         }
       }
