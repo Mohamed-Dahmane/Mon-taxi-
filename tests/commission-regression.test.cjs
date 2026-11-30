@@ -91,3 +91,8 @@ test("DoubleTree pot totals include paid courses only, with no double count",()=
  state.ledger=[{courseId:"paid-day"},{courseId:"paid-solat"},{courseId:"paid-other"}];
  assert.deepEqual(core.doubleTreePotTotals(state),{Day:1000,Night:0,Papa:0});
 });
+
+test("Solat SMS draft includes DoubleTree hotel and original exact time",()=>{
+ assert.equal(core.doubleTreeSolatSms("DoubleTree Brussels","2026-11-30T23:15"),"DoubleTree Brussels — réservation à 23h15 (Solat).");
+ assert.throws(()=>core.doubleTreeSolatSms("Other Hotel","14:00"),/DoubleTree/);
+});
