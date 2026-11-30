@@ -82,7 +82,7 @@ button{padding:7px 10px;font-size:.94rem;line-height:1.25}
 <div class="field"><label for="reservation-hotel">Hôtel (facultatif)</label><select id="reservation-hotel" name="hotelId"><option value="">Autre / aucun</option></select></div>
 <div class="field"><label for="reservation-contact">Contact de l'hôtel</label><select id="reservation-contact" name="contactId"><option value="">Aucun</option></select></div>
 <div class="field"><label for="reservation-driver">Chauffeur</label><select id="reservation-driver" name="driverId"><option value="">Moi</option></select></div>
-<div class="field"><label for="reservation-commission">Commission annoncée (€)</label><input id="reservation-commission" name="commission" inputmode="none" data-money placeholder="0,00"></div>
+<div class="field"><label for="reservation-commission">Commission annoncée (€)</label><input id="reservation-commission" name="commission" inputmode="numeric" pattern="[0-9]{1,9}" maxlength="9" placeholder="0"></div>
 <div class="field"><label for="reservation-client">Nom du client</label><input id="reservation-client" name="client" autocomplete="off" maxlength="160"></div>
 <div class="field"><label for="reservation-phone">Téléphone</label><input id="reservation-phone" name="phone" type="tel" autocomplete="off" maxlength="40"></div>
 <div class="field"><label for="reservation-from">Départ</label><input id="reservation-from" name="from" required maxlength="250"></div>
@@ -96,7 +96,7 @@ button{padding:7px 10px;font-size:.94rem;line-height:1.25}
 <div class="field"><label for="direct-hotel">Hôtel (facultatif)</label><select id="direct-hotel" name="hotelId"><option value="">Autre / aucun</option></select></div>
 <div class="field"><label for="direct-contact">Contact de l'hôtel</label><select id="direct-contact" name="contactId"><option value="">Aucun</option></select></div>
 <div class="field"><label for="direct-driver">Chauffeur</label><select id="direct-driver" name="driverId"><option value="">Moi</option></select></div>
-<div class="field"><label for="direct-commission">Commission annoncée (€)</label><input id="direct-commission" name="commission" inputmode="none" data-money placeholder="0,00"></div>
+<div class="field"><label for="direct-commission">Commission annoncée (€)</label><input id="direct-commission" name="commission" inputmode="numeric" pattern="[0-9]{1,9}" maxlength="9" placeholder="0"></div>
 <div class="field"><label for="direct-client">Nom du client</label><input id="direct-client" name="client" autocomplete="off" maxlength="160"></div>
 <div class="field"><label for="direct-phone">Téléphone</label><input id="direct-phone" name="phone" type="tel" autocomplete="off" maxlength="40"></div>
 <div class="field"><label for="direct-from">Départ</label><input id="direct-from" name="from" required maxlength="250"></div>
