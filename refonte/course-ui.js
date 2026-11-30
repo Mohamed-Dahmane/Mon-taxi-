@@ -315,14 +315,31 @@ function refreshCourseContacts(kind,applyDefault=false){
  const contacts=s.contacts.filter(c=>c.hotelId===hotel?.id),sel=$(kind+'-contact');
  selectOptions(sel,contacts,"Aucun",applyDefault?hotel?.defaultContactId||"":sel.value);
 }
+function eligibleCourseDrivers(kind,s){
+ const vehicle=$(kind+"-vehicle").value;
+ const time=kind==="reservation"?$(kind+"-time").value:"";
+ const hour=kind==="reservation"&&/^\\d{1,2}[:h]/.test(time)?Number.parseInt(time,10):new Date().getHours();
+ const shift=hour>=7&&hour<23?"day":"night";
+ return window.TaxiCleanCore.filteredDrivers(s,{shift,vehicle,sort:"priority"});
+}
+function refreshCourseDrivers(kind){
+ const s=controller.snapshot(),select=$(kind+"-driver"),previous=select.value;
+ const eligible=eligibleCourseDrivers(kind,s);
+ selectOptions(select,eligible,"Moi",previous);
+ if(previous&&!eligible.some(d=>d.id===previous))message("Chauffeur précédent non disponible pour ce créneau ou véhicule : sélectionner un autre chauffeur.");
+}
 function refreshCourseDirectory(){
  const s=controller.snapshot();
  for(const kind of ["reservation","direct"]){
   selectOptions($(kind+'-hotel'),s.hotels,"Autre / aucun");
-  selectOptions($(kind+'-driver'),s.drivers,"Moi");refreshCourseContacts(kind);
+  refreshCourseDrivers(kind);refreshCourseContacts(kind);
  }
 }
-for(const kind of ["reservation","direct"])$(kind+'-hotel').addEventListener("change",()=>refreshCourseContacts(kind,true));
+for(const kind of ["reservation","direct"]){
+ $(kind+'-hotel').addEventListener("change",()=>refreshCourseContacts(kind,true));
+ $(kind+'-vehicle').addEventListener("change",()=>refreshCourseDrivers(kind));
+ if(kind==="reservation")$(kind+'-time').addEventListener("change",()=>refreshCourseDrivers(kind));
+}
 function localButton(label,action,kind,id){
  const b=document.createElement("button");b.type="button";b.textContent=label;b.dataset.dirAction=action;b.dataset.dirKind=kind;b.dataset.dirId=id;return b;
 }
