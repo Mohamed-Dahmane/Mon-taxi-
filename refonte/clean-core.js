@@ -293,7 +293,7 @@ function makeCore(){
  // Papa n'est jamais affecté au créneau Night; Solat reste une exception distincte.
  function doubleTreePriority(initialTime){
   if(typeof initialTime!=="string")throw Error("Heure initiale DoubleTree manquante");
-  const match=initialTime.match(/(?:^|T)([01]\\d|2[0-3]):([0-5]\\d)(?::[0-5]\\d)?(?:$|[+-]\\d\\d:\\d\\d|Z)/);
+  const match=initialTime.match(/(?:^|T)([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?(?:$|[+-]\d\d:\d\d|Z)/);
   if(!match)throw Error("Heure initiale DoubleTree invalide");
   const minutes=Number(match[1])*60+Number(match[2]);
   const night=minutes<7*60||minutes>=23*60;
@@ -321,7 +321,7 @@ function makeCore(){
   for(const course of state.courses||[]){
    if(!paid.has(course.id)||!Number.isSafeInteger(course.commissionCents)||course.commissionCents<=0)continue;
    const hotel=(state.hotels||[]).find(h=>h.id===course.hotelId);
-   if(!/double\\s*tree/i.test(hotel?.name||""))continue;
+   if(!/double\s*tree/i.test(hotel?.name||""))continue;
    const assignee=course.doubleTreeAssignee;
    if(!assignee)continue; // Anciennes courses : aucune attribution inventée.
    const time=course.initialScheduledAt||course.scheduledAt||(course.date&&course.time?course.date+"T"+course.time:"");
