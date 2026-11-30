@@ -136,3 +136,32 @@ assert.equal(core.monthTotals(refundState,"2026-11").cash,-2000);
 assert.equal(core.monthTotals(refundState,"2026-10").revenue,6000);
 assert.equal(core.monthTotals(refundState,"2026-11").revenue,-2000);
 console.log("Comptabilité : remboursement du mois suivant sans déplacement de la recette initiale OK.");
+
+
+ // Regression: unpaid closure, delayed payment, and repeated commission amount edits.
+{
+ const h=create();
+ h.saveDirectory("hotels",{id:"std",name:"The Standard"});
+ h.saveDirectory("contacts",{id:"person",hotelId:"std",name:"Contact fictif",phone:"+32470000001"});
+ h.plan({id:"history-commission",from:"A",to:"B",hotelId:"std",hotelName:"The Standard",contactId:"person",contactName:"Contact fictif",driverIsMe:true,commissionCents:1000});
+ h.load("history-commission");h.start("history-commission");h.finish("history-commission");
+ h.savePaymentDraft("history-commission",5000,true);
+ assert.equal(h.snapshot().ledger.length,0);
+ h.cash("history-commission",5000);
+ const ride=()=>h.snapshot().courses[0];
+ const day=core.paymentDay(ride().loadedAt);
+ assert.equal(h.daily(day).cashReal,4000);
+ h.markCommissionMessage(ride().id,'commission:'+JSON.stringify(["person",1000]));
+ h.editCourse(ride().id,{commissionEuros:"15"});
+ assert.equal(ride().commissionRevision,1);
+ assert.equal(ride().commissionCorrections.length,1);
+ assert.equal(h.daily(day).cashReal,3500);
+ h.markCommissionMessage(ride().id,'commission:'+JSON.stringify(["person",1500,1]));
+ h.editCourse(ride().id,{commissionEuros:"0"});
+ assert.equal(ride().commissionRevision,2);
+ assert.equal(ride().commissionCorrections.length,2);
+ assert.equal(h.daily(day).cashReal,5000);
+ assert.equal(h.snapshot().ledger.length,1);
+ assert.throws(()=>h.cash(ride().id,5000));
+}
+console.log("Historique : paiement différé, corrections de commission et caisse sans doublon OK.");
