@@ -164,7 +164,7 @@ jobs:
                   assert.equal(await page.evaluate(()=>window.wazeCalls[2].destination),'Destination directe');
                   await page.locator('[data-page=planning]').click();
                   const pending=page.locator('#course-list article').filter({hasText:'Client réservation fictif'});
-                  assert.match(await pending.innerText(),/En attente de paiement/);
+                  assert.match(await pending.innerText(),/Effectuée\s*[–-]\s*Non encaissée/);
                   const untouched=page.locator('#course-list article').filter({hasText:'Client direct fictif'});
                   assert.match(await untouched.innerText(),/Course en cours/);
                   await page.reload();await page.locator('[data-page=planning]').click();
