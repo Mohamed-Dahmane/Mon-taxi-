@@ -498,8 +498,16 @@ function requestBankRefund(c,amount,mode){
 }
 function card(c,archived=false){
  const box=document.createElement("article");box.className="card";
- const courseColors={reservation:"#76a9ed",direct:"#38bdf8",free:"#86efac"};
- if(Object.hasOwn(courseColors,c.kind)){box.style.borderInlineStart="5px solid "+courseColors[c.kind];box.dataset.courseKind=c.kind;}
+ const courseColors={reservation:{accent:"#76a9ed",background:"#1d304b",label:"Réservation"},direct:{accent:"#38bdf8",background:"#143847",label:"Directe"},free:{accent:"#86efac",background:"#19392c",label:"Immédiate / libre"}};
+ const style=courseColors[c.kind];
+ if(style){
+  box.style.borderInlineStart="7px solid "+style.accent;
+  box.style.backgroundColor=style.background;
+  box.style.borderColor=style.accent;
+  box.dataset.courseKind=c.kind;
+  const type=document.createElement("span");type.textContent=style.label;type.style.cssText="display:inline-block;justify-self:start;padding:5px 10px;border-radius:8px;font-size:.85rem;font-weight:750;color:#101820;background:"+style.accent;
+  box.append(type);
+ }
  const h=document.createElement("h3");h.textContent=c.client||(c.kind==="free"?"Course libre":"Course sans nom");
  const p=document.createElement("p");p.textContent=route(c);
  const detail=document.createElement("p");detail.className="muted";detail.textContent=[c.kind==="reservation"?"Réservation":c.kind==="free"?"Course libre":"Course directe",c.direction==="pickup"?"Pick-up":"Dépose",c.date,c.time,labels[c.status]].filter(Boolean).join(" · ");
