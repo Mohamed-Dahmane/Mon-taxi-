@@ -67,6 +67,13 @@ button{padding:7px 10px;font-size:.94rem;line-height:1.25}
 <script defer src="sumup-course-payment.js"></script>
 <script defer src="course-controller.js"></script>
 <script defer src="course-ui.js"></script>
+<style>
+/* Closed course actions must not occupy or overlap the primary action. */
+#course-list details:not([open]) > :not(summary),#archive-list details:not([open]) > :not(summary){display:none!important}
+#course-list details[open],#archive-list details[open]{display:grid;gap:10px;min-width:0}
+#course-list details[open] > button,#archive-list details[open] > button{width:100%;margin:0}
+#course-list details[open] > form:not([hidden]),#archive-list details[open] > form:not([hidden]){display:grid;gap:10px;min-width:0}
+</style>
 </head>
 <body><main>
 <header><h1>Mon Taxi Pro</h1><label style="display:inline-flex;align-items:center;gap:8px;font-size:12px"><input id="taxi-confirmation-sounds" type="checkbox" style="box-sizing:border-box;width:48px;min-width:48px;height:48px;min-height:48px;flex:0 0 48px;margin:0;padding:0" checked> Sons</label><button id="menu-toggle" aria-expanded="false" aria-controls="main-menu">Menu</button></header>
