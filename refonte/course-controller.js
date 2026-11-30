@@ -45,6 +45,7 @@ function create(core,sumupEvent,storage){
       const allowed=["client","phone","from","to","date","time"];
        if(Object.prototype.hasOwnProperty.call(patch,"commissionCents")){const amount=patch.commissionCents;if(!Number.isSafeInteger(amount)||amount<0||amount>99999999999||amount%100!==0)throw Error("Commission : euros entiers uniquement");}
       const next={...c};
+      if(Object.prototype.hasOwnProperty.call(patch,"commissionCents"))next.commissionCents=patch.commissionCents;
       for(const key of allowed)if(Object.prototype.hasOwnProperty.call(patch,key)){
         if(typeof patch[key]!=="string"||patch[key].length>250)throw Error("Champ invalide");
         next[key]=patch[key].trim();
