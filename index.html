@@ -2058,6 +2058,11 @@ function refreshHotelCommissions(){
  renderDays();refreshMetrics();renderAnnual();renderArchive();
  updatePlanningHighlight();
 }
+// Retour à l'application : recalcul immédiat, même après mise en veille.
+document.addEventListener("visibilitychange",()=>{
+ if(!document.hidden)updatePlanningHighlight();
+});
+window.addEventListener("pageshow",()=>updatePlanningHighlight());
 // Rafraîchit Today au changement de date sans modifier les courses.
 let planningCountDate=new Date().toDateString();
 setInterval(()=>{
