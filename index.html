@@ -1490,7 +1490,7 @@ function monthlyReceiptAdjustment(m){
  return {cash,appli,total:cash+appli};
 }
 function paymentMonthCents(m,field){
- const daily=Object.values(m.payments??{}).reduce((sum,entry)=>sum+Math.round(number(entry[field])*100),0);
+ const daily=Object.values(m.payments??{}).reduce((sum,entry)=>sum+Math.round(number(entry?.[field])*100),0);
  return daily+number(m.paymentAdjustments?.[field]);
 }
 function paymentTotals(){
