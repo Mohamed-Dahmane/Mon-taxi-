@@ -39,6 +39,31 @@ jobs:
               print(q, len(rows), round((time.perf_counter()-t)*1000,2),'ms')
               assert rows,q
           PY
+      - name: Compact street index benchmark
+        run: |
+          python - <<'PY'
+          import sqlite3,os,time
+          src=sqlite3.connect('belgium-poi.sqlite')
+          dst=sqlite3.connect('belgium-streets.sqlite')
+          dst.execute('CREATE TABLE street(label TEXT, normalized TEXT COLLATE NOCASE, lat REAL, lon REAL)')
+          dst.execute("ATTACH DATABASE 'belgium-poi.sqlite' AS source")
+          dst.execute("""INSERT INTO street SELECT min(label),normalized,avg(lat),avg(lon) FROM source.address WHERE label NOT GLOB '*[0-9]*' GROUP BY normalized,round(lat,2),round(lon,2)""")
+          dst.execute('CREATE INDEX street_search ON street(normalized)')
+          dst.commit()
+          dst.execute('VACUUM')
+          print('Compact street rows:',dst.execute('SELECT count(*) FROM street').fetchone()[0],'bytes:',os.path.getsize('belgium-streets.sqlite'))
+          assert dst.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
+          for q in ('rue de la loi','wetstraat','avenue louise','meir'):
+              t=time.perf_counter()
+              rows=dst.execute('SELECT label FROM street WHERE normalized LIKE ? LIMIT 10',(q+'%',)).fetchall()
+              assert rows,q
+              print(q,round((time.perf_counter()-t)*1000,2),'ms')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: belgium-streets-compact-ODbL
+          path: belgium-streets.sqlite
+          retention-days: 30
       - uses: actions/upload-artifact@v4
         with:
           name: belgium-address-index-ODbL
