@@ -51,6 +51,15 @@ function create(core,sumupEvent,storage){
         if(value&&!/^\d{1,9}$/.test(value))throw Error("Commission : euros entiers uniquement");
         next.commissionCents=Number(value||0)*100;
       }
+      if(Object.prototype.hasOwnProperty.call(patch,"commissionContactId")){
+        const id=String(patch.commissionContactId||"");
+        const contact=state.contacts.find(x=>x.id===id&&x.hotelId===c.hotelId);
+        if(id&&!contact)throw Error("Bénéficiaire invalide");
+        if((c.contactId||"")!==id){
+          next.commissionPreviousContact={id:c.contactId||null,name:c.contactName||"",amountCents:c.commissionCents||0};
+          next.contactId=contact?.id||null;next.contactName=contact?.name||"";
+        }
+      }
       if(c.kind!=="free"&&(!next.from||!next.to))throw Error("Départ et destination obligatoires");
       if(next.date&&next.time){if(!/^\d{4}-\d{2}-\d{2}$/.test(next.date)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(next.time)||!Number.isFinite(Date.parse(next.date+"T"+next.time)))throw Error("Date ou heure invalide");next.scheduledAt=next.date+"T"+next.time;}
       commit({...state,courses:state.courses.map(x=>x.id===id?next:x)});return clone(get(id));
