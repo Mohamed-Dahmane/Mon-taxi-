@@ -962,14 +962,14 @@ for(const form of document.querySelectorAll("form[data-kind]")){
  const {hotelId,direction,from,to}=form.elements;
  let automatic=null;
  const commission=form.elements.commission,vehicle=form.elements.vehicle;
- let proposedCommission=null;
+ let proposedCommission=null,commissionEdited=false;
  const normalize=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
  function proposeCommission(){
   if(!commission||!vehicle)return;
   const hotel=normalize(hotelId.selectedOptions[0]?.text||"");
   const destination=normalize(direction.value==="pickup"?from.value:to.value);
-  const isBRU=/\\bbru\\b|zaventem|brussels airport|aeroport de bruxelles/.test(destination);
-  const isCRL=/\\bcrl\\b|charleroi airport|aeroport de charleroi/.test(destination);
+  const isBRU=/\bbru\b|zaventem|brussels airport|aeroport de bruxelles/.test(destination);
+  const isCRL=/\bcrl\b|charleroi airport|aeroport de charleroi/.test(destination);
   let euros=null;
   if(isBRU){
    euros=vehicle.value==="van"?15:10;
@@ -977,11 +977,12 @@ for(const form of document.querySelectorAll("form[data-kind]")){
   }else if(isCRL){
    if(hotel.includes("doubletree")||hotel.includes("marriott brussels")||hotel.includes("thon rogier"))euros=20;
   }
+  if(commissionEdited)return;
   if(proposedCommission!==null&&commission.value===String(proposedCommission))commission.value="";
   proposedCommission=null;
   if(euros!==null&&commission.value===""){commission.value=String(euros);proposedCommission=euros;}
  }
- commission?.addEventListener("input",()=>{proposedCommission=null;});
+ commission?.addEventListener("input",()=>{proposedCommission=null;commissionEdited=true;});
  for(const el of [hotelId,direction,vehicle,from,to])el?.addEventListener("change",proposeCommission);
  function defaultHotel(){
   if(automatic&&automatic.field.value===automatic.value)automatic.field.value="";
@@ -995,7 +996,7 @@ for(const form of document.querySelectorAll("form[data-kind]")){
  hotelId.addEventListener("change",defaultHotel);
  direction.addEventListener("change",defaultHotel);
  for(const field of [from,to])field.addEventListener("input",()=>{if(automatic?.field===field)automatic=null;});
- form.addEventListener("reset",()=>{automatic=null;});
+ form.addEventListener("reset",()=>{automatic=null;commissionEdited=false;proposedCommission=null;});
 }
 for(const field of document.querySelectorAll("input[name=from],input[name=to],input[name=client],input[name=label]")){
  field.addEventListener("focus",()=>field.select());
