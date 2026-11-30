@@ -109,3 +109,14 @@ test("driver filters preserve manual priority and van can serve car",()=>{
  assert.deepEqual(core.filteredDrivers(state,{sort:"az"}).map(x=>x.id),["b","c","a"]);
  assert.deepEqual(core.filteredDrivers(state,{sort:"priority"}).map(x=>x.id),["a","b","c"]);
 });
+
+test("unexpected expenses are dated daily but deducted only from monthly result",()=>{
+ const state=core.empty();
+ state.entries["2026-12-12"]={cash:30000,cardGross:0,appli:0,commission:0,fuel:3000,expense:4000,invoiceHt:0};
+ const daily=core.dayTotals(state,"2026-12-12");
+ assert.equal(daily.expense,4000);
+ assert.equal(daily.result,27000);
+ const monthly=core.monthTotals(state,"2026-12");
+ assert.equal(monthly.expense,4000);
+ assert.equal(monthly.result,23000);
+});
