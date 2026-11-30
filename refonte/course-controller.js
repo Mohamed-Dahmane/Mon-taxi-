@@ -10,6 +10,14 @@ function create(core,sumupEvent,storage){
   function apply(id,event){commit(core.apply(state,id,event));return clone(get(id))}
   return {
     snapshot:()=>clone(state),
+    changeDestination(id,destination){
+      const c=get(id),to=String(destination||"").trim();
+      if(!["in_progress","awaiting_payment"].includes(c.status)||c.payment||c.unpaidExplicit||c.cancelledAt||!to||to.length>250)throw Error("Modification de destination impossible");
+      const next={...c,to,status:"in_progress",destinationHistory:[...(c.destinationHistory||[]),{to:c.to,changedAt:new Date().toISOString()}]};
+      delete next.finishedAt;
+      commit({...state,courses:state.courses.map(x=>x.id===id?next:x)});
+      return clone(get(id));
+    },
     setReceiptProfile(p){commit(core.setReceiptProfile(state,clone(p)));},
     saveDirectory(kind,item,decision){commit(core.saveDirectory(state,kind,clone(item),decision));},
     removeDirectory(kind,id){commit(core.removeDirectory(state,kind,id));},
