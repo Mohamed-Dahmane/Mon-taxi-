@@ -1,0 +1,46 @@
+name: Bloc 4 - index belge des adresses
+on:
+  push:
+    branches: [integration/lot-fonctionnel-20261130]
+    paths: ['scripts/build-belgium-address-index.py', '.github/workflows/address-index-test.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  index:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m py_compile scripts/build-belgium-address-index.py
+      - uses: actions/cache@v4
+        id: source
+        with:
+          path: belgium.pbf
+          key: belgium-address-source-v1
+      - if: steps.source.outputs.cache-hit != 'true'
+        run: curl -fL --retry 4 --retry-all-errors --connect-timeout 20 --max-time 900 https://download.geofabrik.de/europe/belgium-latest.osm.pbf -o belgium.pbf
+      - run: |
+          python -m pip install osmium
+          python scripts/build-belgium-address-index.py
+      - run: |
+          python - <<'PY'
+          import sqlite3,time
+          db=sqlite3.connect('belgium-poi.sqlite')
+          assert db.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
+          assert db.execute('SELECT count(*) FROM poi').fetchone()[0]>10000
+          assert db.execute('SELECT count(*) FROM address').fetchone()[0]>10000
+          for q in ('rue de la loi','wetstraat','avenue louise','meir'):
+              t=time.perf_counter()
+              rows=db.execute('SELECT DISTINCT label FROM address WHERE normalized LIKE ? LIMIT 10',(q+'%',)).fetchall()
+              print(q, len(rows), round((time.perf_counter()-t)*1000,2),'ms')
+              assert rows,q
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: belgium-address-index-ODbL
+          path: belgium-poi.sqlite
+          retention-days: 30
