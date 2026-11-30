@@ -246,6 +246,11 @@ function readCashCents(raw){
  return cents;
 }
 const today=()=>window.TaxiCleanCore.paymentDay(new Date().toISOString());
+function commissionCents(raw){
+ const value=String(raw||"").trim();
+ if(value&&!/^\d{1,9}$/.test(value))throw Error("Commission : saisir un montant en euros entiers.");
+ return Number(value||0)*100;
+}
 function entryCents(raw){
  const value=String(raw).trim();
  if(!value)return 0;
@@ -746,7 +751,7 @@ document.addEventListener("submit",e=>{
   if(!date||!time)throw Error("Renseigne la date et l’heure.");
   const s=controller.snapshot(),hotel=s.hotels.find(x=>x.id===fields.hotelId),contact=s.contacts.find(x=>x.id===fields.contactId&&x.hotelId===hotel?.id),driver=s.drivers.find(x=>x.id===fields.driverId);
   if((fields.hotelId&&!hotel)||(fields.contactId&&!contact)||(fields.driverId&&!driver))throw Error("Répertoire modifié : vérifier la sélection.");
-  controller.plan({id:newId(),kind,direction:fields.direction,client:String(fields.client||"").trim(),phone:String(fields.phone||"").trim(),from,to,date,time,scheduledAt:date+"T"+time,hotelId:hotel?.id||null,hotelName:hotel?.name||"",contactId:contact?.id||null,contactName:contact?.name||"",driverId:driver?.id||null,driverName:driver?.name||"Moi",driverPhone:driver?.phone||"",driverIsMe:!driver,commissionCents:entryCents(fields.commission||"")});
+  controller.plan({id:newId(),kind,direction:fields.direction,client:String(fields.client||"").trim(),phone:String(fields.phone||"").trim(),from,to,date,time,scheduledAt:date+"T"+time,hotelId:hotel?.id||null,hotelName:hotel?.name||"",contactId:contact?.id||null,contactName:contact?.name||"",driverId:driver?.id||null,driverName:driver?.name||"Moi",driverPhone:driver?.phone||"",driverIsMe:!driver,commissionCents:commissionCents(fields.commission)});
   clearCourseDraft(form);form.reset();show("home");message("Course enregistrée dans le planning.");
  });
 });
