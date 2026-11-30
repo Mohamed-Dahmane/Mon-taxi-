@@ -147,7 +147,7 @@ function makeCore(){
   const [y,m,d]=day.split("-").map(Number);
   const days=new Date(Date.UTC(y,m,0)).getUTCDate(),monthlyFixed=s.fixed?.[day.slice(0,7)]||0;
   const fixed=Math.floor(monthlyFixed/days)+(d<=monthlyFixed%days?1:0);
-  return {cash,commission,cashCommission,freeCommission,freeCommissionPaidByMe,hotelCommission,cashReal,cardGross,fee,cardNet,appli:e.appli,invoiceHt:e.invoiceHt,invoiceTtc,revenue,fuel:e.fuel,expense:e.expense,fixed,costs:e.fuel+e.expense+fixed,result:revenue-e.fuel-e.expense-fixed,worked:revenue>0};
+  return {cash,commission,cashCommission,freeCommission,freeCommissionPaidByMe,hotelCommission,cashReal,cardGross,fee,cardNet,appli:e.appli,invoiceHt:e.invoiceHt,invoiceTtc,revenue,fuel:e.fuel,expense:e.expense,fixed,costs:e.fuel+e.expense+fixed,result:revenue-e.fuel-fixed,worked:revenue>0};
  }
  function monthTotals(s,month){
   if(!validMonth(month))throw Error("Mois invalide");
@@ -157,6 +157,8 @@ function makeCore(){
    for(const [k,v] of Object.entries(row))if(k!=="worked")total[k]=(total[k]||0)+v;
    if(row.worked)total.workedDays++;
   }
+  // Dépenses imprévues : datées au jour, déduites uniquement au bilan mensuel.
+  total.result-=total.expense;
   total.average=total.workedDays?Math.round(total.revenue/total.workedDays):0;
   return total;
  }
