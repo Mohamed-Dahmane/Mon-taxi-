@@ -106,6 +106,14 @@ public final class TaxiReminderReceiver extends BroadcastReceiver {
         } catch (JSONException ignored) {}
     }
 
+    static JSONObject consultation(Context context,String id) {
+        try {
+            JSONArray rows=new JSONArray(preferences(context).getString("schedule","[]"));
+            for(int i=0;i<rows.length();i++){JSONObject row=rows.getJSONObject(i);if(id.equals(row.getString("id")))return row;}
+        }catch(JSONException ignored){}
+        return null;
+    }
+
     private void notifyPickup(Context context, JSONObject item, String id) {
         NotificationManager manager = context.getSystemService(NotificationManager.class);
         boolean urgent = id.endsWith(":30");
@@ -126,7 +134,7 @@ public final class TaxiReminderReceiver extends BroadcastReceiver {
         channel.enableVibration(true);
         if (urgent) channel.setVibrationPattern(new long[]{0, 600, 250, 600, 250, 900});
         manager.createNotificationChannel(channel);
-        PendingIntent open = PendingIntent.getActivity(context, 0, new Intent(context, MainActivity.class),
+        PendingIntent open = PendingIntent.getActivity(context, 0, new Intent(context, TaxiReminderConsultActivity.class).setData(Uri.parse("montaxi-consult:"+Uri.encode(id))),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         String route = item.optString("hotel");
         if (!item.optString("destination").isEmpty()) route += " → " + item.optString("destination");
@@ -134,6 +142,8 @@ public final class TaxiReminderReceiver extends BroadcastReceiver {
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
                 .setContentTitle((urgent ? "Départ dans 30 min · " : "Départ dans 1 h · ") + item.optString("time"))
                 .setContentText(route)
+                .setStyle(new Notification.BigTextStyle().bigText(route))
+                .addAction(new Notification.Action.Builder(null, "Consulter la course", open).build())
                 .setVisibility(Notification.VISIBILITY_PRIVATE)
                 .setContentIntent(open)
                 .setAutoCancel(true)
