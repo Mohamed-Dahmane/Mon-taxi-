@@ -773,7 +773,7 @@ document.addEventListener("submit",e=>{
   if(!date||!time)throw Error("Renseigne la date et l’heure.");
   const s=controller.snapshot(),hotel=s.hotels.find(x=>x.id===fields.hotelId),contact=s.contacts.find(x=>x.id===fields.contactId&&x.hotelId===hotel?.id),driver=s.drivers.find(x=>x.id===fields.driverId);
   if((fields.hotelId&&!hotel)||(fields.contactId&&!contact)||(fields.driverId&&!driver))throw Error("Répertoire modifié : vérifier la sélection.");
-  controller.plan({id:newId(),kind,direction:fields.direction,client:String(fields.client||"").trim(),phone:String(fields.phone||"").trim(),from,to,date,time,scheduledAt:date+"T"+time,hotelId:hotel?.id||null,hotelName:hotel?.name||"",contactId:contact?.id||null,contactName:contact?.name||"",driverId:driver?.id||null,driverName:driver?.name||"Moi",driverPhone:driver?.phone||"",driverIsMe:!driver,commissionCents:commissionCents(fields.commission)});
+  controller.plan({id:newId(),kind,direction:fields.direction,client:String(fields.client||"").trim(),phone:String(fields.phone||"").trim(),from,to,date,time,scheduledAt:date+"T"+time,hotelId:hotel?.id||null,hotelName:hotel?.name||"",contactId:contact?.id||null,contactName:contact?.name||"",driverId:driver?.id||null,driverName:driver?.name||"Moi",driverPhone:driver?.phone||"",driverIsMe:!driver,commissionCents:commissionCents(fields.commission),vehicle:fields.vehicle==="van"?"van":"car"});
   clearCourseDraft(form);form.reset();show("home");message("Course enregistrée dans le planning.");
  });
 });
@@ -961,6 +961,28 @@ for(const select of document.querySelectorAll("select[name=hotelId],select[name=
 for(const form of document.querySelectorAll("form[data-kind]")){
  const {hotelId,direction,from,to}=form.elements;
  let automatic=null;
+ const commission=form.elements.commission,vehicle=form.elements.vehicle;
+ let proposedCommission=null;
+ const normalize=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+ function proposeCommission(){
+  if(!commission||!vehicle)return;
+  const hotel=normalize(hotelId.selectedOptions[0]?.text||"");
+  const destination=normalize(direction.value==="pickup"?from.value:to.value);
+  const isBRU=/\\bbru\\b|zaventem|brussels airport|aeroport de bruxelles/.test(destination);
+  const isCRL=/\\bcrl\\b|charleroi airport|aeroport de charleroi/.test(destination);
+  let euros=null;
+  if(isBRU){
+   euros=vehicle.value==="van"?15:10;
+   if(hotel.includes("doubletree")||hotel.includes("marriott bourse")||hotel.includes("marriott grand place"))euros=10;
+  }else if(isCRL){
+   if(hotel.includes("doubletree")||hotel.includes("marriott brussels")||hotel.includes("thon rogier"))euros=20;
+  }
+  if(proposedCommission!==null&&commission.value===String(proposedCommission))commission.value="";
+  proposedCommission=null;
+  if(euros!==null&&commission.value===""){commission.value=String(euros);proposedCommission=euros;}
+ }
+ commission?.addEventListener("input",()=>{proposedCommission=null;});
+ for(const el of [hotelId,direction,vehicle,from,to])el?.addEventListener("change",proposeCommission);
  function defaultHotel(){
   if(automatic&&automatic.field.value===automatic.value)automatic.field.value="";
   automatic=null;
