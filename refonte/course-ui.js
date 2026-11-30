@@ -189,7 +189,7 @@ let moneyTarget=null;
 const moneyPad=document.createElement("div");
 moneyPad.className="money-pad";moneyPad.hidden=true;moneyPad.setAttribute("role","group");moneyPad.setAttribute("aria-label","Clavier des montants");
 const moneyCurrency=document.createElement("div");moneyCurrency.className="money-pad-currency";moneyCurrency.textContent="EUR · €";moneyPad.append(moneyCurrency);
-const keys=[["1","1"],["2","2"],["3","3"],["4","4"],["5","5"],["6","6"],["7","7"],["8","8"],["9","9"],["00","00"],["0","0"],["comma",","],["back","⌫"],["clear","Effacer"],["done","Terminé"]];
+const keys=[["1","1"],["2","2"],["3","3"],["4","4"],["5","5"],["6","6"],["7","7"],["8","8"],["9","9"],["00","00"],["0","0"],["back","⌫"],["clear","Effacer"],["done","Terminé"]];
 for(const [key,label] of keys){
  const button=document.createElement("button");button.type="button";button.dataset.moneyKey=key;button.textContent=label;
  if(key==="back")button.setAttribute("aria-label","Effacer le dernier chiffre");
@@ -211,7 +211,6 @@ function moneyKeyValue(value,key){
  const normalized=moneyNormalize(value||"0");
  const [whole,fraction]=normalized.split(",");
  if(key==="back")return moneyFormat(whole.slice(0,-1));
- if(key==="comma")return normalized;
  if(!/^\\d{1,2}$/.test(key))throw Error("Touche inconnue.");
  // Le clavier affiche et ajoute des euros, sans décaler les centimes.
  return moneyFormat((whole==="0"?"":whole)+key);
