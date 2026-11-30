@@ -148,7 +148,7 @@ function makeCore(){
    if(accountingDay!==day)continue;
    if(p.method==="cash")cash+=p.amountCents;
    else if(p.method==="sumup"){cardGross+=p.amountCents;fee+=Math.round(p.amountCents*169/10000);}
-   if(c?.driverIsMe===true&&validAmount(c.commissionCents)&&doubleTreePot(c)!=="Papa")hotelCommission+=c.commissionCents;
+   if(c?.driverIsMe===true&&validAmount(c.commissionCents))hotelCommission+=c.commissionCents;
   }
   const freeRows=(s.freeCommissions||[]).filter(r=>r.day===day),freeCommission=freeRows.reduce((a,r)=>a+r.amountCents,0),freeCommissionPaid=freeRows.filter(r=>r.paidByMe).reduce((a,r)=>a+r.amountCents,0);
   const commission=e.commission+hotelCommission+freeCommissionPaid,cashReal=cash-commission,cardNet=cardGross-fee;
