@@ -1,7 +1,7 @@
 name: Vérifier la nouvelle interface Fold
 on:
   push:
-    branches: [refonte/base-saine-20261124]
+    branches: [refonte/base-saine-20261124, integration/lot-fonctionnel-20261130]
     paths: ['refonte/**', '.github/workflows/refonte-interface-test.yml']
   workflow_dispatch:
 permissions:
@@ -51,6 +51,10 @@ jobs:
                   const page=await context.newPage(),errors=[];
                   page.on('pageerror',e=>errors.push(e.message));
                   await page.goto('http://taxi-refonte.test/');
+                  for(const [kind,color] of [['reservation','rgb(23, 86, 163)'],['direct','rgb(67, 139, 201)'],['free-ride','rgb(142, 214, 155)']]){
+                    const button=page.locator('#home button[data-go="'+kind+'"]').first();
+                    assert.equal(await button.evaluate(el=>getComputedStyle(el).backgroundColor),color,'Course category '+kind);
+                  }
                   const inspect=async screen=>{
                     const visible=page.locator('.screen:not([hidden])');
                     assert.equal(await visible.getAttribute('id'),screen);
