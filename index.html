@@ -2058,6 +2058,12 @@ function refreshHotelCommissions(){
  renderDays();refreshMetrics();renderAnnual();renderArchive();
  updatePlanningHighlight();
 }
+// Synchroniser le compteur si le planning change dans un autre onglet.
+window.addEventListener("storage",event=>{
+ if(event.key===hotelCommissionStorageKey||event.key===null){
+  updatePlanningHighlight();
+ }
+});
 // Retour à l'application : recalcul immédiat, même après mise en veille.
 document.addEventListener("visibilitychange",()=>{
  if(!document.hidden)updatePlanningHighlight();
