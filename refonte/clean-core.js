@@ -159,7 +159,7 @@ function makeCore(){
 
   }
   for(const c of s.courses){
-   if(c.driverIsMe!==true||!validAmount(c.commissionCents)||c.status==="planned")continue;
+   if(c.driverIsMe!==true||!validAmount(c.commissionCents)||c.status==="planned"||(c.cancelledAt&&!c.loadedAt&&!c.startedAt))continue;
    const p=s.ledger.find(x=>x.courseId===c.id);
    const t=c.loadedAt||c.startedAt||c.finishedAt||p?.paidAt;
    if(t&&Number.isFinite(Date.parse(t))&&paymentDay(t)===day)hotelCommission+=c.commissionCents;
