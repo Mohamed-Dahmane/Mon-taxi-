@@ -672,7 +672,7 @@ $("free-commission-cancel").addEventListener("click",()=>{$("free-commission-for
 $("free-commission-form").addEventListener("submit",e=>{e.preventDefault();safe(()=>{
  const amountCents=commissionCents($("free-commission-amount").value);if(!amountCents)throw Error("Montant positif obligatoire.");
  controller.saveFreeCommission({id:editingFreeCommission||newId(),day:$("free-commission-day").value,amountCents,beneficiary:$("free-commission-beneficiary").value,paidByMe:$("free-commission-payer").value==="me"});
- $("free-commission-form").hidden=true;editingFreeCommission=null;renderFreeCommissions();renderCashTotals();message("Commission libre enregistrée.");
+ $("free-commission-form").hidden=true;editingFreeCommission=null;renderFreeCommissions();renderCashTotals();renderCommissions();message("Commission libre enregistrée.");
 });});
 $("commission-month").addEventListener("change",()=>{renderCommissions();renderFreeCommissions();});
 const backTrail=[];
