@@ -750,7 +750,7 @@ function show(id){
    $('ride-step').textContent=labels[c.status];$('ride-route').textContent=route(c);
    $('ride-next').textContent=actions[c.status]||"Accéder au paiement";$('ride-next').disabled=c.status==="payment_pending";
    $('waze-reopen').hidden=!(c.status==="planned"&&c.from||c.status==="in_progress"&&c.to);$('waze-reopen').textContent=c.status==="planned"?"Waze — lieu de prise en charge":"Ouvrir Waze";
-   $('waze-overlay').hidden=c.status!=="in_progress";
+   $('waze-overlay').hidden=c.status!=="in_progress";$('change-destination').hidden=c.status!=="in_progress";
    document.querySelectorAll('[data-step]').forEach(e=>{if(e.dataset.step===c.status)e.setAttribute("aria-current","step");else e.removeAttribute("aria-current");});
   }else {
    $('payment-route').textContent=route(c);
@@ -969,6 +969,9 @@ document.addEventListener("click",e=>{
    playConfirmedPayment();showPaymentSuccess(result);openReceipt(result.id,"success");
   }finally{b.disabled=false;}
  });return;}
+ if(b.id==="change-destination"||b.id==="continue-course"){safe(()=>{const c=current();if(!c||!["in_progress","awaiting_payment"].includes(c.status)||c.unpaidExplicit)throw Error("Course non disponible");$("new-destination").value="";$("destination-change").dataset.returnPage=b.id==="continue-course"?"payment":"ride";show("destination-change");});return;}
+ if(b.id==="destination-cancel"){safe(()=>show($("destination-change").dataset.returnPage));return;}
+ if(b.id==="destination-launch"){safe(()=>{const c=current();if(!c)throw Error("Course inconnue");if(typeof window.TaxiContacts?.navigateWaze!=="function")throw Error("Waze est disponible uniquement dans l’application Android.");const next=controller.changeDestination(c.id,$("new-destination").value);show("ride");launchWaze(next);});return;}
  if(b.id==="waze-reopen"){safe(()=>{const c=current();if(!c)throw Error("Course inconnue");launchWaze(c);});return;}
  if(b.id==="waze-overlay"){safe(()=>{if(current()?.status!=="in_progress")throw Error("Aucune course en cours.");if(typeof window.TaxiContacts?.enableWazeOverlay!=="function")throw Error("Disponible uniquement sur Android.");window.TaxiContacts.enableWazeOverlay();});return;}
  if(b.id==="dispatch-call"||b.id==="dispatch-sms"){safe(()=>{
