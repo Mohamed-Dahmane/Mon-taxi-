@@ -15,6 +15,10 @@ function create(core,sumupEvent,storage){
     removeDirectory(kind,id){commit(core.removeDirectory(state,kind,id));},
     moveDirectory(kind,id,delta){commit(core.moveDirectory(state,kind,id,delta));},
     setDay(day,entry){commit(core.setDay(state,day,entry));},
+    saveFreeCommission(item){
+      const row=clone(item), rows=state.freeCommissions||[];
+      commit({...state,freeCommissions:rows.some(x=>x.id===row.id)?rows.map(x=>x.id===row.id?row:x):[...rows,row]});
+    },
     setFixed(month,cents){commit(core.setFixed(state,month,cents));},
     daily:day=>core.dayTotals(state,day),
     monthly:month=>core.monthTotals(state,month),
