@@ -475,9 +475,9 @@ window.addEventListener("taxi-sumup-diagnostic",e=>{
 window.addEventListener("taxi-native-resume",recoverSumUp);
 const labels={planned:"Client à charger",loaded:"Client chargé",in_progress:"Course en cours",awaiting_payment:"Effectuée – Non encaissée",payment_pending:"Paiement en attente",archived:"Course archivée"};
 function launchWaze(c){
- if(c.status!=="in_progress")throw Error("La course doit être démarrée.");
+ if(!["planned","in_progress"].includes(c.status))throw Error("Navigation indisponible pour ce statut.");
  if(!window.TaxiContacts||typeof window.TaxiContacts.navigateWaze!=="function")throw Error("Waze est disponible uniquement dans l’application Android.");
- window.TaxiContacts.navigateWaze(c.id,c.to);
+ window.TaxiContacts.navigateWaze(c.id,c.status==="planned"?c.from:c.to);
 }
 function resumeWaze(){
  if(window.TaxiContacts&&typeof window.TaxiContacts.requestWazeReturn==="function")window.TaxiContacts.requestWazeReturn();
@@ -749,7 +749,7 @@ function show(id){
   if(id==="ride"){
    $('ride-step').textContent=labels[c.status];$('ride-route').textContent=route(c);
    $('ride-next').textContent=actions[c.status]||"Accéder au paiement";$('ride-next').disabled=c.status==="payment_pending";
-   $('waze-reopen').hidden=c.status!=="in_progress"||!c.to;
+   $('waze-reopen').hidden=!(c.status==="planned"&&c.from||c.status==="in_progress"&&c.to);$('waze-reopen').textContent=c.status==="planned"?"Waze — lieu de prise en charge":"Ouvrir Waze";
    $('waze-overlay').hidden=c.status!=="in_progress";
    document.querySelectorAll('[data-step]').forEach(e=>{if(e.dataset.step===c.status)e.setAttribute("aria-current","step");else e.removeAttribute("aria-current");});
   }else {
