@@ -786,6 +786,11 @@ document.addEventListener("click",e=>{
     window.TaxiReceipt.shareWhatsApp(String(previewSequence),payload,!cash);
   }
  });return;}
+ if(b.dataset.receiptChannel==="whatsapp-png"){safe(()=>{
+  if(!previewConfirmed||$("receipt").hidden||typeof window.TaxiReceipt?.shareWhatsApp!=="function")throw Error("Partage PNG indisponible.");
+  const cash=controller.snapshot().courses.find(x=>x.id===receiptCourse)?.payment?.method==="cash";
+  window.TaxiReceipt.shareWhatsApp(String(previewSequence),JSON.stringify(cash?cashReceipt(receiptCourse):cardReceipt(receiptCourse)),!cash);
+ });return;}
  if(b.dataset.receiptChannel==="sms"){safe(()=>{
   if(!previewConfirmed||$("receipt").hidden||typeof window.TaxiReceipt?.shareSms!=="function")throw Error("SMS indisponible.");
   let number=($("receipt-phone").value||"").replace(/[\s().-]/g,"");
