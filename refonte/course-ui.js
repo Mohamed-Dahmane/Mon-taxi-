@@ -665,7 +665,29 @@ function renderCommissions(){
   const label=[c.hotelName,...(/doubletree|standard/i.test(c.hotelName)?[c.contactName||"Sans contact"]:[])].join(" · ");
   groups.set(label,(groups.get(label)||0)+c.commissionCents);
  }
+ const free=controller.snapshot().freeCommissions||[];
+ for(const c of free){total+=c.amountCents;if(c.day.slice(0,7)===month){monthly+=c.amountCents;groups.set("Commissions libres",(groups.get("Commissions libres")||0)+c.amountCents);}}
  const root=$("commission-report");root.replaceChildren();
+ const add=document.createElement("button");add.type="button";add.textContent="Commission libre";root.append(add);
+ function editor(row){
+  const form=document.createElement("form");
+  const field=(label,type,value)=>{const l=document.createElement("label");l.className="field";l.textContent=label;const i=document.createElement("input");i.type=type;i.value=value;l.append(i);form.append(l);return i;};
+  const day=field("Date","date",row?.day||localDate(new Date()));day.required=true;
+  const amount=field("Montant (€ entiers)","text",row?String(row.amountCents/100):"");amount.inputMode="numeric";amount.pattern="[0-9]{1,9}";amount.required=true;
+  const beneficiary=field("Bénéficiaire (facultatif)","text",row?.beneficiary||"");beneficiary.maxLength=160;
+  const paid=field("Payée par moi","checkbox","");paid.checked=row?.paidByMe??true;
+  const save=document.createElement("button");save.type="submit";save.textContent="Enregistrer";form.append(save);
+  const cancel=document.createElement("button");cancel.type="button";cancel.textContent="Annuler";cancel.onclick=()=>form.remove();form.append(cancel);
+  form.onsubmit=e=>{e.preventDefault();safe(()=>{if(!form.reportValidity())return;controller.saveFreeCommission({id:row?.id||newId(),day:day.value,amountCents:Number(amount.value)*100,beneficiary:beneficiary.value.trim(),paidByMe:paid.checked});renderCommissions();renderCashTotals();});};
+  root.append(form);
+ }
+ add.onclick=()=>editor();
+ for(const row of free.filter(c=>c.day.slice(0,7)===month)){
+  const line=document.createElement("p");line.textContent=row.day+" · "+euros(row.amountCents)+" · "+(row.beneficiary||"Sans bénéficiaire")+" · "+(row.paidByMe?"Payée par moi":"Payée par un autre chauffeur");
+  const edit=document.createElement("button");edit.type="button";edit.textContent="Modifier";edit.onclick=()=>editor(row);
+  const del=document.createElement("button");del.type="button";del.textContent="Supprimer";del.onclick=()=>safe(()=>{if(confirm("Supprimer cette commission libre ?")){controller.removeFreeCommission(row.id);renderCommissions();renderCashTotals();}});
+  root.append(line,edit,del);
+ }
  for(const [name,amount] of [...groups,["Total du mois",monthly],["Total général",total]]){
   const line=document.createElement("p");line.textContent=name+" · "+euros(amount);root.append(line);
  }
