@@ -25,3 +25,25 @@ test("edited commission persists, restores, and rejects decimals",()=>{
  assert.equal(c.snapshot().courses[0].commissionCents,0);
  assert.throws(()=>c.editCourse("ride-1",{commissionCents:1250}),/entiers/);
 });
+
+test("editing an archived cash ride replaces commission without duplicating payment",()=>{
+ const c=makeController({load:()=>core.empty(),save:()=>{}});
+ c.plan({id:"cash-ride",kind:"reservation",from:"A",to:"B",date:"2026-11-30",time:"08:00",commissionCents:1000,driverIsMe:true});
+ c.load("cash-ride");c.start("cash-ride");c.finish("cash-ride");c.cash("cash-ride",5000);
+ const initial=c.snapshot();assert.equal(initial.ledger.length,1);
+ const day=core.paymentDay(initial.courses[0].finishedAt);
+ assert.equal(c.daily(day).hotelCommission,1000);
+ c.editCourse("cash-ride",{commissionCents:1700});
+ assert.equal(c.snapshot().ledger.length,1);
+ assert.equal(c.daily(day).hotelCommission,1700);
+ assert.equal(c.daily(day).cashReal,3300);
+ assert.equal(core.readBackup(c.backup()).courses[0].commissionCents,1700);
+});
+test("editing a free commission replaces the entry instead of adding a duplicate",()=>{
+ const c=makeController({load:()=>core.empty(),save:()=>{}});
+ const item={id:"free-1",day:"2026-11-30",amountCents:1000,beneficiary:"",paidByMe:true};
+ c.saveFreeCommission(item);c.saveFreeCommission({...item,amountCents:1700});
+ assert.equal(c.snapshot().freeCommissions.length,1);
+ assert.equal(c.daily("2026-11-30").freeCommission,1700);
+ assert.equal(c.daily("2026-11-30").cashCommission,1700);
+});
