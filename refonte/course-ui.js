@@ -516,7 +516,7 @@ function card(c,archived=false){
  if(categoryColor){box.dataset.courseKind=c.kind;box.style.backgroundColor=categoryColor[0];box.style.borderColor=categoryColor[1];box.style.borderInlineStartWidth="5px";}
  const h=document.createElement("h3");h.textContent=c.client||(c.kind==="free"?"Course libre":"Course sans nom");
  const p=document.createElement("p");p.textContent=route(c);
- const detail=document.createElement("p");detail.className="muted";detail.textContent=[c.kind==="reservation"?"Réservation":c.kind==="free"?"Course libre":"Course directe",c.direction==="pickup"?"Pick-up":"Dépose",c.date,c.time,labels[c.status]].filter(Boolean).join(" · ");
+ const detail=document.createElement("p");detail.className="muted";detail.textContent=[c.kind==="reservation"?"Réservation":c.kind==="free"?"Course libre":"Course directe",c.direction==="pickup"?"Pick-up":"Dépose",c.date,c.time,c.cancelledAt?"Annulée":labels[c.status]].filter(Boolean).join(" · ");
  const menu=document.createElement("details"),more=document.createElement("summary");
  more.textContent="Action";more.setAttribute("aria-label","Actions pour "+h.textContent);
  const remove=document.createElement("button");remove.type="button";remove.textContent="Supprimer cette course";
@@ -529,6 +529,11 @@ function card(c,archived=false){
  }));
  remove.hidden=true;
  menu.append(more);
+ if(!archived&&!c.cancelledAt&&["planned","loaded","in_progress","awaiting_payment"].includes(c.status)){
+  const cancelRide=document.createElement("button");cancelRide.type="button";cancelRide.textContent="Annuler cette course";
+  cancelRide.onclick=()=>safe(()=>{if(!confirm("Annuler et conserver la course dans l’historique ?"))return;controller.cancelCourse(c.id);if(selected===c.id)selected=null;renderLists();renderCashTotals();});menu.append(cancelRide);
+ }
+
  if(!c.refundPending&&["planned","loaded","in_progress","awaiting_payment","archived"].includes(c.status)){
   const edit=document.createElement("button");edit.type="button";edit.textContent="Modifier";
   const panel=document.createElement("form");panel.hidden=true;
