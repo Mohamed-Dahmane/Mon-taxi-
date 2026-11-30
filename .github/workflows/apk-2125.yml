@@ -1,16 +1,13 @@
-name: APK Mon Taxi Pro 2205
+name: APK Mon Taxi Pro 2206
 on:
   workflow_dispatch:
-  push:
-    branches: [integration/mon-taxi-pro-2205-sdk72-20261129]
-    paths:
-      - '.github/workflows/apk-2125.yml'
 permissions:
   contents: read
+  actions: read
 jobs:
   signed-apk:
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -34,6 +31,76 @@ jobs:
           base64 -d app/icon/mon_taxi.jpg.base64 > app/src/main/res/drawable-nodpi/mon_taxi_icon.jpg
           cmp refonte/interface.html app/src/main/assets/index.html
           ! grep -rE 'taxi_management_backups|taxi_hotel_sync|github[.]io|taxi_sumup_transactions' app/src/main/assets --include='*.html' --include='*.js'
+      - uses: actions/cache@v4
+        if: github.ref_name == 'integration/lot-fonctionnel-20261130'
+        id: poi-cache
+        with:
+          path: .poi-cache
+          key: belgium-poi-v1-${{ hashFiles('scripts/build-belgium-poi.py') }}
+      - uses: actions/download-artifact@v4
+        if: github.ref_name == 'integration/lot-fonctionnel-20261130' && steps.poi-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        with:
+          name: belgium-poi-test-ODbL
+          run-id: 46427315921
+          github-token: ${{ github.token }}
+          path: .poi-cache
+      - name: Générer la base si le cache est absent
+        if: github.ref_name == 'integration/lot-fonctionnel-20261130' && steps.poi-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p .poi-cache
+          if test -s .poi-cache/belgium-poi.sqlite; then exit 0; fi
+          curl -fL --retry 3 --retry-all-errors --connect-timeout 20 --max-time 900 https://download.geofabrik.de/europe/belgium-latest.osm.pbf -o belgium.pbf
+          python -m pip install osmium
+          python scripts/build-belgium-poi.py
+          mv belgium-poi.sqlite .poi-cache/
+      - name: Embarquer la base locale
+        if: github.ref_name == 'integration/lot-fonctionnel-20261130'
+        run: cp .poi-cache/belgium-poi.sqlite app/src/main/assets/
+      - name: Vérifier la base locale
+        if: github.ref_name == 'integration/lot-fonctionnel-20261130'
+        run: |
+          python3 - <<'PY'
+          import sqlite3
+          db=sqlite3.connect('app/src/main/assets/belgium-poi.sqlite')
+          assert db.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
+          assert db.execute('SELECT count(*) FROM poi').fetchone()[0]>10000
+          PY
+      - uses: actions/cache@v4
+        if: github.ref_name == 'integration/lot-fonctionnel-20261130'
+        id: street-cache
+        with:
+          path: .street-cache
+          key: belgium-streets-v1-${{ hashFiles('scripts/build-belgium-address-index.py') }}
+      - name: Préparer l'index compact des rues
+        if: github.ref_name == 'integration/lot-fonctionnel-20261130'
+        run: |
+          set -euo pipefail
+          mkdir -p .street-cache
+          if ! test -s .street-cache/belgium-streets.sqlite; then
+            if ! test -s belgium.pbf; then
+              curl -fL --retry 3 --connect-timeout 20 --max-time 900 https://download.geofabrik.de/europe/belgium-latest.osm.pbf -o belgium.pbf
+            fi
+            python -m pip install osmium
+            python scripts/build-belgium-address-index.py
+            python - <<'PY'
+          import sqlite3
+          db=sqlite3.connect('.street-cache/belgium-streets.sqlite')
+          db.execute("ATTACH DATABASE 'belgium-poi.sqlite' AS source")
+          db.execute('CREATE TABLE street(label TEXT, normalized TEXT COLLATE NOCASE, lat REAL, lon REAL)')
+          db.execute("INSERT INTO street SELECT min(label),normalized,avg(lat),avg(lon) FROM source.address WHERE label NOT GLOB '*[0-9]*' GROUP BY normalized,round(lat,2),round(lon,2)")
+          db.execute('CREATE INDEX street_search ON street(normalized)')
+          db.commit()
+          db.close()
+          PY
+          fi
+          cp .street-cache/belgium-streets.sqlite app/src/main/assets/
+          python - <<'PY'
+          import sqlite3
+          db=sqlite3.connect('app/src/main/assets/belgium-streets.sqlite')
+          assert db.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
+          assert db.execute('SELECT count(*) FROM street').fetchone()[0]>10000
+          PY
       - name: Préparer la clé persistante de production sans exposer les secrets
         env:
           TAXI_KEYSTORE_B64: ${{ secrets.TAXI_KEYSTORE_B64 }}
@@ -85,6 +152,11 @@ jobs:
                   assert data==Path('refonte',original).read_bytes(), n
                   for forbidden in (b'taxi_management_backups',b'taxi_hotel_sync',b'taxi_sumup_transactions',b'github.io'):
                       assert forbidden not in data,(n,forbidden)
+              for n in ('belgium-poi.sqlite','belgium-streets.sqlite'):
+                  source=Path('app/src/main/assets',n)
+                  assert source.is_file(), n
+                  assert z.read('assets/'+n)==source.read_bytes(), n
+              assert z.testzip() is None
               print('APK : seules les sources Android de refonte sont embarquées, aucun ancien flux partagé.')
           PY
       - name: Vérifier signature, identifiant, version, ressources et absence de données héritées
@@ -115,16 +187,16 @@ jobs:
           print("Certificat de signature identique à celui de l'APK stable.")
           PY
           "$sdk/aapt" dump badging "$apk" > apk-identity.txt
-          grep -q "package: name='be.montaxi.pro' versionCode='2205'" apk-identity.txt
+          grep -q "package: name='be.montaxi.pro' versionCode='2206'" apk-identity.txt
           grep -q "^application-label:'Mon Taxi Pro'" apk-identity.txt
           if grep -q "application-debuggable" apk-identity.txt; then exit 1; fi
           "$sdk/aapt" dump xmltree "$apk" AndroidManifest.xml > manifest-verification.txt
           grep -E 'android:allowBackup.*0x0$' manifest-verification.txt
           grep -q 'android:dataExtractionRules' manifest-verification.txt
           mkdir -p "$RUNNER_TEMP/point11"
-          cp "$apk" "$RUNNER_TEMP/point11/Mon-Taxi-Pro-2205.apk"
+          cp "$apk" "$RUNNER_TEMP/point11/Mon-Taxi-Pro-2206.apk"
           cd "$RUNNER_TEMP/point11"
-          sha256sum Mon-Taxi-Pro-2205.apk > SHA256SUMS.txt
+          sha256sum Mon-Taxi-Pro-2206.apk > SHA256SUMS.txt
       - name: Supprimer le magasin temporaire
         if: always()
         run: rm -f "$RUNNER_TEMP/taxi-refonte-release.jks"
@@ -143,9 +215,9 @@ jobs:
       - name: Conserver le candidat APK signé et son empreinte
         uses: actions/upload-artifact@v4
         with:
-          name: Mon-Taxi-Pro-2205-signe
+          name: Mon-Taxi-Pro-2206-signe
           path: |
-            ${{ runner.temp }}/point11/Mon-Taxi-Pro-2205.apk
+            ${{ runner.temp }}/point11/Mon-Taxi-Pro-2206.apk
             ${{ runner.temp }}/point11/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 30
