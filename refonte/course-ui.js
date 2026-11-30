@@ -136,16 +136,16 @@ const euros=cents=>new Intl.NumberFormat("fr-BE",{style:"currency",currency:"EUR
 // Saisie en euros : 30 => 30,00 ; les centimes exigent une virgule explicite.
 // Les valeurs stockées restent en centimes (entryCents / readCashCents).
 function moneyFormat(digits){
- const clean=String(digits).replace(/^0+(?=\\d)/,"");
- if(!/^\\d{0,9}$/.test(clean))throw Error("Montant trop élevé ou invalide.");
+ const clean=String(digits).replace(/^0+(?=\d)/,"");
+ if(!/^\d{0,9}$/.test(clean))throw Error("Montant trop élevé ou invalide.");
  return (clean||"0")+",00";
 }
 function moneyField(e){return e.target instanceof HTMLInputElement&&e.target.hasAttribute("data-money");}
 function moneyNormalize(raw){
  const value=String(raw).trim().replace(".",",");
- const match=/^(\\d{0,9})(?:,(\\d{0,2}))?$/.exec(value);
+ const match=/^(\d{0,9})(?:,(\d{0,2}))?$/.exec(value);
  if(!match)throw Error("Montant invalide : euros puis virgule et deux décimales maximum.");
- const whole=(match[1]||"0").replace(/^0+(?=\\d)/,"");
+ const whole=(match[1]||"0").replace(/^0+(?=\d)/,"");
  return whole+","+(match[2]||"").padEnd(2,"0");
 }
 function writeMoney(el,value){
@@ -161,17 +161,17 @@ document.addEventListener("beforeinput",e=>{
  if(type==="insertText"){
   if(!/^[0-9,.]+$/.test(e.data||""))return;
   // Initial focus of 0,00: replace zero euros instead of appending to cents.
-  if(lo===hi&&lo===raw.length&&/^0,00$/.test(raw)&&/^\\d+$/.test(e.data))raw="";
+  if(lo===hi&&lo===raw.length&&/^0,00$/.test(raw)&&/^\d+$/.test(e.data))raw="";
   else raw=raw.slice(0,lo)+raw.slice(hi);
   const inserted=e.data.replace(".",",");
   if(inserted.includes(",")){raw=raw.replace(/,00$/,"")+inserted;}
-  else if(raw.includes(",")){raw=raw.replace(/,\\d{2}$/,"")+inserted;}
+  else if(raw.includes(",")){raw=raw.replace(/,\d{2}$/,"")+inserted;}
   else raw+=inserted;
  }else{
   if(lo!==hi)raw=raw.slice(0,lo)+raw.slice(hi);
   else if(type==="deleteContentBackward")raw=raw.slice(0,Math.max(0,lo-1))+raw.slice(hi);
   else raw=raw.slice(0,lo)+raw.slice(Math.min(raw.length,hi+1));
-  raw=raw.replace(/,\\d{0,2}$/,"");
+  raw=raw.replace(/,\d{0,2}$/,"");
  }
  try{writeMoney(el,raw);}catch(err){message(err.message,true);}
 });
@@ -211,7 +211,7 @@ function moneyKeyValue(value,key){
  const normalized=moneyNormalize(value||"0");
  const [whole,fraction]=normalized.split(",");
  if(key==="back")return moneyFormat(whole.slice(0,-1));
- if(!/^\\d{1,2}$/.test(key))throw Error("Touche inconnue.");
+ if(!/^\d{1,2}$/.test(key))throw Error("Touche inconnue.");
  // Le clavier affiche et ajoute des euros, sans décaler les centimes.
  return moneyFormat((whole==="0"?"":whole)+key);
 }
