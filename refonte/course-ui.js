@@ -524,7 +524,17 @@ function card(c,archived=false){
  }
  const h=document.createElement("h3");h.textContent=c.client||(c.kind==="free"?"Course libre":"Course sans nom");
  const p=document.createElement("p");p.textContent=route(c);
- const detail=document.createElement("p");detail.className="muted";detail.textContent=[c.kind==="reservation"?"Réservation":c.kind==="free"?"Course libre":"Course directe",c.direction==="pickup"?"Pick-up":"Dépose",c.date,c.time,labels[c.status]].filter(Boolean).join(" · ");
+ // Grille fixe : chaque renseignement conserve sa place, même lorsqu'il manque.
+ const detail=document.createElement("div");detail.className="course-info-grid";
+ const fields=[["Date",c.date],["Heure de réservation",c.time],["Hôtel",c.hotelName],["Destination",c.to],["Départ",c.from],["Statut",labels[c.status]]];
+ for(const [label,value] of fields){
+  const cell=document.createElement("div");cell.className="course-info-cell";
+  const name=document.createElement("span");name.className="course-info-label";name.textContent=label;
+  const content=document.createElement("strong");content.className="course-info-value";content.textContent=String(value||"—");
+  if(label==="Heure de réservation"&&c.kind==="reservation")cell.classList.add("course-info-important");
+  cell.append(name,content);detail.append(cell);
+ }
+ if(c.kind==="reservation")box.classList.add("course-reservation");
  const menu=document.createElement("details"),more=document.createElement("summary");
  more.textContent="Action";more.setAttribute("aria-label","Actions pour "+h.textContent);
  const remove=document.createElement("button");remove.type="button";remove.textContent="Supprimer cette course";
