@@ -21,6 +21,12 @@ function create(core,sumupEvent,storage){
     daily:day=>core.dayTotals(state,day),
     monthly:month=>core.monthTotals(state,month),
     backup:()=>core.backup(state),
+    cancelCourse(id){
+      const c=get(id);
+      if(!["planned","loaded","in_progress","awaiting_payment"].includes(c.status)||c.payment||c.refundPending)throw Error("Annulation impossible");
+      commit({...state,courses:state.courses.map(x=>x.id===id?{...x,status:"awaiting_payment",unpaidExplicit:true,cancelledAt:new Date().toISOString(),commissionCents:c.status==="planned"?0:c.commissionCents}:x)});
+      return clone(get(id));
+    },
     removeCourse(id){
       const course=get(id);
       if(course.status==="payment_pending"||course.refundPending)throw Error("Attends la confirmation du paiement ou du remboursement.");
