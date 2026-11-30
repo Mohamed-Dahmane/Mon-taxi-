@@ -2,15 +2,15 @@ name: Non-regression historique et comptabilite
 on:
   push:
     branches:
-      - integration/lot-fonctionnel-20261130
+      - isolation/github-node24-20261130
   workflow_dispatch:
 jobs:
   history:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: '22'
       - run: node tests/refonte-reliability.cjs
