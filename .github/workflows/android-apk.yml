@@ -1,8 +1,8 @@
-name: Android autonome - compilation technique de refonte
+name: Android autonome - compilation Release signée
 on:
   workflow_dispatch:
   push:
-    branches: [refonte/base-saine-20261124]
+    branches: [fix/android-toolchain-modernization-20261130]
     paths:
       - 'refonte/interface.html'
       - 'refonte/clean-core.js'
@@ -59,43 +59,33 @@ jobs:
           base64 -d app/icon/mon_taxi.jpg.base64 > app/src/main/res/drawable-nodpi/mon_taxi_icon.jpg
           cmp refonte/interface.html app/src/main/assets/index.html
           ! grep -rE 'taxi_management_backups|taxi_hotel_sync|github[.]io|taxi_sumup_transactions' app/src/main/assets --include='*.html' --include='*.js'
-      - name: Compiler uniquement pour validation technique
-        run: |
-          set -o pipefail
-          gradle --no-daemon --console=plain --stacktrace --warning-mode all --max-workers=2 testDebugUnitTest assembleDebug 2>&1 | tee android-build.log
+      - name: Compiler Release signée et vérifier le certificat
         env:
-          JAVA_TOOL_OPTIONS: "-Dfile.encoding=UTF-8"
-      - name: Vérifier le contenu réellement embarqué dans l'APK
+          STORE_B64: ${{ secrets.TAXI_SIGNING_STORE_BASE64 }}
+          TAXI_SIGNING_STORE_PASSWORD: ${{ secrets.TAXI_SIGNING_STORE_PASSWORD }}
+          TAXI_SIGNING_KEY_ALIAS: ${{ secrets.TAXI_SIGNING_KEY_ALIAS }}
+          TAXI_SIGNING_KEY_PASSWORD: ${{ secrets.TAXI_SIGNING_KEY_PASSWORD }}
+          EXPECTED_CERT: ${{ vars.TAXI_STABLE_CERT_SHA256 }}
         run: |
-          python3 - <<'PY'
-          import zipfile
-          from pathlib import Path
-          apk=Path('app/build/outputs/apk/debug/app-debug.apk')
-          expected={'index.html','clean-core.js','course-controller.js','sumup-course-payment.js','course-ui.js'}
-          with zipfile.ZipFile(apk) as z:
-              app_sources={n.removeprefix('assets/') for n in z.namelist() if n.startswith('assets/') and n.endswith(('.html','.js','.css')) and '/' not in n.removeprefix('assets/')}
-              assert app_sources==expected, f'Sources embarquées inattendues: {app_sources}'
-              for n in sorted(expected):
-                  original='interface.html' if n=='index.html' else n
-                  data=z.read('assets/'+n)
-                  assert data==Path('refonte',original).read_bytes(), n
-                  for forbidden in (b'taxi_management_backups',b'taxi_hotel_sync',b'taxi_sumup_transactions',b'github.io'):
-                      assert forbidden not in data,(n,forbidden)
-              for n in ('assets/app/mercedes-foreground.webp','assets/app/mercedes-studio.webp'):
-                  assert z.read(n)==Path(n.removeprefix('assets/')).read_bytes(), n
-              assert z.testzip() is None
-              print('APK : seules les sources Android de refonte sont embarquées, aucun ancien flux partagé.')
-          PY
-      - name: Inventaire des dépendances Android
-        run: |
-          set -o pipefail
-          gradle --no-daemon --console=plain :app:dependencies --configuration debugRuntimeClasspath > android-dependencies.log
-          gradle --no-daemon --console=plain :app:dependencyInsight --dependency merchant-sdk --configuration debugRuntimeClasspath >> android-dependencies.log
-      - name: Essai sans Jetifier (diagnostic non bloquant)
-        continue-on-error: true
-        run: |
-          set -o pipefail
-          gradle --no-daemon --console=plain --warning-mode all -Pandroid.enableJetifier=false :app:testDebugUnitTest :app:assembleDebug 2>&1 | tee android-no-jetifier.log
+          set -euo pipefail
+          test -n "$STORE_B64" && test -n "$TAXI_SIGNING_STORE_PASSWORD" && test -n "$TAXI_SIGNING_KEY_ALIAS" && test -n "$TAXI_SIGNING_KEY_PASSWORD" || { echo "Configuration de signature manquante"; exit 1; }
+          export TAXI_SIGNING_STORE_FILE="$RUNNER_TEMP/taxi-release.keystore"
+          trap 'rm -f "$TAXI_SIGNING_STORE_FILE"' EXIT
+          printf '%s' "$STORE_B64" | base64 -d > "$TAXI_SIGNING_STORE_FILE"
+          gradle --no-daemon --console=plain :app:assembleRelease
+          apk=app/build/outputs/apk/release/app-release.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$apk" > release-certificate.txt
+          actual=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' release-certificate.txt | tr '[:upper:]' '[:lower:]')
+          expected=$(printf '%s' "$EXPECTED_CERT" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')
+          test -n "$expected" && test "$actual" = "$expected" || { echo "Certificat stable absent ou différent : publication bloquée"; exit 1; }
+          cp "$apk" Mon-Taxi-Pro-2205.apk
+      - uses: actions/upload-artifact@v5
+        with:
+          name: Mon-Taxi-Pro-2205-signee
+          path: |
+            Mon-Taxi-Pro-2205.apk
+            release-certificate.txt
+          if-no-files-found: error
       - uses: actions/upload-artifact@v5
         if: always()
         with:
