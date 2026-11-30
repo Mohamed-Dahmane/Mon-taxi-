@@ -43,6 +43,7 @@ function create(core,sumupEvent,storage){
       const c=get(id);
       if(c.refundPending||!["planned","loaded","in_progress","awaiting_payment","archived"].includes(c.status))throw Error("Course encaissée ou paiement en attente : modification interdite.");
       const allowed=["client","phone","from","to","date","time"];
+       if(Object.prototype.hasOwnProperty.call(patch,"commissionCents")){const amount=patch.commissionCents;if(!Number.isSafeInteger(amount)||amount<0||amount>99999999999||amount%100!==0)throw Error("Commission : euros entiers uniquement");}
       const next={...c};
       for(const key of allowed)if(Object.prototype.hasOwnProperty.call(patch,key)){
         if(typeof patch[key]!=="string"||patch[key].length>250)throw Error("Champ invalide");
