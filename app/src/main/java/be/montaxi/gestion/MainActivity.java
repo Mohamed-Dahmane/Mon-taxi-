@@ -1192,6 +1192,9 @@ public class MainActivity extends Activity {
     @android.webkit.JavascriptInterface public void previewPdf(String token,String raw,boolean card){runOnUiThread(()->previewReceiptPdf(token,raw,card));}
    },"TaxiReceipt");
    gmailBridge=new GmailTestBridge(this, () -> unlocked && web != null && isLocalAppPage(web.getUrl()));
+   web.addJavascriptInterface(new Object(){
+    @android.webkit.JavascriptInterface public void requestPosition(){runOnUiThread(()->requestTaxiPosition());}
+   },"TaxiLocation");
    web.addJavascriptInterface(gmailBridge, "TaxiGmail");
    web.addJavascriptInterface(new TaxiRefundBridge(this,web,()->unlocked&&web!=null&&isLocalAppPage(web.getUrl())),"TaxiRefund");
    taxiContacts=new TaxiContactsBridge(this,web);
@@ -1425,8 +1428,42 @@ public class MainActivity extends Activity {
    if(settings.resolveActivity(getPackageManager())!=null)startActivity(settings);
   }else Toast.makeText(this,"Alertes de courses activées",Toast.LENGTH_SHORT).show();
  }
+ private int taxiLocationSequence=0;
+ private boolean taxiLocationTrusted(){return unlocked&&resumed&&web!=null&&isLocalAppPage(web.getUrl());}
+ private void taxiLocationResult(android.location.Location location,String error){
+  if(!taxiLocationTrusted())return;
+  try{
+   org.json.JSONObject data=new org.json.JSONObject();
+   if(location!=null){data.put("latitude",location.getLatitude());data.put("longitude",location.getLongitude());data.put("accuracy",location.getAccuracy());}
+   if(error!=null)data.put("error",error);
+   web.evaluateJavascript("window.dispatchEvent(new CustomEvent('taxi-location',{detail:"+data.toString()+"}))",null);
+  }catch(org.json.JSONException ignored){}
+ }
+ private void requestTaxiPosition(){
+  if(!taxiLocationTrusted())return;
+  if(checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
+   requestPermissions(new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION,android.Manifest.permission.ACCESS_COARSE_LOCATION},137);return;
+  }
+  readTaxiPosition();
+ }
+ private void readTaxiPosition(){
+  if(!taxiLocationTrusted())return;
+  if(checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)!=android.content.pm.PackageManager.PERMISSION_GRANTED){taxiLocationResult(null,"Localisation précise non autorisée.");return;}
+  final int seq=++taxiLocationSequence;
+  try{
+   android.location.LocationManager manager=getSystemService(android.location.LocationManager.class);
+   String provider=manager.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER)?android.location.LocationManager.GPS_PROVIDER:android.location.LocationManager.NETWORK_PROVIDER;
+   if(!manager.isProviderEnabled(provider)){taxiLocationResult(null,"Localisation désactivée.");return;}
+   android.os.CancellationSignal cancel=new android.os.CancellationSignal();
+   if(android.os.Build.VERSION.SDK_INT>=30){
+    new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{if(seq==taxiLocationSequence){++taxiLocationSequence;cancel.cancel();taxiLocationResult(null,"Position indisponible.");}},12000);
+    manager.getCurrentLocation(provider,cancel,getMainExecutor(),location->{if(seq!=taxiLocationSequence)return;++taxiLocationSequence;taxiLocationResult(location,location==null?"Position indisponible.":null);});
+   }else{taxiLocationResult(null,"Localisation automatique indisponible sur cette version Android.");}
+  }catch(Exception e){taxiLocationResult(null,"Position indisponible.");}
+ }
  @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
   super.onRequestPermissionsResult(code,permissions,results);
+  if(code==137){if(checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED)readTaxiPosition();else taxiLocationResult(null,"Localisation précise non autorisée.");return;}
   if(code==36&&results.length>0&&results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED){
    enableExactTaxiReminders();
   }
