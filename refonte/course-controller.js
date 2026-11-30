@@ -78,6 +78,16 @@ function create(core,sumupEvent,storage){
           next.contactId=contact?.id||null;next.contactName=contact?.name||"";
         }
       }
+      // A sent commission must be corrected even when only its amount changes.
+      if((c.contactId||"")===(next.contactId||"")&&(c.commissionCents||0)!==(next.commissionCents||0)){
+        const previous=core.commissionMessage(c);
+        const key="commission:"+JSON.stringify([c.contactId,c.commissionCents,...(c.commissionRevision?[c.commissionRevision]:[])]);
+        const revision=(c.commissionRevision||0)+1;
+        if(previous&&(c.commissionMessagesSent||[]).includes(key)){
+          next.commissionCorrections=[...(c.commissionCorrections||[]),{id:c.contactId,name:c.contactName,channel:previous.channel,text:"Rectificatif : la commission de "+(c.commissionCents/100)+" € pour "+c.hotelName+" est remplacée par "+((next.commissionCents||0)/100)+" €.",key:"correction:"+String(revision)+":"+c.contactId}];
+        }
+        next.commissionRevision=revision;
+      }
       if(c.kind!=="free"&&(!next.from||!next.to))throw Error("Départ et destination obligatoires");
       if(next.date&&next.time){if(!/^\d{4}-\d{2}-\d{2}$/.test(next.date)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(next.time)||!Number.isFinite(Date.parse(next.date+"T"+next.time)))throw Error("Date ou heure invalide");next.scheduledAt=next.date+"T"+next.time;}
       commit({...state,courses:state.courses.map(x=>x.id===id?next:x)});return clone(get(id));
