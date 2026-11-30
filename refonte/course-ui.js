@@ -991,6 +991,8 @@ for(const form of document.querySelectorAll("form[data-kind]")){
   if(isBRU){
    euros=vehicle.value==="van"?15:10;
    if(hotel.includes("doubletree")||hotel.includes("marriott bourse")||hotel.includes("marriott grand place"))euros=10;
+   // Exceptions métier BRU : uniquement pour une voiture, jamais pour un van.
+   if(vehicle.value==="car"&&["fleur de ville","best western royal","moxy"].some(name=>hotel.includes(name)))euros=12;
   }else if(isCRL){
    if(hotel.includes("doubletree")||hotel.includes("marriott brussels")||hotel.includes("thon rogier"))euros=20;
   }
