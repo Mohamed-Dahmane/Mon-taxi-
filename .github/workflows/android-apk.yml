@@ -58,11 +58,20 @@ jobs:
         with:
           path: .poi-cache
           key: belgium-poi-v1-${{ hashFiles('scripts/build-belgium-poi.py') }}
+      - uses: actions/download-artifact@v4
+        if: github.ref_name == 'integration/lot-fonctionnel-20261130' && steps.poi-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        with:
+          name: belgium-poi-test-ODbL
+          run-id: 46427315921
+          github-token: ${{ github.token }}
+          path: .poi-cache
       - name: Générer la base si le cache est absent
         if: github.ref_name == 'integration/lot-fonctionnel-20261130' && steps.poi-cache.outputs.cache-hit != 'true'
         run: |
           mkdir -p .poi-cache
-          curl -fL --retry 2 --max-time 900 https://download.geofabrik.de/europe/belgium-latest.osm.pbf -o belgium.pbf
+          if test -s .poi-cache/belgium-poi.sqlite; then exit 0; fi
+          curl -fL --retry 3 --retry-all-errors --connect-timeout 20 --max-time 900 https://download.geofabrik.de/europe/belgium-latest.osm.pbf -o belgium.pbf
           python -m pip install osmium
           python scripts/build-belgium-poi.py
           mv belgium-poi.sqlite .poi-cache/
