@@ -524,7 +524,7 @@ function card(c,archived=false){
  }));
  remove.hidden=true;
  menu.append(more);
- if(!c.payment&&!c.refundPending&&["planned","loaded","in_progress","awaiting_payment"].includes(c.status)){
+ if(!c.refundPending&&["planned","loaded","in_progress","awaiting_payment","archived"].includes(c.status)){
   const edit=document.createElement("button");edit.type="button";edit.textContent="Modifier";
   const panel=document.createElement("form");panel.hidden=true;
   for(const [key,label,type] of [["client","Client","text"],["phone","Téléphone","tel"],["from","Départ","text"],["to","Destination","text"],["date","Date","date"],["time","Heure","time"]]){
