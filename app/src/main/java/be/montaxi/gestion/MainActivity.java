@@ -1436,20 +1436,26 @@ public class MainActivity extends Activity {
   taxiNearbyRunning=true;
   new Thread(()->{
    org.json.JSONObject result=null;
-   String query="[out:json][timeout:6];(nwr(around:150,"+lat+","+lon+")[\"name\"][\"tourism\"];nwr(around:150,"+lat+","+lon+")[\"name\"][\"amenity\"];nwr(around:150,"+lat+","+lon+")[\"name\"][\"shop\"];);out center;";
-   for(String endpoint:new String[]{"https://overpass-api.de/api/interpreter","https://overpass.private.coffee/api/interpreter"}){
-    javax.net.ssl.HttpsURLConnection connection=null;
-    try{
-     connection=(javax.net.ssl.HttpsURLConnection)new java.net.URL(endpoint+"?data="+java.net.URLEncoder.encode(query,"UTF-8")).openConnection();
-     connection.setInstanceFollowRedirects(false);connection.setConnectTimeout(5000);connection.setReadTimeout(7000);
-     connection.setRequestProperty("User-Agent","MonTaxiPro/1.0");connection.setRequestProperty("Accept","application/json");
-     if(connection.getResponseCode()!=200)continue;
-     try(java.io.InputStream in=connection.getInputStream();java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){
-      byte[] buf=new byte[4096];int n;while((n=in.read(buf))!=-1){if(out.size()+n>1000000)throw new java.io.IOException();out.write(buf,0,n);}
-      org.json.JSONObject candidate=new org.json.JSONObject(out.toString("UTF-8"));if(candidate.optJSONArray("elements")!=null&&!candidate.has("remark")){result=candidate;break;}
+   try{
+    java.io.File file=new java.io.File(getFilesDir(),"belgium-poi-v1.sqlite");
+    if(!file.exists()){
+     java.io.File temp=new java.io.File(getFilesDir(),"belgium-poi-v1.tmp");
+     try(java.io.InputStream in=getAssets().open("belgium-poi.sqlite");java.io.FileOutputStream out=new java.io.FileOutputStream(temp)){
+      byte[] buf=new byte[65536];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);
      }
-    }catch(Exception ignored){}finally{if(connection!=null)connection.disconnect();}
-   }
+     if(!temp.renameTo(file))throw new java.io.IOException("Database copy failed");
+    }
+    double dy=150.0/111195.0,dx=dy/Math.max(0.001,Math.cos(Math.toRadians(lat)));
+    org.json.JSONArray elements=new org.json.JSONArray();
+    try(android.database.sqlite.SQLiteDatabase db=android.database.sqlite.SQLiteDatabase.openDatabase(file.getPath(),null,android.database.sqlite.SQLiteDatabase.OPEN_READONLY);
+        android.database.Cursor cursor=db.rawQuery("SELECT name,lat,lon FROM poi WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?",new String[]{Double.toString(lat-dy),Double.toString(lat+dy),Double.toString(lon-dx),Double.toString(lon+dx)})){
+     while(cursor.moveToNext()){
+      org.json.JSONObject item=new org.json.JSONObject(),tags=new org.json.JSONObject();
+      tags.put("name",cursor.getString(0));item.put("tags",tags);item.put("lat",cursor.getDouble(1));item.put("lon",cursor.getDouble(2));elements.put(item);
+     }
+    }
+    result=new org.json.JSONObject();result.put("elements",elements);
+   }catch(Exception e){android.util.Log.w("TaxiNearby","Offline database unavailable",e);}
    final org.json.JSONObject response=result;
    runOnUiThread(()->{taxiNearbyRunning=false;publishTaxiNearby(token,response);});
   },"TaxiNearby").start();
