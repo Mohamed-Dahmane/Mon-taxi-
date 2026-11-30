@@ -950,3 +950,40 @@ html.taxi-clean {
 .taxi-clean.taxi-hotel #planningEditActions:empty {
   margin-top: 0;
 }
+
+/* Planning: stable time/reference slots and readable route at every width. */
+.taxi-clean.taxi-hotel .reservation-card[data-status="pending"] .reservation-card-title,
+.taxi-clean.taxi-hotel .reservation-card[data-status="pending"] .planning-title-wide {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 4px 8px;
+}
+.taxi-clean.taxi-hotel .reservation-card[data-status="pending"] .reservation-card-title > time {
+  grid-column: 1;
+  grid-row: 1;
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+.taxi-clean.taxi-hotel .reservation-card[data-status="pending"] .reservation-card-title .reservation-card-reference {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.taxi-clean.taxi-hotel .reservation-card[data-status="pending"] .reservation-card-title .planning-route-title {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  margin-inline: 0;
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+.taxi-clean.taxi-hotel .reservation-card[data-status="pending"] .planning-route-text {
+  display: inline;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
