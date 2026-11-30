@@ -1051,6 +1051,21 @@ function receiveTaxiLocation(d){
  const use=document.createElement("button");use.type="button";use.textContent="Utiliser ma position actuelle";
  use.addEventListener("click",()=>{target.field.value=coordinates;target.field.dispatchEvent(new Event("change",{bubbles:true}));target.result.hidden=true;});
  target.result.append(use);
+ const list=document.createElement("div");target.result.append(list);
+ const credit=document.createElement("small");credit.textContent="© OpenStreetMap contributors (ODbL)";target.result.append(credit);
+ if(!Number.isFinite(d.accuracy)||d.accuracy>150){list.textContent="Position trop imprécise pour rechercher les établissements.";return;}
+ list.textContent="Recherche des établissements…";
+ const query='[out:json][timeout:10];(nwr(around:150,'+d.latitude+','+d.longitude+')["name"]["tourism"];nwr(around:150,'+d.latitude+','+d.longitude+')["name"]["amenity"];nwr(around:150,'+d.latitude+','+d.longitude+')["name"]["shop"];);out center;';
+ const abort=new AbortController();const timer=setTimeout(()=>abort.abort(),15000);
+ fetch("https://overpass.private.coffee/api/interpreter",{method:"POST",body:new URLSearchParams({data:query}),signal:abort.signal,credentials:"omit"}).then(response=>{if(!response.ok)throw Error("Service indisponible");return response.json();}).then(data=>{
+  if(!list.isConnected||target.result.hidden)return;
+  const rad=Math.PI/180;
+  const candidates=(data.elements||[]).map(e=>{const p=e.center||e;if(!Number.isFinite(p.lat)||!Number.isFinite(p.lon))return null;const a=Math.sin((p.lat-d.latitude)*rad/2)**2+Math.cos(d.latitude*rad)*Math.cos(p.lat*rad)*Math.sin((p.lon-d.longitude)*rad/2)**2;return {name:e.tags?.name,distance:12742000*Math.asin(Math.sqrt(Math.min(1,a)))};}).filter(e=>e&&typeof e.name==="string"&&e.name.trim()&&e.distance<=150).sort((a,b)=>a.distance-b.distance);
+  list.replaceChildren();const seen=new Set();
+  for(const item of candidates){const key=item.name.trim().toLocaleLowerCase();if(seen.has(key))continue;seen.add(key);const choice=document.createElement("button");choice.type="button";choice.textContent=item.name;choice.addEventListener("click",()=>{target.field.value=item.name.slice(0,250);target.field.dispatchEvent(new Event("change",{bubbles:true}));target.result.hidden=true;});list.append(choice);}
+  if(!seen.size)list.textContent="Aucun établissement trouvé. Saisie manuelle disponible.";
+ }).catch(()=>{list.textContent="Recherche indisponible. Saisie manuelle disponible.";}).finally(()=>clearTimeout(timer));
+
 }
 window.addEventListener("taxi-location",e=>receiveTaxiLocation(e.detail));
 renderLists();
