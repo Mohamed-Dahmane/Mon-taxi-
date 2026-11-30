@@ -332,7 +332,7 @@ function renderDirectory(){
  $('pick-contact').disabled=!$('contact-hotel').value||!!contactRequest;$('pick-driver').disabled=!!contactRequest;
  for(const kind of ["hotels","contacts","drivers"]){
   const mode=$(kind+"-sort").value;
-  const items=s[kind].slice();if(mode!=="priority")items.sort((a,b)=>(mode==="az"?1:-1)*a.name.localeCompare(b.name,"fr",{sensitivity:"base"}));
+  const items=kind==="drivers"?window.TaxiCleanCore.filteredDrivers(s,{shift:$("drivers-shift").value,vehicle:$("drivers-vehicle").value,sort:mode}):s[kind].slice();if(kind!=="drivers"&&mode!=="priority")items.sort((a,b)=>(mode==="az"?1:-1)*a.name.localeCompare(b.name,"fr",{sensitivity:"base"}));
   const root=$(kind+'-list');root.replaceChildren();
   $(kind+'-empty').hidden=items.length>0;
   for(const item of items){
@@ -354,6 +354,7 @@ function renderDirectory(){
  }
  refreshCourseDirectory();
 }
+for(const id of ["drivers-shift","drivers-vehicle"])$(id).addEventListener("change",renderDirectory);
 function resetHotel(){hotelEdit=null;$('hotel-form').reset();$('hotel-form-title').textContent="Ajouter un hôtel";$('hotel-cancel').hidden=true;}
 function clearPerson(){personDraft=null;$('person-form').hidden=true;$('person-form').reset();}
 function editPerson(kind,item){$('person-form').querySelector('[data-review]')?.remove();personDraft={kind,...item};$('person-title').textContent=kind==="drivers"?"Chauffeur dans Mon Taxi Pro":"Contact de l'hôtel dans Mon Taxi Pro";$('person-name').value=item.name;$('person-phone').value=item.phone;$('person-form').hidden=false;$('person-form').scrollIntoView({block:"nearest"});}
