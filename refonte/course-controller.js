@@ -37,6 +37,12 @@ function create(core,sumupEvent,storage){
       if(state.courses.some(c=>c.status==="payment_pending"||c.refundPending))throw Error("Paiement en attente : restauration interdite.");
       const next=core.readBackup(raw);commit(clone(next));
     },
+    markCommissionMessage(id,key){
+      const c=get(id);
+      if(typeof key!=="string"||!key||key.length>500)throw Error("Message invalide");
+      const sent=[...new Set([...(c.commissionMessagesSent||[]),key])];
+      commit({...state,courses:state.courses.map(x=>x.id===id?{...x,commissionMessagesSent:sent}:x)});
+    },
     editCourse(id,patch){
       const c=get(id);
       if(c.refundPending||!["planned","loaded","in_progress","awaiting_payment","archived"].includes(c.status))throw Error("Paiement ou remboursement en attente : modification interdite.");
@@ -57,6 +63,11 @@ function create(core,sumupEvent,storage){
         if(id&&!contact)throw Error("Bénéficiaire invalide");
         if((c.contactId||"")!==id){
           next.commissionPreviousContact={id:c.contactId||null,name:c.contactName||"",amountCents:c.commissionCents||0};
+          const previous=core.commissionMessage(c);
+          const key="commission:"+JSON.stringify([c.contactId,c.commissionCents]);
+          if(previous&&(c.commissionMessagesSent||[]).includes(key)){
+            next.commissionCorrections=[...(c.commissionCorrections||[]),{id:c.contactId,name:c.contactName,channel:previous.channel,text:"Rectificatif : la commission de "+(c.commissionCents/100)+" € pour "+c.hotelName+" ne vous est plus attribuée.",key:"correction:"+String(Date.now())+":"+c.contactId}];
+          }
           next.contactId=contact?.id||null;next.contactName=contact?.name||"";
         }
       }
