@@ -165,3 +165,25 @@ console.log("Comptabilité : remboursement du mois suivant sans déplacement de 
  assert.throws(()=>h.cash(ride().id,5000));
 }
 console.log("Historique : paiement différé, corrections de commission et caisse sans doublon OK.");
+
+ // Destination changes must preserve identity, original loading time and ledger.
+{
+ const h=create();
+ h.plan({id:"destination-test",from:"Hotel",to:"BRU",driverIsMe:true});
+ h.load("destination-test");h.start("destination-test");
+ const before=h.snapshot().courses[0];
+ h.changeDestination(before.id,"CRL");
+ h.finish(before.id);h.savePaymentDraft(before.id,5000);
+ h.changeDestination(before.id,"Hotel");
+ const resumed=h.snapshot().courses[0];
+ assert.equal(resumed.status,"in_progress");
+ assert.equal(resumed.loadedAt,before.loadedAt);
+ assert.equal(resumed.paymentDraftCents,5000);
+ assert.equal(resumed.destinationHistory.length,2);
+ assert.equal(h.snapshot().courses.length,1);
+ assert.equal(h.snapshot().ledger.length,0);
+ h.finish(before.id);h.savePaymentDraft(before.id,5000,true);
+ assert.throws(()=>h.changeDestination(before.id,"BRU"));
+ assert.equal(h.snapshot().ledger.length,0);
+}
+console.log("Destination modifiée et reprise sans double encaissement OK.");
