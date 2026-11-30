@@ -105,11 +105,11 @@ button{padding:7px 10px;font-size:.94rem;line-height:1.25}
 <button class="primary" type="submit">Enregistrer</button>
 </form></section>
 <section class="screen" id="free-ride" hidden><h2>Course libre</h2>
-<form class="card" id="free-ride-form"><p class="muted">Départ, destination et libellé facultatifs.</p>
+<form class="card" id="free-ride-form"><p class="muted">Démarrage immédiat, sans saisie obligatoire.</p><details><summary>Informations facultatives</summary>
 <label class="field">Départ<input name="from" maxlength="250" autocomplete="off"></label>
 <label class="field">Destination<input name="to" maxlength="250" autocomplete="off"></label>
 <label class="field">Libellé<input name="label" maxlength="160" autocomplete="off"></label>
-<button type="submit" class="primary">Démarrer la course</button></form></section>
+</details><button type="submit" class="primary">Démarrer la course</button></form></section>
 <section class="screen" id="ride" hidden>
 <h2>Course sélectionnée</h2><div class="steps" aria-label="Étapes de course"><span data-step="planned">Planning</span><span data-step="loaded">Chargement</span><span data-step="in_progress">Démarrage</span><span data-step="awaiting_payment">Paiement</span></div>
 <div class="card"><h3 id="ride-step"></h3><p id="ride-route"></p><button id="ride-next" class="primary"></button><button id="waze-reopen" hidden>Ouvrir Waze</button><button id="waze-overlay" hidden>Autoriser le bouton flottant</button></div>
