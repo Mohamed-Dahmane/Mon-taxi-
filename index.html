@@ -2020,7 +2020,7 @@ function setPlanningButtonCount(value,todayValue){
  button.classList.toggle("planning-has-courses",total>0);
  button.setAttribute("aria-label","Planning : Today "+today+", Total "+total);
 }
-window.addEventListener("mon-taxi-planning-count",event=>setPlanningButtonCount(event.detail?.count));
+window.addEventListener("mon-taxi-planning-count",()=>updatePlanningHighlight());
 $("closeHotelCommissions").onclick=()=>hotelCommissionsDialog.close();
 window.addEventListener("mon-taxi-close-hotel-planning",()=>hotelCommissionsDialog.close());
 window.addEventListener("mon-taxi-reservation-saved",()=>{
@@ -2046,7 +2046,6 @@ function updatePlanningHighlight(){
  try{
   const entries=JSON.parse(localStorage.getItem(hotelCommissionStorageKey)||"[]");
   if(!Array.isArray(entries))return;
-  const pending=entries.filter(e=>e&&e.bookingMode==="Programmée"&&e.reservationStatus!=="validated"&&e.reservationStatus!=="cancelled"&&e.reservationStatus!=="non_effectuee"&&e.reservationStatus!=="non-effectuee");
   const remaining=entries.filter(e=>e&&e.reservationStatus!=="validated"&&e.reservationStatus!=="cancelled"&&e.reservationStatus!=="non_effectuee"&&e.reservationStatus!=="non-effectuee");
   const now=new Date();
   const todayKey=[now.getFullYear(),String(now.getMonth()+1).padStart(2,"0"),String(now.getDate()).padStart(2,"0")].join("-");
