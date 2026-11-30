@@ -914,7 +914,7 @@ document.addEventListener("click",e=>{
  if(b.id==="success-home"||b.id==="receipt-close-course"){safe(()=>{renderLists();show("planning");});return;}
  if(b.id==="ride-next"){safe(()=>{
   const c=current();if(!c)throw Error("Course inconnue");
-  if(c.status==="planned"){controller.load(c.id);show("ride");}
+  if(c.status==="planned"){controller.load(c.id);renderLists();show("ride");}
   else if(c.status==="loaded"){controller.start(c.id);show("ride");launchWaze(current());}
   else if(c.status==="in_progress"){controller.finish(c.id);show("payment");}
   else if(c.status==="awaiting_payment")show("payment");
