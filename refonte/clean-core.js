@@ -1,7 +1,7 @@
 // Noyau de refonte indépendant. Aucun accès réseau, stockage, ou paiement réel.
 // Les résultats de paiement doivent être fournis par un adaptateur de confiance.
 function makeCore(){
- const empty=()=>({hotels:[],contacts:[],drivers:[],courses:[],ledger:[],entries:{},fixed:{}});
+ const empty=()=>({hotels:[],contacts:[],drivers:[],courses:[],ledger:[],entries:{},fixed:{},freeCommissions:[]});
  const states={load:"planned",start:"loaded",finish:"in_progress",beginPayment:"awaiting_payment",paymentConfirmed:"payment_pending",paymentFailed:"payment_pending"};
  const next={load:"loaded",start:"in_progress",finish:"awaiting_payment",beginPayment:"payment_pending",paymentConfirmed:"archived",paymentFailed:"awaiting_payment"};
  function transition(course,event){
@@ -135,7 +135,8 @@ function makeCore(){
    else if(p.method==="sumup"){cardGross+=p.amountCents;fee+=Math.round(p.amountCents*169/10000);}
    if(c?.driverIsMe===true&&validAmount(c.commissionCents))hotelCommission+=c.commissionCents;
   }
-  const commission=e.commission+hotelCommission,cashReal=cash-commission,cardNet=cardGross-fee;
+  const freeCommission=(s.freeCommissions||[]).filter(x=>x.day===day&&x.paidByMe).reduce((sum,x)=>sum+x.amountCents,0);
+  const commission=e.commission+hotelCommission+freeCommission,cashReal=cash-commission,cardNet=cardGross-fee;
   const invoiceTtc=e.invoiceHt+Math.round(e.invoiceHt*6/100);
   // Facturation TTC comptée seulement si non comprise dans les autres encaissements.
   const revenue=cardNet+cashReal+e.appli+invoiceTtc;
@@ -275,7 +276,14 @@ function makeCore(){
   for(const key of ["entries","fixed"])if(s[key]!==undefined&&(!s[key]||typeof s[key]!=="object"||Array.isArray(s[key])))throw Error("Comptabilité invalide");
   for(const [day,e] of Object.entries(s.entries||{}))if(!validDay(day)||!e||!fields.every(k=>validAmount(e[k])))throw Error("Journal invalide");
   for(const [month,cents] of Object.entries(s.fixed||{}))if(!validMonth(month)||!validAmount(cents))throw Error("Frais fixes invalides");
-  return {...s,entries:s.entries||{},fixed:s.fixed||{}};
+  const freeCommissions=s.freeCommissions===undefined?[]:s.freeCommissions;
+  if(!Array.isArray(freeCommissions))throw Error("Registre de commissions invalide");
+  const commissionIds=new Set();
+  for(const x of freeCommissions){
+   if(!x||typeof x.id!=="string"||!x.id||commissionIds.has(x.id)||!validDay(x.day)||!validAmount(x.amountCents)||x.amountCents<=0||x.amountCents%100!==0||typeof x.paidByMe!=="boolean"||typeof x.beneficiary!=="string"||x.beneficiary.length>250)throw Error("Commission libre invalide");
+   commissionIds.add(x.id);
+  }
+  return {...s,entries:s.entries||{},fixed:s.fixed||{},freeCommissions};
  }
  function backup(s){
   validateState(s);if(s.courses.some(c=>c.status==="payment_pending"||c.refundPending))throw Error("Attendre la résolution du paiement avant sauvegarde.");
