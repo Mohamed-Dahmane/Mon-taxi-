@@ -1671,6 +1671,8 @@ function saveEntryCost(type,input){
   return;
  }
  if(type==="expense"&&!name){
+  $("quickExpenseNature").hidden=false;
+  expenseInput.setAttribute("aria-expanded","true");
   toast("Indique la nature de la dépense");
   $("quickExpenseName").focus();
   return;
