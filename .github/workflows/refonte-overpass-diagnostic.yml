@@ -1,0 +1,25 @@
+name: Diagnostic Overpass alternatif
+on:
+  push:
+    branches:
+      - integration/lot-fonctionnel-20261130
+    paths:
+      - '.github/workflows/refonte-overpass-diagnostic.yml'
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    strategy:
+      fail-fast: false
+      matrix:
+        endpoint:
+          - https://api.overpass.ch/api/interpreter
+          - https://overpass.kumi.systems/api/interpreter
+    steps:
+      - name: Verify actual interpreter response
+        env:
+          ENDPOINT: ${{ matrix.endpoint }}
+        run: |
+          curl --get --fail --silent --show-error --connect-timeout 8 --max-time 25 -A 'MonTaxiPro/1.0' --data-urlencode 'data=[out:json][timeout:10];nwr(around:150,50.8467,4.3525)["name"]["amenity"];out center;' "$ENDPOINT" > /tmp/nearby.json
+          python3 -c 'import json; d=json.load(open("/tmp/nearby.json")); assert isinstance(d["elements"],list) and len(d["elements"])>0; print(len(d["elements"]))'
