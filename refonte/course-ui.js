@@ -641,7 +641,31 @@ function renderCommissions(){
   const line=document.createElement("p");line.textContent=name+" · "+euros(amount);root.append(line);
  }
 }
-$("commission-month").addEventListener("change",renderCommissions);
+let editingFreeCommission=null;
+function renderFreeCommissions(){
+ const root=$("free-commission-list");root.replaceChildren();
+ const rows=(controller.snapshot().freeCommissions||[]).filter(x=>x.day.slice(0,7)===$("commission-month").value);
+ for(const x of rows){
+  const line=document.createElement("p");line.textContent=[x.day,euros(x.amountCents),x.beneficiary||"Sans bénéficiaire",x.paidByMe?"Payée par moi":"Payée par un autre chauffeur"].join(" · ");
+  const edit=document.createElement("button");edit.type="button";edit.textContent="Modifier";edit.addEventListener("click",()=>openFreeCommission(x));root.append(line,edit);
+ }
+ const total=document.createElement("p");total.textContent="Total commissions libres : "+euros(rows.reduce((sum,x)=>sum+x.amountCents,0));root.append(total);
+}
+function openFreeCommission(row){
+ editingFreeCommission=row?.id||null;
+ const s=controller.snapshot(),select=$("free-commission-beneficiary");select.replaceChildren(new Option("Sans bénéficiaire",""));
+ const names=[...s.drivers.map(x=>"Chauffeur : "+x.name),...s.contacts.map(x=>"Contact : "+x.name+" · "+(s.hotels.find(h=>h.id===x.hotelId)?.name||""))];
+ for(const name of new Set([...names,...(row?.beneficiary?[row.beneficiary]:[])]))select.add(new Option(name,name));
+ select.value=row?.beneficiary||"";$("free-commission-day").value=row?.day||today();$("free-commission-amount").value=row?String(row.amountCents/100):"";$("free-commission-payer").value=row&&!row.paidByMe?"other":"me";$("free-commission-form").hidden=false;
+}
+$("free-commission-open").addEventListener("click",()=>openFreeCommission(null));
+$("free-commission-cancel").addEventListener("click",()=>{$("free-commission-form").hidden=true;editingFreeCommission=null;});
+$("free-commission-form").addEventListener("submit",e=>{e.preventDefault();safe(()=>{
+ const amountCents=commissionCents($("free-commission-amount").value);if(!amountCents)throw Error("Montant positif obligatoire.");
+ controller.saveFreeCommission({id:editingFreeCommission||newId(),day:$("free-commission-day").value,amountCents,beneficiary:$("free-commission-beneficiary").value,paidByMe:$("free-commission-payer").value==="me"});
+ $("free-commission-form").hidden=true;editingFreeCommission=null;renderFreeCommissions();renderCashTotals();message("Commission libre enregistrée.");
+});});
+$("commission-month").addEventListener("change",()=>{renderCommissions();renderFreeCommissions();});
 const backTrail=[];
 let navigatingBack=false;
 function show(id){
@@ -649,7 +673,7 @@ function show(id){
  closeMenu();
  if(id==="commissions"){
   if(!$("commission-month").value)$("commission-month").value=localDate(new Date()).slice(0,7);
-  renderCommissions();
+  renderCommissions();renderFreeCommissions();
  }
  if(id==="dispatch")selectOptions($("dispatch-driver"),controller.snapshot().drivers,"Choisir un chauffeur");
  if(id==="reservation"){
