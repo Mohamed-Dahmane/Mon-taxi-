@@ -32,7 +32,7 @@
         <label for="place">Aéroport</label>
         <select id="place"></select>
       </div>
-      <div id="otherPlaceWrap" class="hidden"><label for="otherPlace">Lieu de prise en charge</label><input id="otherPlace" placeholder="Nom ou adresse"></div>
+      <div id="otherPlaceWrap" class="hidden"><label for="otherPlace">Lieu de prise en charge</label><input id="otherPlace" autocomplete="off" placeholder="Nom ou adresse"></div>
       <div class="grid pickup-schedule">
         <div><label for="flight">Numéro de vol</label><input id="flight" autocapitalize="characters" style="text-transform:uppercase" placeholder="Ex. SN1234 / Eurostar 9123"></div>
         <div><label for="dateChoose">Date</label><input id="date" type="hidden"><button type="button" class="secondary" id="dateChoose">Choisir une date</button><input id="dateUnused" type="hidden"><div id="weekday" hidden></div></div>
@@ -46,8 +46,8 @@
       <h2 id="pickupDestinationTitle">Destination et prix</h2>
       <div class="grid">
         <div><label for="destination">Destination</label><select id="destination"><option value="hotel">Hôtel (DoubleTree, The Standard ou autre)</option><option value="other">Autre lieu (saisie libre)</option></select></div>
-        <div id="destinationOtherWrap" class="hidden"><label for="destinationOther">Adresse / destination</label><input id="destinationOther" placeholder="Nom ou adresse de destination"></div>
-        <div><label for="price">Prix annoncé (€) — facultatif</label><input id="price" type="number" min="0" step=".01"></div>
+        <div id="destinationOtherWrap" class="hidden"><label for="destinationOther">Adresse / destination</label><input id="destinationOther" autocomplete="off" placeholder="Nom ou adresse de destination"></div>
+        <div><label for="price">Prix annoncé (€) — facultatif</label><input id="price" type="number" inputmode="decimal" min="0" step=".01"></div>
       </div>
     </section>
     <details class="pickup-details">
