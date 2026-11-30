@@ -289,6 +289,16 @@ function makeCore(){
   }
   return {...s,entries:s.entries||{},fixed:s.fixed||{},freeCommissions};
  }
+ // DoubleTree: ordre de priorité calculé sur l'heure initiale de réservation.
+ // Papa n'est jamais affecté au créneau Night; Solat reste une exception distincte.
+ function doubleTreePriority(initialTime){
+  if(typeof initialTime!=="string")throw Error("Heure initiale DoubleTree manquante");
+  const match=initialTime.match(/(?:^|T)([01]\\d|2[0-3]):([0-5]\\d)(?::[0-5]\\d)?(?:$|[+-]\\d\\d:\\d\\d|Z)/);
+  if(!match)throw Error("Heure initiale DoubleTree invalide");
+  const minutes=Number(match[1])*60+Number(match[2]);
+  const night=minutes<7*60||minutes>=23*60;
+  return {period:night?"night":"day",priority:night?["Night","Day","Papa","Solat"]:["Day","Papa","Solat","Night"],papaEligible:!night};
+ }
  function backup(s){
   validateState(s);if(s.courses.some(c=>c.status==="payment_pending"||c.refundPending))throw Error("Attendre la résolution du paiement avant sauvegarde.");
   return JSON.stringify({format:"mon-taxi-android-autonome",version:1,createdAt:new Date().toISOString(),state:s});
@@ -300,7 +310,7 @@ function makeCore(){
   if(s.courses.some(c=>c.status==="payment_pending"||c.refundPending))throw Error("Sauvegarde contenant un paiement incertain : restauration interdite.");
   return s;
  }
- return {directoryMatches,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,setFixed,dayTotals,monthTotals,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory};
+ return {doubleTreePriority,directoryMatches,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,setFixed,dayTotals,monthTotals,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory};
 }
 if(typeof module==='object'&&module.exports)module.exports=makeCore();
 else if(typeof window!=='undefined')window.TaxiCleanCore=makeCore();
