@@ -26,6 +26,7 @@ try{controller=window.createTaxiCourseController(storage);}catch(e){message(e.me
 const current=()=>controller.snapshot().courses.find(c=>c.id===selected);
 const route=c=>[c.from,c.to].filter(x=>typeof x==="string"&&x.trim()).join(" → ")||"Course libre";
 const soundPreference=$("taxi-confirmation-sounds");
+$("enable-reminders").addEventListener("click",()=>{if(typeof window.TaxiReminder?.enable==="function"){window.TaxiReminder.enable();}else{message("Les rappels Android sont disponibles dans l’application installée.");}});
 if(soundPreference){
  soundPreference.checked=localStorage.getItem("taxiQuietSounds")!=="off";
  soundPreference.addEventListener("change",()=>{
