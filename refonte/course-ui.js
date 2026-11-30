@@ -635,6 +635,9 @@ $("menu-toggle").addEventListener("click",()=>{
  $("menu-toggle").setAttribute("aria-expanded",String(open));
 });
 function renderCommissions(){
+ const pots=window.TaxiCleanCore.doubleTreePotTotals(controller.snapshot());
+ const potRoot=$("doubletree-pots-totals");
+ if(potRoot){potRoot.replaceChildren();for(const name of ["Day","Night","Papa"]){const line=document.createElement("p");line.textContent=name+" : "+euros(pots[name]);potRoot.append(line);}}
  const month=$("commission-month").value;
  const groups=new Map();let monthly=0,total=0;
  for(const c of controller.snapshot().courses){
