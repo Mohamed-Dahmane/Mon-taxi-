@@ -95,7 +95,7 @@ jobs:
           import sqlite3, math, time
           db=sqlite3.connect('file:app/src/main/assets/belgium-poi.sqlite?mode=ro',uri=True)
           sql='SELECT name,lat,lon FROM poi WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?'
-          for city,lat,lon in [('Bruxelles',50.8467,4.3525),('Anvers',51.2213,4.3997),('Gand',51.0543,3.7174)]:
+          for city,lat,lon in [('Bruxelles',50.8467,4.3525),('Anvers',51.2213,4.3997),('Gand',51.0543,3.7174),('Ixelles Flagey',50.8276,4.3725),('Uccle centre',50.8035,4.3365),('Bruges Markt',51.2089,3.2242),('Louvain Grote Markt',50.8798,4.7005),('Liège Saint-Lambert',50.645,5.573),('Namur centre',50.465,4.866),('Charleroi centre',50.4115,4.4446),('Mons Grand-Place',50.454,3.952),('Dilbeek centre',50.847,4.263),('Tervuren centre',50.824,4.514),('La Hulpe centre',50.730,4.485),('BRU terminal',50.897,4.483),('CRL terminal',50.467,4.464),('Durbuy centre',50.352,5.456),('Bastogne centre',50.003,5.718),('Hasselt centre',50.930,5.338),('Genk centre',50.966,5.500)]:
               dy=150/111195
               dx=dy/max(.001,math.cos(math.radians(lat)))
               start=time.monotonic()
