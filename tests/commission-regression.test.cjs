@@ -79,3 +79,15 @@ test("DoubleTree pots never send messages, Solat requires SMS",()=>{
  assert.throws(()=>core.doubleTreeCommissionRouting("Papa","23:00"),/Papa ne fait pas Night/);
  assert.throws(()=>core.doubleTreeCommissionRouting("Inconnu","10:00"),/inconnu/);
 });
+
+test("DoubleTree pot totals include paid courses only, with no double count",()=>{
+ const state=core.empty();state.hotels=[{id:"hotel-dt",name:"DoubleTree"}];
+ state.courses=[
+  {id:"paid-day",hotelId:"hotel-dt",doubleTreeAssignee:"Day",scheduledAt:"2026-11-30T14:00",commissionCents:1000},
+  {id:"unpaid-papa",hotelId:"hotel-dt",doubleTreeAssignee:"Papa",scheduledAt:"2026-11-30T15:00",commissionCents:1000},
+  {id:"paid-solat",hotelId:"hotel-dt",doubleTreeAssignee:"Solat",scheduledAt:"2026-11-30T23:30",commissionCents:1500},
+  {id:"paid-other",hotelId:"other",doubleTreeAssignee:"Night",scheduledAt:"2026-11-30T23:30",commissionCents:2000}
+ ];
+ state.ledger=[{courseId:"paid-day"},{courseId:"paid-solat"},{courseId:"paid-other"}];
+ assert.deepEqual(core.doubleTreePotTotals(state),{Day:1000,Night:0,Papa:0});
+});
