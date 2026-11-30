@@ -1661,8 +1661,8 @@ function saveEntryCost(type,input){
  const raw=input.value.trim().replace(",",".");
  if(!raw)return;
  const cents=Math.round(Number(raw)*100);
- if(!/^\d*\.?\d+$/.test(raw)||!Number.isSafeInteger(cents)||cents<0){
-  toast("Entre un montant valide, y compris 0");
+ if(!/^\d*\.?\d+$/.test(raw)||!Number.isSafeInteger(cents)||cents<=0){
+  toast("Entre un montant supérieur à zéro");
   return;
  }
  const name=$("quickExpenseName").value.trim();
