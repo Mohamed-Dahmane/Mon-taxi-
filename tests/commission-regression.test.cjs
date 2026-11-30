@@ -47,3 +47,19 @@ test("editing a free commission replaces the entry instead of adding a duplicate
  assert.equal(c.daily("2026-11-30").freeCommission,1700);
  assert.equal(c.daily("2026-11-30").cashCommission,1700);
 });
+
+test("older backup without freeCommissions restores with an empty register",()=>{
+ const old=core.empty();delete old.freeCommissions;
+ const raw=JSON.stringify({format:"mon-taxi-android-autonome",version:1,createdAt:"2026-11-29T12:00:00Z",state:old});
+ const restored=core.readBackup(raw);
+ assert.deepEqual(restored.freeCommissions,[]);
+});
+test("restored free commissions preserve payer distinction and totals",()=>{
+ const c=makeController({load:()=>core.empty(),save:()=>{}});
+ c.saveFreeCommission({id:"mine",day:"2026-11-30",amountCents:1000,beneficiary:"",paidByMe:true});
+ c.saveFreeCommission({id:"other",day:"2026-11-30",amountCents:2500,beneficiary:"",paidByMe:false});
+ const restored=core.readBackup(c.backup());
+ const row=core.dayTotals(restored,"2026-11-30");
+ assert.equal(row.commission,3500);
+ assert.equal(row.cashCommission,1000);
+});
