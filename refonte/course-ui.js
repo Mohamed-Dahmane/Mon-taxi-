@@ -495,6 +495,8 @@ function requestBankRefund(c,amount,mode){
 }
 function card(c,archived=false){
  const box=document.createElement("article");box.className="card";
+ const courseColors={reservation:"#76a9ed",direct:"#38bdf8",free:"#86efac"};
+ if(Object.hasOwn(courseColors,c.kind)){box.style.borderInlineStart="5px solid "+courseColors[c.kind];box.dataset.courseKind=c.kind;}
  const h=document.createElement("h3");h.textContent=c.client||(c.kind==="free"?"Course libre":"Course sans nom");
  const p=document.createElement("p");p.textContent=route(c);
  const detail=document.createElement("p");detail.className="muted";detail.textContent=[c.kind==="reservation"?"Réservation":c.kind==="free"?"Course libre":"Course directe",c.direction==="pickup"?"Pick-up":"Dépose",c.date,c.time,labels[c.status]].filter(Boolean).join(" · ");
