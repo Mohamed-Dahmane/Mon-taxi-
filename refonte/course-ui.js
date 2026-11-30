@@ -1058,7 +1058,7 @@ function receiveTaxiLocation(d){
  list.textContent="Recherche des établissements…";
  const query='[out:json][timeout:10];(nwr(around:150,'+d.latitude+','+d.longitude+')["name"]["tourism"];nwr(around:150,'+d.latitude+','+d.longitude+')["name"]["amenity"];nwr(around:150,'+d.latitude+','+d.longitude+')["name"]["shop"];);out center;';
  const abort=new AbortController();const timer=setTimeout(()=>abort.abort(),15000);
- fetch("https://overpass.private.coffee/api/interpreter",{method:"POST",body:new URLSearchParams({data:query}),signal:abort.signal,credentials:"omit"}).then(response=>{if(!response.ok)throw Error("Service indisponible");return response.json();}).then(data=>{
+ (async()=>{for(const endpoint of ["https://overpass-api.de/api/interpreter","https://overpass.private.coffee/api/interpreter"]){try{const response=await fetch(endpoint+"?"+new URLSearchParams({data:query}),{signal:AbortSignal.timeout(7000),credentials:"omit"});if(response.ok)return response;}catch(e){if(abort.signal.aborted)throw e;}}throw Error("Service indisponible");})().then(response=>{if(!response.ok)throw Error("Service indisponible");return response.json();}).then(data=>{
   if(!list.isConnected||target.result.hidden)return;
   const rad=Math.PI/180;
   const candidates=(data.elements||[]).map(e=>{const p=e.center||e;if(!Number.isFinite(p.lat)||!Number.isFinite(p.lon))return null;const a=Math.sin((p.lat-d.latitude)*rad/2)**2+Math.cos(d.latitude*rad)*Math.cos(p.lat*rad)*Math.sin((p.lon-d.longitude)*rad/2)**2;return {name:e.tags?.name,distance:12742000*Math.asin(Math.sqrt(Math.min(1,a)))};}).filter(e=>e&&typeof e.name==="string"&&e.name.trim()&&e.distance<=150).sort((a,b)=>a.distance-b.distance);
