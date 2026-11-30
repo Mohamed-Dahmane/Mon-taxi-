@@ -318,7 +318,7 @@ function refreshCourseContacts(kind,applyDefault=false){
 function eligibleCourseDrivers(kind,s){
  const vehicle=$(kind+"-vehicle").value;
  const time=kind==="reservation"?$(kind+"-time").value:"";
- const hour=kind==="reservation"&&/^\\d{1,2}[:h]/.test(time)?Number.parseInt(time,10):new Date().getHours();
+ const hour=kind==="reservation"&&/^\d{1,2}[:h]/.test(time)?Number.parseInt(time,10):new Date().getHours();
  const shift=hour>=7&&hour<23?"day":"night";
  return window.TaxiCleanCore.filteredDrivers(s,{shift,vehicle,sort:"priority"});
 }
