@@ -365,7 +365,7 @@ input,select,textarea{accent-color:#7098ff}
  .pagebar{margin-block:3px}
 }
 </style>
-<style id="taxiHistoryCompact20261130">#reservationBoard .reservation-status-filters{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}#reservationBoard .reservation-status-filters button{min-width:0;padding:7px 3px;font-size:11px;line-height:1.25;white-space:normal}#reservationBoard #reservationPeriodBox{margin:5px 0}#reservationBoard #reservationPeriodBox label{font-size:12px}#reservationBoard #reservationPeriod{min-height:36px;padding:5px 8px}#reservationBoard.history-view #reservationStatusFilters{display:grid!important}</style><style id="taxiHistoryDriver20261130">#historyDriverFilterBox{margin:5px 0}#historyDriverFilterBox[hidden]{display:none}#historyDriverFilterBox label{display:block;font-size:12px}#historyDriverFilter{min-height:36px;padding:5px 8px;width:100%}</style><style id="taxiPickupWaze20261130">.taxi-pickup-waze{display:inline-flex!important;align-items:center;justify-content:center;gap:6px;min-width:0}.taxi-pickup-car{position:relative;display:inline-flex;align-items:center;justify-content:center;font-size:14px;line-height:1;filter:hue-rotate(65deg) saturate(1.5)}.taxi-pickup-car:before,.taxi-pickup-car:after{content:'';position:absolute;right:100%;width:7px;height:2px;border-radius:2px;background:#168b45}.taxi-pickup-car:before{top:3px}.taxi-pickup-car:after{bottom:2px;width:5px}</style></head><body class="taxi-intro-pending"><div id="taxiSplash" class="taxi-splash"><img class="taxi-splash-studio" src="app/mercedes-studio.webp" alt="" fetchpriority="high"><div class="taxi-splash-art"><div class="taxi-splash-scene"><div class="taxi-splash-vehicle"><img src="app/mercedes-foreground.webp" alt="" fetchpriority="high"><span class="taxi-wheel-treads left"></span><span class="taxi-wheel-treads right"></span></div></div><div class="taxi-splash-lockup"><div class="taxi-splash-wordmark">TAXIMO</div><div class="taxi-splash-separator" aria-hidden="true"></div><div class="taxi-splash-city">Bruxelles Mobility</div><button type="button" class="taxi-splash-continue" disabled>Appuie pour ouvrir</button></div></div></div>
+<style id="taxiHistoryCompact20261130">#reservationBoard .reservation-status-filters{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}#reservationBoard .reservation-status-filters button{min-width:0;padding:7px 3px;font-size:11px;line-height:1.25;white-space:normal}#reservationBoard #reservationPeriodBox{margin:5px 0}#reservationBoard #reservationPeriodBox label{font-size:12px}#reservationBoard #reservationPeriod{min-height:36px;padding:5px 8px}#reservationBoard.history-view #reservationStatusFilters{display:grid!important}</style><style id="taxiHistoryDriver20261130">#historyDriverFilterBox{margin:5px 0}#historyDriverFilterBox[hidden]{display:none}#historyDriverFilterBox label{display:block;font-size:12px}#historyDriverFilter{min-height:36px;padding:5px 8px;width:100%}</style><style id="taxiPickupWaze20261130">.taxi-pickup-waze{display:inline-flex!important;align-items:center;justify-content:center;gap:6px;min-width:0}.taxi-pickup-car{position:relative;display:inline-flex;align-items:center;justify-content:center;font-size:14px;line-height:1;filter:hue-rotate(65deg) saturate(1.5)}.taxi-pickup-car:before,.taxi-pickup-car:after{content:'';position:absolute;right:100%;width:7px;height:2px;border-radius:2px;background:#168b45}.taxi-pickup-car:before{top:3px}.taxi-pickup-car:after{bottom:2px;width:5px}</style><style id="taxiLedgerStyle20261130">#taxiCashLedger{margin-top:12px}#taxiCashLedger summary{font-weight:700;cursor:pointer}.taxi-ledger-entry{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:9px}.taxi-ledger-entry>*{min-width:0}.taxi-ledger-row{display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding:7px 0;border-bottom:1px solid #64748b44}.taxi-ledger-row span{flex:1;min-width:100px}.taxi-ledger-row button{font-size:12px;padding:6px}</style></head><body class="taxi-intro-pending"><div id="taxiSplash" class="taxi-splash"><img class="taxi-splash-studio" src="app/mercedes-studio.webp" alt="" fetchpriority="high"><div class="taxi-splash-art"><div class="taxi-splash-scene"><div class="taxi-splash-vehicle"><img src="app/mercedes-foreground.webp" alt="" fetchpriority="high"><span class="taxi-wheel-treads left"></span><span class="taxi-wheel-treads right"></span></div></div><div class="taxi-splash-lockup"><div class="taxi-splash-wordmark">TAXIMO</div><div class="taxi-splash-separator" aria-hidden="true"></div><div class="taxi-splash-city">Bruxelles Mobility</div><button type="button" class="taxi-splash-continue" disabled>Appuie pour ouvrir</button></div></div></div>
 <script>
 (()=>{
  const splash=document.getElementById("taxiSplash"), pictures=splash.querySelectorAll("img");
@@ -489,6 +489,7 @@ input,select,textarea{accent-color:#7098ff}
 <div class="taxi-line" id="commissionAdjustmentRow" hidden><span>Com</span><button type="button" class="button secondary" id="editCommissionAdjustment" aria-label="Corriger l’ajustement Com"></button></div>
 <div class="taxi-line" id="appeleAdjustmentRow" hidden><span>Appli</span><button type="button" class="button secondary" id="editAppeleAdjustment" aria-label="Corriger l’ajustement Appli"></button></div>
 </details>
+<details id="taxiCashLedger"><summary>Opérations de caisse (+ / −)</summary><div class="taxi-ledger-entry"><input id="taxiLedgerLabel" type="text" maxlength="100" placeholder="Motif" aria-label="Motif"><input id="taxiLedgerAmount" type="number" step="0.01" min="0.01" inputmode="decimal" placeholder="Montant €" aria-label="Montant en euros"><select id="taxiLedgerSign" aria-label="Sens de l'opération"><option value="1">Entrée +</option><option value="-1">Sortie −</option></select><button type="button" id="taxiLedgerAdd" class="button secondary">Ajouter</button></div><div id="taxiLedgerRows"></div></details>
 </div>
 </section>
 
@@ -1486,7 +1487,8 @@ function monthlyReceiptAdjustment(m){
  const adjustment=m.paymentAdjustments??{};
  const cash=number(adjustment.cash)-number(adjustment.commission);
  const appli=number(adjustment.appele);
- return {cash,appli,total:cash+appli};
+ const ledgerCents=(Array.isArray(m.cashLedger)?m.cashLedger:[]).reduce((sum,item)=>sum+(Number.isSafeInteger(item.cents)?item.cents:0),0);
+ return {cash,appli,ledgerCents,total:cash+appli+ledgerCents};
 }
 function paymentMonthCents(m,field){
  const daily=Object.values(m.payments??{}).reduce((sum,entry)=>sum+Math.round(number(entry[field])*100),0);
@@ -1518,7 +1520,37 @@ function renderPaymentAdjustments(){
  }
  $("paymentAdjustments").hidden=!visible;
 }
-function renderPayments(){renderPaymentAdjustments();const t=paymentTotals();const cardDay=sumupDayAmounts(selectedDay);$("cardNetToday").textContent=sumupReady?money(cardDay.net/100):"—";$("cardFeeToday").textContent=sumupReady?money(cardDay.fee/100):"—";$("cashRealToday").textContent=money(t.cashReal);$("cashRealMonth").textContent=money(t.cashRealMonth);document.querySelectorAll(".payment-month-label").forEach(el=>el.textContent="Total "+months[Number(monthSel.value)].toLowerCase()+" "+yearSel.value);$("cashMonthCard").textContent=money(t.cashMonth);$("appeleMonthCard").textContent=money(t.appeleMonth);$("commissionMonthCard").textContent=money(t.commissionMonth);const cardMonth=sumupMonthAmounts();$("cardMonthTotal").textContent=sumupReady?money(cardMonth.gross/100):"—";$("cardMonthNetIndicative").textContent=sumupReady?money(cardMonth.net/100):"—";$("cardMonthFeeEstimate").textContent=sumupReady?money(cardMonth.fee/100):"—";const date=costDate(selectedDay),today=new Date();const isToday=selectedDay===today.getDate()&&Number(monthSel.value)===today.getMonth()&&Number(yearSel.value)===today.getFullYear();$("entryDate").textContent=date;$("selectedReceiptLabel").textContent=isToday?"Recette du jour":"Recette du "+date;$("cashToday").textContent=money(t.cash);$("appeleToday").textContent=money(t.appele);$("commissionToday").textContent=money(number(current().payments?.[selectedDay]?.commission));$("invoiceToday").textContent=money(t.invoice/100);$("invoiceReceiptToday").textContent=money(t.invoice/100);$("invoiceMonthCard").textContent=money(t.invoiceMonth/100);$("paymentNetToday").textContent=money(dailyReceiptBreakdown(selectedDay,current(),key()).total/100);$("dailyCash").textContent=money(t.cash);$("dailyCommission").textContent=money(t.commission+t.hotelCommission);$("dailyApp").textContent=money(t.appele);$("sumupToday").textContent=sumupReady?money(sumupForDay(selectedDay)):"—";}
+function renderCashLedger(){
+ const root=$('taxiLedgerRows');if(!root)return;
+ root.replaceChildren();
+ const entries=Array.isArray(current().cashLedger)?current().cashLedger:[];
+ for(const item of entries){
+  const row=document.createElement('div');row.className='taxi-ledger-row';
+  const label=document.createElement('span');label.textContent=(item.label||'Opération')+' · '+(item.date||'');
+  const amount=document.createElement('strong');amount.textContent=(item.cents>=0?'+':'−')+money(Math.abs(item.cents)/100);
+  const edit=document.createElement('button');edit.type='button';edit.textContent='Modifier';
+  edit.onclick=()=>{
+   const nextLabel=prompt('Motif',item.label);if(nextLabel===null)return;
+   const nextAmount=prompt('Montant signé en euros',String(item.cents/100));if(nextAmount===null)return;
+   const value=Number(nextAmount.replace(',','.'));const cents=Math.round(value*100);
+   if(!nextLabel.trim()||!Number.isFinite(value)||!Number.isSafeInteger(cents)){toast('Opération invalide');return;}
+   item.label=nextLabel.trim();item.cents=cents;save();refreshMetrics();renderAnnual();renderArchive();
+  };
+  const remove=document.createElement('button');remove.type='button';remove.textContent='Supprimer';
+  remove.onclick=()=>{if(!confirm('Supprimer cette opération ?'))return;ensure().cashLedger=entries.filter(x=>x.id!==item.id);save();refreshMetrics();renderAnnual();renderArchive();};
+  row.append(label,amount,edit,remove);root.append(row);
+ }
+}
+$('taxiLedgerAdd').onclick=()=>{
+ const label=$('taxiLedgerLabel').value.trim();
+ const amount=Number($('taxiLedgerAmount').value.replace(',','.'));
+ const cents=Math.round(amount*100)*Number($('taxiLedgerSign').value);
+ if(!label||!Number.isFinite(amount)||amount<=0||!Number.isSafeInteger(cents)){toast('Indique un motif et un montant valide');return;}
+ const m=ensure();if(!Array.isArray(m.cashLedger))m.cashLedger=[];
+ m.cashLedger.push({id:String(Date.now())+'-'+Math.random().toString(36).slice(2),label,cents,date:new Date().toISOString().slice(0,10)});
+ save();$('taxiLedgerLabel').value='';$('taxiLedgerAmount').value='';refreshMetrics();renderAnnual();renderArchive();toast('Opération de caisse enregistrée');
+};
+function renderPayments(){renderPaymentAdjustments();renderCashLedger();const t=paymentTotals();const cardDay=sumupDayAmounts(selectedDay);$("cardNetToday").textContent=sumupReady?money(cardDay.net/100):"—";$("cardFeeToday").textContent=sumupReady?money(cardDay.fee/100):"—";$("cashRealToday").textContent=money(t.cashReal);$("cashRealMonth").textContent=money(t.cashRealMonth);document.querySelectorAll(".payment-month-label").forEach(el=>el.textContent="Total "+months[Number(monthSel.value)].toLowerCase()+" "+yearSel.value);$("cashMonthCard").textContent=money(t.cashMonth);$("appeleMonthCard").textContent=money(t.appeleMonth);$("commissionMonthCard").textContent=money(t.commissionMonth);const cardMonth=sumupMonthAmounts();$("cardMonthTotal").textContent=sumupReady?money(cardMonth.gross/100):"—";$("cardMonthNetIndicative").textContent=sumupReady?money(cardMonth.net/100):"—";$("cardMonthFeeEstimate").textContent=sumupReady?money(cardMonth.fee/100):"—";const date=costDate(selectedDay),today=new Date();const isToday=selectedDay===today.getDate()&&Number(monthSel.value)===today.getMonth()&&Number(yearSel.value)===today.getFullYear();$("entryDate").textContent=date;$("selectedReceiptLabel").textContent=isToday?"Recette du jour":"Recette du "+date;$("cashToday").textContent=money(t.cash);$("appeleToday").textContent=money(t.appele);$("commissionToday").textContent=money(number(current().payments?.[selectedDay]?.commission));$("invoiceToday").textContent=money(t.invoice/100);$("invoiceReceiptToday").textContent=money(t.invoice/100);$("invoiceMonthCard").textContent=money(t.invoiceMonth/100);$("paymentNetToday").textContent=money(dailyReceiptBreakdown(selectedDay,current(),key()).total/100);$("dailyCash").textContent=money(t.cash);$("dailyCommission").textContent=money(t.commission+t.hotelCommission);$("dailyApp").textContent=money(t.appele);$("sumupToday").textContent=sumupReady?money(sumupForDay(selectedDay)):"—";}
 function addPayment(field,input){
  const raw=input.value.trim().replace(",",".");
  if(!raw){input.value="";return true}
