@@ -413,16 +413,21 @@ public class MainActivity extends Activity {
    web.evaluateJavascript("window.dispatchEvent(new CustomEvent('taxi-receipt-preview',{detail:"+d.toString()+"}))",null);
   }catch(Exception ignored){}
  }
- private void shareReceiptPdf(String token,String raw,boolean card){
+ private void shareReceiptPdf(String token,String raw,boolean card){shareReceiptPdf(token,raw,card,false);}
+ private void shareReceiptPdf(String token,String raw,boolean card,boolean whatsapp){
   if(!unlocked||web==null||!isLocalAppPage(web.getUrl())||token==null||!token.equals(sharePreviewToken)||raw==null||!raw.equals(sharePreviewRaw)||card!=sharePreviewCard||sharePreviewBytes==null)return;
   try{
+   if(!receiptArchive(raw,card).isFile())throw new IOException("Reçu non confirmé");
    java.io.File dir=new java.io.File(getCacheDir(),"receipt-share");if(!dir.isDirectory()&&!dir.mkdirs())throw new IOException();
    java.io.File[] old=dir.listFiles();if(old!=null)for(java.io.File f:old)if(f.isFile()&&System.currentTimeMillis()-f.lastModified()>86400000L)f.delete();
    java.io.File file=java.io.File.createTempFile(card?"Recu-carte-":"Recu-especes-",".pdf",dir);
    try(java.io.FileOutputStream out=new java.io.FileOutputStream(file)){out.write(sharePreviewBytes);}
    android.net.Uri uri=androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".receiptfiles",file);
    Intent intent=new Intent(Intent.ACTION_SEND);intent.setType("application/pdf");intent.putExtra(Intent.EXTRA_STREAM,uri);intent.setClipData(android.content.ClipData.newRawUri("Reçu PDF",uri));intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-   startActivity(Intent.createChooser(intent,"Partager le reçu PDF"));
+   if(whatsapp){
+    intent.setPackage("com.whatsapp");
+    try{startActivity(intent);}catch(android.content.ActivityNotFoundException ex){intent.setPackage("com.whatsapp.w4b");startActivity(intent);}
+   }else startActivity(Intent.createChooser(intent,"Partager le reçu PDF"));
   }catch(Exception ex){Toast.makeText(this,"Partage PDF impossible. Aucun paiement supplémentaire.",Toast.LENGTH_LONG).show();}
  }
  private java.io.File receiptArchive(String raw,boolean card)throws Exception{
@@ -1187,7 +1192,7 @@ public class MainActivity extends Activity {
     @android.webkit.JavascriptInterface public void shareSms(String token,String raw,boolean card,String number){runOnUiThread(()->shareReceiptSms(token,raw,card,number));}
     @android.webkit.JavascriptInterface public void showQr(String token,String raw,boolean card){runOnUiThread(()->showPublishedReceiptQr(token,raw,card));}
     @android.webkit.JavascriptInterface public void shareWhatsAppLink(String token,String raw,boolean card,String number){runOnUiThread(()->shareReceiptWhatsAppLink(token,raw,card,number));}
-    @android.webkit.JavascriptInterface public void shareWhatsApp(String token,String raw,boolean card){runOnUiThread(()->shareReceiptPng(token,raw,card,true));}
+    @android.webkit.JavascriptInterface public void shareWhatsApp(String token,String raw,boolean card){runOnUiThread(()->shareReceiptPdf(token,raw,card,true));}
     @android.webkit.JavascriptInterface public void sharePng(String token,String raw,boolean card){runOnUiThread(()->shareReceiptPng(token,raw,card));}
     @android.webkit.JavascriptInterface public void previewPdf(String token,String raw,boolean card){runOnUiThread(()->previewReceiptPdf(token,raw,card));}
    },"TaxiReceipt");
