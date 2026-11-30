@@ -187,3 +187,24 @@ console.log("Historique : paiement différé, corrections de commission et caiss
  assert.equal(h.snapshot().ledger.length,0);
 }
 console.log("Destination modifiée et reprise sans double encaissement OK.");
+
+ // Arrival bridge: boundary, accuracy, stale destination and duplicate events.
+{
+ const vm=require("node:vm"),fs=require("node:fs");
+ const source=fs.readFileSync("refonte/course-ui.js","utf8");
+ const start=source.indexOf("let arrivalCheck=null"),end=source.indexOf("const actions=",start);
+ assert.ok(start>=0&&end>start);
+ let c={id:"gps",to:"BRU",status:"in_progress"},token,finished=0,page="ride";
+ const events={};
+ const ctx={current:()=>c,$:()=>({hidden:page!=="ride"}),window:{TaxiLocation:{checkArrival:t=>token=t},addEventListener:(k,f)=>events[k]=f},safe:f=>f(),controller:{finish:()=>{finished++;c.status="awaiting_payment";}},show:p=>page=p,message:()=>{},resumeWaze:()=>{}};
+ vm.createContext(ctx);vm.runInContext(source.slice(start,end),ctx);
+ const check=()=>vm.runInContext("checkArrival()",ctx);
+ const emit=(distance,accuracy=10,t=token)=>events["taxi-arrival"]({detail:{token:t,distance,accuracy}});
+ check();emit(31);assert.equal(finished,0);
+ check();emit(29,16);assert.equal(finished,0);
+ check();emit(29,10,"stale");assert.equal(finished,0);
+ c.to="CRL";emit(29);assert.equal(finished,0);
+ check();emit(30);assert.equal(finished,1);assert.equal(page,"payment");
+ emit(29);assert.equal(finished,1);
+}
+console.log("GPS : seuil 30 m, précision, destination modifiée et événement répété OK.");
