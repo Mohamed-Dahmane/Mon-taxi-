@@ -557,17 +557,22 @@ function card(c,archived=false){
  if(c.startedAt||c.finishedAt){const times=document.createElement("p");times.className="muted";const format=t=>t?new Date(t).toLocaleString("fr-BE",{timeZone:"Europe/Brussels",dateStyle:"short",timeStyle:"short"}):"—";times.textContent="Début : "+format(c.startedAt)+" · Fin : "+format(c.finishedAt);box.append(times);}
  if(c.hotelName||c.driverName){const a=document.createElement("p");a.textContent=[c.hotelName,c.driverName,c.commissionCents?euros(c.commissionCents):""].filter(Boolean).join(" · ");box.append(a);}
  if(archived){
-  const msg=window.TaxiCleanCore.commissionMessage(c);
-  if(msg){
-   const send=document.createElement("button");send.type="button";send.textContent=msg.channel==="whatsapp"?"Commission · WhatsApp":"Commission · SMS";
+  const msg=window.TaxiCleanCore.commissionMessage(c),sent=c.commissionMessagesSent||[];
+  const messages=[...(c.commissionCorrections||[]),...(msg?[{...msg,id:c.contactId,name:c.contactName,key:"commission:"+JSON.stringify([c.contactId,c.commissionCents])}]:[])];
+  for(const item of messages){
+   const line=document.createElement("p");line.textContent=(item.key.startsWith("correction:")?"Rectificatif · ":"Commission · ")+item.name+(sent.includes(item.key)?" · Envoi confirmé":" · À envoyer");box.append(line);
+   if(sent.includes(item.key))continue;
+   const send=document.createElement("button");send.type="button";send.textContent=item.channel==="whatsapp"?"Ouvrir WhatsApp":"Ouvrir SMS";
    send.onclick=()=>safe(()=>{
-    const contact=controller.snapshot().contacts.find(x=>x.id===c.contactId);
+    const contact=controller.snapshot().contacts.find(x=>x.id===item.id);
     const phone=String(contact?.phone||"").replace(/[^+0-9]/g,"");
     if(!/^\+?[0-9]{3,20}$/.test(phone))throw Error("Numéro du bénéficiaire indisponible.");
     if(typeof window.TaxiContacts?.open!=="function")throw Error("Envoi disponible sur Android.");
-    const url=msg.channel==="whatsapp"?"https://wa.me/"+phone.replace(/^\+/,"")+"?text="+encodeURIComponent(msg.text):"sms:"+phone+"?body="+encodeURIComponent(msg.text);
-    window.TaxiContacts.open(url);
-   });box.append(send);
+    window.TaxiContacts.open(item.channel==="whatsapp"?"https://wa.me/"+phone.replace(/^\+/,"")+"?text="+encodeURIComponent(item.text):"sms:"+phone+"?body="+encodeURIComponent(item.text));
+   });
+   const mark=document.createElement("button");mark.type="button";mark.textContent="Confirmer l’envoi effectué";
+   mark.onclick=()=>safe(()=>{if(confirm("Confirmer que le message a bien été envoyé ?")){controller.markCommissionMessage(c.id,item.key);renderLists();}});
+   box.append(send,mark);
   }
  }
  if(archived&&c.payment){
