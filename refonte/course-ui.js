@@ -280,9 +280,7 @@ function loadAccountFields(){
 $('account-day').value=today();
 $('account-day').addEventListener("change",()=>safe(loadAccountFields));
 $('accounts-entry').addEventListener("submit",e=>{e.preventDefault();safe(()=>{
- const commission=$('entry-commission').value.trim();
- if(commission&&!/^\d{1,9}$/.test(commission))throw Error("Commission : saisir un montant en euros entiers.");
- const entry=Object.fromEntries(window.TaxiCleanCore.fields.map(k=>[k,k==="commission"?Number(commission||0)*100:entryCents($('entry-'+k).value)]));
+ const entry=Object.fromEntries(window.TaxiCleanCore.fields.map(k=>[k,k==="commission"?commissionCents($('entry-'+k).value):entryCents($('entry-'+k).value)]));
  if(!Object.values(entry).some(Boolean))return;
  const day=$('account-day').value,previous=controller.snapshot().entries?.[day]||{};
  const total=Object.fromEntries(window.TaxiCleanCore.fields.map(k=>[k,(previous[k]||0)+entry[k]]));
