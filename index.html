@@ -1996,16 +1996,29 @@ window.openHotelModule=openHotelModule;
 $("openHotelCommissions").onclick=()=>openHotelModule("direct");
 $("openHotelReservationQuick").onclick=()=>openHotelModule("plan");
 $("openHotelPlanning").onclick=()=>openHotelModule("planning");
-function setPlanningButtonCount(value){
+function setPlanningButtonCount(value,todayValue){
  const button=$("openHotelPlanning");
  if(!button)return;
- const count=Math.max(0,Math.floor(Number(value)||0));
- let badge=button.querySelector(".taxi-planning-count");
- if(!badge){badge=document.createElement("span");badge.className="taxi-planning-count";badge.style.cssText="display:inline-flex;align-items:center;justify-content:center;min-width:23px;height:23px;margin-left:7px;padding:0 5px;border-radius:99px;background:#fff;color:#92400e;font-weight:800;font-size:13px";button.appendChild(badge)}
- badge.textContent=String(count);
- badge.hidden=count===0;
- button.classList.toggle("planning-has-courses",count>0);
- button.setAttribute("aria-label",count>0?"Planning : "+count+" course(s) à valider":"Planning : aucune course à valider");
+ const total=Math.max(0,Math.floor(Number(value)||0));
+ const today=Math.max(0,Math.floor(Number(todayValue)||0));
+ let counters=button.querySelector(".taxi-planning-counters");
+ if(!counters){
+  counters=document.createElement("span");
+  counters.className="taxi-planning-counters";
+  counters.style.cssText="display:inline-flex;gap:8px;vertical-align:middle;margin-left:9px;font-size:11px;font-weight:600;line-height:1.15;white-space:nowrap";
+  for(const name of ["Today","Total"]){
+   const item=document.createElement("span");
+   item.style.cssText="display:inline-flex;flex-direction:column;align-items:center;gap:2px";
+   const label=document.createElement("span");label.textContent=name;label.style.opacity=".8";
+   const number=document.createElement("span");number.className="taxi-planning-"+name.toLowerCase();number.style.cssText="font-size:14px;font-weight:750;font-variant-numeric:tabular-nums";
+   item.append(label,number);counters.appendChild(item);
+  }
+  button.appendChild(counters);
+ }
+ counters.querySelector(".taxi-planning-today").textContent=String(today);
+ counters.querySelector(".taxi-planning-total").textContent=String(total);
+ button.classList.toggle("planning-has-courses",total>0);
+ button.setAttribute("aria-label","Planning : Today "+today+", Total "+total);
 }
 window.addEventListener("mon-taxi-planning-count",event=>setPlanningButtonCount(event.detail?.count));
 $("closeHotelCommissions").onclick=()=>hotelCommissionsDialog.close();
@@ -2034,7 +2047,11 @@ function updatePlanningHighlight(){
   const entries=JSON.parse(localStorage.getItem(hotelCommissionStorageKey)||"[]");
   if(!Array.isArray(entries))return;
   const pending=entries.filter(e=>e&&e.bookingMode==="Programmée"&&e.reservationStatus!=="validated"&&e.reservationStatus!=="cancelled"&&e.reservationStatus!=="non_effectuee"&&e.reservationStatus!=="non-effectuee");
-  setPlanningButtonCount(entries.filter(e=>e&&e.reservationStatus!=="validated"&&e.reservationStatus!=="cancelled"&&e.reservationStatus!=="non_effectuee"&&e.reservationStatus!=="non-effectuee").length);
+  const remaining=entries.filter(e=>e&&e.reservationStatus!=="validated"&&e.reservationStatus!=="cancelled"&&e.reservationStatus!=="non_effectuee"&&e.reservationStatus!=="non-effectuee");
+  const now=new Date();
+  const todayKey=[now.getFullYear(),String(now.getMonth()+1).padStart(2,"0"),String(now.getDate()).padStart(2,"0")].join("-");
+  const todayCount=remaining.filter(e=>(e.scheduledDate||e.date)===todayKey).length;
+  setPlanningButtonCount(remaining.length,todayCount);
  }catch(error){console.warn("Couleur planning : données indisponibles",error)}
 }
 function refreshHotelCommissions(){
