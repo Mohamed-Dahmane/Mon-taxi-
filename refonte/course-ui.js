@@ -638,6 +638,13 @@ function renderCommissions(){
   const label=[c.hotelName,...(/doubletree|standard/i.test(c.hotelName)?[c.contactName||"Sans contact"]:[])].join(" · ");
   groups.set(label,(groups.get(label)||0)+c.commissionCents);
  }
+ for(const item of controller.snapshot().freeCommissions||[]){
+  total+=item.amountCents;
+  if(item.day.slice(0,7)!==month)continue;
+  monthly+=item.amountCents;
+  const label="Commission libre · "+(item.beneficiary||"Sans bénéficiaire")+(item.paidByMe?" · payée par moi":" · payée par un autre");
+  groups.set(label,(groups.get(label)||0)+item.amountCents);
+ }
  const root=$("commission-report");root.replaceChildren();
  for(const [name,amount] of [...groups,["Total du mois",monthly],["Total général",total]]){
   const line=document.createElement("p");line.textContent=name+" · "+euros(amount);root.append(line);
