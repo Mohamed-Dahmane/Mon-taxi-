@@ -133,62 +133,63 @@ window.addEventListener("taxi-receipt-result",e=>safe(()=>{
  if(!$("receipt").hidden){$("receipt-summary").textContent=receiptData(receiptCourse);if(d.error)$("receipt-status").textContent=d.error;else requestReceiptPreview();}
 }));
 const euros=cents=>new Intl.NumberFormat("fr-BE",{style:"currency",currency:"EUR"}).format(cents/100);
-// A monetary field always represents integer cents; typing appends digits from the right.
+// Saisie en euros : 30 => 30,00 ; les centimes exigent une virgule explicite.
+// Les valeurs stockées restent en centimes (entryCents / readCashCents).
 function moneyFormat(digits){
- const clean=String(digits).replace(/^0+(?=\d)/,"");
- if(!/^\d{0,11}$/.test(clean))throw Error("Montant trop élevé ou invalide.");
- const padded=(clean||"0").padStart(3,"0");
- return padded.slice(0,-2)+","+padded.slice(-2);
+ const clean=String(digits).replace(/^0+(?=\\d)/,"");
+ if(!/^\\d{0,9}$/.test(clean))throw Error("Montant trop élevé ou invalide.");
+ return (clean||"0")+",00";
 }
 function moneyField(e){return e.target instanceof HTMLInputElement&&e.target.hasAttribute("data-money");}
-function writeMoney(el,digits){
- const value=moneyFormat(digits);el.value=value;el.setSelectionRange(value.length,value.length);
+function moneyNormalize(raw){
+ const value=String(raw).trim().replace(".",",");
+ const match=/^(\\d{0,9})(?:,(\\d{0,2}))?$/.exec(value);
+ if(!match)throw Error("Montant invalide : euros puis virgule et deux décimales maximum.");
+ const whole=(match[1]||"0").replace(/^0+(?=\\d)/,"");
+ return whole+","+(match[2]||"").padEnd(2,"0");
 }
-function selectedDigits(el){
- const v=el.value,lo=el.selectionStart??v.length,hi=el.selectionEnd??v.length;
- return {before:v.slice(0,lo).replace(/\D/g,""),after:v.slice(hi).replace(/\D/g,""),all:lo===0&&hi===v.length,selected:hi>lo};
+function writeMoney(el,value){
+ const formatted=moneyNormalize(value);el.value=formatted;el.setSelectionRange(formatted.length,formatted.length);
 }
 document.addEventListener("beforeinput",e=>{
  if(!moneyField(e)||!e.cancelable||e.isComposing)return;
- const el=e.target,sel=selectedDigits(el),type=e.inputType||"";
- if(type==="insertText"&&typeof e.data==="string"&&/^[0-9.,]+$/.test(e.data)){
-  // Multi-character values with an explicit decimal separator can come from autofill.
-  if(e.data.length>1&&/^\d{1,9}[,.]\d{2}$/.test(e.data))return;
-  e.preventDefault();
-  if(!/^\d+$/.test(e.data))return;
-  try{writeMoney(el,sel.before+e.data+sel.after);}catch(err){message(err.message,true);}
- }else if(["deleteContentBackward","deleteContentForward","deleteByCut"].includes(type)){
-  e.preventDefault();
-  let before=sel.before,after=sel.after;
-  if(!sel.selected){if(type==="deleteContentBackward")before=before.slice(0,-1);else if(type==="deleteContentForward")after=after.slice(1);}
-  writeMoney(el,before+after);
+ const el=e.target,type=e.inputType||"";
+ if(type!=="insertText"&&!["deleteContentBackward","deleteContentForward","deleteByCut"].includes(type))return;
+ e.preventDefault();
+ const lo=el.selectionStart??el.value.length,hi=el.selectionEnd??el.value.length;
+ let raw=el.value;
+ if(type==="insertText"){
+  if(!/^[0-9,.]+$/.test(e.data||""))return;
+  // Initial focus of 0,00: replace zero euros instead of appending to cents.
+  if(lo===hi&&lo===raw.length&&/^0,00$/.test(raw)&&/^\\d+$/.test(e.data))raw="";
+  else raw=raw.slice(0,lo)+raw.slice(hi);
+  const inserted=e.data.replace(".",",");
+  if(inserted.includes(",")){raw=raw.replace(/,00$/,"")+inserted;}
+  else if(raw.includes(",")){raw=raw.replace(/,\\d{2}$/,"")+inserted;}
+  else raw+=inserted;
+ }else{
+  if(lo!==hi)raw=raw.slice(0,lo)+raw.slice(hi);
+  else if(type==="deleteContentBackward")raw=raw.slice(0,Math.max(0,lo-1))+raw.slice(hi);
+  else raw=raw.slice(0,lo)+raw.slice(Math.min(raw.length,hi+1));
+  raw=raw.replace(/,\\d{0,2}$/,"");
  }
+ try{writeMoney(el,raw);}catch(err){message(err.message,true);}
 });
 document.addEventListener("input",e=>{
  if(!moneyField(e)||e.isComposing)return;
- const el=e.target,v=el.value;
- // Non-cancelable mobile edits may append a digit after the two decimal places.
- // Do not turn malformed pasted decimal amounts into other financial amounts.
- if(/^\d+$/.test(v)||(/^\d+,\d{0,3}$/.test(v)&&e.inputType==="deleteContentBackward")){
-  try{writeMoney(el,v.replace(/\D/g,""));}catch(err){message(err.message,true);}
- }else if(/^\d+,\d{3}$/.test(v)&&e.inputType==="insertText"&&/^\d$/.test(e.data||"")){
-  try{writeMoney(el,v.replace(/\D/g,""));}catch(err){message(err.message,true);}
- }else if(/^\d{1,9}\.\d{2}$/.test(v)){el.value=v.replace(".",",");}
+ const el=e.target;
+ try{writeMoney(el,el.value);}catch(err){message(err.message,true);}
 });
 document.addEventListener("paste",e=>{
  if(!moneyField(e)||!e.clipboardData)return;
- e.preventDefault();const v=e.clipboardData.getData("text").trim();
- try{
-  if(/^\d{1,9}[,.]\d{2}$/.test(v))writeMoney(e.target,v.replace(/\D/g,""));
-  else if(/^\d{1,11}$/.test(v))writeMoney(e.target,v);
-  else throw Error("Montant collé invalide : utilise des chiffres ou deux décimales.");
- }catch(err){message(err.message,true);}
+ e.preventDefault();
+ try{writeMoney(e.target,e.clipboardData.getData("text"));}catch(err){message(err.message,true);}
 });
 let moneyTarget=null;
 const moneyPad=document.createElement("div");
 moneyPad.className="money-pad";moneyPad.hidden=true;moneyPad.setAttribute("role","group");moneyPad.setAttribute("aria-label","Clavier des montants");
 const moneyCurrency=document.createElement("div");moneyCurrency.className="money-pad-currency";moneyCurrency.textContent="EUR · €";moneyPad.append(moneyCurrency);
-const keys=[["1","1"],["2","2"],["3","3"],["4","4"],["5","5"],["6","6"],["7","7"],["8","8"],["9","9"],["00","00"],["0","0"],["back","⌫"],["clear","Effacer"],["done","Terminé"]];
+const keys=[["1","1"],["2","2"],["3","3"],["4","4"],["5","5"],["6","6"],["7","7"],["8","8"],["9","9"],["00","00"],["0","0"],["comma",","],["back","⌫"],["clear","Effacer"],["done","Terminé"]];
 for(const [key,label] of keys){
  const button=document.createElement("button");button.type="button";button.dataset.moneyKey=key;button.textContent=label;
  if(key==="back")button.setAttribute("aria-label","Effacer le dernier chiffre");
@@ -207,17 +208,13 @@ function openMoneyPad(el){
 }
 function moneyKeyValue(value,key){
  if(key==="clear")return "";
- const valid=/^\d{1,9}[,.]\d{2}$/.test(value)||value===""||value==="0";
- if(key==="back"){
-  // A malformed intermediate edit must remain correctable, without silently interpreting it as cents.
-  if(!valid)return value.slice(0,-1);
-  const digits=value.replace(/\D/g,"").replace(/^0+(?=\d)/,"");
-  return moneyFormat(digits.slice(0,-1));
- }
- if(!valid)throw Error("Montant invalide : corrige-le avant de continuer.");
- const digits=value.replace(/\D/g,"").replace(/^0+(?=\d)/,"");
- if(!/^\d{1,2}$/.test(key))throw Error("Touche inconnue.");
- return moneyFormat(digits+key);
+ const normalized=moneyNormalize(value||"0");
+ const [whole,fraction]=normalized.split(",");
+ if(key==="back")return moneyFormat(whole.slice(0,-1));
+ if(key==="comma")return normalized;
+ if(!/^\\d{1,2}$/.test(key))throw Error("Touche inconnue.");
+ // Le clavier affiche et ajoute des euros, sans décaler les centimes.
+ return moneyFormat((whole==="0"?"":whole)+key);
 }
 moneyPad.addEventListener("pointerdown",e=>{if(e.target.closest("button"))e.preventDefault();});
 moneyPad.addEventListener("click",e=>{
