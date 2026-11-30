@@ -52,8 +52,20 @@ public final class TaxiReminderReceiver extends BroadcastReceiver {
             JSONArray reminders = new JSONArray(json);
             if (reminders.length() > 1000) return;
             AlarmManager manager = context.getSystemService(AlarmManager.class);
+            NotificationManager notices = context.getSystemService(NotificationManager.class);
+            java.util.Map<String, JSONObject> updated = new java.util.HashMap<>();
+            for (int i = 0; i < reminders.length(); i++) {
+                JSONObject row = reminders.getJSONObject(i);
+                updated.put(row.getString("id"), row);
+            }
             for (int i = 0; i < old.length(); i++) {
-                manager.cancel(alarm(context, old.getJSONObject(i).getString("id")));
+                JSONObject prior = old.getJSONObject(i);
+                String id = prior.getString("id");
+                manager.cancel(alarm(context, id));
+                JSONObject current = updated.get(id);
+                if (current == null || !prior.toString().equals(current.toString())) {
+                    notices.cancel(id, id.endsWith(":30") ? 30 : 60);
+                }
             }
             store.edit().putString("schedule", reminders.toString()).apply();
             long now = System.currentTimeMillis();
