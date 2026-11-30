@@ -1194,6 +1194,7 @@ public class MainActivity extends Activity {
    gmailBridge=new GmailTestBridge(this, () -> unlocked && web != null && isLocalAppPage(web.getUrl()));
    web.addJavascriptInterface(new Object(){
     @android.webkit.JavascriptInterface public void requestPosition(){runOnUiThread(()->requestTaxiPosition());}
+    @android.webkit.JavascriptInterface public void nearby(String token,double lat,double lon){runOnUiThread(()->requestTaxiNearby(token,lat,lon));}
    },"TaxiLocation");
    web.addJavascriptInterface(gmailBridge, "TaxiGmail");
    web.addJavascriptInterface(new TaxiRefundBridge(this,web,()->unlocked&&web!=null&&isLocalAppPage(web.getUrl())),"TaxiRefund");
@@ -1427,6 +1428,35 @@ public class MainActivity extends Activity {
        android.net.Uri.parse("package:"+getPackageName()));
    if(settings.resolveActivity(getPackageManager())!=null)startActivity(settings);
   }else Toast.makeText(this,"Alertes de courses activées",Toast.LENGTH_SHORT).show();
+ }
+ private boolean taxiNearbyRunning=false;
+ private void requestTaxiNearby(String token,double lat,double lon){
+  if(!taxiLocationTrusted()||token==null||!token.matches("[0-9]{1,16}")||!Double.isFinite(lat)||!Double.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)return;
+  if(taxiNearbyRunning){publishTaxiNearby(token,null);return;}
+  taxiNearbyRunning=true;
+  new Thread(()->{
+   org.json.JSONObject result=null;
+   String query="[out:json][timeout:6];(nwr(around:150,"+lat+","+lon+")[\"name\"][\"tourism\"];nwr(around:150,"+lat+","+lon+")[\"name\"][\"amenity\"];nwr(around:150,"+lat+","+lon+")[\"name\"][\"shop\"];);out center;";
+   for(String endpoint:new String[]{"https://overpass-api.de/api/interpreter","https://overpass.private.coffee/api/interpreter"}){
+    javax.net.ssl.HttpsURLConnection connection=null;
+    try{
+     connection=(javax.net.ssl.HttpsURLConnection)new java.net.URL(endpoint+"?data="+java.net.URLEncoder.encode(query,"UTF-8")).openConnection();
+     connection.setInstanceFollowRedirects(false);connection.setConnectTimeout(5000);connection.setReadTimeout(7000);
+     connection.setRequestProperty("User-Agent","MonTaxiPro/1.0");connection.setRequestProperty("Accept","application/json");
+     if(connection.getResponseCode()!=200)continue;
+     try(java.io.InputStream in=connection.getInputStream();java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){
+      byte[] buf=new byte[4096];int n;while((n=in.read(buf))!=-1){if(out.size()+n>1000000)throw new java.io.IOException();out.write(buf,0,n);}
+      org.json.JSONObject candidate=new org.json.JSONObject(out.toString("UTF-8"));if(candidate.optJSONArray("elements")!=null&&!candidate.has("remark")){result=candidate;break;}
+     }
+    }catch(Exception ignored){}finally{if(connection!=null)connection.disconnect();}
+   }
+   final org.json.JSONObject response=result;
+   runOnUiThread(()->{taxiNearbyRunning=false;publishTaxiNearby(token,response);});
+  },"TaxiNearby").start();
+ }
+ private void publishTaxiNearby(String token,org.json.JSONObject response){
+  if(!taxiLocationTrusted())return;
+  try{org.json.JSONObject d=new org.json.JSONObject();d.put("token",token);if(response!=null)d.put("data",response);else d.put("error","Recherche indisponible.");web.evaluateJavascript("window.dispatchEvent(new CustomEvent('taxi-nearby',{detail:"+d.toString()+"}))",null);}catch(Exception ignored){}
  }
  private int taxiLocationSequence=0;
  private boolean taxiLocationTrusted(){return unlocked&&resumed&&web!=null&&isLocalAppPage(web.getUrl());}
