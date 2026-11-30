@@ -489,10 +489,25 @@ window.addEventListener("taxi-waze-result",e=>safe(()=>{
 }));
 window.addEventListener("taxi-return-active-course",e=>safe(()=>{
  const id=e.detail?.courseId,c=controller.snapshot().courses.find(x=>x.id===id);
- if(c?.status==="in_progress"){selected=id;show("ride");message("Course en cours. Termine-la uniquement à l’arrivée.");}
+ if(c?.status==="in_progress"){selected=id;show("ride");checkArrival();}
  if(id&&typeof window.TaxiContacts?.ackWazeReturn==="function")window.TaxiContacts.ackWazeReturn(id);
 }));
-window.addEventListener("taxi-native-resume",resumeWaze);
+let arrivalCheck=null,arrivalSequence=0;
+function checkArrival(){
+ const c=current();
+ if(!c||c.status!=="in_progress"||!c.to||$("ride").hidden||typeof window.TaxiLocation?.checkArrival!=="function")return;
+ const token=String(Date.now())+String(++arrivalSequence%1000).padStart(3,"0");
+ arrivalCheck={token,id:c.id,to:c.to,revision:(c.destinationHistory||[]).length};
+ window.TaxiLocation.checkArrival(token,c.to);
+}
+window.addEventListener("taxi-arrival",e=>safe(()=>{
+ const d=e.detail,c=current(),a=arrivalCheck;
+ if(!a||!c||d?.token!==a.token||c.id!==a.id||c.to!==a.to||(c.destinationHistory||[]).length!==a.revision||c.status!=="in_progress"||$("ride").hidden)return;
+ arrivalCheck=null;
+ if(!Number.isFinite(d.distance)||d.distance<0||d.distance>30||!Number.isFinite(d.accuracy)||d.accuracy<0||d.accuracy>15)return;
+ controller.finish(c.id);show("payment");message("Arrivée à destination — paiement proposé.");
+}));
+window.addEventListener("taxi-native-resume",()=>{resumeWaze();checkArrival();});
 const actions={planned:"Charger",loaded:"Démarrer la course",in_progress:"Terminer la course"};
 const refundMessages=new Map();
 window.addEventListener("taxi-refund-result",e=>safe(()=>{
