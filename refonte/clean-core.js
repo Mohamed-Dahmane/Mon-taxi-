@@ -129,7 +129,7 @@ function makeCore(){
    // Une course effectuée lundi et encaissée mardi reste comptabilisée lundi.
    // Sans date d’exécution fiable, conserver la date du paiement.
    const executionTime=c?.finishedAt||c?.startedAt||(c?.date&&validDay(c.date)?c.date+"T"+(c.time&&/^([01]\d|2[0-3]):[0-5]\d$/.test(c.time)?c.time:"12:00")+":00":null);
-   const accountingDay=executionTime&&Number.isFinite(Date.parse(executionTime))?paymentDay(executionTime):paymentDay(p.paidAt);
+   const accountingDay=c?.accountingDayOverride||(executionTime&&Number.isFinite(Date.parse(executionTime))?paymentDay(executionTime):paymentDay(p.paidAt));
    if(accountingDay!==day)continue;
    if(p.method==="cash")cash+=p.amountCents;
    else if(p.method==="sumup"){cardGross+=p.amountCents;fee+=Math.round(p.amountCents*169/10000);}
@@ -248,6 +248,7 @@ function makeCore(){
   for(const c of s.courses){
    if(!c||typeof c.id!=="string"||!c.id||ids.has(c.id)||!statuses.has(c.status))throw Error("Course invalide ou doublon");
    ids.add(c.id);
+   if(c.accountingDayOverride!==undefined&&(c.status!=="archived"||!validDay(c.accountingDayOverride)||c.accountingDayOverride>paymentDay(new Date().toISOString())))throw Error("Date comptable invalide");
    if(c.receiptIdentity!==undefined){if(c.status!=="archived"||c.payment?.method!=="cash")throw Error("Identité de reçu incompatible");validateReceiptProfile(c.receiptIdentity);}
    if(c.commissionCents!==undefined&&!validAmount(c.commissionCents))throw Error("Commission invalide");
    if(c.paymentDraftCents!==undefined&&(!validAmount(c.paymentDraftCents)||c.paymentDraftCents===0))throw Error("Montant à payer invalide");
