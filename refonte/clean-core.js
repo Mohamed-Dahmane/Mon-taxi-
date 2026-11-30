@@ -135,15 +135,19 @@ function makeCore(){
    else if(p.method==="sumup"){cardGross+=p.amountCents;fee+=Math.round(p.amountCents*169/10000);}
    if(c?.driverIsMe===true&&validAmount(c.commissionCents))hotelCommission+=c.commissionCents;
   }
-  const freeCommission=(s.freeCommissions||[]).filter(x=>x.day===day&&x.paidByMe).reduce((sum,x)=>sum+x.amountCents,0);
-  const commission=e.commission+hotelCommission+freeCommission,cashReal=cash-commission,cardNet=cardGross-fee;
+  const freeCommissionsForDay=(s.freeCommissions||[]).filter(x=>x.day===day);
+  const freeCommission=freeCommissionsForDay.reduce((sum,x)=>sum+x.amountCents,0);
+  const freeCommissionPaidByMe=freeCommissionsForDay.filter(x=>x.paidByMe).reduce((sum,x)=>sum+x.amountCents,0);
+  const commission=e.commission+hotelCommission+freeCommission;
+  const cashCommission=e.commission+hotelCommission+freeCommissionPaidByMe;
+  const cashReal=cash-cashCommission,cardNet=cardGross-fee;
   const invoiceTtc=e.invoiceHt+Math.round(e.invoiceHt*6/100);
   // Facturation TTC comptée seulement si non comprise dans les autres encaissements.
   const revenue=cardNet+cashReal+e.appli+invoiceTtc;
   const [y,m,d]=day.split("-").map(Number);
   const days=new Date(Date.UTC(y,m,0)).getUTCDate(),monthlyFixed=s.fixed?.[day.slice(0,7)]||0;
   const fixed=Math.floor(monthlyFixed/days)+(d<=monthlyFixed%days?1:0);
-  return {cash,commission,hotelCommission,cashReal,cardGross,fee,cardNet,appli:e.appli,invoiceHt:e.invoiceHt,invoiceTtc,revenue,fuel:e.fuel,expense:e.expense,fixed,costs:e.fuel+e.expense+fixed,result:revenue-e.fuel-e.expense-fixed,worked:revenue>0};
+  return {cash,commission,cashCommission,freeCommission,freeCommissionPaidByMe,hotelCommission,cashReal,cardGross,fee,cardNet,appli:e.appli,invoiceHt:e.invoiceHt,invoiceTtc,revenue,fuel:e.fuel,expense:e.expense,fixed,costs:e.fuel+e.expense+fixed,result:revenue-e.fuel-e.expense-fixed,worked:revenue>0};
  }
  function monthTotals(s,month){
   if(!validMonth(month))throw Error("Mois invalide");
