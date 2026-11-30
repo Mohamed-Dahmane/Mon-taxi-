@@ -1,6 +1,10 @@
 name: APK Mon Taxi Pro 2206
 on:
   workflow_dispatch:
+  push:
+    branches: [integration/lot-fonctionnel-20261130]
+    paths:
+      - '.github/workflows/apk-2125.yml'
 permissions:
   contents: read
   actions: read
