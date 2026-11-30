@@ -531,7 +531,7 @@ function card(c,archived=false){
   panel.append(save,cancel);menu.append(edit,panel);
   edit.addEventListener("click",()=>{panel.hidden=false;edit.hidden=true;});
   cancel.addEventListener("click",()=>{panel.reset();panel.hidden=true;edit.hidden=false;});
-  panel.addEventListener("submit",e=>{e.preventDefault();safe(()=>{if(!panel.reportValidity())return;controller.editCourse(c.id,{...Object.fromEntries(new FormData(panel)),commissionCents:commissionCents(commissionInput.value)});renderLists();message("Course modifiée.");});});
+  panel.addEventListener("submit",e=>{e.preventDefault();safe(()=>{if(!panel.reportValidity())return;controller.editCourse(c.id,{...Object.fromEntries(new FormData(panel)),commissionCents:commissionCents(commissionInput.value)});renderLists();renderCashTotals();renderCommissions();message("Course modifiée.");});});
  }
  menu.append(remove);
  const heading=document.createElement("div");heading.style.cssText="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start";
