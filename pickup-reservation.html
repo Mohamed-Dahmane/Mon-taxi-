@@ -158,8 +158,10 @@ function setupClock(prefix,field){const h=$(prefix+"Hour"),m=$(prefix+"Minute"),
 const matches=hotelRank?$("hotelMatches"):null;
 const displayName=id==="hotel"?(window.parent.TaxiDriverDirectoryCore?.hotelDisplayName??(name=>name)):(name=>name);
 function findMatch(typed){
-  const key=typed.toLocaleLowerCase("fr");
-  return options().find(name=>name.toLocaleLowerCase("fr")===key||displayName(name).toLocaleLowerCase("fr")===key);
+  const normalizeName=value=>value.normalize("NFD").replace(/\p{M}/gu,"").toLocaleLowerCase("fr").trim().replace(/\s+/g," ");
+  const key=normalizeName(typed);
+  const exact=options().filter(name=>normalizeName(name)===key||normalizeName(displayName(name))===key);
+  return exact.length===1?exact[0]:undefined;
 }
 if(matches)input.removeAttribute("list");
 function options(){return [...select.options].filter(o=>o.value&&o.value!=="Autre"&&o.value!=="Autre hôtel / entité").map(o=>o.value)}function refresh(){suggestions.replaceChildren(...options().map(v=>{let o=document.createElement("option");o.value=displayName(v);return o}))}function commit(advance=false){const previousValue=select.value;const typed=input.value.trim();const match=findMatch(typed);if(match){select.value=match;$(otherId).value="";input.value=displayName(match)}else if(typed){select.value=id==="hotel"?"Autre hôtel / entité":"Autre";$(otherId).value=typed}else{if(id==="hotel")select.selectedIndex=-1;else if(select.options.length)select.selectedIndex=0;input.value=select.value==="Autre"?"":select.value}if(id==="hotel"&&(!integrated||select.value!==previousValue)){refreshContacts();$("contactSearch").value=$("contact").value==="Autre"?"":$("contact").value;if(!edit)refreshCommissionDefault()}syncOther();if(advance&&typed){const next={hotel:"contactSearch",contact:"driverSearch"}[id];if(next)$(next).focus()}}if(matches){
