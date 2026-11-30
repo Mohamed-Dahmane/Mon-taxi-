@@ -320,7 +320,12 @@ function selectOptions(select,items,emptyLabel,preferred=select.value){
 function refreshCourseContacts(kind,applyDefault=false){
  const s=controller.snapshot(),hotel=s.hotels.find(h=>h.id===$(kind+'-hotel').value);
  const contacts=s.contacts.filter(c=>c.hotelId===hotel?.id),sel=$(kind+'-contact');
- selectOptions(sel,contacts,"Aucun",applyDefault?hotel?.defaultContactId||"":sel.value);
+ if(/double\s*tree/i.test(hotel?.name||"")){
+  const time=document.getElementById(kind+"-time")?.value||localTime(new Date()),order=window.TaxiCleanCore.doubleTreeOrder(time);
+  const rank=c=>{const i=order.findIndex(n=>n.toLowerCase()===c.name.trim().toLowerCase());return i<0?99:i;};
+  contacts.sort((a,b)=>rank(a)-rank(b));
+  selectOptions(sel,contacts,"Aucun",applyDefault?contacts[0]?.id||"":sel.value);
+ }else selectOptions(sel,contacts,"Aucun",applyDefault?hotel?.defaultContactId||"":sel.value);
 }
 function refreshCourseDirectory(){
  const s=controller.snapshot();
@@ -662,7 +667,8 @@ function renderCommissions(){
   const day=c.finishedAt?window.TaxiCleanCore.paymentDay(c.finishedAt):c.date;
   if(!day||day.slice(0,7)!==month)continue;
   monthly+=c.commissionCents;
-  const label=[c.hotelName,...(/doubletree|standard/i.test(c.hotelName)?[c.contactName||"Sans contact"]:[])].join(" · ");
+  const pot=window.TaxiCleanCore.doubleTreePot(c);
+  const label=pot?c.hotelName+" · Pot "+pot:[c.hotelName,...(/double\s*tree|standard/i.test(c.hotelName)?[c.contactName||"Sans contact"]:[])].join(" · ");
   groups.set(label,(groups.get(label)||0)+c.commissionCents);
  }
  const free=controller.snapshot().freeCommissions||[];
@@ -800,7 +806,7 @@ document.addEventListener("submit",e=>{
   if(!date||!time)throw Error("Renseigne la date et l’heure.");
   const s=controller.snapshot(),hotel=s.hotels.find(x=>x.id===fields.hotelId),contact=s.contacts.find(x=>x.id===fields.contactId&&x.hotelId===hotel?.id),driver=s.drivers.find(x=>x.id===fields.driverId);
   if((fields.hotelId&&!hotel)||(fields.contactId&&!contact)||(fields.driverId&&!driver))throw Error("Répertoire modifié : vérifier la sélection.");
-  controller.plan({id:newId(),kind,direction:fields.direction,client:String(fields.client||"").trim(),phone:String(fields.phone||"").trim(),from,to,date,time,scheduledAt:date+"T"+time,hotelId:hotel?.id||null,hotelName:hotel?.name||"",contactId:contact?.id||null,contactName:contact?.name||"",driverId:driver?.id||null,driverName:driver?.name||"Moi",driverPhone:driver?.phone||"",driverIsMe:!driver,commissionCents:entryCents(fields.commission||"")});
+  controller.plan({id:newId(),kind,direction:fields.direction,client:String(fields.client||"").trim(),phone:String(fields.phone||"").trim(),from,to,date,time,scheduledAt:date+"T"+time,initialScheduledAt:date+"T"+time,hotelId:hotel?.id||null,hotelName:hotel?.name||"",contactId:contact?.id||null,contactName:contact?.name||"",driverId:driver?.id||null,driverName:driver?.name||"Moi",driverPhone:driver?.phone||"",driverIsMe:!driver,commissionCents:entryCents(fields.commission||"")});
   clearCourseDraft(form);form.reset();show("home");message("Course enregistrée dans le planning.");
  });
 });
