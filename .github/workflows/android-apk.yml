@@ -10,6 +10,7 @@ on:
       - 'refonte/course-ui.js'
       - 'refonte/sumup-course-payment.js'
       - 'app/**'
+      - 'scripts/build-belgium-poi.py'
       - 'build.gradle'
       - 'settings.gradle'
       - 'gradle.properties'
@@ -21,7 +22,7 @@ jobs:
   android:
     if: github.ref_name != 'test/sumup-oauth-receipts-2122-20261125'
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -51,13 +52,23 @@ jobs:
           base64 -d app/icon/mon_taxi.jpg.base64 > app/src/main/res/drawable-nodpi/mon_taxi_icon.jpg
           cmp refonte/interface.html app/src/main/assets/index.html
           ! grep -rE 'taxi_management_backups|taxi_hotel_sync|github[.]io|taxi_sumup_transactions' app/src/main/assets --include='*.html' --include='*.js'
-      - uses: actions/download-artifact@v4
+      - uses: actions/cache@v4
         if: github.ref_name == 'integration/lot-fonctionnel-20261130'
+        id: poi-cache
         with:
-          name: belgium-poi-test-ODbL
-          run-id: 46427315921
-          github-token: ${{ github.token }}
-          path: app/src/main/assets
+          path: .poi-cache
+          key: belgium-poi-v1-${{ hashFiles('scripts/build-belgium-poi.py') }}
+      - name: Générer la base si le cache est absent
+        if: github.ref_name == 'integration/lot-fonctionnel-20261130' && steps.poi-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p .poi-cache
+          curl -fL --retry 2 --max-time 900 https://download.geofabrik.de/europe/belgium-latest.osm.pbf -o belgium.pbf
+          python -m pip install osmium
+          python scripts/build-belgium-poi.py
+          mv belgium-poi.sqlite .poi-cache/
+      - name: Embarquer la base locale
+        if: github.ref_name == 'integration/lot-fonctionnel-20261130'
+        run: cp .poi-cache/belgium-poi.sqlite app/src/main/assets/
       - name: Vérifier la base locale
         if: github.ref_name == 'integration/lot-fonctionnel-20261130'
         run: |
@@ -65,7 +76,7 @@ jobs:
           import sqlite3
           db=sqlite3.connect('app/src/main/assets/belgium-poi.sqlite')
           assert db.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
-          assert db.execute('SELECT count(*) FROM poi').fetchone()[0]==160940
+          assert db.execute('SELECT count(*) FROM poi').fetchone()[0]>10000
           PY
       - name: Compiler uniquement pour validation technique
         run: |
