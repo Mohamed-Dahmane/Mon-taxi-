@@ -1,8 +1,8 @@
 name: Vérifier le parcours de course refondu
 on:
   push:
-    branches: [refonte/base-saine-20261124, integration/mon-taxi-pro-2205-sdk72-20261129]
-    paths: ['refonte/clean-core.js','refonte/course-controller.js','refonte/sumup-course-payment.js','.github/workflows/refonte-course-test.yml']
+    branches: [refonte/base-saine-20261124, integration/mon-taxi-pro-2205-sdk72-20261129, integration/lot-fonctionnel-20261130]
+    paths: ['refonte/interface.html','refonte/course-ui.js','refonte/clean-core.js','refonte/course-controller.js','refonte/sumup-course-payment.js','.github/workflows/refonte-course-test.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -74,5 +74,18 @@ jobs:
           assert.equal(archivedEdit.id,'draft');
           assert.equal(c.savePaymentDraft('draft',1300).unpaidExplicit,false);
           assert.equal(c.snapshot().ledger.length,3);
+          let saved;
+          const storage={load:()=>saved,save:s=>{saved=JSON.parse(JSON.stringify(s));}};
+          let free=create(storage);
+          const ride=free.startFree({id:'free-empty',from:'',to:'',client:'',date:'2026-11-30',time:'13:00',scheduledAt:'2026-11-30T13:00'});
+          assert.equal(ride.status,'in_progress');
+          free=create(storage);
+          assert.equal(free.snapshot().courses.find(x=>x.id==='free-empty').status,'in_progress');
+          assert.equal(free.finish('free-empty').status,'awaiting_payment');
+          assert.equal(free.cash('free-empty',3000).status,'archived');
+          assert.throws(()=>free.cash('free-empty',3000));
+          assert.equal(free.snapshot().ledger.length,1);
+          assert.equal(free.snapshot().ledger[0].amountCents,3000);
+          console.log('Course libre sans adresse, persistance et encaissement unique : OK');
           console.log('Parcours cash autonome, SumUp simulé, refus, statut incertain et dédoublonnage : OK');
           JS
