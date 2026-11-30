@@ -25,7 +25,17 @@ function safe(action){try{message();action();}catch(e){message(e.message||"Actio
 try{controller=window.createTaxiCourseController(storage);}catch(e){message(e.message,true);document.querySelectorAll('button,input,select').forEach(e=>e.disabled=true);return;}
 const current=()=>controller.snapshot().courses.find(c=>c.id===selected);
 const route=c=>[c.from,c.to].filter(x=>typeof x==="string"&&x.trim()).join(" → ")||"Course libre";
-function playConfirmedPayment(){try{window.TaxiPaymentSound?.play();}catch(_){/* A sound cannot reverse a recorded receipt. */}}
+const soundPreference=$("taxi-confirmation-sounds");
+if(soundPreference){
+ soundPreference.checked=localStorage.getItem("taxiQuietSounds")!=="off";
+ soundPreference.addEventListener("change",()=>{
+  localStorage.setItem("taxiQuietSounds",soundPreference.checked?"on":"off");
+ });
+}
+function playConfirmedPayment(){
+ if(localStorage.getItem("taxiQuietSounds")==="off")return;
+ try{window.TaxiPaymentSound?.play();}catch(_){/* A sound cannot reverse a recorded receipt. */}
+}
 function showPaymentSuccess(c){
   successCourse=c.id;$('success-receipt').hidden=false;
   $('success-amount').textContent=euros(c.payment.amountCents);
