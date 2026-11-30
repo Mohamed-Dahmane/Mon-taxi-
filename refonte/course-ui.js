@@ -638,7 +638,8 @@ function renderLists(){
  $('archive-list').replaceChildren(...filteredArchived.map(c=>card(c,true)));
  $('planning-empty').hidden=active.length>0;$('archives-empty').hidden=filteredArchived.length>0;
 }
-$("archives-month").addEventListener("change",renderLists);\nfunction closeMenu(){
+$("archives-month").addEventListener("change",renderLists);
+function closeMenu(){
  $("main-menu").hidden=true;
  $("menu-toggle").setAttribute("aria-expanded","false");
 }
