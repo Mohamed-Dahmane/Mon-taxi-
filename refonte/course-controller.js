@@ -37,7 +37,7 @@ function create(core,sumupEvent,storage){
     },
     editCourse(id,patch){
       const c=get(id);
-      if(c.payment||c.refundPending||!["planned","loaded","in_progress","awaiting_payment"].includes(c.status))throw Error("Course encaissée ou paiement en attente : modification interdite.");
+      if(c.refundPending||!["planned","loaded","in_progress","awaiting_payment","archived"].includes(c.status))throw Error("Paiement ou remboursement en attente : modification interdite.");
       const allowed=["client","phone","from","to","date","time"];
       const next={...c};
       for(const key of allowed)if(Object.prototype.hasOwnProperty.call(patch,key)){
