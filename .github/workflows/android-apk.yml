@@ -11,6 +11,7 @@ on:
       - 'refonte/sumup-course-payment.js'
       - 'app/**'
       - 'scripts/build-belgium-poi.py'
+      - 'scripts/build-belgium-address-index.py'
       - 'build.gradle'
       - 'settings.gradle'
       - 'gradle.properties'
@@ -87,6 +88,41 @@ jobs:
           assert db.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
           assert db.execute('SELECT count(*) FROM poi').fetchone()[0]>10000
           PY
+      - uses: actions/cache@v4
+        if: github.ref_name == 'integration/lot-fonctionnel-20261130'
+        id: street-cache
+        with:
+          path: .street-cache
+          key: belgium-streets-v1-${{ hashFiles('scripts/build-belgium-address-index.py') }}
+      - name: Préparer l'index compact des rues
+        if: github.ref_name == 'integration/lot-fonctionnel-20261130'
+        run: |
+          set -euo pipefail
+          mkdir -p .street-cache
+          if ! test -s .street-cache/belgium-streets.sqlite; then
+            if ! test -s belgium.pbf; then
+              curl -fL --retry 3 --connect-timeout 20 --max-time 900 https://download.geofabrik.de/europe/belgium-latest.osm.pbf -o belgium.pbf
+            fi
+            python -m pip install osmium
+            python scripts/build-belgium-address-index.py
+            python - <<'PY'
+          import sqlite3
+          db=sqlite3.connect('.street-cache/belgium-streets.sqlite')
+          db.execute("ATTACH DATABASE 'belgium-poi.sqlite' AS source")
+          db.execute('CREATE TABLE street(label TEXT, normalized TEXT COLLATE NOCASE, lat REAL, lon REAL)')
+          db.execute("INSERT INTO street SELECT min(label),normalized,avg(lat),avg(lon) FROM source.address WHERE label NOT GLOB '*[0-9]*' GROUP BY normalized,round(lat,2),round(lon,2)")
+          db.execute('CREATE INDEX street_search ON street(normalized)')
+          db.commit()
+          db.close()
+          PY
+          fi
+          cp .street-cache/belgium-streets.sqlite app/src/main/assets/
+          python - <<'PY'
+          import sqlite3
+          db=sqlite3.connect('app/src/main/assets/belgium-streets.sqlite')
+          assert db.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
+          assert db.execute('SELECT count(*) FROM street').fetchone()[0]>10000
+          PY
       - name: Compiler uniquement pour validation technique
         run: |
           set -o pipefail
@@ -113,6 +149,8 @@ jobs:
                   assert z.read(n)==Path(n.removeprefix('assets/')).read_bytes(), n
               if Path('app/src/main/assets/belgium-poi.sqlite').exists():
                   assert z.read('assets/belgium-poi.sqlite')==Path('app/src/main/assets/belgium-poi.sqlite').read_bytes()
+              if Path('app/src/main/assets/belgium-streets.sqlite').exists():
+                  assert z.read('assets/belgium-streets.sqlite')==Path('app/src/main/assets/belgium-streets.sqlite').read_bytes()
               assert z.testzip() is None
               print('APK : seules les sources Android de refonte sont embarquées, aucun ancien flux partagé.')
           PY
