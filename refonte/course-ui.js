@@ -546,6 +546,15 @@ function card(c,archived=false){
    if(c.kind!=="free"&&["from","to"].includes(key))input.required=true;
    wrapper.append(input);panel.append(wrapper);
   }
+  // Informations complémentaires : modifier les libellés sans toucher au paiement SumUp.
+  for(const [key,label] of [["hotelName","Hôtel"],["contactName","Contact hôtel"],["driverName","Chauffeur"],["room","Chambre"],["remark","Remarque"],["notes","Notes"]]){
+   if(!(key in c))continue;
+   const wrapper=document.createElement("label");wrapper.className="field";wrapper.textContent=label;
+   const input=key==="remark"||key==="notes"?document.createElement("textarea"):document.createElement("input");
+   input.name=key;if(input.tagName==="INPUT")input.type="text";
+   input.defaultValue=String(c[key]||"");input.value=input.defaultValue;input.maxLength=500;
+   wrapper.append(input);panel.append(wrapper);
+  }
   const commissionLabel=document.createElement("label");commissionLabel.className="field";commissionLabel.textContent="Commission (€ entiers, modifiable)";
   const commissionInput=document.createElement("input");commissionInput.name="commission";commissionInput.inputMode="numeric";commissionInput.pattern="[0-9]{1,9}";commissionInput.maxLength=9;commissionInput.value=c.commissionCents?String(c.commissionCents/100):"";commissionLabel.append(commissionInput);panel.append(commissionLabel);
   const save=document.createElement("button");save.type="submit";save.textContent="Enregistrer les modifications";
