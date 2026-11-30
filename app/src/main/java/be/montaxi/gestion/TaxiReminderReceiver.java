@@ -134,7 +134,7 @@ public final class TaxiReminderReceiver extends BroadcastReceiver {
         channel.enableVibration(true);
         if (urgent) channel.setVibrationPattern(new long[]{0, 600, 250, 600, 250, 900});
         manager.createNotificationChannel(channel);
-        PendingIntent open = PendingIntent.getActivity(context, 0, new Intent(context, TaxiReminderConsultActivity.class).setData(Uri.parse("montaxi-consult:"+Uri.encode(id))),
+        PendingIntent open = PendingIntent.getActivity(context, 0, new Intent(context, TaxiReminderConsultActivity.class).setData(Uri.parse("montaxi-consult:"+Uri.encode(id))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         String route = item.optString("hotel");
         if (!item.optString("destination").isEmpty()) route += " → " + item.optString("destination");
@@ -143,7 +143,7 @@ public final class TaxiReminderReceiver extends BroadcastReceiver {
                 .setContentTitle((urgent ? "Départ dans 30 min · " : "Départ dans 1 h · ") + item.optString("time"))
                 .setContentText(route)
                 .setStyle(new Notification.BigTextStyle().bigText(route))
-                .addAction(new Notification.Action.Builder(null, "Consulter la course", open).build())
+                .addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_view, "Consulter la course", open).build())
                 .setVisibility(Notification.VISIBILITY_PRIVATE)
                 .setContentIntent(open)
                 .setAutoCancel(true)
