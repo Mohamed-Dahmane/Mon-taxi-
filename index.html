@@ -2623,4 +2623,17 @@ document.getElementById('taxiTestPaymentSound')?.addEventListener('click',()=>{
 .taxi-smart-results button:focus-visible{outline:2px solid #7fc7ff}
 </style>
 <script src="taxi-gmail-test.js" defer></script>
+<script src="euro-entry.js"></script>
+<script>
+/* Euro amounts: normalize visible monetary inputs, without changing internal cents accounting. */
+document.addEventListener("blur",function(event){
+  const input=event.target;
+  if(!(input instanceof HTMLInputElement))return;
+  if(!/^(cashInput|commissionInput|appeleInput|invoiceInput|FuelInput|ExpenseInput|extraAmount|costValue)$/.test(input.id))return;
+  const raw=input.value.trim();
+  if(!raw)return;
+  const formatted=window.TaxiEuroEntry&&window.TaxiEuroEntry.display(raw);
+  if(formatted!==null&&formatted!==undefined)input.value=formatted;
+},true);
+</script>
 </body></html>
