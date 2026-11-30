@@ -506,7 +506,7 @@ function requestBankRefund(c,amount,mode){
 function card(c,archived=false){
  const box=document.createElement("article");box.className="card";
  // Course category colors: retain dark-theme contrast and existing status/actions.
- const categoryColors={reservation:["#193d68","#83b1e8"],direct:["#244963","#c4ddf8"],free:["#254b36","#c8ebcb"]};
+ const categoryColors={reservation:["#193d68","#76a9ed"],direct:["#244963","#438bc9"],free:["#254b36","#8ed69b"]};
  const categoryColor=Object.prototype.hasOwnProperty.call(categoryColors,c.kind)?categoryColors[c.kind]:null;
  if(categoryColor){box.dataset.courseKind=c.kind;box.style.backgroundColor=categoryColor[0];box.style.borderColor=categoryColor[1];box.style.borderInlineStartWidth="5px";}
  const h=document.createElement("h3");h.textContent=c.client||(c.kind==="free"?"Course libre":"Course sans nom");
