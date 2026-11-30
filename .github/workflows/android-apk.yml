@@ -8,6 +8,7 @@ on:
       - 'refonte/clean-core.js'
       - 'refonte/course-controller.js'
       - 'refonte/course-ui.js'
+      - 'tests/commission-regression.test.cjs'
       - 'refonte/sumup-course-payment.js'
       - 'app/**'
       - 'build.gradle'
@@ -27,6 +28,16 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Bloquer la compilation si les tests commissions échouent
+        run: |
+          set -euo pipefail
+          node --check refonte/clean-core.js
+          node --check refonte/course-controller.js
+          node --check refonte/course-ui.js
+          node --test tests/commission-regression.test.cjs
       - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: '9.6.0'
