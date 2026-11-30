@@ -1,0 +1,28 @@
+name: Tests commissions Mon Taxi Pro
+on:
+  push:
+    branches: [fix/android-toolchain-modernization-20261130]
+    paths:
+      - 'tests/commission-regression.test.cjs'
+      - 'refonte/clean-core.js'
+      - 'refonte/course-controller.js'
+      - '.github/workflows/commission-tests.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  commissions:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Vérifier la syntaxe JavaScript
+        run: |
+          node --check refonte/clean-core.js
+          node --check refonte/course-controller.js
+          node --check refonte/course-ui.js
+      - name: Tester commissions, sauvegardes et modifications
+        run: node --test tests/commission-regression.test.cjs
