@@ -563,7 +563,7 @@ function card(c,archived=false){
  if(c.hotelName||c.driverName){const a=document.createElement("p");a.textContent=[c.hotelName,c.driverName,c.commissionCents?euros(c.commissionCents):""].filter(Boolean).join(" · ");box.append(a);}
  if(archived){
   const msg=window.TaxiCleanCore.commissionMessage(c),sent=c.commissionMessagesSent||[];
-  const messages=[...(c.commissionCorrections||[]),...(msg?[{...msg,id:c.contactId,name:c.contactName,key:"commission:"+JSON.stringify([c.contactId,c.commissionCents])}]:[])];
+  const messages=[...(c.commissionCorrections||[]),...(msg?[{...msg,id:c.contactId,name:c.contactName,key:"commission:"+JSON.stringify([c.contactId,c.commissionCents,...(c.commissionRevision?[c.commissionRevision]:[])])}]:[])];
   for(const item of messages){
    const line=document.createElement("p");line.textContent=(item.key.startsWith("correction:")?"Rectificatif · ":"Commission · ")+item.name+(sent.includes(item.key)?" · Envoi confirmé":" · À envoyer");box.append(line);
    if(sent.includes(item.key))continue;
