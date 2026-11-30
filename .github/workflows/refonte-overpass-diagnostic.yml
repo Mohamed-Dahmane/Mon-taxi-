@@ -14,6 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         endpoint:
+          - https://overpass-api.de/api/interpreter
+          - https://overpass.private.coffee/api/interpreter
           - https://api.overpass.ch/api/interpreter
           - https://overpass.kumi.systems/api/interpreter
     steps:
@@ -21,5 +23,6 @@ jobs:
         env:
           ENDPOINT: ${{ matrix.endpoint }}
         run: |
-          curl --get --fail --silent --show-error --connect-timeout 8 --max-time 25 -A 'MonTaxiPro/1.0' --data-urlencode 'data=[out:json][timeout:10];nwr(around:150,50.8467,4.3525)["name"]["amenity"];out center;' "$ENDPOINT" > /tmp/nearby.json
+          curl --get --fail --silent --show-error --connect-timeout 8 --max-time 25 -A 'MonTaxiPro/1.0' --data-urlencode 'data=[out:json][timeout:10];nwr(around:150,50.8467,4.3525)["name"]["amenity"];out center;' "$ENDPOINT" -H 'Accept: application/json' -D /tmp/headers -o /tmp/nearby.json -w 'HTTP=%{http_code} DNS=%{time_namelookup} CONNECT=%{time_connect} TLS=%{time_appconnect} TOTAL=%{time_total} TYPE=%{content_type}\n'
+          cat /tmp/headers
           python3 -c 'import json; d=json.load(open("/tmp/nearby.json")); assert isinstance(d["elements"],list) and len(d["elements"])>0; print(len(d["elements"]))'
