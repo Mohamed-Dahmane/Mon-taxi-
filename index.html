@@ -1985,7 +1985,7 @@ function initializeHotelDirectory(){
       const origin=entry.pickup?entry.pickup.place:entry.hotel;
       const destination=entry.destination==='Autre'?(entry.otherDestination||entry.destination):entry.destination;
       routeText.classList.add('planning-fixed-route');
-      for(const [label,value] of [['Départ',planningPlaceLabel(origin)],['Destination',planningPlaceLabel(destination)]]){
+      for(const [label,value] of [['Départ',planningPlaceLabel(origin)],['Destination',planningPlaceLabel(destination)],['Chambre',entry.room||entry.pickup?.room||'—'],['Client',entry.clientName||entry.pickup?.client||'—']]){
         const line=document.createElement('span');
         line.className='planning-fixed-place';
         const caption=document.createElement('small');
