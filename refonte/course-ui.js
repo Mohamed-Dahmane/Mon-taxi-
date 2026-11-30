@@ -125,7 +125,7 @@ document.addEventListener("change",event=>{
 });
 function openReceipt(id,back){
  $("receipt-phone").value="";$("receipt-email").value="";$("receipt-remark").disabled=false;$("receipt-remark").value="";
- const body=receiptData(id);receiptCourse=id;receiptReturn=back;$("receipt-summary").textContent=body;
+ const body=receiptData(id);receiptCourse=id;receiptReturn=back;$("receipt-close-course").hidden=back!=="success";$("receipt-summary").textContent=body;
  const cash=controller.snapshot().courses.find(x=>x.id===id).payment.method==="cash";
  $("receipt-remark").hidden=!cash;document.querySelector('label[for="receipt-remark"]').hidden=!cash;
  $("receipt-verify").hidden=cash;$("receipt-configure").hidden=cash||typeof window.TaxiReceipt?.configure!=="function";$("receipt-share-options").hidden=true;$("receipt-share-other").hidden=true;
@@ -886,7 +886,7 @@ document.addEventListener("click",e=>{
   window.TaxiReceipt.emailPdf(String(previewSequence),JSON.stringify(cash?cashReceipt(receiptCourse):cardReceipt(receiptCourse)),!cash,to);
  });return;}
  if(b.dataset.receiptChannel){message("Envoi sécurisé non encore disponible.",true);return;}
- if(b.id==="success-home"){safe(()=>show("home"));return;}
+ if(b.id==="success-home"||b.id==="receipt-close-course"){safe(()=>{renderLists();show("planning");});return;}
  if(b.id==="ride-next"){safe(()=>{
   const c=current();if(!c)throw Error("Course inconnue");
   if(c.status==="planned"){controller.load(c.id);show("ride");}
@@ -947,7 +947,7 @@ document.addEventListener("click",e=>{
   const c=current();if(c?.status!=="awaiting_payment"||$('payment').hidden)throw Error("La course doit être terminée.");
   controller.savePaymentDraft(c.id,readCashCents($('amount').value),true);
   selected=null;cashDraft=null;sumupDraft=null;$('amount').value="";
-  renderLists();show("home");message("Course effectuée — non encaissée.");
+  renderLists();show("planning");message("Course effectuée — non encaissée.");
  });return;}
  if(b.id==="pay-cash"){safe(()=>{
   const c=current();if(c?.status!=="awaiting_payment"||$('payment').hidden)throw Error("La course doit être terminée avant le paiement.");
