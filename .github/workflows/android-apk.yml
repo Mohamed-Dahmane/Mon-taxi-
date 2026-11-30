@@ -65,7 +65,7 @@ jobs:
           TAXI_SIGNING_STORE_PASSWORD: ${{ secrets.TAXI_SIGNING_STORE_PASSWORD }}
           TAXI_SIGNING_KEY_ALIAS: ${{ secrets.TAXI_SIGNING_KEY_ALIAS }}
           TAXI_SIGNING_KEY_PASSWORD: ${{ secrets.TAXI_SIGNING_KEY_PASSWORD }}
-          EXPECTED_CERT: ${{ vars.TAXI_STABLE_CERT_SHA256 }}
+          EXPECTED_CERT: ${{ secrets.TAXI_INSTALLED_SIGNING_CERT_SHA256 }}
         run: |
           set -euo pipefail
           test -n "$STORE_B64" && test -n "$TAXI_SIGNING_STORE_PASSWORD" && test -n "$TAXI_SIGNING_KEY_ALIAS" && test -n "$TAXI_SIGNING_KEY_PASSWORD" || { echo "Configuration de signature manquante"; exit 1; }
