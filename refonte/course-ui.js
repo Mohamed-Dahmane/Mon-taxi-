@@ -209,7 +209,7 @@ function openMoneyPad(el){
 function moneyKeyValue(value,key){
  if(key==="clear")return "";
  const normalized=moneyNormalize(value||"0");
- const [whole,fraction]=normalized.split(",");
+ const [whole]=normalized.split(",");
  if(key==="back")return moneyFormat(whole.slice(0,-1));
  if(!/^\d{1,2}$/.test(key))throw Error("Touche inconnue.");
  // Le clavier affiche et ajoute des euros, sans décaler les centimes.
