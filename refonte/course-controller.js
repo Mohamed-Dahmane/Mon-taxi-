@@ -14,6 +14,8 @@ function create(core,sumupEvent,storage){
     saveDirectory(kind,item,decision){commit(core.saveDirectory(state,kind,clone(item),decision));},
     removeDirectory(kind,id){commit(core.removeDirectory(state,kind,id));},
     moveDirectory(kind,id,delta){commit(core.moveDirectory(state,kind,id,delta));},
+    saveFreeCommission(row){commit(core.saveFreeCommission(state,clone(row)));},
+    removeFreeCommission(id){commit(core.removeFreeCommission(state,id));},
     setDay(day,entry){commit(core.setDay(state,day,entry));},
     setFixed(month,cents){commit(core.setFixed(state,month,cents));},
     daily:day=>core.dayTotals(state,day),
