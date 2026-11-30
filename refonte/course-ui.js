@@ -539,6 +539,7 @@ function card(c,archived=false){
    wrapper.append(input);panel.append(wrapper);
   }
   if(c.kind!=="free"){const wrapper=document.createElement("label");wrapper.className="field";wrapper.textContent="Commission (€ entiers)";const input=document.createElement("input");input.name="commissionEuros";input.type="text";input.inputMode="numeric";input.pattern="[0-9]{0,9}";input.value=c.commissionCents?String(c.commissionCents/100):"";input.defaultValue=input.value;wrapper.append(input);panel.append(wrapper);}
+  if(c.hotelId){const wrapper=document.createElement("label");wrapper.className="field";wrapper.textContent="Bénéficiaire de la commission";const sel=document.createElement("select");sel.name="commissionContactId";selectOptions(sel,controller.snapshot().contacts.filter(x=>x.hotelId===c.hotelId),"Sans bénéficiaire",c.contactId||"");wrapper.append(sel);panel.append(wrapper);}
   const save=document.createElement("button");save.type="submit";save.textContent="Enregistrer les modifications";
   const cancel=document.createElement("button");cancel.type="button";cancel.textContent="Annuler les modifications";
   panel.append(save,cancel);menu.append(edit,panel);
