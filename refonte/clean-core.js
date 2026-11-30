@@ -176,6 +176,7 @@ function makeCore(){
     if(typeof item.phone!=="string"||!/^\+?[0-9]{3,20}$/.test(item.phone))throw Error("Téléphone invalide");
     if(item.separateFrom!==undefined&&(!Array.isArray(item.separateFrom)||item.separateFrom.some(key=>typeof key!=="string")))throw Error("Décision de répertoire invalide");
     if(item.otherPhones!==undefined&&(!Array.isArray(item.otherPhones)||item.otherPhones.some(n=>typeof n!=="string"||!/^\+?[0-9]{3,20}$/.test(n))))throw Error("Téléphone secondaire invalide");
+    if(k==="drivers"&&(item.vehicle!==undefined&&!["car","van"].includes(item.vehicle)||item.shift!==undefined&&!["day","night","both"].includes(item.shift)))throw Error("Profil chauffeur invalide");
     if(k==="contacts"&&!s.hotels.some(h=>h.id===item.hotelId))throw Error("Hôtel du contact manquant");
    }
   }
@@ -202,12 +203,24 @@ function makeCore(){
   if(!["drivers","contacts"].includes(kind))return [];
   return s[kind].filter(p=>p.id!==item.id&&personMatches(p,item)&&!(item.separateFrom||[]).includes(personIdentity(p))&&!(p.separateFrom||[]).includes(personIdentity(item)));
  }
+ // Les filtres sont dérivés du répertoire existant : ordre manuel préservé.
+ function filteredDrivers(s,{shift="all",vehicle="all",sort="priority"}={}){
+  if(!["all","day","night"].includes(shift)||!["all","car","van"].includes(vehicle)||!["priority","az","za"].includes(sort))throw Error("Filtre chauffeur invalide");
+  const drivers=(s.drivers||[]).filter(d=>{
+   const dShift=d.shift||"both",dVehicle=d.vehicle||"car";
+   return (shift==="all"||dShift==="both"||dShift===shift)&&(vehicle==="all"||vehicle==="car"||dVehicle==="van");
+  });
+  if(sort==="az")drivers.sort((a,b)=>a.name.localeCompare(b.name,"fr"));
+  if(sort==="za")drivers.sort((a,b)=>b.name.localeCompare(a.name,"fr"));
+  return drivers;
+ }
  function saveDirectory(s,kind,item,decision){
   if(!["hotels","contacts","drivers"].includes(kind)||!item||!validId(item.id))throw Error("Élément inconnu");
   const list=s[kind],existing=list.find(p=>p.id===item.id);
   const name=cleanName(item.name);
   const next=kind==="hotels"?{id:item.id,name,defaultContactId:item.defaultContactId||null}:
    {id:item.id,name,phone:phoneKey(item.phone),nativeId:String(item.nativeId||"").slice(0,120),...(kind==="contacts"?{hotelId:item.hotelId}:{})};
+  if(kind==="drivers"){const vehicle=item.vehicle===undefined?(existing?.vehicle||"car"):item.vehicle;const shift=item.shift===undefined?(existing?.shift||"both"):item.shift;if(!["car","van"].includes(vehicle)||!["day","night","both"].includes(shift))throw Error("Profil chauffeur invalide");next.vehicle=vehicle;next.shift=shift;}
   if(existing?.otherPhones)next.otherPhones=existing.otherPhones.filter(n=>n!==next.phone);
   if(existing?.separateFrom&&personIdentity(existing)===personIdentity(next))next.separateFrom=existing.separateFrom;
   const matches=directoryMatches(s,kind,next);
@@ -349,7 +362,7 @@ function makeCore(){
   if(s.courses.some(c=>c.status==="payment_pending"||c.refundPending))throw Error("Sauvegarde contenant un paiement incertain : restauration interdite.");
   return s;
  }
- return {doubleTreePriority,doubleTreePot,doubleTreeCommissionRouting,doubleTreeSolatSms,doubleTreePotTotals,directoryMatches,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,setFixed,dayTotals,monthTotals,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory};
+ return {filteredDrivers,doubleTreePriority,doubleTreePot,doubleTreeCommissionRouting,doubleTreeSolatSms,doubleTreePotTotals,directoryMatches,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,setFixed,dayTotals,monthTotals,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory};
 }
 if(typeof module==='object'&&module.exports)module.exports=makeCore();
 else if(typeof window!=='undefined')window.TaxiCleanCore=makeCore();
