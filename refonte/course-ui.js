@@ -533,12 +533,13 @@ function card(c,archived=false){
    if(c.kind!=="free"&&["from","to"].includes(key))input.required=true;
    wrapper.append(input);panel.append(wrapper);
   }
+  if(c.kind!=="free"){const wrapper=document.createElement("label");wrapper.className="field";wrapper.textContent="Commission (€ entiers)";const input=document.createElement("input");input.name="commissionEuros";input.type="text";input.inputMode="numeric";input.pattern="[0-9]{0,9}";input.value=c.commissionCents?String(c.commissionCents/100):"";input.defaultValue=input.value;wrapper.append(input);panel.append(wrapper);}
   const save=document.createElement("button");save.type="submit";save.textContent="Enregistrer les modifications";
   const cancel=document.createElement("button");cancel.type="button";cancel.textContent="Annuler les modifications";
   panel.append(save,cancel);menu.append(edit,panel);
   edit.addEventListener("click",()=>{panel.hidden=false;edit.hidden=true;});
   cancel.addEventListener("click",()=>{panel.reset();panel.hidden=true;edit.hidden=false;});
-  panel.addEventListener("submit",e=>{e.preventDefault();safe(()=>{if(!panel.reportValidity())return;controller.editCourse(c.id,Object.fromEntries(new FormData(panel)));renderLists();message("Course modifiée.");});});
+  panel.addEventListener("submit",e=>{e.preventDefault();safe(()=>{if(!panel.reportValidity())return;controller.editCourse(c.id,Object.fromEntries(new FormData(panel)));renderLists();renderCashTotals();message("Course modifiée.");});});
  }
  menu.append(remove);
  const heading=document.createElement("div");heading.style.cssText="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start";
