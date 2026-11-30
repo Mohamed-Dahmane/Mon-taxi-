@@ -1028,6 +1028,31 @@ for(const form of draftForms){
  cancel.addEventListener("click",()=>safe(()=>{if(!window.confirm("Supprimer définitivement ce brouillon ?"))return;clearCourseDraft(form);form.reset();show("home");message("Brouillon supprimé.");}));
  form.append(cancel);
 }
+// Foreground position selection; manual entry remains available.
+let locationTarget=null;
+for(const form of draftForms){
+ const field=form.elements.namedItem("from");if(!field)continue;
+ const button=document.createElement("button");button.type="button";button.textContent="Position actuelle";
+ const result=document.createElement("div");result.setAttribute("role","status");result.hidden=true;
+ field.closest(".field").after(button,result);
+ button.addEventListener("click",()=>{
+  locationTarget={form,field,result};result.hidden=false;result.textContent="Recherche de la position…";
+  if(typeof window.TaxiLocation?.requestPosition==="function")window.TaxiLocation.requestPosition();
+  else if(navigator.geolocation)navigator.geolocation.getCurrentPosition(p=>receiveTaxiLocation({latitude:p.coords.latitude,longitude:p.coords.longitude,accuracy:p.coords.accuracy}),()=>receiveTaxiLocation({error:"Position indisponible."}),{enableHighAccuracy:true,timeout:12000,maximumAge:0});
+  else receiveTaxiLocation({error:"Localisation indisponible."});
+ });
+}
+function receiveTaxiLocation(d){
+ const target=locationTarget;locationTarget=null;
+ if(!target||target.form.closest(".screen").hidden)return;
+ if(d?.error||!Number.isFinite(d?.latitude)||!Number.isFinite(d?.longitude)){target.result.textContent=d?.error||"Position indisponible. Saisis le départ manuellement.";return;}
+ const coordinates=d.latitude.toFixed(6)+", "+d.longitude.toFixed(6);
+ target.result.replaceChildren();
+ const use=document.createElement("button");use.type="button";use.textContent="Utiliser ma position actuelle";
+ use.addEventListener("click",()=>{target.field.value=coordinates;target.field.dispatchEvent(new Event("change",{bubbles:true}));target.result.hidden=true;});
+ target.result.append(use);
+}
+window.addEventListener("taxi-location",e=>receiveTaxiLocation(e.detail));
 renderLists();
 renderCashTotals();
 resumeWaze();
