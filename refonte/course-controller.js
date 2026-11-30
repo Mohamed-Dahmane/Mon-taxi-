@@ -37,7 +37,7 @@ function create(core,sumupEvent,storage){
     },
     editCourse(id,patch){
       const c=get(id);
-      if(c.payment||c.refundPending||!["planned","loaded","in_progress","awaiting_payment"].includes(c.status))throw Error("Course encaissée ou paiement en attente : modification interdite.");
+      if(c.refundPending||!["planned","loaded","in_progress","awaiting_payment","archived"].includes(c.status))throw Error("Course encaissée ou paiement en attente : modification interdite.");
       const allowed=["client","phone","from","to","date","time"];
       const next={...c};
       for(const key of allowed)if(Object.prototype.hasOwnProperty.call(patch,key)){
@@ -46,6 +46,7 @@ function create(core,sumupEvent,storage){
       }
       if(c.kind!=="free"&&(!next.from||!next.to))throw Error("Départ et destination obligatoires");
       if(next.date&&next.time){if(!/^\d{4}-\d{2}-\d{2}$/.test(next.date)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(next.time)||!Number.isFinite(Date.parse(next.date+"T"+next.time)))throw Error("Date ou heure invalide");next.scheduledAt=next.date+"T"+next.time;}
+      if(c.status==="archived"&&next.date!==c.date){if(!next.date||next.date>core.paymentDay(new Date().toISOString())||new Date(next.date+"T12:00:00Z").toISOString().slice(0,10)!==next.date)throw Error("Date comptable invalide");next.accountingDayOverride=next.date;}
       commit({...state,courses:state.courses.map(x=>x.id===id?next:x)});return clone(get(id));
     },
     plan(course){commit(core.addCourse(state,clone(course)));return clone(get(course.id))},
