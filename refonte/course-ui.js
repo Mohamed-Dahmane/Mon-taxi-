@@ -776,9 +776,9 @@ document.addEventListener("click",e=>{
   if(!previewConfirmed||$("receipt").hidden||typeof window.TaxiReceipt?.shareWhatsApp!=="function")throw Error("WhatsApp indisponible.");
   const cash=controller.snapshot().courses.find(x=>x.id===receiptCourse)?.payment?.method==="cash";
   const payload=JSON.stringify(cash?cashReceipt(receiptCourse):cardReceipt(receiptCourse));
-  let number=($("receipt-phone").value||"").replace(/[\\s().-]/g,"");
+  let number=($("receipt-phone").value||"").replace(/[\s().-]/g,"");
   if(number.startsWith("00"))number="+"+number.slice(2);
-  if(number&&!/^\\+[1-9][0-9]{6,14}$/.test(number))throw Error("Saisis un numéro international valide (+32…).");
+  if(number&&!/^\+[1-9][0-9]{6,14}$/.test(number))throw Error("Saisis un numéro international valide (+32…).");
   // Le lien cible le numéro déjà saisi. Le partage natif reste le secours si aucun numéro.
   if(number&&typeof window.TaxiReceipt.shareWhatsAppLink==="function"){
     window.TaxiReceipt.shareWhatsAppLink(String(previewSequence),payload,!cash,number);
