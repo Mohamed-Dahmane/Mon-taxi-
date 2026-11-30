@@ -96,3 +96,16 @@ test("Solat SMS draft includes DoubleTree hotel and original exact time",()=>{
  assert.equal(core.doubleTreeSolatSms("DoubleTree Brussels","2026-11-30T23:15"),"DoubleTree Brussels — réservation à 23h15 (Solat).");
  assert.throws(()=>core.doubleTreeSolatSms("Other Hotel","14:00"),/DoubleTree/);
 });
+
+test("driver filters preserve manual priority and van can serve car",()=>{
+ const state=core.empty();state.drivers=[
+  {id:"a",name:"Zed",phone:"12345",vehicle:"van",shift:"night"},
+  {id:"b",name:"Alice",phone:"23456",vehicle:"car",shift:"day"},
+  {id:"c",name:"Bob",phone:"34567",vehicle:"van",shift:"both"}
+ ];
+ assert.deepEqual(core.filteredDrivers(state,{vehicle:"car"}).map(x=>x.id),["a","b","c"]);
+ assert.deepEqual(core.filteredDrivers(state,{vehicle:"van"}).map(x=>x.id),["a","c"]);
+ assert.deepEqual(core.filteredDrivers(state,{shift:"day",vehicle:"van"}).map(x=>x.id),["c"]);
+ assert.deepEqual(core.filteredDrivers(state,{sort:"az"}).map(x=>x.id),["b","c","a"]);
+ assert.deepEqual(core.filteredDrivers(state,{sort:"priority"}).map(x=>x.id),["a","b","c"]);
+});
