@@ -54,13 +54,13 @@ jobs:
           cmp refonte/interface.html app/src/main/assets/index.html
           ! grep -rE 'taxi_management_backups|taxi_hotel_sync|github[.]io|taxi_sumup_transactions' app/src/main/assets --include='*.html' --include='*.js'
       - uses: actions/cache@v5
-        if: github.ref_name == 'integration/lot-fonctionnel-20261130'
+        if: github.ref_name == 'isolation/github-node24-20261130'
         id: poi-cache
         with:
           path: .poi-cache
           key: belgium-poi-v1-${{ hashFiles('scripts/build-belgium-poi.py') }}
       - uses: actions/download-artifact@v7
-        if: github.ref_name == 'integration/lot-fonctionnel-20261130' && steps.poi-cache.outputs.cache-hit != 'true'
+        if: github.ref_name == 'isolation/github-node24-20261130' && steps.poi-cache.outputs.cache-hit != 'true'
         continue-on-error: true
         with:
           name: belgium-poi-test-ODbL
@@ -68,7 +68,7 @@ jobs:
           github-token: ${{ github.token }}
           path: .poi-cache
       - name: Générer la base si le cache est absent
-        if: github.ref_name == 'integration/lot-fonctionnel-20261130' && steps.poi-cache.outputs.cache-hit != 'true'
+        if: github.ref_name == 'isolation/github-node24-20261130' && steps.poi-cache.outputs.cache-hit != 'true'
         run: |
           mkdir -p .poi-cache
           if test -s .poi-cache/belgium-poi.sqlite; then exit 0; fi
@@ -77,10 +77,10 @@ jobs:
           python scripts/build-belgium-poi.py
           mv belgium-poi.sqlite .poi-cache/
       - name: Embarquer la base locale
-        if: github.ref_name == 'integration/lot-fonctionnel-20261130'
+        if: github.ref_name == 'isolation/github-node24-20261130'
         run: cp .poi-cache/belgium-poi.sqlite app/src/main/assets/
       - name: Vérifier la base locale
-        if: github.ref_name == 'integration/lot-fonctionnel-20261130'
+        if: github.ref_name == 'isolation/github-node24-20261130'
         run: |
           python3 - <<'PY'
           import sqlite3
@@ -89,13 +89,13 @@ jobs:
           assert db.execute('SELECT count(*) FROM poi').fetchone()[0]>10000
           PY
       - uses: actions/cache@v5
-        if: github.ref_name == 'integration/lot-fonctionnel-20261130'
+        if: github.ref_name == 'isolation/github-node24-20261130'
         id: street-cache
         with:
           path: .street-cache
           key: belgium-streets-v1-${{ hashFiles('scripts/build-belgium-address-index.py') }}
       - name: Préparer l'index compact des rues
-        if: github.ref_name == 'integration/lot-fonctionnel-20261130'
+        if: github.ref_name == 'isolation/github-node24-20261130'
         run: |
           set -euo pipefail
           mkdir -p .street-cache
