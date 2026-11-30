@@ -101,7 +101,8 @@ jobs:
           mkdir -p .street-cache
           if ! test -s .street-cache/belgium-streets.sqlite; then
             if ! test -s belgium.pbf; then
-              curl -fL --retry 3 --connect-timeout 20 --max-time 900 https://download.geofabrik.de/europe/belgium-latest.osm.pbf -o belgium.pbf
+              curl -fL --retry 4 --retry-all-errors --retry-delay 5 --connect-timeout 20 --max-time 900 https://download.geofabrik.de/europe/belgium-latest.osm.pbf -o belgium.pbf.tmp
+              mv belgium.pbf.tmp belgium.pbf
             fi
             python -m pip install osmium
             python scripts/build-belgium-address-index.py
@@ -123,6 +124,15 @@ jobs:
           assert db.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
           assert db.execute('SELECT count(*) FROM street').fetchone()[0]>10000
           PY
+      - name: Publier l'index des rues validé pour réutilisation
+        if: github.ref_name == 'isolation/github-node24-20261130'
+        uses: actions/upload-artifact@v6
+        with:
+          name: belgium-streets-validated
+          path: .street-cache/belgium-streets.sqlite
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
       - name: Compiler uniquement pour validation technique
         run: |
           set -o pipefail
