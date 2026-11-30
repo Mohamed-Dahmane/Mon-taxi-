@@ -118,6 +118,19 @@ function makeCore(){
   if(!c.refundPending||c.refundPending.amountCents!==result.amountCents)throw Error("Montant du remboursement non concordant");
   return recordRefund(s,id,paymentDay(result.timestamp),result.amountCents,result);
  }
+ function validateFreeCommissions(rows){
+  if(!Array.isArray(rows))throw Error("Commissions libres invalides");
+  const ids=new Set();
+  for(const r of rows){
+   if(!r||!validId(r.id)||ids.has(r.id)||!validDay(r.day)||!validAmount(r.amountCents)||r.amountCents<=0||r.amountCents%100!==0||typeof r.paidByMe!=="boolean"||typeof r.beneficiary!=="string"||r.beneficiary.length>160)throw Error("Commission libre invalide");
+   ids.add(r.id);
+  }
+ }
+ function saveFreeCommission(s,row){
+  const next=[...(s.freeCommissions||[]).filter(r=>r.id!==row.id),{id:row.id,day:row.day,amountCents:row.amountCents,paidByMe:row.paidByMe,beneficiary:row.beneficiary}];
+  validateFreeCommissions(next);return {...s,freeCommissions:next};
+ }
+ function removeFreeCommission(s,id){return {...s,freeCommissions:(s.freeCommissions||[]).filter(r=>r.id!==id)};}
  function dayTotals(s,day){
   if(!validDay(day))throw Error("Jour invalide");
   const e={...blank(),...(s.entries?.[day]||{})};
@@ -135,14 +148,15 @@ function makeCore(){
    else if(p.method==="sumup"){cardGross+=p.amountCents;fee+=Math.round(p.amountCents*169/10000);}
    if(c?.driverIsMe===true&&validAmount(c.commissionCents))hotelCommission+=c.commissionCents;
   }
-  const commission=e.commission+hotelCommission,cashReal=cash-commission,cardNet=cardGross-fee;
+  const freeRows=(s.freeCommissions||[]).filter(r=>r.day===day),freeCommission=freeRows.reduce((a,r)=>a+r.amountCents,0),freeCommissionPaid=freeRows.filter(r=>r.paidByMe).reduce((a,r)=>a+r.amountCents,0);
+  const commission=e.commission+hotelCommission+freeCommissionPaid,cashReal=cash-commission,cardNet=cardGross-fee;
   const invoiceTtc=e.invoiceHt+Math.round(e.invoiceHt*6/100);
   // Facturation TTC comptée seulement si non comprise dans les autres encaissements.
   const revenue=cardNet+cashReal+e.appli+invoiceTtc;
   const [y,m,d]=day.split("-").map(Number);
   const days=new Date(Date.UTC(y,m,0)).getUTCDate(),monthlyFixed=s.fixed?.[day.slice(0,7)]||0;
   const fixed=Math.floor(monthlyFixed/days)+(d<=monthlyFixed%days?1:0);
-  return {cash,commission,hotelCommission,cashReal,cardGross,fee,cardNet,appli:e.appli,invoiceHt:e.invoiceHt,invoiceTtc,revenue,fuel:e.fuel,expense:e.expense,fixed,costs:e.fuel+fixed,result:revenue-e.fuel-fixed,worked:revenue>0};
+  return {cash,commission,hotelCommission,freeCommission,freeCommissionPaid,cashReal,cardGross,fee,cardNet,appli:e.appli,invoiceHt:e.invoiceHt,invoiceTtc,revenue,fuel:e.fuel,expense:e.expense,fixed,costs:e.fuel+fixed,result:revenue-e.fuel-fixed,worked:revenue>0};
  }
  function monthTotals(s,month){
   if(!validMonth(month))throw Error("Mois invalide");
@@ -245,6 +259,7 @@ function makeCore(){
  function validateState(s){
   if(!s||typeof s!=="object"||!["hotels","contacts","drivers","courses","ledger"].every(k=>Array.isArray(s[k])))throw Error("Sauvegarde invalide");
   validateDirectory(s);
+  if(s.freeCommissions!==undefined)validateFreeCommissions(s.freeCommissions);
   if(s.receiptProfile!==undefined)validateReceiptProfile(s.receiptProfile);
   const ids=new Set(),ledgerIds=new Set(),attempts=new Set(),references=new Set(),statuses=new Set(["planned","loaded","in_progress","awaiting_payment","payment_pending","archived"]);
   for(const c of s.courses){
@@ -289,7 +304,7 @@ function makeCore(){
   if(s.courses.some(c=>c.status==="payment_pending"||c.refundPending))throw Error("Sauvegarde contenant un paiement incertain : restauration interdite.");
   return s;
  }
- return {directoryMatches,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,setFixed,dayTotals,monthTotals,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory};
+ return {saveFreeCommission,removeFreeCommission,directoryMatches,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,setFixed,dayTotals,monthTotals,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory};
 }
 if(typeof module==='object'&&module.exports)module.exports=makeCore();
 else if(typeof window!=='undefined')window.TaxiCleanCore=makeCore();
