@@ -219,7 +219,9 @@ jobs:
                   await emit({...second,status:'success',transactionCode:'TX-TEST',amountCents:5999});
                   assert.equal(await page.locator('#sumup').isVisible(),true);
                   await emit({...second,status:'success',transactionCode:'TX-TEST'});
-                  assert.equal(await page.locator('#home').isVisible(),true);
+                  assert.equal(await page.locator('#receipt').isVisible(),true);
+                  await inspect('receipt');
+                  await page.locator('[data-page=home]').click();
                   assert.match(await page.locator('#home-card').innerText(),/60,00/);
                   await emit({...second,status:'success',transactionCode:'TX-TEST'});
                   const finalLedger=await page.evaluate(()=>JSON.parse(localStorage.getItem('mon-taxi-android-refonte:v1')).state.ledger);
