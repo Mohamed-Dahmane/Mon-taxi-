@@ -16,6 +16,7 @@ on:
       - '.github/workflows/android-apk.yml'
 permissions:
   contents: read
+  actions: read
 jobs:
   android:
     if: github.ref_name != 'test/sumup-oauth-receipts-2122-20261125'
@@ -50,6 +51,22 @@ jobs:
           base64 -d app/icon/mon_taxi.jpg.base64 > app/src/main/res/drawable-nodpi/mon_taxi_icon.jpg
           cmp refonte/interface.html app/src/main/assets/index.html
           ! grep -rE 'taxi_management_backups|taxi_hotel_sync|github[.]io|taxi_sumup_transactions' app/src/main/assets --include='*.html' --include='*.js'
+      - uses: actions/download-artifact@v4
+        if: github.ref_name == 'integration/lot-fonctionnel-20261130'
+        with:
+          name: belgium-poi-test-ODbL
+          run-id: 46427315921
+          github-token: ${{ github.token }}
+          path: app/src/main/assets
+      - name: Vérifier la base locale
+        if: github.ref_name == 'integration/lot-fonctionnel-20261130'
+        run: |
+          python3 - <<'PY'
+          import sqlite3
+          db=sqlite3.connect('app/src/main/assets/belgium-poi.sqlite')
+          assert db.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
+          assert db.execute('SELECT count(*) FROM poi').fetchone()[0]==160940
+          PY
       - name: Compiler uniquement pour validation technique
         run: |
           set -o pipefail
@@ -74,6 +91,8 @@ jobs:
                       assert forbidden not in data,(n,forbidden)
               for n in ('assets/app/mercedes-foreground.webp','assets/app/mercedes-studio.webp'):
                   assert z.read(n)==Path(n.removeprefix('assets/')).read_bytes(), n
+              if Path('app/src/main/assets/belgium-poi.sqlite').exists():
+                  assert z.read('assets/belgium-poi.sqlite')==Path('app/src/main/assets/belgium-poi.sqlite').read_bytes()
               assert z.testzip() is None
               print('APK : seules les sources Android de refonte sont embarquées, aucun ancien flux partagé.')
           PY
