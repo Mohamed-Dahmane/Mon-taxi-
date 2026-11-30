@@ -157,9 +157,7 @@ jobs:
                     assert.equal(await page.locator('#payment').isVisible(),true);
                     assert.equal(await page.locator('#status').getAttribute('data-error'),'true');
                   }
-                  await page.locator('#amount').fill('50,25');await page.locator('#pay-cash').click();await inspect('cash');
-                  assert.match(await page.locator('#cash-confirm-amount').innerText(),/50,25/);
-                  await page.locator('[data-go=payment]:visible').click();await page.locator('#pay-sumup').click();await inspect('sumup');
+                  await page.locator('#amount').fill('50,25');await page.locator('#pay-sumup').click();await inspect('sumup');
                   await page.locator('[data-page=planning]').click();
                   await page.locator('#course-list article').filter({hasText:'Client direct fictif'}).locator('button[data-course]:visible').click();
                   await page.locator('#ride-next').click();await page.locator('#ride-next').click();
@@ -172,17 +170,19 @@ jobs:
                   await page.reload();await page.locator('[data-page=planning]').click();
                   await page.locator('#course-list article').filter({hasText:'Client réservation fictif'}).locator('button[data-course]:visible').click();
                   assert.equal(await page.locator('#payment').isVisible(),true);
-                  await page.locator('#amount').fill('50,25');await page.locator('#pay-cash').click();
+                  await page.locator('#amount').fill('50,25');
                   await page.evaluate(()=>{window.originalSetItem=Storage.prototype.setItem;Storage.prototype.setItem=function(){throw Error('Écriture locale impossible');};});
-                  await page.locator('#cash-confirm').click();
-                  assert.equal(await page.locator('#cash').isVisible(),true);
+                  await page.locator('#pay-cash').click();
+                  assert.equal(await page.locator('#payment').isVisible(),true);
                   assert.match(await page.locator('#status').innerText(),/Écriture locale impossible/);
                   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('mon-taxi-android-refonte:v1')).state.ledger.length),0);
                   await page.evaluate(()=>{Storage.prototype.setItem=window.originalSetItem;});
-                  await page.locator('#cash-confirm').click();
-                  assert.equal(await page.locator('#home').isVisible(),true);
+                  await page.locator('#pay-cash').click();
+                  assert.equal(await page.locator('#receipt').isVisible(),true);
+                  await inspect('receipt');
+                  await page.locator('[data-page=home]').click();
                   assert.match(await page.locator('#home-cash').innerText(),/50,25/);
-                  await page.evaluate(()=>document.getElementById('cash-confirm').click());
+                  await page.evaluate(()=>document.getElementById('pay-cash').click());
                   assert.equal(await page.evaluate(()=>window.terminalCalls),0);
                   const ledger=await page.evaluate(()=>JSON.parse(localStorage.getItem('mon-taxi-android-refonte:v1')).state.ledger);
                   assert.equal(ledger.length,1);assert.equal(ledger[0].method,'cash');assert.equal(ledger[0].amountCents,5025);
