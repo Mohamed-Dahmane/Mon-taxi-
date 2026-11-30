@@ -88,6 +88,36 @@ jobs:
           assert db.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
           assert db.execute('SELECT count(*) FROM poi').fetchone()[0]>10000
           PY
+      - name: Tester la recherche locale belge sans réseau
+        if: github.ref_name == 'integration/lot-fonctionnel-20261130'
+        run: |
+          python3 - <<'PY'
+          import sqlite3, math, time
+          db=sqlite3.connect('file:app/src/main/assets/belgium-poi.sqlite?mode=ro',uri=True)
+          sql='SELECT name,lat,lon FROM poi WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?'
+          for city,lat,lon in [('Bruxelles',50.8467,4.3525),('Anvers',51.2213,4.3997),('Gand',51.0543,3.7174)]:
+              dy=150/111195
+              dx=dy/max(.001,math.cos(math.radians(lat)))
+              start=time.monotonic()
+              rows=db.execute(sql,(lat-dy,lat+dy,lon-dx,lon+dx)).fetchall()
+              elapsed=time.monotonic()-start
+              found=[]
+              for name,y,x in rows:
+                  a=math.sin(math.radians(y-lat)/2)**2+math.cos(math.radians(lat))*math.cos(math.radians(y))*math.sin(math.radians(x-lon)/2)**2
+                  distance=12742000*math.asin(math.sqrt(min(1,a)))
+                  if name and name.strip() and distance<=150: found.append((distance,name))
+              assert found, city
+              seen=set()
+              unique=[]
+              for distance,name in sorted(found):
+                  key=name.strip().lower()
+                  if key not in seen: seen.add(key);unique.append((distance,name))
+              assert all(0<=d<=150 for d,n in unique)
+              assert elapsed<5, (city,elapsed)
+              print(city,len(unique),'établissements, SQL',round(elapsed*1000,1),'ms')
+          assert not db.execute(sql,(0,0,0,0)).fetchall()
+          print('Recherche locale et zone vide : OK')
+          PY
       - uses: actions/cache@v5
         if: github.ref_name == 'integration/lot-fonctionnel-20261130'
         id: street-cache
