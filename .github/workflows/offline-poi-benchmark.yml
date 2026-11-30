@@ -1,0 +1,58 @@
+name: Benchmark cartographie belge hors ligne
+on:
+  push:
+    branches: [integration/lot-fonctionnel-20261130]
+    paths: ['.github/workflows/offline-poi-benchmark.yml']
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Télécharger les données OSM
+        run: |
+          curl -fL --retry 2 --max-time 600 https://download.geofabrik.de/europe/belgium-latest.osm.pbf -o belgium.pbf
+          du -h belgium.pbf
+          python -m pip install osmium
+      - name: Extraire et mesurer la base SQLite
+        run: |
+          python - <<'PY'
+          import osmium, sqlite3, os, time, math, statistics
+          db=sqlite3.connect('belgium-poi.sqlite')
+          db.executescript('CREATE TABLE poi(id INTEGER PRIMARY KEY,name TEXT,lat REAL,lon REAL,category TEXT); CREATE INDEX poi_lat ON poi(lat);')
+          rows=[]
+          def add(tags,lat,lon):
+              name=tags.get('name')
+              cat=next((tags.get(k) for k in ('amenity','tourism','shop') if tags.get(k)),None)
+              if name and cat: rows.append((name,lat,lon,cat))
+              if len(rows)>=10000: flush()
+          def flush():
+              db.executemany('INSERT INTO poi(name,lat,lon,category) VALUES(?,?,?,?)',rows)
+              rows.clear()
+          class Handler(osmium.SimpleHandler):
+              def node(self,n):
+                  if n.location.valid(): add(n.tags,n.location.lat,n.location.lon)
+              def area(self,a):
+                  if not a.tags.get('name') or not any(a.tags.get(k) for k in ('amenity','tourism','shop')): return
+                  pts=[n.location for ring in a.outer_rings() for n in ring if n.location.valid()]
+                  if pts: add(a.tags,sum(p.lat for p in pts)/len(pts),sum(p.lon for p in pts)/len(pts))
+          Handler().apply_file('belgium.pbf',locations=True,idx='flex_mem')
+          flush()
+          db.commit()
+          db.execute('VACUUM')
+          count=db.execute('SELECT count(*) FROM poi').fetchone()[0]
+          assert count>10000
+          times=[]
+          for lat,lon in [(50.8467,4.3525),(51.2194,4.4025),(50.6326,5.5797)]*100:
+              t=time.perf_counter()
+              dy=150/111195
+              dx=dy/math.cos(math.radians(lat))
+              candidates=db.execute('SELECT name,lat,lon FROM poi WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?',(lat-dy,lat+dy,lon-dx,lon+dx)).fetchall()
+              hits=sorted((d,n) for n,y,x in candidates if (d:=111195*math.hypot(y-lat,(x-lon)*math.cos(math.radians(lat))))<=150)
+              times.append((time.perf_counter()-t)*1000)
+          print('POI:',count,'SQLite bytes:',os.path.getsize('belgium-poi.sqlite'),'median ms:',statistics.median(times),'p95 ms:',sorted(times)[int(len(times)*.95)-1])
+          PY
+      - name: Conserver la base de test
+        uses: actions/upload-artifact@v4
+        with:
+          name: belgium-poi-test-ODbL
+          path: belgium-poi.sqlite
