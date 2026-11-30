@@ -121,3 +121,7 @@ jobs:
         run: |
           curl --get --fail --silent --show-error --max-time 15 -A 'MonTaxiPro/1.0' -H 'Accept: application/json' --data-urlencode 'data=[out:json][timeout:10];nwr(around:150,50.8467,4.3525)["name"]["amenity"];out center;' https://overpass-api.de/api/interpreter > /tmp/nearby.json || curl --get --fail --silent --show-error --max-time 15 -A 'MonTaxiPro/1.0' -H 'Accept: application/json' --data-urlencode 'data=[out:json][timeout:10];nwr(around:150,50.8467,4.3525)["name"]["amenity"];out center;' https://overpass.private.coffee/api/interpreter > /tmp/nearby.json
           node -e "const d=require('/tmp/nearby.json');if(!Array.isArray(d.elements)||!d.elements.length)process.exit(1);console.log('Overpass :',d.elements.length,'résultats')"
+      - name: Diagnostic alternatif hébergé (sans clé)
+        if: always()
+        run: |
+          curl --fail --show-error --silent --max-time 15 https://api.overpass.ch/healthz
