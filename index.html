@@ -2049,7 +2049,7 @@ function updatePlanningHighlight(){
  try{
   const entries=JSON.parse(localStorage.getItem(hotelCommissionStorageKey)||"[]");
   if(!Array.isArray(entries)){setPlanningButtonCount(0,0);return;}
-  const closedStatuses=new Set(["validated","cancelled","canceled","annulee","annulée","supprimee","supprimée","non_effectuee","non-effectuee","non effectuée"]);
+  const closedStatuses=new Set(["validated","cancelled","canceled","annulee","annulée","supprimee","supprimée","deleted","non_effectuee","non-effectuee","non effectuée","completed","terminee","terminée","effectuee","effectuée"]);
   const remaining=entries.filter(e=>e&&typeof e==="object"&&!Array.isArray(e)&&!closedStatuses.has(String(e.reservationStatus||"").trim().toLowerCase())&&!closedStatuses.has(String(e.status||"").trim().toLowerCase()));
   const now=new Date();
   const todayKey=[now.getFullYear(),String(now.getMonth()+1).padStart(2,"0"),String(now.getDate()).padStart(2,"0")].join("-");
