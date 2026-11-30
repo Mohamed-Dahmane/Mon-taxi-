@@ -775,7 +775,16 @@ document.addEventListener("click",e=>{
  if(b.dataset.receiptChannel==="whatsapp"){safe(()=>{
   if(!previewConfirmed||$("receipt").hidden||typeof window.TaxiReceipt?.shareWhatsApp!=="function")throw Error("WhatsApp indisponible.");
   const cash=controller.snapshot().courses.find(x=>x.id===receiptCourse)?.payment?.method==="cash";
-  window.TaxiReceipt.shareWhatsApp(String(previewSequence),JSON.stringify(cash?cashReceipt(receiptCourse):cardReceipt(receiptCourse)),!cash);
+  const payload=JSON.stringify(cash?cashReceipt(receiptCourse):cardReceipt(receiptCourse));
+  let number=($("receipt-phone").value||"").replace(/[\\s().-]/g,"");
+  if(number.startsWith("00"))number="+"+number.slice(2);
+  if(number&&!/^\\+[1-9][0-9]{6,14}$/.test(number))throw Error("Saisis un numéro international valide (+32…).");
+  // Le lien cible le numéro déjà saisi. Le partage natif reste le secours si aucun numéro.
+  if(number&&typeof window.TaxiReceipt.shareWhatsAppLink==="function"){
+    window.TaxiReceipt.shareWhatsAppLink(String(previewSequence),payload,!cash,number);
+  }else{
+    window.TaxiReceipt.shareWhatsApp(String(previewSequence),payload,!cash);
+  }
  });return;}
  if(b.dataset.receiptChannel==="sms"){safe(()=>{
   if(!previewConfirmed||$("receipt").hidden||typeof window.TaxiReceipt?.shareSms!=="function")throw Error("SMS indisponible.");
