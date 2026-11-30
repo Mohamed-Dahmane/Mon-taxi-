@@ -2058,6 +2058,15 @@ function refreshHotelCommissions(){
  renderDays();refreshMetrics();renderAnnual();renderArchive();
  updatePlanningHighlight();
 }
+// Rafraîchit Today au changement de date sans modifier les courses.
+let planningCountDate=new Date().toDateString();
+setInterval(()=>{
+ const currentDate=new Date().toDateString();
+ if(currentDate!==planningCountDate){
+  planningCountDate=currentDate;
+  updatePlanningHighlight();
+ }
+},60000);
 window.addEventListener("hotel-commissions-updated",refreshHotelCommissions);
 window.addEventListener("storage",event=>{
  if(event.key===hotelCommissionStorageKey||event.key===null)refreshHotelCommissions();
