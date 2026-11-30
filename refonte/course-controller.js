@@ -33,7 +33,7 @@ function create(core,sumupEvent,storage){
       const entries=Object.fromEntries(Object.entries(state.entries||{}).map(([day,row])=>[
         day,{...row,cash:0,appli:0,commission:0,invoiceHt:0}
       ]));
-      commit({...state,courses:[],ledger:[],entries});
+      commit({...state,courses:[],ledger:[],entries,freeCommissions:state.freeCommissions||[]});
     },
     restore(raw){
       if(state.courses.some(c=>c.status==="payment_pending"||c.refundPending))throw Error("Paiement en attente : restauration interdite.");
