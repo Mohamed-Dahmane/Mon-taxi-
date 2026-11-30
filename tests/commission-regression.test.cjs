@@ -72,3 +72,10 @@ test("DoubleTree day/night boundaries and Papa eligibility",()=>{
  assert.deepEqual(core.doubleTreePriority("02:30").priority,["Night","Day","Papa","Solat"]);
  assert.throws(()=>core.doubleTreePriority("25:00"),/invalide/);
 });
+
+test("DoubleTree pots never send messages, Solat requires SMS",()=>{
+ for(const name of ["Day","Night","Papa"]){const route=core.doubleTreeCommissionRouting(name,"14:00");assert.equal(route.pot,name);assert.equal(route.channel,"pot");assert.equal(route.notify,false);}
+ const solat=core.doubleTreeCommissionRouting("Solat","23:15");assert.equal(solat.pot,null);assert.equal(solat.channel,"sms");assert.equal(solat.notify,true);
+ assert.throws(()=>core.doubleTreeCommissionRouting("Papa","23:00"),/Papa ne fait pas Night/);
+ assert.throws(()=>core.doubleTreeCommissionRouting("Inconnu","10:00"),/inconnu/);
+});
