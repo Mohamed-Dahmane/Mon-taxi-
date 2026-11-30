@@ -208,3 +208,25 @@ console.log("Destination modifiée et reprise sans double encaissement OK.");
  emit(29);assert.equal(finished,1);
 }
 console.log("GPS : seuil 30 m, précision, destination modifiée et événement répété OK.");
+
+ // Reminder scheduling must be read-only and preserve both distinct alarm identifiers.
+{
+ const vm=require("node:vm"),fs=require("node:fs");
+ const source=fs.readFileSync("refonte/course-ui.js","utf8");
+ const start=source.indexOf('if(typeof window.TaxiReminder?.schedule==="function")');
+ const end=source.indexOf('catch(e){console.warn("Rappels Android indisponibles",e);}',start);
+ assert.ok(start>=0&&end>start);
+ const block=source.slice(start,end)+'catch(e){console.warn("Rappels Android indisponibles",e);}}';
+ const pickup=Date.now()+7200000;
+ const all=[{id:"r",kind:"reservation",status:"planned",driverIsMe:true,scheduledAt:new Date(pickup).toISOString(),from:"Hotel",to:"BRU"},{id:"other",kind:"reservation",status:"planned",driverIsMe:false,scheduledAt:new Date(pickup).toISOString()}];
+ let rows;const ctx={all,window:{TaxiReminder:{schedule:s=>rows=JSON.parse(s)}},console};
+ const before=JSON.stringify(all);
+ vm.runInNewContext(block,ctx);
+ assert.equal(rows.length,2);
+ assert.deepEqual(rows.map(x=>x.id),["r:60","r:30"]);
+ assert.equal(rows[0].at,pickup-3600000);
+ assert.equal(rows[1].at,pickup-1800000);
+ assert.equal(JSON.stringify(all),before);
+ all[0].status="in_progress";vm.runInNewContext(block,ctx);assert.equal(rows.length,0);
+}
+console.log("Rappels : deux échéances distinctes, aucune mutation et retrait après chargement OK.");
