@@ -7,6 +7,7 @@ function makeCore(){
  function transition(course,event){
   if(!course||!event||states[event.type]!==course.status)throw Error("Action incompatible avec le statut de la course");
   const c={...course,status:next[event.type]};
+  if(event.type==="load")c.loadedAt=new Date().toISOString();
   if(event.type==="start")c.startedAt=new Date().toISOString();
   if(event.type==="finish")c.finishedAt=new Date().toISOString();
   if(event.type==="beginPayment"){
@@ -155,7 +156,13 @@ function makeCore(){
    if(accountingDay!==day)continue;
    if(p.method==="cash")cash+=p.amountCents;
    else if(p.method==="sumup"){cardGross+=p.amountCents;fee+=Math.round(p.amountCents*169/10000);}
-   if(c?.driverIsMe===true&&validAmount(c.commissionCents))hotelCommission+=c.commissionCents;
+
+  }
+  for(const c of s.courses){
+   if(c.driverIsMe!==true||!validAmount(c.commissionCents)||c.status==="planned")continue;
+   const p=s.ledger.find(x=>x.courseId===c.id);
+   const t=c.loadedAt||c.startedAt||c.finishedAt||p?.paidAt;
+   if(t&&Number.isFinite(Date.parse(t))&&paymentDay(t)===day)hotelCommission+=c.commissionCents;
   }
   const freeRows=(s.freeCommissions||[]).filter(r=>r.day===day),freeCommission=freeRows.reduce((a,r)=>a+r.amountCents,0),freeCommissionPaid=freeRows.filter(r=>r.paidByMe).reduce((a,r)=>a+r.amountCents,0);
   const commission=e.commission+hotelCommission+freeCommissionPaid,cashReal=cash-commission,cardNet=cardGross-fee;
