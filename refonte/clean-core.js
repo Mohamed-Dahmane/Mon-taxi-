@@ -133,6 +133,13 @@ function makeCore(){
  function removeFreeCommission(s,id){return {...s,freeCommissions:(s.freeCommissions||[]).filter(r=>r.id!==id)};}
  function doubleTreeOrder(time){return /^(?:0[0-6]|23):[0-5]\d$/.test(time||"")?["Night","Day","Papa","Solat"]:["Day","Papa","Solat","Night"];}
  function doubleTreePot(c){if(!/double\s*tree/i.test(c.hotelName||""))return null;const name=String(c.contactName||"").trim().toLowerCase();return ["day","night","papa"].includes(name)?name[0].toUpperCase()+name.slice(1):null;}
+ function commissionMessage(c){
+  if(!c||!c.hotelName||!validAmount(c.commissionCents)||!c.commissionCents||doubleTreePot(c)||!c.contactName)return null;
+  const initial=c.initialScheduledAt||c.scheduledAt||((c.date&&c.time)?c.date+"T"+c.time:"");
+  const actual=c.startedAt?new Intl.DateTimeFormat("fr-BE",{timeZone:"Europe/Brussels",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(c.startedAt)):initial.slice(11,16);
+  const channel=/standard/i.test(c.hotelName)?"whatsapp":"sms";
+  return {channel,text:"Commission "+c.hotelName+" · "+(c.commissionCents/100)+" €"+(actual?" · "+actual:"")+(c.to?" · "+c.to:"")};
+ }
  function dayTotals(s,day){
   if(!validDay(day))throw Error("Jour invalide");
   const e={...blank(),...(s.entries?.[day]||{})};
@@ -306,7 +313,7 @@ function makeCore(){
   if(s.courses.some(c=>c.status==="payment_pending"||c.refundPending))throw Error("Sauvegarde contenant un paiement incertain : restauration interdite.");
   return s;
  }
- return {doubleTreeOrder,doubleTreePot,saveFreeCommission,removeFreeCommission,directoryMatches,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,setFixed,dayTotals,monthTotals,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory};
+ return {commissionMessage,doubleTreeOrder,doubleTreePot,saveFreeCommission,removeFreeCommission,directoryMatches,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,setFixed,dayTotals,monthTotals,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory};
 }
 if(typeof module==='object'&&module.exports)module.exports=makeCore();
 else if(typeof window!=='undefined')window.TaxiCleanCore=makeCore();
