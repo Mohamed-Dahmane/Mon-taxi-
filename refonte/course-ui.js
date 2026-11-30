@@ -614,13 +614,31 @@ function renderLists(){
   return -Infinity;
  };
  const archived=all.filter(c=>c.status==="archived"||(c.status==="awaiting_payment"&&c.unpaidExplicit===true)).reverse().sort((a,b)=>executionTime(b)-executionTime(a));
+ const archiveMonth=$("archives-month");
+ const selectedArchiveMonth=archiveMonth.value;
+ const availableArchiveMonths=[...new Set(archived.map(c=>{
+  const date=executionTime(c);
+  if(!Number.isFinite(date))return "";
+  const d=new Date(date);
+  return Number.isNaN(d.getTime())?"":localDate(d).slice(0,7);
+ }).filter(Boolean))].sort().reverse();
+ archiveMonth.replaceChildren();
+ const allMonths=document.createElement("option");allMonths.value="all";allMonths.textContent="Tous les mois";archiveMonth.append(allMonths);
+ for(const month of availableArchiveMonths){
+  const option=document.createElement("option");option.value=month;option.textContent=month;archiveMonth.append(option);
+ }
+ archiveMonth.value=availableArchiveMonths.includes(selectedArchiveMonth)?selectedArchiveMonth:"all";
+ const filteredArchived=archiveMonth.value==="all"?archived:archived.filter(c=>{
+  const date=executionTime(c);
+  return Number.isFinite(date)&&localDate(new Date(date)).slice(0,7)===archiveMonth.value;
+ });
  if($("planning-reverse").getAttribute("aria-pressed")==="true")active.reverse();
- if($("archives-reverse").getAttribute("aria-pressed")==="true")archived.reverse();
+ if($("archives-reverse").getAttribute("aria-pressed")==="true")filteredArchived.reverse();
  $('course-list').replaceChildren(...active.map(c=>card(c)));
- $('archive-list').replaceChildren(...archived.map(c=>card(c,true)));
- $('planning-empty').hidden=active.length>0;$('archives-empty').hidden=archived.length>0;
+ $('archive-list').replaceChildren(...filteredArchived.map(c=>card(c,true)));
+ $('planning-empty').hidden=active.length>0;$('archives-empty').hidden=filteredArchived.length>0;
 }
-function closeMenu(){
+$("archives-month").addEventListener("change",renderLists);\nfunction closeMenu(){
  $("main-menu").hidden=true;
  $("menu-toggle").setAttribute("aria-expanded","false");
 }
