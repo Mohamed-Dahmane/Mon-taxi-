@@ -313,6 +313,14 @@ function makeCore(){
   if(pot==="Papa"&&schedule.period==="night")throw Error("Papa ne fait pas Night");
   return {period:schedule.period,pot,channel:pot?"pot":"sms",notify:pot===null};
  }
+ // Texte préparé uniquement : aucun SMS n'est envoyé sans action explicite.
+ function doubleTreeSolatSms(hotelName,initialTime){
+  const name=String(hotelName||"").trim();
+  if(!name||name.length>160||!/double\s*tree/i.test(name))throw Error("Hôtel DoubleTree invalide");
+  doubleTreePriority(initialTime);
+  const match=initialTime.match(/(?:^|T)([01]\d|2[0-3]):([0-5]\d)/);
+  return name+" — réservation à "+match[1]+"h"+match[2]+" (Solat).";
+ }
  // Relevé des pots DoubleTree : calcul dérivé des courses, sans écriture comptable en double.
  // Une commission n'entre dans le pot qu'après encaissement effectif.
  function doubleTreePotTotals(state){
@@ -341,7 +349,7 @@ function makeCore(){
   if(s.courses.some(c=>c.status==="payment_pending"||c.refundPending))throw Error("Sauvegarde contenant un paiement incertain : restauration interdite.");
   return s;
  }
- return {doubleTreePriority,doubleTreePot,doubleTreeCommissionRouting,doubleTreePotTotals,directoryMatches,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,setFixed,dayTotals,monthTotals,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory};
+ return {doubleTreePriority,doubleTreePot,doubleTreeCommissionRouting,doubleTreeSolatSms,doubleTreePotTotals,directoryMatches,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,setFixed,dayTotals,monthTotals,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory};
 }
 if(typeof module==='object'&&module.exports)module.exports=makeCore();
 else if(typeof window!=='undefined')window.TaxiCleanCore=makeCore();
