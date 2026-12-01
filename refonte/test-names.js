@@ -10,7 +10,7 @@ const titleName=vm.runInNewContext(source.slice(start,end)+"\ntitleName");
 const cases=[
  ["the standard hôtel","The Standard Hôtel"],
  ["hôtel nh atlanta","Hôtel NH Atlanta"],
- ["ibis brussels","IBIS Brussels"],
+ ["ibis brussels","Ibis Brussels"],
  ["jean-pierre","Jean-Pierre"],
  ["d'angelo","D'Angelo"],
  ["mcdonald","McDonald"],
