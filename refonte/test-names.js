@@ -29,4 +29,7 @@ assert(source.includes('h.textContent=c.client?titleName(c.client)'),"Planning :
 assert(source.includes('title.textContent=c.client?titleName(c.client)'),"Historique : noms clients uniformisés");
 assert(source.includes('titleName(c.hotelName),titleName(c.driverName)'),"Planning : hôtels et chauffeurs uniformisés");
 assert(source.includes('titleName(contact.name)'),"Prévisualisation commission : nom destinataire uniformisé");
+assert(source.includes("$('person-name').value=titleName(item.name)"),"Modification : nom de contact mis en forme");
+assert(source.includes("$('hotel-name').value=titleName(item.name)"),"Modification : nom d'hôtel mis en forme");
+assert(source.includes('"Supprimer "+titleName(item.name)'),"Confirmation : nom mis en forme");
 console.log("Capitalisation des noms : tests terminés");
