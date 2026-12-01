@@ -282,3 +282,34 @@ console.log("Rappels : deux échéances distinctes, aucune mutation et retrait a
  assert.equal(t.snapshot().ledger.length,1);
  console.log("Rectificatif ancien bénéficiaire, nouveau bénéficiaire et absence de doublon : OK");
 }
+
+
+{
+ const day="2026-10-31",next="2026-11-01";
+ let s=core.setDay(core.empty(),day,{cash:10000,appli:2000,commission:1000,fuel:1500,expense:700,invoiceHt:10001});
+ s=core.setFixed(s,"2026-10",1000);
+ const d=core.dayTotals(s,day),m=core.monthTotals(s,"2026-10");
+ assert.equal(d.invoiceTtc,10601);
+ assert.equal(d.cashReal,9000);
+ assert.equal(d.revenue,21601);
+ assert.equal(m.fixed,1000);
+ assert.equal(m.result,18401);
+ assert.equal(core.monthTotals(s,"2026-11").revenue,0);
+ let saved=null;
+ const t=create({load:()=>saved,save:x=>{saved=x;}});
+ t.plan({id:"fee-round",from:"A",to:"B",driverIsMe:true,commissionCents:0});
+ t.load("fee-round");t.start("fee-round");t.finish("fee-round");
+ t.beginSumUp("fee-round",10001,"fee-attempt");
+ t.receiveSumUp("fee-round",{attemptId:"fee-attempt",status:"success",transactionCode:"fee-tx",amountCents:10001,currency:"EUR"});
+ let state=JSON.parse(JSON.stringify(t.snapshot()));
+ state.courses[0].finishedAt=day+"T12:00:00Z";
+ state.courses[0].payment.paidAt=day+"T12:00:00Z";
+ state.ledger[0].paidAt=day+"T12:00:00Z";
+ assert.equal(core.dayTotals(state,day).fee,169);
+ assert.equal(core.dayTotals(state,day).cardNet,9832);
+ state=core.recordRefund(state,"fee-round",next,2500);
+ assert.equal(core.monthTotals(state,"2026-10").fee,169);
+ assert.equal(core.monthTotals(state,"2026-11").cardNet,-2500);
+ assert.throws(()=>core.recordRefund(state,"fee-round",next,100));
+ console.log("Comptabilité : arrondis TVA/SumUp, frais fixes, dépenses mensuelles et remboursement inter-mois OK.");
+}
