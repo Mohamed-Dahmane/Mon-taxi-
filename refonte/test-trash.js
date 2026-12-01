@@ -1,0 +1,38 @@
+"use strict";
+const assert=require("node:assert/strict");
+const core=require("./clean-core");
+const create=require("./course-controller");
+function scenario(){
+ let stored=core.empty();
+ const storage={load:()=>stored,save:s=>{stored=structuredClone(s)}};
+ const c=create(storage);
+ c.plan({id:"test-1",kind:"reservation",date:"2026-12-01",time:"10:00",from:"A",to:"B"});
+ assert.throws(()=>c.trashCourse("test-1"),/Choix comptable/);
+ c.trashCourse("test-1",true);
+ assert.equal(c.snapshot().courses[0].trashed,true);
+ assert.throws(()=>c.start("test-1"),/corbeille/);
+ assert.throws(()=>c.restoreCourse("test-1"),/Choix de restauration/);
+ c.restoreCourse("test-1",false);
+ assert.equal(c.snapshot().courses[0].accountingExcluded,false,"Une réservation non encaissée doit rester encaissable");
+ assert.equal(c.snapshot().courses[0].status,"planned");
+ c.load("test-1");c.start("test-1");c.finish("test-1");c.cash("test-1",2500);
+ const day=core.paymentDay(c.snapshot().courses[0].finishedAt);
+ assert.equal(c.daily(day).cash,2500);
+ c.trashCourse("test-1",true);
+ assert.equal(c.daily(day).cash,0);
+ const backup=c.backup();
+ const recovered=create({load:()=>core.readBackup(backup),save:()=>{}});
+ assert.equal(recovered.snapshot().courses[0].trashed,true);
+ recovered.restoreCourse("test-1",true);
+ assert.equal(recovered.daily(day).cash,2500);
+ assert.equal(recovered.snapshot().ledger.length,1,"Aucun doublon d'encaissement");
+ assert.throws(()=>recovered.restoreCourse("test-1",true),/Choix de restauration/);
+ recovered.trashCourse("test-1",false);
+ assert.equal(recovered.daily(day).cash,2500,"Recette conservée en corbeille");
+ recovered.restoreCourse("test-1",false);
+ assert.equal(recovered.daily(day).cash,0,"Restauration sans recette");
+ assert.throws(()=>recovered.removeCourse("test-1"),/désactivée/);
+ assert.throws(()=>recovered.clearRideHistory(),/désactivé/);
+}
+scenario();
+console.log("Corbeille : tests terminés");
