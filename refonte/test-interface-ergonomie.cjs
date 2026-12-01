@@ -1,0 +1,27 @@
+"use strict";
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const html = fs.readFileSync(path.join(__dirname, "interface.html"), "utf8");
+const ui = fs.readFileSync(path.join(__dirname, "course-ui.js"), "utf8");
+function check(pattern, description) { assert.match(html, pattern, description); }
+check(/<html lang="fr">/, "Langue de l'interface");
+check(/name="viewport"[^>]*viewport-fit=cover/, "Marges système Android");
+check(/interactive-widget=resizes-content/, "Redimensionnement au clavier");
+check(/\.brand-mark[^}]*\{[^}]*display:grid/, "Monogramme dans l'en-tête");
+check(/id="menu-toggle"[^>]*aria-expanded="false"[^>]*aria-controls="main-menu"/, "Menu accessible");
+check(/id="main-menu"[^>]*hidden/, "Menu fermé au démarrage");
+check(/<h3>Gestion<\/h3>/, "Rubrique Gestion");
+check(/<h3>Paramètres<\/h3>/, "Rubrique Paramètres");
+check(/data-go="archives">Historique<\/button>/, "Historique dans le menu");
+const home = html.match(/<section class="screen" id="home">([\s\S]*?)<\/section>/);
+assert.ok(home, "Accueil présent");
+assert.doesNotMatch(home[1], /Historique/, "Pas de raccourci Historique en double sur l'accueil");
+check(/@media\(max-width:350px\)/, "Adaptation aux écrans étroits");
+check(/#receipt-share-options[^\n]*display:grid/, "Envoi reçu en grille sans superposition");
+check(/#receipt-share-options input[^\n]*font-size:16px/, "Saisie reçu sans zoom automatique Android");
+check(/button:focus-visible/, "Navigation clavier visible");
+assert.match(ui, /function titleName\(value\)/, "Formatage des noms");
+assert.match(ui, /#hotel-name,#person-name,#reservation-client,#direct-client/, "Champs de noms ciblés");
+assert.doesNotMatch(ui, /titleName\(\$\('receipt-remark'\)\.value\)/, "Remarques préservées");
+console.log("Bloc 1 : contrôles statiques interface et ergonomie OK");
