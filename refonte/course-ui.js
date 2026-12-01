@@ -125,7 +125,7 @@ function openReceipt(id,back){
  $("receipt-identity-note").hidden=!cash||!!(r.driverNumber&&(r.signaturePng||r.strokes?.length));
  show("receipt");requestReceiptPreview();
 }
-window.addEventListener("taxi-receipt-profile",e=>safe(()=>{if($("accounts").hidden)return;if(e.detail?.error)throw Error(e.detail.error);const doc=JSON.parse(e.detail.content);if(doc.format!=="taximo-receipt-profile-v1")throw Error("Fichier de profil invalide.");controller.setReceiptProfile(doc.profile);loadReceiptProfile();message("Profil chauffeur privé importé. Signature automatique activée.");}));
+window.addEventListener("taxi-receipt-profile",e=>safe(()=>{if($("settings").hidden)return;if(e.detail?.error)throw Error(e.detail.error);const doc=JSON.parse(e.detail.content);if(doc.format!=="taximo-receipt-profile-v1")throw Error("Fichier de profil invalide.");controller.setReceiptProfile(doc.profile);loadReceiptProfile();message("Profil chauffeur privé importé. Signature automatique activée.");}));
 window.addEventListener("taxi-receipt-result",e=>safe(()=>{
  const d=e.detail,c=controller.snapshot().courses.find(x=>x.id===receiptCourse),p=c?.payment;
  if(!p||p.method!=="sumup"||d?.reference!==p.reference)return;
@@ -287,7 +287,7 @@ window.addEventListener("taxi-backup-result",e=>safe(()=>{
  if(d.error)throw Error(d.error);
  if(d.action==="exported"){message("Sauvegarde enregistrée dans Téléchargements.");return;}
  if(d.action==="restore-approved"){
-  if(!restoreDraft||$('accounts').hidden)throw Error("Restauration non confirmée.");
+  if(!restoreDraft||$('settings').hidden)throw Error("Restauration non confirmée.");
   controller.restore(restoreDraft);clearRestore();selected=null;renderLists();loadAccountFields();message("Sauvegarde restaurée localement.");return;
  }
  if(d.action==="imported"){
@@ -666,7 +666,8 @@ function show(id){
  if(id==="directory")renderDirectory();
  if(id==="reservation"||id==="direct")refreshCourseDirectory();
  if(id==="home")renderCashTotals();
- if(id==="accounts"){loadAccountFields();loadReceiptProfile();}else clearRestore();
+ if(id==="accounts")loadAccountFields();
+ if(id==="settings")loadReceiptProfile();else clearRestore();
  if(!navigatingBack&&previous&&previous!==id){
   if(id==='home')backTrail.length=0;
   else {backTrail.push(previous);if(backTrail.length>80)backTrail.shift();}
@@ -788,23 +789,23 @@ document.addEventListener("click",e=>{
  if(b.id==="directory-delete-cancel"){clearDelete();return;}
  if(b.id==="directory-delete-confirm"){safe(()=>{if(!deleteDraft)throw Error("Aucune suppression à confirmer.");controller.removeDirectory(deleteDraft.kind,deleteDraft.id);clearDelete();clearPerson();resetHotel();renderDirectory();message("Suppression locale effectuée.");});return;}
  if(b.id==="clear-ride-history"){safe(()=>{
-  if($('accounts').hidden)return;
+  if($('settings').hidden)return;
   const state=controller.snapshot();
   if(!confirm("Effacer "+state.courses.length+" course(s), le planning, l’historique, les encaissements et les recettes journalières de Mon Taxi Pro ? Les dépenses, le carburant, le répertoire, la signature et les réglages seront conservés."))return;
   controller.clearRideHistory();clearRestore();selected=null;renderLists();loadAccountFields();message("Courses et encaissements effacés.");
  });return;}
  if(b.id==="backup-export"){safe(()=>{
-  if($('accounts').hidden||typeof window.TaxiBackup?.exportJson!=="function")throw Error("Sauvegarde disponible sur Android.");
+  if($('settings').hidden||typeof window.TaxiBackup?.exportJson!=="function")throw Error("Sauvegarde disponible sur Android.");
   window.TaxiBackup.exportJson(controller.backup());
  });return;}
  if(b.id==="backup-import"){safe(()=>{
-  if($('accounts').hidden||typeof window.TaxiBackup?.pickJson!=="function")throw Error("Restauration disponible sur Android.");
+  if($('settings').hidden||typeof window.TaxiBackup?.pickJson!=="function")throw Error("Restauration disponible sur Android.");
   if(controller.snapshot().courses.some(c=>c.status==="payment_pending"||c.refundPending))throw Error("Paiement en attente : restauration interdite.");
   clearRestore();window.TaxiBackup.pickJson();
  });return;}
  if(b.id==="backup-cancel"){clearRestore();return;}
  if(b.id==="backup-restore"){safe(()=>{
-  if($('accounts').hidden||!restoreDraft)throw Error("Aucune sauvegarde à restaurer.");
+  if($('settings').hidden||!restoreDraft)throw Error("Aucune sauvegarde à restaurer.");
   if(typeof window.TaxiBackup?.approveRestore!=="function")throw Error("Restauration disponible sur Android.");
   window.TaxiBackup.approveRestore(); 
  });return;}
