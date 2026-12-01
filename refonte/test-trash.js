@@ -87,6 +87,12 @@ function noShowScenario(){
  paid.plan({id:"paid-1",kind:"reservation",date:"2026-12-01",time:"15:00",commissionCents:1000});
  paid.markArrival("paid-1");paid.load("paid-1");paid.start("paid-1");paid.finish("paid-1");paid.cash("paid-1",3000);
  assert.throws(()=>paid.markNoShow("paid-1"),/Fausse course impossible/);
+ const boarded=create({load:()=>core.empty(),save:()=>{}});
+ boarded.plan({id:"boarded-1",kind:"reservation",date:"2026-12-01",time:"16:00",commissionCents:1000});
+ boarded.markArrival("boarded-1");boarded.load("boarded-1");
+ assert.throws(()=>boarded.markNoShow("boarded-1"),/Fausse course impossible/,"Un client déjà chargé ne peut pas être marqué absent");
+ assert.equal(boarded.snapshot().courses[0].status,"loaded");
+ assert.equal(boarded.snapshot().courses[0].commissionCents,1000,"La commission n'est pas annulée si le client est réellement chargé");
 }
 scenario();
 noShowScenario();
