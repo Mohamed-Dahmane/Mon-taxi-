@@ -7,7 +7,8 @@ function create(core,sumupEvent,storage){
   function commit(next){const validated=core.validateState(next);if(storage)storage.save(validated);state=validated;}
   function clone(value){return JSON.parse(JSON.stringify(value));}
   const get=id=>{const c=state.courses.find(c=>c.id===id);if(!c)throw Error("Course inconnue");return c};
-  function apply(id,event){commit(core.apply(state,id,event));return clone(get(id))}
+  function active(id){const c=get(id);if(c.trashed)throw Error("Restaurer la course depuis la corbeille avant toute opération.");return c;}
+  function apply(id,event){active(id);commit(core.apply(state,id,event));return clone(get(id))}
   return {
     snapshot:()=>clone(state),
     setReceiptProfile(p){commit(core.setReceiptProfile(state,clone(p)));},
@@ -50,11 +51,11 @@ function create(core,sumupEvent,storage){
     load:id=>apply(id,{type:"load"}),
     start:id=>apply(id,{type:"start"}),
     finish:id=>apply(id,{type:"finish"}),
-    prepareRefund(id,amountCents){commit(core.prepareRefund(state,id,amountCents));return clone(get(id))},
-    confirmRefund(id,result){commit(core.confirmRefund(state,id,result));return clone(get(id))},
-    refund(id,day,amountCents){commit(core.recordRefund(state,id,day,amountCents));return clone(get(id))},
-    cash(id,cents){commit(core.recordCash(state,id,cents));return clone(get(id))},
-    savePaymentDraft(id,cents){commit(core.savePaymentDraft(state,id,cents));return clone(get(id));},
+    prepareRefund(id,amountCents){active(id);commit(core.prepareRefund(state,id,amountCents));return clone(get(id))},
+    confirmRefund(id,result){active(id);commit(core.confirmRefund(state,id,result));return clone(get(id))},
+    refund(id,day,amountCents){active(id);commit(core.recordRefund(state,id,day,amountCents));return clone(get(id))},
+    cash(id,cents){active(id);commit(core.recordCash(state,id,cents));return clone(get(id))},
+    savePaymentDraft(id,cents){active(id);commit(core.savePaymentDraft(state,id,cents));return clone(get(id));},
     beginSumUp(id,cents,attemptId){
       if(!Number.isSafeInteger(cents)||cents<=0)throw Error("Montant terminal invalide");
       return apply(id,{type:"beginPayment",method:"sumup",amountCents:cents,attemptId});
