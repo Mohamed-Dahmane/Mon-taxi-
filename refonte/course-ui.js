@@ -1055,12 +1055,25 @@ document.addEventListener("click",e=>{
 function words(value){
  return value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("fr").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 }
-function suggest(input,choices,accept){
+let addressSearchToken=Date.now();
+function suggest(input,choices,accept,offline=false){
  const menu=document.createElement("div");
  menu.className="actions";
  input.after(menu);
  input.autocomplete="off";
- function close(){menu.replaceChildren();}
+ let timer, pending=null;
+ function close(){clearTimeout(timer);pending=null;menu.replaceChildren();}
+ function appendChoice(choice){
+  const button=document.createElement("button");button.type="button";button.textContent=choice.label;
+  button.addEventListener("mousedown",e=>e.preventDefault());
+  button.addEventListener("click",()=>{accept(choice);close();});menu.append(button);
+ }
+ if(offline)window.addEventListener("taxi-address",e=>{
+  if(!pending||e.detail?.token!==pending.token||input.value!==pending.query||document.activeElement!==input)return;
+  pending=null;
+  const seen=new Set(Array.from(menu.children,b=>b.textContent));
+  for(const choice of (e.detail.results||[])){if(choice.label&&!seen.has(choice.label)){seen.add(choice.label);appendChoice(choice);}}
+ });
  function display(){
   close();
   const tokens=words(input.value);
@@ -1071,6 +1084,9 @@ function suggest(input,choices,accept){
    button.addEventListener("mousedown",e=>e.preventDefault());
    button.addEventListener("click",()=>{accept(choice);close();});
    menu.append(button);
+  }
+  if(offline&&input.value.trim().length>=3&&typeof window.TaxiLocation?.searchAddress==="function"){
+   const query=input.value;timer=setTimeout(()=>{if(input.value!==query||document.activeElement!==input)return;const token=String(++addressSearchToken);pending={token,query};window.TaxiLocation.searchAddress(token,query);},300);
   }
  }
  input.addEventListener("input",display);
@@ -1111,7 +1127,7 @@ for(const field of document.querySelectorAll("input[name=from],input[name=to],in
   const state=controller.snapshot(),places=["from","to"].includes(field.name);
   const values=places?[...state.hotels.map(h=>h.name),...state.courses.flatMap(c=>[c.from,c.to])]:state.courses.map(c=>c.client);
   return Array.from(new Set(values.filter(Boolean)),label=>({label}));
- },choice=>{field.value=choice.label;field.dispatchEvent(new Event("change",{bubbles:true}));});
+ },choice=>{field.value=choice.label;field.dispatchEvent(new Event("input",{bubbles:true}));field.dispatchEvent(new Event("change",{bubbles:true}));},["from","to"].includes(field.name));
 }
 const reservationTime=$("reservation-time");
 reservationTime.type="text";reservationTime.inputMode="numeric";reservationTime.maxLength=5;
