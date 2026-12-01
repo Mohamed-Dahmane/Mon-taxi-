@@ -553,7 +553,8 @@ public class MainActivity extends Activity {
 
  }
  private void showPublishedReceiptQr(String token,String raw,boolean card){
-  if(!receiptTrusted()||token==null||!token.equals(sharePreviewToken)||raw==null||!raw.equals(sharePreviewRaw)||card!=sharePreviewCard)return;
+  if(!receiptTrusted())return;
+  if(token==null||!token.equals(sharePreviewToken)||raw==null||!raw.equals(sharePreviewRaw)||card!=sharePreviewCard){Toast.makeText(this,"Reçu indisponible : ouvre et confirme à nouveau le reçu.",Toast.LENGTH_LONG).show();return;}
   try{
    java.io.File archived=receiptArchive(raw,card);
    if(!archived.isFile()||!new java.io.File(archived.getParentFile(),archived.getName()+".published").isFile()){
@@ -570,7 +571,8 @@ public class MainActivity extends Activity {
   }catch(Exception ex){Toast.makeText(this,"QR indisponible. Reçu conservé.",Toast.LENGTH_LONG).show();}
  }
  private void shareReceiptSms(String token,String raw,boolean card,String number){
-  if(!receiptTrusted()||token==null||!token.equals(sharePreviewToken)||raw==null||!raw.equals(sharePreviewRaw)||card!=sharePreviewCard)return;
+  if(!receiptTrusted())return;
+  if(token==null||!token.equals(sharePreviewToken)||raw==null||!raw.equals(sharePreviewRaw)||card!=sharePreviewCard){Toast.makeText(this,"Reçu indisponible : ouvre et confirme à nouveau le reçu.",Toast.LENGTH_LONG).show();return;}
   if(number==null||!number.matches("(?:[+][1-9][0-9]{6,14}|[0-9]{6,15})")){Toast.makeText(this,"Numéro invalide.",Toast.LENGTH_SHORT).show();return;}
   try{
    java.io.File archived=receiptArchive(raw,card);
@@ -584,7 +586,8 @@ public class MainActivity extends Activity {
   }catch(Exception ex){Toast.makeText(this,"SMS indisponible. Reçu conservé.",Toast.LENGTH_LONG).show();}
  }
  private void shareReceiptWhatsAppLink(String token,String raw,boolean card,String number){
-  if(!receiptTrusted()||token==null||!token.equals(sharePreviewToken)||raw==null||!raw.equals(sharePreviewRaw)||card!=sharePreviewCard)return;
+  if(!receiptTrusted())return;
+  if(token==null||!token.equals(sharePreviewToken)||raw==null||!raw.equals(sharePreviewRaw)||card!=sharePreviewCard){Toast.makeText(this,"Reçu indisponible : ouvre et confirme à nouveau le reçu.",Toast.LENGTH_LONG).show();return;}
   if(number==null||!number.matches("[+][1-9][0-9]{6,14}")){Toast.makeText(this,"Indique le numéro international (+32…).",Toast.LENGTH_LONG).show();return;}
   try{
    java.io.File archived=receiptArchive(raw,card);
