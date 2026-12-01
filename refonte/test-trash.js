@@ -73,6 +73,10 @@ function noShowScenario(){
  assert.equal(result.commissionCents,0);
  assert.equal(result.cancelledCommissionCents,1500);
  assert.equal(c.snapshot().ledger.length,0);
+ const day="2026-12-01";
+ assert.equal(c.daily(day).hotelCommission,0,"Commission annulée non déduite de la caisse");
+ assert.equal(c.daily(day).revenue,0,"Fausse course sans recette");
+ assert.equal(c.daily(day).cashReal,0,"Fausse course sans mouvement de caisse");
  assert.throws(()=>c.cash("absent-1",2000),/non disponible/);
  assert.throws(()=>c.markNoShow("absent-1"),/Fausse course impossible/);
  const restored=create({load:()=>core.readBackup(c.backup()),save:()=>{}});
