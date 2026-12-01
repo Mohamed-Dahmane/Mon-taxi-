@@ -17,6 +17,8 @@ check(/data-go="archives">Historique<\/button>/, "Historique dans le menu");
 const home = html.match(/<section class="screen" id="home">([\s\S]*?)<\/section>/);
 assert.ok(home, "Accueil présent");
 assert.doesNotMatch(home[1], /Historique/, "Pas de raccourci Historique en double sur l'accueil");
+assert.match(home[1], /data-go="planning">Planning<\/button>/, "Planning accessible directement depuis l’accueil");
+assert.match(home[1], /data-go="direct">Direct<\/button>/, "Accès direct à la course directe");
 check(/@media\(max-width:350px\)/, "Adaptation aux écrans étroits");
 check(/#receipt-share-options[^\n]*display:grid/, "Envoi reçu en grille sans superposition");
 check(/#receipt-share-options input[^\n]*font-size:16px/, "Saisie reçu sans zoom automatique Android");
