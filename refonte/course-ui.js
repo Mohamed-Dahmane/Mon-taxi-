@@ -878,8 +878,8 @@ document.addEventListener("submit",e=>{
    if(!free.reportValidity())return;
    const fields=Object.fromEntries(new FormData(free)),now=new Date();
    const from=String(fields.from||"").trim().slice(0,250),to=String(fields.to||"").trim().slice(0,250);
-   const id=newId();controller.startFree({id,from,to,client:String(fields.label||"").trim().slice(0,160),date:localDate(now),time:localTime(now),scheduledAt:localDate(now)+"T"+localTime(now)});
-   selected=id;$('amount').value="";clearCourseDraft(free);free.reset();show("ride");if(to)launchWaze(current());
+   const id=newId();controller.startFree({id,from,to,stops:readDraftStops(free),client:String(fields.label||"").trim().slice(0,160),date:localDate(now),time:localTime(now),scheduledAt:localDate(now)+"T"+localTime(now)});
+   selected=id;$('amount').value="";clearCourseDraft(free);free.reset();show("ride");if(target(current()))launchWaze(current());
  });return;}
  const form=e.target.closest("form[data-kind]");if(!form)return;e.preventDefault();
  safe(()=>{
@@ -891,7 +891,7 @@ document.addEventListener("submit",e=>{
   if(!date||!time)throw Error("Renseigne la date et l’heure.");
   const s=controller.snapshot(),hotel=s.hotels.find(x=>x.id===fields.hotelId),contact=s.contacts.find(x=>x.id===fields.contactId&&x.hotelId===hotel?.id),driver=s.drivers.find(x=>x.id===fields.driverId);
   if((fields.hotelId&&!hotel)||(fields.contactId&&!contact)||(fields.driverId&&!driver))throw Error("Répertoire modifié : vérifier la sélection.");
-  controller.plan({id:newId(),kind,direction:fields.direction,client:String(fields.client||"").trim(),phone:String(fields.phone||"").trim(),from,to,date,time,scheduledAt:date+"T"+time,initialScheduledAt:date+"T"+time,hotelId:hotel?.id||null,hotelName:hotel?.name||"",contactId:contact?.id||null,contactName:contact?.name||"",driverId:driver?.id||null,driverName:driver?.name||"Moi",driverPhone:driver?.phone||"",driverIsMe:!driver,commissionCents:entryCents(fields.commission||"")});
+  controller.plan({id:newId(),kind,stops:readDraftStops(form),direction:fields.direction,client:String(fields.client||"").trim(),phone:String(fields.phone||"").trim(),from,to,date,time,scheduledAt:date+"T"+time,initialScheduledAt:date+"T"+time,hotelId:hotel?.id||null,hotelName:hotel?.name||"",contactId:contact?.id||null,contactName:contact?.name||"",driverId:driver?.id||null,driverName:driver?.name||"Moi",driverPhone:driver?.phone||"",driverIsMe:!driver,commissionCents:entryCents(fields.commission||"")});
   clearCourseDraft(form);form.reset();show("home");message("Course enregistrée dans le planning.");
  });
 });
@@ -1125,12 +1125,19 @@ const draftForms=Array.from(document.querySelectorAll("form[data-kind],#free-rid
 function draftKey(form){return "mon-taxi-pro:draft:v1:"+(form.dataset.kind||"free");}
 function saveCourseDraft(form){
  const values=Object.fromEntries(new FormData(form));
+ values.stops=[...form.querySelectorAll("[data-stop-address]")].map(x=>x.value);
  localStorage.setItem(draftKey(form),JSON.stringify(values));
 }
 function clearCourseDraft(form){localStorage.removeItem(draftKey(form));}
+function readDraftStops(form){return [...form.querySelectorAll("[data-stop-address]")].map(x=>x.value.trim()).filter(Boolean);}
 for(const form of draftForms){
+ const list=document.createElement("div"),add=document.createElement("button");
+ add.type="button";add.textContent="+ Ajouter un arrêt";
+ const addRow=(value="")=>{const row=document.createElement("div"),input=document.createElement("input"),remove=document.createElement("button");row.className="field";input.type="text";input.maxLength=250;input.dataset.stopAddress="true";input.placeholder="Adresse de l’arrêt";input.setAttribute("aria-label","Adresse de l’arrêt");input.value=value;remove.type="button";remove.textContent="Supprimer cet arrêt";remove.onclick=()=>{row.remove();safe(()=>saveCourseDraft(form));};row.append(input,remove);list.append(row);};
+ const destination=form.elements.namedItem("to");(destination?.closest(".field")||destination||form.firstElementChild).before(list,add);
+ add.onclick=()=>addRow();form.addEventListener("reset",()=>list.replaceChildren());
  const raw=localStorage.getItem(draftKey(form));
- if(raw){try{const values=JSON.parse(raw);for(const [name,value] of Object.entries(values)){
+ if(raw){try{const values=JSON.parse(raw);if(Array.isArray(values.stops))values.stops.filter(x=>typeof x==="string").forEach(addRow);for(const [name,value] of Object.entries(values)){
  const field=form.elements.namedItem(name);
  if(field&&typeof value==="string"){field.value=value;if(name==="hotelId")field.dispatchEvent(new Event("change",{bubbles:true}));}
  }}catch(e){message("Brouillon non récupéré : "+e.message,true);}}
