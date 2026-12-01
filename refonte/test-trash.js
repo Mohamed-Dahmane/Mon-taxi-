@@ -97,6 +97,15 @@ function noShowScenario(){
  assert.equal(restored.snapshot().ledger.length,0,"Aucun encaissement créé lors de la restauration");
  assert.equal(restored.daily(day).revenue,0,"La restauration ne crée aucune recette");
  assert.equal(restored.daily(day).cashReal,0,"La restauration ne crée aucun mouvement de caisse");
+ restored.trashCourse("absent-1",true);
+ assert.equal(restored.snapshot().courses[0].trashed,true,"La fausse course peut être placée en corbeille");
+ assert.equal(restored.daily(day).revenue,0,"La mise en corbeille ne crée pas de recette");
+ restored.restoreCourse("absent-1",true);
+ assert.equal(restored.snapshot().courses[0].status,"no_show","La restauration conserve le statut client absent");
+ assert.equal(restored.snapshot().courses[0].arrivedAt,result.arrivedAt,"La restauration de corbeille conserve l’arrivée");
+ assert.equal(restored.snapshot().courses[0].noShowAt,result.noShowAt,"La restauration de corbeille conserve le constat d’absence");
+ assert.equal(restored.snapshot().courses[0].commissionCents,0,"La restauration de corbeille ne réactive pas la commission");
+ assert.equal(restored.snapshot().ledger.length,0,"La restauration de corbeille ne crée pas d’encaissement");
  const corrupted=JSON.parse(c.backup());
  delete corrupted.state.courses[0].arrivedAt;
  assert.throws(()=>core.readBackup(JSON.stringify(corrupted)),/Fausse course invalide/,"Refuser une fausse course sans arrivée");
