@@ -153,6 +153,8 @@ jobs:
           assert db.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
           assert db.execute('SELECT count(*) FROM street').fetchone()[0]>10000
           PY
+      - name: Vérifier la non-régression avant compilation
+        run: node tests/refonte-reliability.cjs
       - name: Compiler uniquement pour validation technique
         run: |
           set -o pipefail
