@@ -23,6 +23,10 @@ textarea{font:inherit;color:inherit;background:#24313b;border:1px solid var(--li
 .list-heading h2{flex:1 1 120px}
 #main-menu .grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))}
 #course-list article>button.primary,#archive-list article>button.primary{background:#1756a3;border-color:#76a9ed;color:white}
+#course-list article[data-course-kind="reservation"],#archive-list article[data-course-kind="reservation"]{border-left:5px solid #68aaff}
+#course-list article[data-course-kind="direct"],#archive-list article[data-course-kind="direct"]{border-left:5px solid #3676d6}
+#course-list article[data-course-kind="immediate"],#archive-list article[data-course-kind="immediate"]{border-left:5px solid #86d9a1}
+#course-list article[data-course-kind="free"],#archive-list article[data-course-kind="free"]{border-left:5px solid #aeb8c2}
 @media(max-width:350px){.grid,.actions{grid-template-columns:minmax(0,1fr)}}
 #receipt-share-options{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;min-width:0;padding:12px 0}
 #receipt-share-options>button,#receipt-share-options>input{width:100%;min-width:0;max-width:100%}
