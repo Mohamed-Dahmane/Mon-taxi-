@@ -86,6 +86,22 @@ jobs:
           assert.throws(()=>free.cash('free-empty',3000));
           assert.equal(free.snapshot().ledger.length,1);
           assert.equal(free.snapshot().ledger[0].amountCents,3000);
+          const stops=create();
+          stops.plan({id:'multi',from:'A',to:'D',stops:['B','C']});
+          stops.load('multi');stops.start('multi');
+          assert.throws(()=>stops.finish('multi'));
+          assert.equal(stops.completeStop('multi',0,0).stopIndex,1);
+          assert.throws(()=>stops.completeStop('multi',0,0));
+          assert.throws(()=>stops.setStops('multi',['X','C']));
+          const changed=stops.setStops('multi',['B','E','C']);
+          assert.throws(()=>stops.completeStop('multi',1,0));
+          stops.completeStop('multi',1,changed.routeRevision);
+          stops.completeStop('multi',2,changed.routeRevision);
+          stops.finish('multi');stops.cash('multi',5000);
+          assert.equal(stops.snapshot().ledger.length,1);
+          assert.deepEqual(stops.snapshot().courses[0].stops,['B','E','C']);
+          assert.throws(()=>stops.setStops('multi',[]));
+          console.log('Arrêts multiples, progression, protection et paiement unique : OK');
           console.log('Course libre sans adresse, persistance et encaissement unique : OK');
           console.log('Parcours cash autonome, SumUp simulé, refus, statut incertain et dédoublonnage : OK');
           JS
