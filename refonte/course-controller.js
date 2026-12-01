@@ -32,9 +32,7 @@ function create(core,sumupEvent,storage){
       commit({...state,courses:state.courses.map(x=>x.id===id?{...x,trashed:false,accountingExcluded:!includeRevenue}:x)});
     },
     removeCourse(id){
-      const course=get(id);
-      if(course.status==="payment_pending"||course.refundPending)throw Error("Attends la confirmation du paiement ou du remboursement.");
-      commit({...state,courses:state.courses.filter(c=>c.id!==id),ledger:state.ledger.filter(row=>row.courseId!==id)});
+      throw Error("Suppression définitive désactivée tant que la confirmation biométrique Android n’est pas raccordée.");
     },
     clearRideHistory(){
       if(state.courses.some(c=>c.status==="payment_pending"||c.refundPending))throw Error("Attends la confirmation du paiement ou du remboursement en cours.");
