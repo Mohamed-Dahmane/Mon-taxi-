@@ -2,7 +2,7 @@ name: Remboursements - tests isolés sans publication
 on:
   push:
     branches: [test/remboursement-2101-20261124, integration/lot-fonctionnel-20261130]
-    paths: ['.github/workflows/refund-isolated-test.yml', 'tests/refonte-refund.cjs']
+    paths: ['.github/workflows/refund-isolated-test.yml', 'tests/refonte-refund.cjs', 'tests/refonte-refund-browser.cjs']
   workflow_dispatch:
 permissions:
   contents: read
