@@ -9,6 +9,7 @@ on:
       - 'refonte/sumup-course-payment.js'
       - 'refonte/test-trash.js'
       - 'refonte/test-names.js'
+      - 'refonte/test-interface-ergonomie.cjs'
       - 'refonte/course-ui.js'
       - 'refonte/interface.html'
       - '.github/workflows/test-refonte.yml'
@@ -31,8 +32,10 @@ jobs:
           node --check refonte/sumup-course-payment.js
           node --check refonte/test-trash.js
           node --check refonte/test-names.js
+          node --check refonte/test-interface-ergonomie.cjs
           node --check refonte/course-ui.js
       - name: Exécuter les tests corbeille et comptabilité
         run: |
           node refonte/test-trash.js
           node refonte/test-names.js
+          node refonte/test-interface-ergonomie.cjs
