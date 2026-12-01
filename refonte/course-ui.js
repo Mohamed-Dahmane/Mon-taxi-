@@ -658,7 +658,7 @@ function show(id){
  closeMoneyPad();
  if(!screens.some(e=>e.id===id))throw Error("Écran inconnu");
  if(['ride','payment','cash','sumup'].includes(id)){
-  const c=current();if(!c||c.status==="archived")throw Error("Aucune course active");
+  const c=current();if(!c||["archived","no_show"].includes(c.status))throw Error("Aucune course active");
   if(id!=="ride"&&c.status!=="awaiting_payment"&&!(id==="sumup"&&c.status==="payment_pending"))throw Error("La course doit être terminée avant le paiement");
   if(id==="ride"){
    $('ride-step').textContent=labels[c.status];$('ride-route').textContent=route(c);
