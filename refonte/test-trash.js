@@ -31,6 +31,15 @@ function scenario(){
  assert.equal(recovered.daily(day).cash,2500,"Recette conservée en corbeille");
  recovered.restoreCourse("test-1",false);
  assert.equal(recovered.daily(day).cash,2500,"Restaurer seulement la course conserve la recette existante");
+ recovered.trashCourse("test-1",true);
+ assert.equal(recovered.daily(day).cash,0,"Suppression avec recette : exclusion");
+ recovered.restoreCourse("test-1",false);
+ assert.equal(recovered.daily(day).cash,0,"Restaurer seulement la course ne réintègre pas une recette exclue");
+ recovered.trashCourse("test-1",false);
+ assert.equal(recovered.daily(day).cash,0,"Supprimer seulement la course ne réintègre pas une recette exclue");
+ recovered.restoreCourse("test-1",true);
+ assert.equal(recovered.daily(day).cash,2500,"Restaurer avec recette la réintègre");
+ assert.equal(recovered.snapshot().ledger.length,1,"Une seule ligne de paiement après plusieurs restaurations");
  assert.throws(()=>recovered.removeCourse("test-1"),/désactivée/);
  assert.throws(()=>recovered.clearRideHistory(),/désactivé/);
  // Paiement SumUp simulé : aucune opération bancaire réelle.
