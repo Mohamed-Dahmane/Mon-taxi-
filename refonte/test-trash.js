@@ -126,6 +126,26 @@ function noShowScenario(){
  assert.equal(boarded.snapshot().courses[0].status,"loaded");
  assert.equal(boarded.snapshot().courses[0].commissionCents,1000,"La commission n'est pas annulée si le client est réellement chargé");
 }
+function stopsScenario(){
+ const c=create({load:()=>core.empty(),save:()=>{}});
+ c.plan({id:"stops-1",kind:"direct",date:"2026-12-01",time:"16:00",from:"Départ",to:"Destination finale"});
+ c.setStops("stops-1",["Arrêt A","Arrêt B"]);
+ assert.deepEqual(c.snapshot().courses[0].stops,["Arrêt A","Arrêt B"]);
+ assert.throws(()=>c.completeStop("stops-1"),/Aucun arrêt intermédiaire/);
+ c.load("stops-1");c.start("stops-1");
+ c.completeStop("stops-1");
+ assert.equal(c.snapshot().courses[0].nextStopIndex,1);
+ c.setStops("stops-1",["Arrêt A","Arrêt C","Arrêt B"]);
+ assert.equal(c.snapshot().courses[0].nextStopIndex,1);
+ assert.throws(()=>c.setStops("stops-1",["Arrêt C","Arrêt B"]),/déjà effectués/);
+ c.completeStop("stops-1");c.completeStop("stops-1");
+ assert.equal(c.snapshot().courses[0].nextStopIndex,3);
+ assert.throws(()=>c.completeStop("stops-1"),/Aucun arrêt intermédiaire/);
+ const restored=create({load:()=>core.readBackup(c.backup()),save:()=>{}});
+ assert.equal(restored.snapshot().courses[0].nextStopIndex,3);
+ assert.equal(restored.snapshot().courses[0].to,"Destination finale");
+}
 scenario();
 noShowScenario();
+stopsScenario();
 console.log("Corbeille : tests terminés");
