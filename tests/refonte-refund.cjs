@@ -32,6 +32,8 @@ ready("pending");c.beginSumUp("pending",100,"b");unchanged(()=>c.refund("pending
 c.receiveSumUp("pending",{attemptId:"b",status:"cancelled"});
 // Paiement et remboursement sur deux mois distincts : conservation de la date réelle.
 let previous=clone(paid);previous.ledger[0].paidAt="2025-01-31T11:00:00Z";previous.courses[0].payment.paidAt=previous.ledger[0].paidAt;
+// Move execution timestamps too: accounting follows the actual course day.
+for(const key of ["loadedAt","startedAt","finishedAt"])previous.courses[0][key]="2025-01-31T10:00:00Z";
 previous=core.recordRefund(previous,"card","2025-02-01",3500);core.validateState(previous);
 assert.equal(core.monthTotals(previous,"2025-01").cardGross,3500);
 assert.equal(core.monthTotals(previous,"2025-02").cardGross,-3500);
