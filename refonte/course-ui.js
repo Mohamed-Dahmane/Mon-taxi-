@@ -2,6 +2,8 @@
 (function(){
 "use strict";
 const $=id=>document.getElementById(id);
+function refreshHeaderClock(){const clock=$("header-clock");if(clock){const now=new Date();clock.dateTime=now.toISOString();clock.textContent=new Intl.DateTimeFormat("fr-BE",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(now);}}
+refreshHeaderClock();setInterval(refreshHeaderClock,30000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshHeaderClock();});
 const screens=[...document.querySelectorAll('.screen')];
 const storeKey="mon-taxi-android-refonte:v1";
 const statuses=new Set(['planned','loaded','in_progress','awaiting_payment','payment_pending','archived']);
