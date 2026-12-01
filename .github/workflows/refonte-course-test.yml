@@ -2,7 +2,7 @@ name: Vérifier le parcours de course refondu
 on:
   push:
     branches: [refonte/base-saine-20261124, integration/mon-taxi-pro-2205-sdk72-20261129, integration/lot-fonctionnel-20261130]
-    paths: ['refonte/interface.html','refonte/course-ui.js','refonte/clean-core.js','refonte/course-controller.js','refonte/sumup-course-payment.js','.github/workflows/refonte-course-test.yml']
+    paths: ['refonte/interface.html','refonte/course-ui.js','refonte/clean-core.js','refonte/course-controller.js','refonte/sumup-course-payment.js','tests/refonte-reliability.cjs','.github/workflows/refonte-course-test.yml']
   workflow_dispatch:
 permissions:
   contents: read
