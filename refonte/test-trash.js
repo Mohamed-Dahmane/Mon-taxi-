@@ -64,5 +64,24 @@ function scenario(){
  card.prepareRefund("sumup-1",500);
  assert.throws(()=>card.trashCourse("sumup-1",false),/Paiement ou remboursement en attente/);
 }
+function noShowScenario(){
+ const c=create({load:()=>core.empty(),save:()=>{}});
+ c.plan({id:"absent-1",kind:"reservation",date:"2026-12-01",time:"14:00",hotelName:"Hôtel",driverIsMe:true,commissionCents:1500});
+ c.load("absent-1");
+ const result=c.markNoShow("absent-1");
+ assert.equal(result.status,"no_show");
+ assert.equal(result.commissionCents,0);
+ assert.equal(result.cancelledCommissionCents,1500);
+ assert.equal(c.snapshot().ledger.length,0);
+ assert.throws(()=>c.cash("absent-1",2000),/non disponible/);
+ assert.throws(()=>c.markNoShow("absent-1"),/Fausse course impossible/);
+ const restored=create({load:()=>core.readBackup(c.backup()),save:()=>{}});
+ assert.equal(restored.snapshot().courses[0].status,"no_show");
+ const paid=create({load:()=>core.empty(),save:()=>{}});
+ paid.plan({id:"paid-1",kind:"reservation",date:"2026-12-01",time:"15:00",commissionCents:1000});
+ paid.load("paid-1");paid.start("paid-1");paid.finish("paid-1");paid.cash("paid-1",3000);
+ assert.throws(()=>paid.markNoShow("paid-1"),/Fausse course impossible/);
+}
 scenario();
+noShowScenario();
 console.log("Corbeille : tests terminés");
