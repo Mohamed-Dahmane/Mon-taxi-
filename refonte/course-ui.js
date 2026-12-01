@@ -1056,24 +1056,26 @@ function words(value){
  return value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("fr").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 }
 var addressSearchToken=Date.now();
+let activeAddressResponse=null;
+window.addEventListener("taxi-address",e=>activeAddressResponse?.(e));
 function suggest(input,choices,accept,offline=false){
  const menu=document.createElement("div");
  menu.className="actions";
  input.after(menu);
  input.autocomplete="off";
  let timer, pending=null;
- function close(){clearTimeout(timer);pending=null;menu.replaceChildren();}
+ function close(){clearTimeout(timer);pending=null;if(activeAddressResponse===receiveAddress)activeAddressResponse=null;menu.replaceChildren();}
  function appendChoice(choice){
   const button=document.createElement("button");button.type="button";button.textContent=choice.label;
   button.addEventListener("mousedown",e=>e.preventDefault());
   button.addEventListener("click",()=>{accept(choice);close();});menu.append(button);
  }
- if(offline)window.addEventListener("taxi-address",e=>{
-  if(!pending||e.detail?.token!==pending.token||input.value!==pending.query||document.activeElement!==input)return;
-  pending=null;
+ function receiveAddress(e){
+  if(!input.isConnected||!pending||e.detail?.token!==pending.token||input.value!==pending.query||document.activeElement!==input)return;
+  pending=null;activeAddressResponse=null;
   const seen=new Set(Array.from(menu.children,b=>b.textContent));
-  for(const choice of (e.detail.results||[])){if(choice.label&&!seen.has(choice.label)){seen.add(choice.label);appendChoice(choice);}}
- });
+  for(const choice of (e.detail.results||[])){if(menu.children.length>=12)break;if(choice.label&&!seen.has(choice.label)){seen.add(choice.label);appendChoice(choice);}}
+ }
  function display(){
   close();
   const tokens=words(input.value);
@@ -1086,7 +1088,7 @@ function suggest(input,choices,accept,offline=false){
    menu.append(button);
   }
   if(offline&&input.value.trim().length>=3&&typeof window.TaxiLocation?.searchAddress==="function"){
-   const query=input.value;timer=setTimeout(()=>{if(input.value!==query||document.activeElement!==input)return;const token=String(++addressSearchToken);pending={token,query};window.TaxiLocation.searchAddress(token,query);},300);
+   const query=input.value;timer=setTimeout(()=>{if(input.value!==query||document.activeElement!==input)return;const token=String(++addressSearchToken);pending={token,query};activeAddressResponse=receiveAddress;window.TaxiLocation.searchAddress(token,query);},300);
   }
  }
  input.addEventListener("input",display);
