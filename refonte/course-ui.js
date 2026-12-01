@@ -547,7 +547,17 @@ function card(c,archived=false){
  const heading=document.createElement("div");heading.style.cssText="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start";
  h.style.overflowWrap="anywhere";more.style.cssText="min-width:48px;min-height:48px;display:grid;place-items:center;cursor:pointer";
  remove.style.cssText="color:#ffb4b4;border-color:#a64b4b;width:100%";
- heading.append(h,menu);box.append(heading,p,detail);
+ heading.append(h,menu);box.append(heading);
+ if(c.kind==="reservation"){
+  const slots=document.createElement("div");slots.className="reservation-slots";
+  for(const [label,value] of [["Date",c.date],["Heure",c.time],["Hôtel",titleName(c.hotelName)],["Destination",c.to]]){
+   const cell=document.createElement("div");cell.className="reservation-slot";
+   const key=document.createElement("span");key.className="muted";key.textContent=label;
+   const content=document.createElement("strong");content.textContent=value||"—";
+   cell.append(key,content);slots.append(cell);
+  }
+  box.append(slots,p,detail);
+ }else box.append(p,detail);
  menu.addEventListener("toggle",()=>{remove.hidden=!menu.open;heading.style.gridTemplateColumns=menu.open?"minmax(0,1fr)":"minmax(0,1fr) auto";});
  remove.style.marginTop="8px";
  if(c.startedAt||c.finishedAt){const times=document.createElement("p");times.className="muted";const format=t=>t?new Date(t).toLocaleString("fr-BE",{timeZone:"Europe/Brussels",dateStyle:"short",timeStyle:"short"}):"—";times.textContent="Début : "+format(c.startedAt)+" · Fin : "+format(c.finishedAt);box.append(times);}
