@@ -1,7 +1,7 @@
 name: Test Android - reçu carte Taximo HD
 on:
   push:
-    branches: [isolation/sumup-oauth-only-20261127]
+    branches: [isolation/sumup-oauth-only-20261127, integration/lot-fonctionnel-20261130]
     paths: ['.github/workflows/card-receipt-native-test.yml']
   workflow_dispatch:
 permissions:
