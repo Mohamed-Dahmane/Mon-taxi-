@@ -663,7 +663,9 @@ function show(id){
   if(id!=="ride"&&c.status!=="awaiting_payment"&&!(id==="sumup"&&c.status==="payment_pending"))throw Error("La course doit être terminée avant le paiement");
   if(id==="ride"){
    $('ride-step').textContent=labels[c.status];$('ride-route').textContent=route(c);
-   $('no-show').hidden=!['loaded','in_progress','awaiting_payment'].includes(c.status);
+   $('mark-arrival').hidden=c.status!=="planned"||!!c.arrivedAt;
+   $('arrival-status').hidden=!(c.status==="planned"&&c.arrivedAt);
+   $('no-show').hidden=!(c.status==="planned"&&c.arrivedAt);
    $('commission-prepare').hidden=!(c.commissionCents>0&&c.hotelName&&['loaded','in_progress','awaiting_payment'].includes(c.status)&&(!/doubletree/i.test(c.hotelName)||/solat/i.test(c.contactName||'')));
    $('commission-preview').hidden=true;commissionDraft=null;
    $('ride-next').textContent=actions[c.status]||"Accéder au paiement";$('ride-next').disabled=c.status==="payment_pending";
@@ -837,6 +839,7 @@ document.addEventListener("click",e=>{
   }else window.location.href=url;
   message("Message préparé. Aucun envoi confirmé dans Mon Taxi Pro.");
  });return;}
+ if(b.id==="mark-arrival"){safe(()=>{const c=current();if(!c||$("ride").hidden)throw Error("Aucune réservation sélectionnée.");controller.markArrival(c.id);show("ride");message("Arrivée au départ enregistrée. Client non chargé.");});return;}
  if(b.id==="no-show"){safe(()=>{const c=current();if(!c||$("ride").hidden)throw Error("Aucune course sélectionnée.");if(!confirm("Confirmer la fausse course : client absent ? La commission sera annulée, sans encaissement."))return;controller.markNoShow(c.id);commissionDraft=null;$('commission-preview').hidden=true;selected=null;renderLists();renderCashTotals();renderCommissions();show("archives");message("Fausse course archivée. Commission annulée.");});return;}
  if(b.id==="ride-next"){safe(()=>{
   const c=current();if(!c)throw Error("Course inconnue");
