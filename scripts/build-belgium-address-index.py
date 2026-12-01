@@ -1,7 +1,7 @@
 import osmium, sqlite3, os, time, math, statistics, unicodedata
 db=sqlite3.connect('belgium-poi.sqlite')
 db.executescript('CREATE TABLE poi(id INTEGER PRIMARY KEY,name TEXT,lat REAL,lon REAL,category TEXT); CREATE INDEX poi_lat ON poi(lat);')
-db.execute('CREATE TABLE address(label TEXT NOT NULL, normalized TEXT NOT NULL, lat REAL, lon REAL)')
+db.execute('CREATE TABLE address(label TEXT NOT NULL, normalized TEXT NOT NULL, lat REAL, lon REAL, street_label TEXT NOT NULL, house_number TEXT NOT NULL)')
 addresses=[]
 def normalize(value):
     return ' '.join(''.join(c for c in unicodedata.normalize('NFKD',value.casefold()) if not unicodedata.combining(c)).split())
@@ -12,10 +12,11 @@ def address(tags,lat,lon):
     postcode=tags.get('addr:postcode') or ''
     number=tags.get('addr:housenumber') or ''
     label=', '.join(filter(None,[street+(' '+number if number else ''),' '.join(filter(None,[postcode,city]))]))
-    addresses.append((label,normalize(label),lat,lon))
+    street_label=', '.join(filter(None,[street,' '.join(filter(None,[postcode,city]))]))
+    addresses.append((label,normalize(label),lat,lon,street_label,number))
     if len(addresses)>=10000: flush_addresses()
 def flush_addresses():
-    db.executemany('INSERT INTO address VALUES(?,?,?,?)',addresses)
+    db.executemany('INSERT INTO address VALUES(?,?,?,?,?,?)',addresses)
     addresses.clear()
 rows=[]
 def add(tags,lat,lon):
