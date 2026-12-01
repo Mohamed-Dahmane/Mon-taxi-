@@ -524,7 +524,7 @@ function chooseCourseAccounting(title,first,second,callback){
 }
 function card(c,archived=false){
  const box=document.createElement("article");box.className="card";
- const h=document.createElement("h3");h.textContent=c.client||(c.kind==="free"?"Course libre":"Course sans nom");
+ const h=document.createElement("h3");h.textContent=c.client?titleName(c.client):(c.kind==="free"?"Course libre":"Course sans nom");
  const p=document.createElement("p");p.textContent=route(c);
  const detail=document.createElement("p");detail.className="muted";detail.textContent=[c.accountingExcluded?"Recette exclue de la comptabilité":null,c.kind==="reservation"?"Réservation":c.kind==="free"?"Course libre":"Course directe",c.direction==="pickup"?"Pick-up":"Dépose",c.date,c.time,labels[c.status]].filter(Boolean).join(" · ");
  const menu=document.createElement("details"),more=document.createElement("summary");
@@ -545,7 +545,7 @@ function card(c,archived=false){
  remove.style.marginTop="8px";
  if(c.startedAt||c.finishedAt){const times=document.createElement("p");times.className="muted";const format=t=>t?new Date(t).toLocaleString("fr-BE",{timeZone:"Europe/Brussels",dateStyle:"short",timeStyle:"short"}):"—";times.textContent="Début : "+format(c.startedAt)+" · Fin : "+format(c.finishedAt);box.append(times);}
  if(c.status==="no_show"){const note=document.createElement("p");note.className="muted";note.textContent="Commission annulée — Fausse course"+(c.cancelledCommissionCents?" · Prévue : "+euros(c.cancelledCommissionCents):"");box.append(note);}
- if(c.hotelName||c.driverName){const a=document.createElement("p");a.textContent=[c.hotelName,c.driverName,c.commissionCents?euros(c.commissionCents):""].filter(Boolean).join(" · ");box.append(a);}
+ if(c.hotelName||c.driverName){const a=document.createElement("p");a.textContent=[titleName(c.hotelName),titleName(c.driverName),c.commissionCents?euros(c.commissionCents):""].filter(Boolean).join(" · ");box.append(a);}
  if(archived&&c.payment){
   if(["cash","sumup"].includes(c.payment.method)){const receipt=document.createElement("button");receipt.type="button";receipt.textContent="Justificatif de paiement";receipt.dataset.receiptCourse=c.id;box.append(receipt);}
   const pay=document.createElement("p");pay.textContent=(c.payment.method==="cash"?"Espèces":"Carte")+" · "+euros(c.payment.amountCents);if(c.payment.paidAt)pay.textContent+=" · Encaissée le "+new Date(c.payment.paidAt).toLocaleString("fr-BE",{timeZone:"Europe/Brussels",dateStyle:"short",timeStyle:"short"});
@@ -603,7 +603,7 @@ function renderLists(){
  const trashed=controller.snapshot().courses.filter(c=>c.trashed);
  $('trash-list').replaceChildren(...trashed.map(c=>{
   const item=document.createElement("article");item.className="card";
-  const title=document.createElement("h3");title.textContent=c.client||"Course sans nom";
+  const title=document.createElement("h3");title.textContent=c.client?titleName(c.client):"Course sans nom";
   const info=document.createElement("p");info.textContent=route(c)+(c.accountingExcluded?" · Recette retirée des totaux":" · Recette conservée");
   const restore=document.createElement("button");restore.type="button";restore.textContent="Restaurer cette course";
   restore.addEventListener("click",()=>chooseCourseAccounting("Restaurer : "+title.textContent,"Restaurer la course sans réintégrer la recette","Restaurer la course avec sa recette",include=>{controller.restoreCourse(c.id,include);renderLists();renderCashTotals();renderCommissions();message("Course restaurée.");}));
@@ -649,7 +649,7 @@ function renderCommissions(){
   const day=c.finishedAt?window.TaxiCleanCore.paymentDay(c.finishedAt):c.date;
   if(!day||day.slice(0,7)!==month)continue;
   monthly+=c.commissionCents;
-  const label=[c.hotelName,...(/doubletree|standard/i.test(c.hotelName)?[c.contactName||"Sans contact"]:[])].join(" · ");
+  const label=[titleName(c.hotelName),...(/doubletree|standard/i.test(c.hotelName)?[titleName(c.contactName)||"Sans contact"]:[])].join(" · ");
   groups.set(label,(groups.get(label)||0)+c.commissionCents);
  }
  const root=$("commission-report");root.replaceChildren();
@@ -836,7 +836,7 @@ document.addEventListener("click",e=>{
   const body=dt?"Commission · "+hotel+" · "+(c.time||"heure non renseignée")+" · "+euros(c.commissionCents):
    "Commission · "+hotel+" · "+(c.date||"")+" "+(c.time||"")+" · "+euros(c.commissionCents)+" · "+(c.from||"")+" → "+(c.to||"");
   commissionDraft={courseId:c.id,number,body,channel,amountCents:c.commissionCents,contactId:c.contactId,hotelName:c.hotelName};
-  $('commission-preview-recipient').textContent="Destinataire : "+contact.name+" · "+number+" · "+(channel==="sms"?"SMS":"WhatsApp");
+  $('commission-preview-recipient').textContent="Destinataire : "+titleName(contact.name)+" · "+number+" · "+(channel==="sms"?"SMS":"WhatsApp");
   $('commission-preview-body').textContent=body;
   $('commission-send').textContent=channel==="sms"?"Ouvrir le SMS":"Ouvrir WhatsApp";
   $('commission-preview').hidden=false;
