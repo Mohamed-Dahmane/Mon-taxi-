@@ -809,8 +809,8 @@ document.addEventListener("click",e=>{
   if(dt&&!solat)throw Error("DoubleTree : commission enregistrée dans le pot interne, aucun message à envoyer.");
   const contact=controller.snapshot().contacts.find(x=>x.id===c.contactId);
   if(!contact?.phone)throw Error("Contact attributaire sans numéro : complète le répertoire avant de préparer le message.");
-  const number=String(contact.phone).replace(/[\\s().-]/g,"");
-  if(!/^\\+?[0-9]{7,15}$/.test(number))throw Error("Numéro attributaire invalide.");
+  const number=String(contact.phone).replace(/[\s().-]/g,"");
+  if(!/^\+?[0-9]{7,15}$/.test(number))throw Error("Numéro attributaire invalide.");
   const channel=/standard/i.test(hotel)?"whatsapp":"sms";
   const body=dt?"Commission · "+hotel+" · "+(c.time||"heure non renseignée")+" · "+euros(c.commissionCents):
    "Commission · "+hotel+" · "+(c.date||"")+" "+(c.time||"")+" · "+euros(c.commissionCents)+" · "+(c.from||"")+" → "+(c.to||"");
