@@ -119,3 +119,5 @@ jobs:
           name: native-card-receipt-hd
           path: output/
           if-no-files-found: error
+
+# Trigger isolated receipt authentication diagnostic (server v18).
