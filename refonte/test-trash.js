@@ -33,6 +33,27 @@ function scenario(){
  assert.equal(recovered.daily(day).cash,0,"Restauration sans recette");
  assert.throws(()=>recovered.removeCourse("test-1"),/désactivée/);
  assert.throws(()=>recovered.clearRideHistory(),/désactivé/);
+ // Paiement SumUp simulé : aucune opération bancaire réelle.
+ const card=create({load:()=>core.empty(),save:()=>{}});
+ card.plan({id:"sumup-1",kind:"reservation",date:"2026-12-01",time:"11:00",driverIsMe:true,commissionCents:1000,hotelName:"Hôtel test"});
+ card.load("sumup-1");card.start("sumup-1");card.finish("sumup-1");
+ card.beginSumUp("sumup-1",10000,"attempt-test-1");
+ assert.throws(()=>card.trashCourse("sumup-1",true),/Paiement ou remboursement en attente/);
+ card.receiveSumUp("sumup-1",{attemptId:"attempt-test-1",status:"success",transactionCode:"txn-test-1",amountCents:10000,currency:"EUR"});
+ const cardDay=core.paymentDay(card.snapshot().courses[0].finishedAt);
+ assert.equal(card.daily(cardDay).cardGross,10000);
+ assert.equal(card.daily(cardDay).fee,169);
+ assert.equal(card.daily(cardDay).hotelCommission,1000);
+ card.trashCourse("sumup-1",true);
+ assert.equal(card.daily(cardDay).cardGross,0);
+ assert.equal(card.daily(cardDay).hotelCommission,0);
+ assert.throws(()=>card.prepareRefund("sumup-1",500),/corbeille/);
+ card.restoreCourse("sumup-1",true);
+ assert.equal(card.daily(cardDay).cardGross,10000);
+ assert.equal(card.daily(cardDay).hotelCommission,1000);
+ assert.equal(card.snapshot().ledger.length,1);
+ card.prepareRefund("sumup-1",500);
+ assert.throws(()=>card.trashCourse("sumup-1",false),/Paiement ou remboursement en attente/);
 }
 scenario();
 console.log("Corbeille : tests terminés");
