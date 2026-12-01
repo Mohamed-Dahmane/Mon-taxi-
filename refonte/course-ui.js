@@ -24,7 +24,9 @@ function message(value="",error=false){$('status').textContent=value;$('status')
 function safe(action){try{message();action();}catch(e){message(e.message||"Action impossible",true);}}
 try{controller=window.createTaxiCourseController(storage);}catch(e){message(e.message,true);document.querySelectorAll('button,input,select').forEach(e=>e.disabled=true);return;}
 const current=()=>controller.snapshot().courses.find(c=>c.id===selected);
-const route=c=>[c.from,c.to].filter(x=>typeof x==="string"&&x.trim()).join(" → ")||"Course libre";
+const nextStop=c=>(c.stops||[])[c.stopIndex||0];
+const target=c=>nextStop(c)||c.to;
+const route=c=>[c.from,...(c.stops||[]),c.to].filter(x=>typeof x==="string"&&x.trim()).join(" → ")||"Course libre";
 const soundPreference=$("taxi-confirmation-sounds");
 $("enable-reminders").addEventListener("click",()=>{if(typeof window.TaxiReminder?.enable==="function"){window.TaxiReminder.enable();}else{message("Les rappels Android sont disponibles dans l’application installée.");}});
 if(soundPreference){
@@ -478,7 +480,7 @@ const labels={planned:"Client à charger",loaded:"Client chargé",in_progress:"C
 function launchWaze(c){
  if(!["planned","in_progress"].includes(c.status))throw Error("Navigation indisponible pour ce statut.");
  if(!window.TaxiContacts||typeof window.TaxiContacts.navigateWaze!=="function")throw Error("Waze est disponible uniquement dans l’application Android.");
- window.TaxiContacts.navigateWaze(c.id,c.status==="planned"?c.from:c.to);
+ window.TaxiContacts.navigateWaze(c.id,c.status==="planned"?c.from:target(c));
 }
 function resumeWaze(){
  if(window.TaxiContacts&&typeof window.TaxiContacts.requestWazeReturn==="function")window.TaxiContacts.requestWazeReturn();
@@ -498,14 +500,15 @@ function checkArrival(){
  const c=current();
  if(!c||c.status!=="in_progress"||!c.to||$("ride").hidden||typeof window.TaxiLocation?.checkArrival!=="function")return;
  const token=String(Date.now())+String(++arrivalSequence%1000).padStart(3,"0");
- arrivalCheck={token,id:c.id,to:c.to,revision:(c.destinationHistory||[]).length};
- window.TaxiLocation.checkArrival(token,c.to);
+ arrivalCheck={token,id:c.id,to:target(c),revision:(c.destinationHistory||[]).length,routeRevision:c.routeRevision||0,index:c.stopIndex||0};
+ window.TaxiLocation.checkArrival(token,target(c));
 }
 window.addEventListener("taxi-arrival",e=>safe(()=>{
  const d=e.detail,c=current(),a=arrivalCheck;
- if(!a||!c||d?.token!==a.token||c.id!==a.id||c.to!==a.to||(c.destinationHistory||[]).length!==a.revision||c.status!=="in_progress"||$("ride").hidden)return;
+ if(!a||!c||d?.token!==a.token||c.id!==a.id||target(c)!==a.to||(c.destinationHistory||[]).length!==a.revision||(c.routeRevision||0)!==a.routeRevision||(c.stopIndex||0)!==a.index||c.status!=="in_progress"||$("ride").hidden)return;
  arrivalCheck=null;
  if(!Number.isFinite(d.distance)||d.distance<0||d.distance>30||!Number.isFinite(d.accuracy)||d.accuracy<0||d.accuracy>15)return;
+ if(nextStop(c)){controller.completeStop(c.id,a.index,a.routeRevision);show("ride");message("Arrêt atteint — ouvre Waze pour la prochaine étape.");return;}
  controller.finish(c.id);show("payment");message("Arrivée à destination — paiement proposé.");
 }));
 window.addEventListener("taxi-native-resume",()=>{resumeWaze();checkArrival();});
@@ -788,7 +791,7 @@ function show(id){
   if(id!=="ride"&&c.status!=="awaiting_payment"&&!(id==="sumup"&&c.status==="payment_pending"))throw Error("La course doit être terminée avant le paiement");
   if(id==="ride"){
    $('ride-step').textContent=labels[c.status];$('ride-route').textContent=route(c);
-   $('ride-next').textContent=actions[c.status]||"Accéder au paiement";$('ride-next').disabled=c.status==="payment_pending";
+   $('ride-next').textContent=c.status==='in_progress'&&nextStop(c)?'Valider cet arrêt':actions[c.status]||"Accéder au paiement";$('ride-next').disabled=c.status==="payment_pending";
    $('waze-reopen').hidden=!(c.status==="planned"&&c.from||c.status==="in_progress"&&c.to);$('waze-reopen').textContent=c.status==="planned"?"Waze — lieu de prise en charge":"Ouvrir Waze";
    $('waze-overlay').hidden=c.status!=="in_progress";$('change-destination').hidden=c.status!=="in_progress";
    document.querySelectorAll('[data-step]').forEach(e=>{if(e.dataset.step===c.status)e.setAttribute("aria-current","step");else e.removeAttribute("aria-current");});
@@ -931,7 +934,7 @@ document.addEventListener("click",e=>{
   const c=current();if(!c)throw Error("Course inconnue");
   if(c.status==="planned"){controller.load(c.id);renderLists();show("ride");}
   else if(c.status==="loaded"){controller.start(c.id);show("ride");launchWaze(current());}
-  else if(c.status==="in_progress"){controller.finish(c.id);show("payment");}
+  else if(c.status==="in_progress"){if(nextStop(c)){controller.completeStop(c.id,c.stopIndex||0,c.routeRevision||0);show("ride");message("Arrêt validé — prochaine étape disponible dans Waze.");}else{controller.finish(c.id);show("payment");}}
   else if(c.status==="awaiting_payment")show("payment");
   else throw Error("Action incompatible avec le statut de la course.");
  });return;}
