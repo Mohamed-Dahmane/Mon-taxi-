@@ -94,6 +94,13 @@ function receiptData(id){
  return "Mon Taxi Pro — Justificatif de paiement\nMontant initial payé : "+euros(p.amountCents)+"\nDate : "+new Date(v?.timestamp||p.paidAt).toLocaleString("fr-BE",{timeZone:"Europe/Brussels"})+"\nRéférence SumUp : "+p.reference+details+(c.refund?"\nRemboursement enregistré : "+euros(c.refund.amountCents):"")+"\nDocument Mon Taxi Pro, distinct du reçu émis par SumUp.";
 }
 let previewSequence=0,previewReady=false,previewConfirmed=false;
+function selectReceiptContactTab(tab){
+ const email=tab==="email";
+ $("receipt-tab-email").setAttribute("aria-pressed",String(email));
+ $("receipt-tab-phone").setAttribute("aria-pressed",String(!email));
+ $("receipt-email-panel").hidden=!email;
+ $("receipt-phone-panel").hidden=email;
+}
 function clearReceiptPreview(){
  previewSequence++;previewReady=false;previewConfirmed=false;$("receipt-share-options").hidden=true;$("receipt-share-pdf").hidden=true;
  $("receipt-pdf-preview").hidden=true;$("receipt-pdf-preview").removeAttribute("src");
@@ -136,7 +143,7 @@ document.addEventListener("change",event=>{
  if(event.target.id==="receipt-remark") requestReceiptPreview();
 });
 function openReceipt(id,back){
- $("receipt-phone").value="";$("receipt-email").value="";$("receipt-remark").disabled=false;$("receipt-remark").value="";
+ selectReceiptContactTab("email");$("receipt-phone").value="";$("receipt-email").value="";$("receipt-remark").disabled=false;$("receipt-remark").value="";
  const body=receiptData(id);receiptCourse=id;receiptReturn=back;$("receipt-summary").textContent=body;
  const cash=controller.snapshot().courses.find(x=>x.id===id).payment.method==="cash";
  $("receipt-remark").hidden=!cash;document.querySelector('label[for="receipt-remark"]').hidden=!cash;
@@ -778,7 +785,8 @@ document.addEventListener("submit",e=>{
 document.addEventListener("click",e=>{
  const b=e.target.closest("button");if(!b||b.disabled)return;
  if(b.dataset.course){safe(()=>{if(selected!==b.dataset.course)resetTip();selected=b.dataset.course;const c=current();if(!c)throw Error("Course inconnue");$('amount').value=c.paymentDraftCents?(c.paymentDraftCents/100).toFixed(2).replace(".",","):"";show(c.status==="awaiting_payment"?"payment":c.status==="payment_pending"?"sumup":"ride");if(c.status==="payment_pending")recoverSumUp();});return;}
- if(b.id==="receipt-profile-import"){safe(()=>{if(typeof window.TaxiReceipt?.importProfile!=="function")throw Error("Import disponible sur Android.");window.TaxiReceipt.importProfile();});return;}
+ if(b.id==="receipt-tab-email"||b.id==="receipt-tab-phone"){selectReceiptContactTab(b.id==="receipt-tab-email"?"email":"phone");return;}
+  if(b.id==="receipt-profile-import"){safe(()=>{if(typeof window.TaxiReceipt?.importProfile!=="function")throw Error("Import disponible sur Android.");window.TaxiReceipt.importProfile();});return;}
  if(b.id==="receipt-profile-save"){safe(()=>{controller.setReceiptProfile({driverNumber:$("receipt-driver").value.trim(),enabled:$("signature-enabled").checked,strokes:signatureStrokes.filter(s=>s.length>=2),...(signaturePng?{signaturePng}:{})});loadReceiptProfile();message("Préférences de reçu enregistrées.");});return;}
  if(b.id==="signature-clear"){signaturePng="";signatureStrokes=[];activeStroke=null;$("signature-enabled").checked=false;drawSignature(pad,[]);return;}
  if(b.id==="receipt-open"){safe(()=>openReceipt(successCourse,"success"));return;}
