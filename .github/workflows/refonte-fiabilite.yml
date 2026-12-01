@@ -304,7 +304,7 @@ jobs:
                   assert.equal(await page.locator('#hotels-list article').count(),1);assert.match(await page.locator('#contacts-list').innerText(),/Contact par défaut/);
                   assert.equal(await page.locator('#drivers-list article').count(),0);
                   await page.locator('[data-page=accounts]').click();await inspect('accounts');
-                  await page.locator('[data-page=home]').click();await page.locator('[data-go=archives]:not([data-jump])').click();await inspect('archives');
+                  await page.locator('[data-page=home]').click();await page.locator('#home [data-go=archives]:not([data-jump])').click();await inspect('archives');
                   assert.equal(await page.locator('#archive-list article').count(),0);
                   await page.reload();await page.locator('[data-page=planning]').click();await inspect('planning');
                   assert.equal(await page.locator('#course-list article').count(),2);
