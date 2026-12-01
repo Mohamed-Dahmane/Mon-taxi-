@@ -251,7 +251,7 @@ function makeCore(){
   for(const c of s.courses){
    if(!c||typeof c.id!=="string"||!c.id||ids.has(c.id)||!statuses.has(c.status))throw Error("Course invalide ou doublon");
    ids.add(c.id);
-   if(c.status==="no_show"&&(c.payment||c.commissionCents!==0||!Number.isFinite(Date.parse(c.noShowAt))||!validAmount(c.cancelledCommissionCents)))throw Error("Fausse course invalide");
+   if(c.status==="no_show"&&(c.payment||c.commissionCents!==0||!Number.isFinite(Date.parse(c.arrivedAt))||!Number.isFinite(Date.parse(c.noShowAt))||Date.parse(c.noShowAt)<Date.parse(c.arrivedAt)||!validAmount(c.cancelledCommissionCents)||s.ledger.some(p=>p.courseId===c.id)))throw Error("Fausse course invalide");
    if(c.trashed!==undefined&&typeof c.trashed!=="boolean")throw Error("Corbeille invalide");
    if(c.accountingExcluded!==undefined&&typeof c.accountingExcluded!=="boolean")throw Error("Choix comptable invalide");
    if(c.trashedAt!==undefined&&(typeof c.trashedAt!=="string"||!Number.isFinite(Date.parse(c.trashedAt))))throw Error("Date de corbeille invalide");
