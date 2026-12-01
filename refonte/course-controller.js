@@ -25,7 +25,7 @@ function create(core,sumupEvent,storage){
       if(typeof excludeRevenue!=="boolean")throw Error("Choix comptable obligatoire.");
       if(course.trashed)throw Error("Course déjà dans la corbeille.");
       if(course.status==="payment_pending"||course.refundPending)throw Error("Paiement ou remboursement en attente.");
-      commit({...state,courses:state.courses.map(x=>x.id===id?{...x,trashed:true,accountingExcluded:excludeRevenue,trashedAt:new Date().toISOString()}:x)});
+      commit({...state,courses:state.courses.map(x=>x.id===id?{...x,trashed:true,accountingExcluded:excludeRevenue?true:!!x.accountingExcluded,trashedAt:new Date().toISOString()}:x)});
     },
     restoreCourse(id,includeRevenue){
       const course=get(id);
