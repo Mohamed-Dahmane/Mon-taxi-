@@ -123,7 +123,7 @@ jobs:
         id: street-cache
         with:
           path: .street-cache
-          key: belgium-streets-v1-${{ hashFiles('scripts/build-belgium-address-index.py') }}
+          key: belgium-streets-v2-${{ hashFiles('scripts/build-belgium-address-index.py') }}
       - name: Préparer l'index compact des rues
         if: github.ref_name == 'integration/lot-fonctionnel-20261130'
         run: |
@@ -140,7 +140,13 @@ jobs:
           db=sqlite3.connect('.street-cache/belgium-streets.sqlite')
           db.execute("ATTACH DATABASE 'belgium-poi.sqlite' AS source")
           db.execute('CREATE TABLE street(label TEXT, normalized TEXT COLLATE NOCASE, lat REAL, lon REAL)')
-          db.execute("INSERT INTO street SELECT min(label),normalized,avg(lat),avg(lon) FROM source.address WHERE label NOT GLOB '*[0-9]*' GROUP BY normalized,round(lat,2),round(lon,2)")
+          import unicodedata
+          def normalize(value):
+              return ' '.join(''.join(c for c in unicodedata.normalize('NFKD',value.casefold()) if not unicodedata.combining(c)).split())
+          db.create_function('normalize',1,normalize)
+          db.execute("INSERT INTO street SELECT min(street_label),normalize(street_label),avg(lat),avg(lon) FROM source.address GROUP BY normalize(street_label),round(lat,2),round(lon,2)")
+          db.execute("CREATE TABLE address AS SELECT DISTINCT label,normalized,lat,lon FROM source.address WHERE house_number <> ''")
+          db.execute("CREATE INDEX address_search ON address(normalized)")
           db.execute('CREATE INDEX street_search ON street(normalized)')
           db.commit()
           db.close()
@@ -152,6 +158,7 @@ jobs:
           db=sqlite3.connect('app/src/main/assets/belgium-streets.sqlite')
           assert db.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
           assert db.execute('SELECT count(*) FROM street').fetchone()[0]>10000
+          assert db.execute('SELECT count(*) FROM address').fetchone()[0]>10000
           PY
       - name: Vérifier la non-régression avant compilation
         run: node tests/refonte-reliability.cjs
