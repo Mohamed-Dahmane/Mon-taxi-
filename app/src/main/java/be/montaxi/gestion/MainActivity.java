@@ -508,6 +508,14 @@ public class MainActivity extends Activity {
   dialog.show();
  }
  private final java.util.concurrent.atomic.AtomicBoolean receiptRetryRunning=new java.util.concurrent.atomic.AtomicBoolean(false);
+ private final Object receiptPublicationLock=new Object();
+ private void publishReceiptOnce(String credential,String id,byte[] png,java.io.File marker)throws Exception{
+  synchronized(receiptPublicationLock){
+   if(marker.isFile())return;
+   TaxiReceiptPublisher.publish(credential,id,png);
+   if(!marker.createNewFile()&&!marker.isFile())throw new IOException("Publication marker unavailable");
+  }
+ }
  private void retryReceiptPublications(){
   if(!receiptRetryRunning.compareAndSet(false,true))return;
   new Thread(()->{
@@ -524,8 +532,7 @@ public class MainActivity extends Activity {
      if(!link.isFile()||link.length()!=64)continue;
      try{
       String id=new String(new android.util.AtomicFile(link).readFully(),java.nio.charset.StandardCharsets.US_ASCII);
-      TaxiReceiptPublisher.publish(credential,id,new android.util.AtomicFile(png).readFully());
-      marker.createNewFile();
+      publishReceiptOnce(credential,id,new android.util.AtomicFile(png).readFully(),marker);
       final byte[] published=new android.util.AtomicFile(png).readFully();
       runOnUiThread(()->{
        try{
@@ -545,8 +552,7 @@ public class MainActivity extends Activity {
    try{
     String credential=new TaxiReceiptPublishCredentials(this).load();
     if(!TaxiReceiptPublisher.valid(credential)){runOnUiThread(()->configureReceiptPublication());return;}
-    TaxiReceiptPublisher.publish(credential,id,png);
-    new java.io.File(target.getParentFile(),target.getName()+".published").createNewFile();
+    publishReceiptOnce(credential,id,png,new java.io.File(target.getParentFile(),target.getName()+".published"));
     runOnUiThread(()->{if(receiptTrusted()&&token.equals(sharePreviewToken)&&raw.equals(sharePreviewRaw)&&card==sharePreviewCard){sharePreviewPng=png;receiptPreviewEvent(token,android.util.Base64.encodeToString(png,android.util.Base64.NO_WRAP),null);}});
    }catch(Exception ex){runOnUiThread(()->Toast.makeText(this,"Reçu conservé localement. Publication indisponible.",Toast.LENGTH_LONG).show());}
   },"TaxiReceiptPublish").start();
