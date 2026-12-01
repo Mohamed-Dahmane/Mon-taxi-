@@ -97,6 +97,15 @@ function noShowScenario(){
  assert.equal(restored.snapshot().ledger.length,0,"Aucun encaissement créé lors de la restauration");
  assert.equal(restored.daily(day).revenue,0,"La restauration ne crée aucune recette");
  assert.equal(restored.daily(day).cashReal,0,"La restauration ne crée aucun mouvement de caisse");
+ const corrupted=JSON.parse(c.backup());
+ delete corrupted.state.courses[0].arrivedAt;
+ assert.throws(()=>core.readBackup(JSON.stringify(corrupted)),/Fausse course invalide/,"Refuser une fausse course sans arrivée");
+ corrupted.state.courses[0].arrivedAt=result.arrivedAt;
+ corrupted.state.courses[0].noShowAt="2000-01-01T00:00:00.000Z";
+ assert.throws(()=>core.readBackup(JSON.stringify(corrupted)),/Fausse course invalide/,"Refuser un constat d’absence antérieur à l’arrivée");
+ corrupted.state.courses[0].noShowAt=result.noShowAt;
+ corrupted.state.courses[0].payment={method:"cash",amountCents:1000};
+ assert.throws(()=>core.readBackup(JSON.stringify(corrupted)),/Fausse course invalide/,"Refuser un paiement associé à un client absent");
  const paid=create({load:()=>core.empty(),save:()=>{}});
  paid.plan({id:"paid-1",kind:"reservation",date:"2026-12-01",time:"15:00",commissionCents:1000});
  paid.markArrival("paid-1");paid.load("paid-1");paid.start("paid-1");paid.finish("paid-1");paid.cash("paid-1",3000);
