@@ -791,6 +791,23 @@ function show(id){
   if(id!=="ride"&&c.status!=="awaiting_payment"&&!(id==="sumup"&&c.status==="payment_pending"))throw Error("La course doit être terminée avant le paiement");
   if(id==="ride"){
    $('ride-step').textContent=labels[c.status];$('ride-route').textContent=route(c);
+   let editor=$("ride-stops-editor");
+   if(!editor){editor=document.createElement("section");editor.id="ride-stops-editor";editor.className="card";$("ride-route").after(editor);}
+   editor.replaceChildren();editor.hidden=!["planned","loaded","in_progress"].includes(c.status)||!!c.cancelledAt;
+   if(!editor.hidden){
+    const heading=document.createElement("h3");heading.textContent="Arrêts intermédiaires";editor.append(heading);
+    const list=document.createElement("div");editor.append(list);
+    const addRow=(value="",done=false)=>{
+     const row=document.createElement("div"),input=document.createElement("input"),remove=document.createElement("button");
+     row.className="field";input.type="text";input.maxLength=250;input.placeholder="Adresse de l’arrêt";input.setAttribute("aria-label","Adresse de l’arrêt");input.value=value;input.readOnly=done;
+     remove.type="button";remove.textContent="Supprimer cet arrêt";remove.hidden=done;remove.onclick=()=>row.remove();row.append(input,remove);list.append(row);
+    };
+    (c.stops||[]).forEach((value,i)=>addRow(value,i<(c.stopIndex||0)));
+    const add=document.createElement("button"),save=document.createElement("button");
+    add.type=save.type="button";add.textContent="+ Ajouter un arrêt";save.textContent="Enregistrer les arrêts";
+    add.onclick=()=>addRow();save.onclick=()=>safe(()=>{if(current()?.id!==c.id)throw Error("Course modifiée");controller.setStops(c.id,[...list.querySelectorAll("input")].map(x=>x.value));show("ride");message("Arrêts enregistrés.");});
+    editor.append(add,save);
+   }
    $('ride-next').textContent=c.status==='in_progress'&&nextStop(c)?'Valider cet arrêt':actions[c.status]||"Accéder au paiement";$('ride-next').disabled=c.status==="payment_pending";
    $('waze-reopen').hidden=!(c.status==="planned"&&c.from||c.status==="in_progress"&&c.to);$('waze-reopen').textContent=c.status==="planned"?"Waze — lieu de prise en charge":"Ouvrir Waze";
    $('waze-overlay').hidden=c.status!=="in_progress";$('change-destination').hidden=c.status!=="in_progress";
