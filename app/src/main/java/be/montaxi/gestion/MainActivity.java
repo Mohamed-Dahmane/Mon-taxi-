@@ -1206,6 +1206,7 @@ public class MainActivity extends Activity {
    web.addJavascriptInterface(new Object(){
     @android.webkit.JavascriptInterface public void requestPosition(){runOnUiThread(()->requestTaxiPosition());}
     @android.webkit.JavascriptInterface public void nearby(String token,double lat,double lon){runOnUiThread(()->requestTaxiNearby(token,lat,lon));}
+    @android.webkit.JavascriptInterface public void searchAddress(String token,String query){runOnUiThread(()->searchTaxiAddress(token,query));}
     @android.webkit.JavascriptInterface public void checkArrival(String token,String address){runOnUiThread(()->checkTaxiArrival(token,address));}
    },"TaxiLocation");
    web.addJavascriptInterface(gmailBridge, "TaxiGmail");
@@ -1475,6 +1476,33 @@ public class MainActivity extends Activity {
  private void publishTaxiNearby(String token,org.json.JSONObject response){
   if(!taxiLocationTrusted())return;
   try{org.json.JSONObject d=new org.json.JSONObject();d.put("token",token);if(response!=null)d.put("data",response);else d.put("error","Recherche indisponible.");web.evaluateJavascript("window.dispatchEvent(new CustomEvent('taxi-nearby',{detail:"+d.toString()+"}))",null);}catch(Exception ignored){}
+ }
+ private void searchTaxiAddress(String token,String query){
+  if(!taxiLocationTrusted()||token==null||!token.matches("[0-9]{1,16}")||query==null||query.trim().length()<3||query.length()>250)return;
+  new Thread(()->{
+   org.json.JSONArray rows=new org.json.JSONArray();boolean ok=false;
+   try{
+    java.io.File file=new java.io.File(getFilesDir(),"belgium-streets-v2.sqlite");
+    synchronized(this){
+     if(!file.exists()){
+      java.io.File temp=new java.io.File(getFilesDir(),"belgium-streets-v2.tmp");
+      try(java.io.InputStream in=getAssets().open("belgium-streets.sqlite");java.io.FileOutputStream out=new java.io.FileOutputStream(temp)){
+       byte[] buf=new byte[65536];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);
+      }
+      if(!temp.renameTo(file))throw new java.io.IOException("Database copy failed");
+     }
+    }
+    String normalized=java.text.Normalizer.normalize(query.toLowerCase(java.util.Locale.ROOT),java.text.Normalizer.Form.NFKD).replaceAll("\\p{M}","").trim().replaceAll("\\s+"," ");
+    String prefix=normalized.replace("!","!!").replace("%","!%").replace("_","!_")+"%";
+    try(android.database.sqlite.SQLiteDatabase db=android.database.sqlite.SQLiteDatabase.openDatabase(file.getPath(),null,android.database.sqlite.SQLiteDatabase.OPEN_READONLY);
+        android.database.Cursor cursor=db.rawQuery("SELECT label,lat,lon FROM (SELECT label,lat,lon,normalized FROM address WHERE normalized LIKE ? ESCAPE '!' UNION SELECT label,lat,lon,normalized FROM street WHERE normalized LIKE ? ESCAPE '!') ORDER BY normalized LIMIT 20",new String[]{prefix,prefix})){
+     while(cursor.moveToNext()){org.json.JSONObject item=new org.json.JSONObject();item.put("label",cursor.getString(0));item.put("lat",cursor.getDouble(1));item.put("lon",cursor.getDouble(2));rows.put(item);}
+    }
+    ok=true;
+   }catch(Exception e){android.util.Log.w("TaxiAddress","Offline address search unavailable",e);}
+   final boolean success=ok;
+   runOnUiThread(()->{if(!taxiLocationTrusted())return;try{org.json.JSONObject d=new org.json.JSONObject();d.put("token",token);d.put("results",rows);d.put("ok",success);web.evaluateJavascript("window.dispatchEvent(new CustomEvent('taxi-address',{detail:"+d.toString()+"}))",null);}catch(Exception ignored){}});
+  },"TaxiAddress").start();
  }
  private int arrivalSequence=0;
  private void checkTaxiArrival(String token,String address){
