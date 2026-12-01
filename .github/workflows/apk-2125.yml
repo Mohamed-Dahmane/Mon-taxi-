@@ -125,6 +125,8 @@ jobs:
               raise SystemExit('Format du magasin de signature non reconnu.')
           Path(os.environ['RUNNER_TEMP'],'taxi-refonte-release.jks').write_bytes(data)
           PY
+      - name: Vérifier la non-régression avant signature
+        run: node tests/refonte-reliability.cjs
       - name: Compiler et signer exclusivement la nouvelle application
         env:
           TAXI_SIGNING_STORE_FILE: ${{ runner.temp }}/taxi-refonte-release.jks
