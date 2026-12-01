@@ -870,6 +870,12 @@ window.taxiSystemNavigateBack=function(){
  }catch(e){message(e.message||"Retour indisponible",true);return false;}
  finally{navigatingBack=false;}
 };
+function updateHeaderClock(){
+ const clock=$("taxi-header-clock");if(!clock)return;
+ const now=new Date();clock.dateTime=now.toISOString();clock.textContent=now.toLocaleDateString("fr-BE",{day:"2-digit",month:"2-digit",year:"numeric"})+" · "+now.toLocaleTimeString("fr-BE",{hour:"2-digit",minute:"2-digit",hour12:false});
+}
+updateHeaderClock();setInterval(updateHeaderClock,1000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)updateHeaderClock();});
 function localDate(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");}
 function localTime(d){return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");}
 function newId(){if(globalThis.crypto?.randomUUID)return crypto.randomUUID();const bytes=crypto.getRandomValues(new Uint8Array(16));return Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");}
