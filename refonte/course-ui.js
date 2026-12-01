@@ -530,7 +530,7 @@ function chooseCourseAccounting(title,first,second,callback){
  dialog.addEventListener("close",()=>dialog.remove());dialog.append(heading,note,actions,cancel);document.body.append(dialog);dialog.showModal();
 }
 function card(c,archived=false){
- const box=document.createElement("article");box.className="card";
+ const box=document.createElement("article");box.className="card";box.dataset.courseKind=["reservation","direct","immediate","free"].includes(c.kind)?c.kind:"other";
  const h=document.createElement("h3");h.textContent=c.client?titleName(c.client):(c.kind==="free"?"Course libre":"Course sans nom");
  const p=document.createElement("p");p.textContent=route(c);
  const detail=document.createElement("p");detail.className="muted";detail.textContent=[c.accountingExcluded?"Recette exclue de la comptabilité":null,c.kind==="reservation"?"Réservation":c.kind==="free"?"Course libre":"Course directe",c.direction==="pickup"?"Pick-up":"Dépose",c.date,c.time,labels[c.status]].filter(Boolean).join(" · ");
