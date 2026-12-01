@@ -19,7 +19,7 @@ const storage={
  },
  save(state){localStorage.setItem(storeKey,JSON.stringify({version:1,state}));}
 };
-let controller,selected=null,cashDraft=null,sumupDraft=null,restoreDraft=null;
+let controller,selected=null,cashDraft=null,sumupDraft=null,restoreDraft=null;let tipPercent=null;
 let receiptCourse=null,receiptReturn='success',successCourse=null;const receiptVerified=new Map();
 let hotelEdit=null,personDraft=null,contactRequest=null,deleteDraft=null;
 function message(value="",error=false){$('status').textContent=value;$('status').dataset.error=String(error);}
@@ -239,6 +239,10 @@ document.addEventListener("click",e=>{
  if(moneyTarget&&!moneyPad.contains(e.target))closeMoneyPad();
 });
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&moneyTarget){e.preventDefault();closeMoneyPad();}});
+function tipTotal(){const base=readCashCents($("amount").value);return base+(tipPercent===null?0:Math.round(base*tipPercent/100));}
+function refreshTip(){const el=$("tip-total");if(tipPercent===null){el.hidden=true;el.textContent="";}else{try{el.textContent="Total à payer : "+euros(tipTotal());el.hidden=false;}catch(_){el.hidden=true;}}document.querySelectorAll("[data-tip]").forEach(b=>b.setAttribute("aria-pressed",String(Number(b.dataset.tip)===tipPercent)));}
+function resetTip(){tipPercent=null;$("tip-options").hidden=true;$("tip-toggle").setAttribute("aria-expanded","false");refreshTip();}
+$("amount").addEventListener("input",refreshTip);$("amount").addEventListener("change",refreshTip);
 function readCashCents(raw){
  const normalized=String(raw).trim();
  if(!/^\d{1,9}(?:[,.]\d{1,2})?$/.test(normalized))throw Error("Montant espèces invalide : deux décimales maximum.");
@@ -685,7 +689,7 @@ function show(id){
  if(id==="planning"||id==="archives")renderLists();
  if(id==="directory")renderDirectory();
  if(id==="reservation"||id==="direct")refreshCourseDirectory();
- if(id==="home")renderCashTotals();
+ if(id==="home"){resetTip();renderCashTotals();}
  if(id==="accounts")loadAccountFields();
  if(id==="settings")loadReceiptProfile();else clearRestore();
  if(!navigatingBack&&previous&&previous!==id){
@@ -824,9 +828,12 @@ document.addEventListener("click",e=>{
   if(typeof window.TaxiBackup?.approveRestore!=="function")throw Error("Restauration disponible sur Android.");
   window.TaxiBackup.approveRestore(); 
  });return;}
+ if(b.id==="tip-toggle"){const expanded=$("tip-options").hidden;$("tip-options").hidden=!expanded;b.setAttribute("aria-expanded",String(expanded));return;}
+ if(b.dataset.tip){safe(()=>{tipPercent=Number(b.dataset.tip);refreshTip();});return;}
+ if(b.id==="tip-clear"){resetTip();return;}
  if(b.id==="pay-sumup"){safe(()=>{
   const c=current();if(c?.status!=="awaiting_payment"||$('payment').hidden)throw Error("La course doit être terminée avant le paiement.");
-  const cents=readCashCents($('amount').value);
+  const cents=tipTotal();
   if(cents<100||cents>9999900)throw Error("Montant terminal : de 1 à 99 999 euros.");
   controller.savePaymentDraft(c.id,cents);
   sumupDraft={id:c.id,cents};$("sumup-local-receipt").checked=true;show("sumup");
@@ -853,7 +860,7 @@ document.addEventListener("click",e=>{
  });return;}
  if(b.id==="pay-cash"){safe(()=>{
   const c=current();if(c?.status!=="awaiting_payment"||$('payment').hidden)throw Error("La course doit être terminée avant le paiement.");
-  const cents=readCashCents($('amount').value);
+  const cents=tipTotal();
   b.disabled=true;
   try{
    const result=controller.cash(c.id,cents);
