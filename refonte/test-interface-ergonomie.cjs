@@ -48,5 +48,5 @@ for (const channel of ["email","whatsapp-link","whatsapp","sms","qr"]) {
  check(new RegExp('data-receipt-channel="'+channel+'"'), "Canal de reçu affiché : "+channel);
  assert.match(ui, new RegExp('b\\.dataset\\.receiptChannel==="'+channel+'"'), "Canal de reçu raccordé : "+channel);
 }
-assert.doesNotMatch(html, /id="receipt-email"[^>]*\\sdisabled(?:\\s|>)/, "E-mail non grisé dans le HTML");
+assert.doesNotMatch(html, /id="receipt-email"[^>]*\sdisabled(?:\s|>)/, "E-mail non grisé dans le HTML");
 console.log("Bloc 1 : contrôles statiques interface et ergonomie OK");
