@@ -541,7 +541,7 @@ function card(c,archived=false){
   if(!confirm("Supprimer la course « "+h.textContent+" »"+impact+" ?"))return;
   controller.removeCourse(c.id);
   if(selected===c.id)selected=null;
-  renderLists();message("Course supprimée.");
+  renderLists();renderCashTotals();message("Course placée dans la corbeille pour 30 jours.");
  }));
  remove.hidden=true;
  menu.append(more);
@@ -752,9 +752,23 @@ function renderCommissions(){
 $("commission-month").addEventListener("change",renderCommissions);
 const backTrail=[];
 let navigatingBack=false;
+function renderTrash(){
+ const list=$("trash-list");list.replaceChildren();
+ const items=controller.trashItems();
+ if(!items.length){list.textContent="Corbeille vide.";return;}
+ for(const item of items){
+  const card=document.createElement("article");card.className="card";
+  const title=document.createElement("h3");title.textContent=route(item.course);
+  const detail=document.createElement("p");detail.textContent="Supprimée le "+new Date(item.deletedAt).toLocaleDateString("fr-BE");
+  const restore=document.createElement("button");restore.type="button";restore.textContent="Restaurer";
+  restore.onclick=()=>safe(()=>{controller.restoreCourse(item.course.id);renderLists();renderCashTotals();renderTrash();message("Course restaurée.");});
+  card.append(title,detail,restore);list.append(card);
+ }
+}
 function show(id){
  const previous=screens.find(e=>!e.hidden)?.id;
  closeMenu();
+ if(id==="trash")renderTrash();
  if(id==="commissions"){
   if(!$("commission-month").value)$("commission-month").value=localDate(new Date()).slice(0,7);
   renderCommissions();
