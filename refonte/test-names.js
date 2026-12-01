@@ -20,4 +20,9 @@ const cases=[
 ];
 for(const [input,expected] of cases)assert.equal(titleName(input),expected,input);
 assert.equal(titleName("hôtel du parc"),"Hôtel Du Parc");
+assert(source.includes('new Option(titleName(x.name),x.id)'),"Listes déroulantes : affichage uniformisé");
+assert(source.includes('h.textContent=titleName(item.name)'),"Répertoires : affichage uniformisé");
+assert(source.includes('name:titleName($(\'hotel-name\').value)'),"Nom hôtel normalisé à l'enregistrement");
+assert(source.includes('name:titleName($(\'person-name\').value)'),"Nom contact normalisé à l'enregistrement");
+assert(!source.includes('titleName($(\'receipt-remark\').value)'),"Les remarques doivent rester libres");
 console.log("Capitalisation des noms : tests terminés");
