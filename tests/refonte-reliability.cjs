@@ -258,3 +258,21 @@ console.log("Rappels : deux échéances distinctes, aucune mutation et retrait a
  assert.deepEqual(core.readBackup(fresh.backup()),original);
  console.log("Restauration complète sur installation indépendante : OK");
 }
+
+{
+ const t=create();
+ t.saveDirectory("hotels",{id:"std",name:"The Standard"});
+ for(const id of ["a","b"])t.saveDirectory("contacts",{id,hotelId:"std",name:id,phone:"+32470000001"});
+ t.plan({id:"rectification",hotelId:"std",hotelName:"The Standard",contactId:"a",contactName:"a",from:"A",to:"B",driverIsMe:true,commissionCents:1000});
+ t.load("rectification");t.start("rectification");t.finish("rectification");t.cash("rectification",5000);
+ const key="commission:"+JSON.stringify(["a",1000]);
+ t.markCommissionMessage("rectification",key);t.markCommissionMessage("rectification",key);
+ const next=t.editCourse("rectification",{commissionContactId:"b"});
+ assert.equal(next.contactId,"b");assert.equal(next.commissionCorrections.length,1);
+ assert.equal(next.commissionCorrections[0].id,"a");assert.equal(next.commissionCorrections[0].channel,"whatsapp");
+ assert.equal(core.commissionMessage(next).channel,"whatsapp");
+ assert.equal(next.commissionMessagesSent.length,1);
+ assert.equal(t.editCourse("rectification",{commissionContactId:"b"}).commissionCorrections.length,1);
+ assert.equal(t.snapshot().ledger.length,1);
+ console.log("Rectificatif ancien bénéficiaire, nouveau bénéficiaire et absence de doublon : OK");
+}
