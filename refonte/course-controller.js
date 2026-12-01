@@ -11,6 +11,7 @@ function create(core,sumupEvent,storage){
   function apply(id,event){active(id);commit(core.apply(state,id,event));return clone(get(id))}
   return {
     snapshot:()=>clone(state),
+    setStops(id,stops){active(id);commit(core.setStops(state,id,clone(stops)));return clone(get(id));},
     setReceiptProfile(p){commit(core.setReceiptProfile(state,clone(p)));},
     saveDirectory(kind,item,decision){commit(core.saveDirectory(state,kind,clone(item),decision));},
     removeDirectory(kind,id){commit(core.removeDirectory(state,kind,id));},
