@@ -24,4 +24,5 @@ check(/button:focus-visible/, "Navigation clavier visible");
 assert.match(ui, /function titleName\(value\)/, "Formatage des noms");
 assert.match(ui, /#hotel-name,#person-name,#reservation-client,#direct-client/, "Champs de noms ciblés");
 assert.doesNotMatch(ui, /titleName\(\$\('receipt-remark'\)\.value\)/, "Remarques préservées");
+assert.match(ui, /successCourse=c\.id;\$\('success-receipt'\)\.hidden=c\.payment\.method==='cash'/, "Confirmation espèces simplifiée sans perdre le reçu en historique");
 console.log("Bloc 1 : contrôles statiques interface et ergonomie OK");
