@@ -825,6 +825,9 @@ document.addEventListener("click",e=>{
   const c=current(),d=commissionDraft;
   if(!c||!d||d.courseId!==c.id||$('commission-preview').hidden)throw Error("Préparation expirée.");
   if(!['loaded','in_progress','awaiting_payment'].includes(c.status)||c.commissionCents!==d.amountCents||c.contactId!==d.contactId||c.hotelName!==d.hotelName)throw Error("La course ou la commission a changé : prépare à nouveau le message.");
+  const recipient=controller.snapshot().contacts.find(x=>x.id===d.contactId);
+  const currentNumber=String(recipient?.phone||"").replace(/[\s().-]/g,"");
+  if(currentNumber!==d.number)throw Error("Le numéro du bénéficiaire a changé : prépare à nouveau le message.");
   const number=d.number.replace(/[^0-9]/g,"");
   const url=d.channel==="sms"?"sms:"+d.number+"?body="+encodeURIComponent(d.body):"https://api.whatsapp.com/send?phone="+number+"&text="+encodeURIComponent(d.body);
   if(!confirm("Vérifier le destinataire et le montant avant d’ouvrir "+(d.channel==="sms"?"SMS":"WhatsApp")+". L’envoi restera à confirmer."))return;
