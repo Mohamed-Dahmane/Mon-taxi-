@@ -914,7 +914,9 @@ async function checkBookingRoom(frame,id){
  await doubleTreeDirectRow.getByRole('button',{name:'Charger',exact:true}).click();
  assert.ok((await storedCourse(doubleTreeDirect.id)).rideStartedAt);
  assert.equal((await storedCourse(doubleTreeDirect.id)).reservationStatus,'pending');
- assert.equal(await integrated.evaluate(()=>externalActions.length),externalCount+1);
+ assert.equal(await integrated.evaluate(()=>externalActions.length),externalCount,'Charger must not launch Waze automatically');
+ await doubleTreeDirectRow.getByRole('button',{name:'Waze · Destination',exact:true}).click();
+ assert.equal(await integrated.evaluate(()=>externalActions.length),externalCount+1,'Explicit destination Waze action must launch navigation');
  assert.equal(await doubleTreeDirectRow.getByRole('button',{name:'Terminer · Encaisser',exact:true}).isVisible(),true);
  assert.equal(await referrerPhone.isVisible(),false);
  const celineCourse={...linked.van,id:'planning-charge-celine',contact:'Céline',scheduledDate:linked.van.date};
