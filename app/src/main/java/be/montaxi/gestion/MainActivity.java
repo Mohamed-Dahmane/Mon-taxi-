@@ -1174,6 +1174,7 @@ public class MainActivity extends Activity {
     @android.webkit.JavascriptInterface public void share(String channel,String body){runOnUiThread(()->shareTaxiReceipt(channel,body));}
     @android.webkit.JavascriptInterface public void retrieve(String reference,int cents){runOnUiThread(()->retrieveTaxiReceipt(reference,cents));}
     @android.webkit.JavascriptInterface public void configure(String reference,int cents){runOnUiThread(()->configureTaxiReceipt(reference,cents));}
+    @android.webkit.JavascriptInterface public void configurePublication(){runOnUiThread(()->configureReceiptPublication());}
     @android.webkit.JavascriptInterface public void importProfile(){runOnUiThread(()->pickReceiptProfile());}
     @android.webkit.JavascriptInterface public void cashPdf(String raw){runOnUiThread(()->exportCashReceipt(raw));}
     @android.webkit.JavascriptInterface public void cardPdf(String raw){runOnUiThread(()->exportReceiptPdf(raw,true));}
