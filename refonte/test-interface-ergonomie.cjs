@@ -41,4 +41,5 @@ check(/\.reservation-slots\{display:grid;grid-template-columns:repeat\(2,minmax\
 assert.match(ui, /if\(c\.kind==="reservation"\)\{\s*const slots=document\.createElement\("div"\)/, "Réservation affichée avec grille dédiée");
 assert.match(ui, /\["Date",c\.date\],\["Heure",c\.time\],\["Hôtel",titleName\(c\.hotelName\)\],\["Destination",c\.to\]/, "Date, heure, hôtel et destination dans le bon ordre");
 assert.match(ui, /content\.textContent=value\|\|"—"/, "Emplacement préservé si donnée absente");
+check(/@media\(max-width:420px\)\{#receipt-share-options>\.receipt-tabs\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/, "Onglets e-mail et téléphone côte à côte sur écran plié");
 console.log("Bloc 1 : contrôles statiques interface et ergonomie OK");
