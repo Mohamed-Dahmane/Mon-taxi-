@@ -291,6 +291,7 @@ window.addEventListener("taxi-backup-result",e=>safe(()=>{
   controller.restore(restoreDraft);clearRestore();selected=null;renderLists();loadAccountFields();message("Sauvegarde restaurée localement.");return;
  }
  if(d.action==="imported"){
+  if($('settings').hidden){clearRestore();return;}
   clearRestore();const candidate=window.TaxiCleanCore.readBackup(d.content);
   restoreDraft=d.content;$('backup-summary').textContent="Sauvegarde : "+candidate.courses.length+" courses, "+candidate.ledger.length+" encaissements. Le remplacement est irréversible sans autre sauvegarde. Sauvegarde d’abord les données actuelles.";
   $('backup-review').hidden=false;
