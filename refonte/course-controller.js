@@ -10,6 +10,21 @@ function create(core,sumupEvent,storage){
   function apply(id,event){commit(core.apply(state,id,event));return clone(get(id))}
   return {
     snapshot:()=>clone(state),
+    setStops(id,stops){
+      const c=get(id);
+      if(!["planned","loaded","in_progress"].includes(c.status)||c.payment||c.cancelledAt)throw Error("Modification des arrêts impossible");
+      if(!Array.isArray(stops)||stops.some(x=>typeof x!=="string"||!x.trim()||x.trim().length>250))throw Error("Arrêt invalide");
+      const nextStops=stops.map(x=>x.trim()),index=c.stopIndex||0;
+      if(index>nextStops.length||(c.stops||[]).slice(0,index).some((x,i)=>x!==nextStops[i]))throw Error("Les arrêts déjà effectués doivent être conservés");
+      commit({...state,courses:state.courses.map(x=>x.id===id?{...x,stops:nextStops,stopIndex:index,routeRevision:(x.routeRevision||0)+1}:x)});
+      return clone(get(id));
+    },
+    completeStop(id,expectedIndex,expectedRevision){
+      const c=get(id),index=c.stopIndex||0;
+      if(c.status!=="in_progress"||index>=(c.stops||[]).length||index!==expectedIndex||(c.routeRevision||0)!==expectedRevision)throw Error("Arrêt non disponible ou itinéraire modifié");
+      commit({...state,courses:state.courses.map(x=>x.id===id?{...x,stopIndex:index+1}:x)});
+      return clone(get(id));
+    },
     changeDestination(id,destination){
       const c=get(id),to=String(destination||"").trim();
       if(!["in_progress","awaiting_payment"].includes(c.status)||c.payment||c.unpaidExplicit||c.cancelledAt||!to||to.length>250)throw Error("Modification de destination impossible");
