@@ -3,6 +3,7 @@ on:
   push:
     branches: [integration/lot-fonctionnel-20261130]
     paths: ['.github/workflows/offline-poi-benchmark.yml']
+  workflow_dispatch:
 jobs:
   benchmark:
     runs-on: ubuntu-latest
@@ -41,6 +42,13 @@ jobs:
           db.execute('VACUUM')
           count=db.execute('SELECT count(*) FROM poi').fetchone()[0]
           assert count>10000
+          assert db.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
+          for city,lat,lon in [('Bruxelles',50.8467,4.3525),('Anvers',51.2194,4.4025),('Liège',50.6326,5.5797),('Gand',51.0543,3.7174),('Bruges',51.2089,3.2242),('Namur',50.4674,4.8718),('Louvain',50.8798,4.7005),('Charleroi',50.4108,4.4446)]:
+              dy=150/111195; dx=dy/math.cos(math.radians(lat))
+              candidates=db.execute('SELECT name,lat,lon FROM poi WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?',(lat-dy,lat+dy,lon-dx,lon+dx)).fetchall()
+              hits=[n for n,y,x in candidates if 111195*math.hypot(y-lat,(x-lon)*math.cos(math.radians(lat)))<=150]
+              print(city, len(hits), 'POI within 150 m')
+              assert hits, city+' : aucun résultat'
           times=[]
           for lat,lon in [(50.8467,4.3525),(51.2194,4.4025),(50.6326,5.5797)]*100:
               t=time.perf_counter()
