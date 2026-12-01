@@ -42,4 +42,11 @@ assert.match(ui, /if\(c\.kind==="reservation"\)\{\s*const slots=document\.create
 assert.match(ui, /\["Date",c\.date\],\["Heure",c\.time\],\["Hôtel",titleName\(c\.hotelName\)\],\["Destination",c\.to\]/, "Date, heure, hôtel et destination dans le bon ordre");
 assert.match(ui, /content\.textContent=value\|\|"—"/, "Emplacement préservé si donnée absente");
 check(/@media\(max-width:420px\)\{#receipt-share-options>\.receipt-tabs\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/, "Onglets e-mail et téléphone côte à côte sur écran plié");
+check(/id="receipt-email"[^>]*type="email"[^>]*inputmode="email"/, "Clavier e-mail adapté");
+check(/id="receipt-phone"[^>]*type="tel"[^>]*inputmode="tel"/, "Clavier téléphone adapté");
+for (const channel of ["email","whatsapp-link","whatsapp","sms","qr"]) {
+ check(new RegExp('data-receipt-channel="'+channel+'"'), "Canal de reçu affiché : "+channel);
+ assert.match(ui, new RegExp('b\\.dataset\\.receiptChannel==="'+channel+'"'), "Canal de reçu raccordé : "+channel);
+}
+assert.doesNotMatch(html, /id="receipt-email"[^>]*\\sdisabled(?:\\s|>)/, "E-mail non grisé dans le HTML");
 console.log("Bloc 1 : contrôles statiques interface et ergonomie OK");
