@@ -751,7 +751,7 @@ document.addEventListener("submit",e=>{
 });
 document.addEventListener("click",e=>{
  const b=e.target.closest("button");if(!b||b.disabled)return;
- if(b.dataset.course){safe(()=>{selected=b.dataset.course;const c=current();if(!c)throw Error("Course inconnue");$('amount').value=c.paymentDraftCents?(c.paymentDraftCents/100).toFixed(2).replace(".",","):"";show(c.status==="awaiting_payment"?"payment":c.status==="payment_pending"?"sumup":"ride");if(c.status==="payment_pending")recoverSumUp();});return;}
+ if(b.dataset.course){safe(()=>{if(selected!==b.dataset.course)resetTip();selected=b.dataset.course;const c=current();if(!c)throw Error("Course inconnue");$('amount').value=c.paymentDraftCents?(c.paymentDraftCents/100).toFixed(2).replace(".",","):"";show(c.status==="awaiting_payment"?"payment":c.status==="payment_pending"?"sumup":"ride");if(c.status==="payment_pending")recoverSumUp();});return;}
  if(b.id==="receipt-profile-import"){safe(()=>{if(typeof window.TaxiReceipt?.importProfile!=="function")throw Error("Import disponible sur Android.");window.TaxiReceipt.importProfile();});return;}
  if(b.id==="receipt-profile-save"){safe(()=>{controller.setReceiptProfile({driverNumber:$("receipt-driver").value.trim(),enabled:$("signature-enabled").checked,strokes:signatureStrokes.filter(s=>s.length>=2),...(signaturePng?{signaturePng}:{})});loadReceiptProfile();message("Préférences de reçu enregistrées.");});return;}
  if(b.id==="signature-clear"){signaturePng="";signatureStrokes=[];activeStroke=null;$("signature-enabled").checked=false;drawSignature(pad,[]);return;}
@@ -831,6 +831,7 @@ document.addEventListener("click",e=>{
  if(b.id==="tip-toggle"){const expanded=$("tip-options").hidden;$("tip-options").hidden=!expanded;b.setAttribute("aria-expanded",String(expanded));return;}
  if(b.dataset.tip){safe(()=>{tipPercent=Number(b.dataset.tip);refreshTip();});return;}
  if(b.id==="tip-clear"){resetTip();return;}
+ // The tip must never silently carry over to another course.
  if(b.id==="pay-sumup"){safe(()=>{
   const c=current();if(c?.status!=="awaiting_payment"||$('payment').hidden)throw Error("La course doit être terminée avant le paiement.");
   const cents=tipTotal();
