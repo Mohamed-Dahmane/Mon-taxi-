@@ -27,9 +27,14 @@ textarea{font:inherit;color:inherit;background:#24313b;border:1px solid var(--li
 #receipt-share-options{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;min-width:0;padding:12px 0}
 #receipt-share-options>button,#receipt-share-options>input{width:100%;min-width:0;max-width:100%}
 #receipt-share-options>label{display:block;margin:4px 0 -8px;line-height:1.45}
-#receipt-share-options>.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+#receipt-share-options>.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 #receipt-share-options button{min-height:56px;padding:12px 14px;position:static}
 #receipt-share-options .muted{margin:0;line-height:1.5}
+#receipt-share-options input{width:100%;min-width:0;max-width:100%;font-size:16px;scroll-margin-bottom:28vh}
+#receipt-share-options label{font-weight:650}
+#receipt-share-options button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#receipt-share-options [data-receipt-channel="qr"]{justify-self:stretch}
+@media(max-width:420px){#receipt-share-options{gap:12px;padding:8px 0}#receipt-share-options button{min-height:48px;padding:10px}}
 @media(max-width:420px){#receipt-share-options>.grid{grid-template-columns:minmax(0,1fr);gap:12px}}
 .header-brand{display:flex;align-items:center;gap:10px;min-width:0}.brand-mark{display:grid;place-items:center;flex:0 0 36px;width:36px;height:36px;border-radius:10px;background:#1756a3;border:1px solid #76a9ed;color:white;font-size:.8rem;font-weight:800;letter-spacing:-.02em}@media(max-width:350px){.brand-mark{flex-basis:30px;width:30px;height:30px;font-size:.7rem}.header-brand{gap:7px}header{gap:7px}h1{font-size:1.2rem}}
 .menu-group{display:grid;gap:8px;min-width:0}.menu-group+.menu-group{border-top:1px solid var(--line);padding-top:12px}.menu-group h3{font-size:.9rem;color:#dedede}
