@@ -2,6 +2,20 @@
 (function(){
 "use strict";
 const $=id=>document.getElementById(id);
+// Majuscules de présentation réservées aux noms propres : jamais aux remarques, adresses ou messages.
+function titleName(value){
+ const exceptions=new Set(["BRU","CRL","NH","BMW","VIP","SMS","QR","USA"]);
+ return String(value||"").trim().replace(/\p{L}[\p{L}\p{M}'’\-]*/gu,word=>{
+  const upper=word.toLocaleUpperCase("fr-BE");
+  if(exceptions.has(upper)||/^[A-Z]{2,}$/.test(word))return word===word.toLocaleUpperCase("fr-BE")?upper:exceptions.has(upper)?upper:word.charAt(0).toLocaleUpperCase("fr-BE")+word.slice(1).toLocaleLowerCase("fr-BE");
+  return word.charAt(0).toLocaleUpperCase("fr-BE")+word.slice(1);
+ });
+}
+document.addEventListener("focusout",event=>{
+ const el=event.target;
+ if(el?.matches?.("#hotel-name,#person-name,#reservation-client,#direct-client"))el.value=titleName(el.value);
+});
+
 function refreshHeaderClock(){const clock=$("header-clock");if(clock){const now=new Date();clock.dateTime=now.toISOString();clock.textContent=new Intl.DateTimeFormat("fr-BE",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(now);}}
 refreshHeaderClock();setInterval(refreshHeaderClock,30000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshHeaderClock();});
 const screens=[...document.querySelectorAll('.screen')];
@@ -369,13 +383,13 @@ for(const kind of ["hotels","contacts","drivers"]){
 $('contact-hotel').addEventListener("change",()=>safe(renderDirectory));
 $('hotel-form').addEventListener("submit",e=>{e.preventDefault();safe(()=>{
  const old=controller.snapshot().hotels.find(h=>h.id===hotelEdit);
- controller.saveDirectory("hotels",{id:old?.id||newId(),name:$('hotel-name').value,defaultContactId:old?.defaultContactId});
+ controller.saveDirectory("hotels",{id:old?.id||newId(),name:titleName($('hotel-name').value),defaultContactId:old?.defaultContactId});
  resetHotel();renderDirectory();message("Hôtel enregistré.");
 });});
 $('person-form').addEventListener("input",()=>$('person-form').querySelector('[data-review]')?.remove());
 $('person-form').addEventListener("submit",e=>{e.preventDefault();safe(()=>{
  if(!personDraft)throw Error("Aucun contact sélectionné.");
- const draft={...personDraft,name:$('person-name').value,phone:$('person-phone').value};
+ const draft={...personDraft,name:titleName($('person-name').value),phone:$('person-phone').value};
  if(draft.name!==personDraft.name||draft.phone!==personDraft.phone)delete draft.separateFrom;
  const state=controller.snapshot(),matches=window.TaxiCleanCore.directoryMatches(state,draft.kind,draft);
  if(matches.length){
@@ -413,7 +427,7 @@ window.addEventListener("taxi-contacts-result",e=>{
  contactRequest=null;safe(()=>{
   renderDirectory();if(d.error)throw Error(d.error);
   if($('directory').hidden||d.contacts?.length!==1)throw Error("Aucun contact sélectionné.");
-  const c=d.contacts[0];editPerson(request.kind,{id:newId(),hotelId:request.hotelId,nativeId:c.nativeId,name:c.name||"",phone:c.phone||""});
+  const c=d.contacts[0];editPerson(request.kind,{id:newId(),hotelId:request.hotelId,nativeId:c.nativeId,name:titleName(c.name||""),phone:c.phone||""});
  });
 });
 function directoryAction(b){
@@ -739,7 +753,7 @@ document.addEventListener("submit",e=>{
    if(!free.reportValidity())return;
    const fields=Object.fromEntries(new FormData(free)),now=new Date();
    const from=String(fields.from||"").trim().slice(0,250),to=String(fields.to||"").trim().slice(0,250);
-   const id=newId();controller.startFree({id,from,to,client:String(fields.label||"").trim().slice(0,160),date:localDate(now),time:localTime(now),scheduledAt:localDate(now)+"T"+localTime(now)});
+   const id=newId();controller.startFree({id,from,to,client:titleName(fields.label||"").slice(0,160),date:localDate(now),time:localTime(now),scheduledAt:localDate(now)+"T"+localTime(now)});
    selected=id;$('amount').value="";free.reset();show("ride");if(to)launchWaze(current());
  });return;}
  const form=e.target.closest("form[data-kind]");if(!form)return;e.preventDefault();
@@ -752,7 +766,7 @@ document.addEventListener("submit",e=>{
   if(!date||!time)throw Error("Renseigne la date et l’heure.");
   const s=controller.snapshot(),hotel=s.hotels.find(x=>x.id===fields.hotelId),contact=s.contacts.find(x=>x.id===fields.contactId&&x.hotelId===hotel?.id),driver=s.drivers.find(x=>x.id===fields.driverId);
   if((fields.hotelId&&!hotel)||(fields.contactId&&!contact)||(fields.driverId&&!driver))throw Error("Répertoire modifié : vérifier la sélection.");
-  controller.plan({id:newId(),kind,vehicle:"car",direction:fields.direction,client:String(fields.client||"").trim(),phone:String(fields.phone||"").trim(),from,to,date,time,scheduledAt:date+"T"+time,hotelId:hotel?.id||null,hotelName:hotel?.name||"",contactId:contact?.id||null,contactName:contact?.name||"",driverId:driver?.id||null,driverName:driver?.name||"Moi",driverPhone:driver?.phone||"",driverIsMe:!driver,commissionCents:entryCents(fields.commission||"")});
+  controller.plan({id:newId(),kind,vehicle:"car",direction:fields.direction,client:titleName(fields.client||""),phone:String(fields.phone||"").trim(),from,to,date,time,scheduledAt:date+"T"+time,hotelId:hotel?.id||null,hotelName:hotel?.name||"",contactId:contact?.id||null,contactName:contact?.name||"",driverId:driver?.id||null,driverName:driver?.name||"Moi",driverPhone:driver?.phone||"",driverIsMe:!driver,commissionCents:entryCents(fields.commission||"")});
   form.reset();show("home");message("Course enregistrée dans le planning.");
  });
 });
