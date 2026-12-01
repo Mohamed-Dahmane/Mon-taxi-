@@ -93,10 +93,10 @@ final class GmailTestBridge {
     void sendReceipt(String to, byte[] pdf) {
         if (!unlocked.getAsBoolean()) return;
         if (busy) { android.widget.Toast.makeText(activity,"Un envoi est déjà en cours.",android.widget.Toast.LENGTH_SHORT).show(); return; }
-        if (to == null || to.length()>254 || !to.matches("^[^\\s@<>,;]+@[^\\s@<>,;]+\\.[^\\s@<>,;]+$") || pdf == null || pdf.length>5250000) {
-            finish("Adresse ou PDF invalide."); return;
+        if (to == null || to.length()>254 || !to.matches("^[^\\s@<>,;]+@[^\\s@<>,;]+\\.[^\\s@<>,;]+$") || pdf == null || pdf.length<5 || pdf.length>5250000 || pdf[0]!='%' || pdf[1]!='P' || pdf[2]!='D' || pdf[3]!='F' || pdf[4]!='-') {
+            finishReceipt("Adresse ou PDF invalide."); return;
         }
-        if (!prefs.contains("session")) { finish("Connecte-toi d’abord dans Tester Gmail."); return; }
+        if (!prefs.contains("session")) { finishReceipt("Connecte-toi d’abord dans Tester Gmail."); return; }
         busy=true;
         new Thread(() -> {
             try {
@@ -106,8 +106,8 @@ final class GmailTestBridge {
                     .put("text","Bonjour, veuillez trouver votre reçu de paiement en pièce jointe. Merci. Taximo Transport.")
                     .put("pdfBase64",Base64.encodeToString(pdf,Base64.NO_WRAP));
                 JSONObject result=post("/functions/v1/taxi-gmail-send-v1",mail,session.getString("access_token"));
-                finish("sent".equals(result.optString("code")) ? "Reçu PDF envoyé à "+to : "Envoi non confirmé. Vérifie avant de réessayer.");
-            } catch(Exception e) { finish("Envoi non confirmé. "+(e instanceof UserError ? e.getMessage() : "Vérifie la connexion et la boîte du destinataire avant de réessayer.")); }
+                finishReceipt("sent".equals(result.optString("code")) ? "Reçu PDF envoyé à "+to : "Envoi non confirmé. Vérifie avant de réessayer.");
+            } catch(Exception e) { finishReceipt("Envoi non confirmé. "+(e instanceof UserError ? e.getMessage() : "Vérifie la connexion et la boîte du destinataire avant de réessayer.")); }
         }).start();
     }
     private void runTest(boolean login, String input) {
@@ -123,11 +123,13 @@ final class GmailTestBridge {
             finish(e instanceof UserError ? e.getMessage() : "Connexion indisponible. Vérifie ta boîte avant de réessayer.");
         }
     }
-    private void finish(String status) {
+    private void finishReceipt(String status) { finish("Envoi du reçu",status); }
+    private void finish(String status) { finish("Tester Gmail",status); }
+    private void finish(String title,String status) {
         activity.runOnUiThread(() -> {
             busy = false;
             if (!activity.isFinishing() && !activity.isDestroyed() && unlocked.getAsBoolean())
-                new AlertDialog.Builder(activity).setTitle("Tester Gmail").setMessage(status).setPositiveButton("OK", null).show();
+                new AlertDialog.Builder(activity).setTitle(title).setMessage(status).setPositiveButton("OK", null).show();
         });
     }
     private JSONObject post(String path, JSONObject body, String token) throws Exception {
