@@ -664,7 +664,7 @@ function show(id){
   if(id==="ride"){
    $('ride-step').textContent=labels[c.status];$('ride-route').textContent=route(c);
    $('no-show').hidden=!['loaded','in_progress','awaiting_payment'].includes(c.status);
-   $('commission-prepare').hidden=!(c.commissionCents>0&&c.hotelName&&['loaded','in_progress','awaiting_payment'].includes(c.status));
+   $('commission-prepare').hidden=!(c.commissionCents>0&&c.hotelName&&['loaded','in_progress','awaiting_payment'].includes(c.status)&&(!/doubletree/i.test(c.hotelName)||/solat/i.test(c.contactName||'')));
    $('commission-preview').hidden=true;commissionDraft=null;
    $('ride-next').textContent=actions[c.status]||"Accéder au paiement";$('ride-next').disabled=c.status==="payment_pending";
    $('waze-reopen').hidden=c.status!=="in_progress"||!c.to;
@@ -814,7 +814,7 @@ document.addEventListener("click",e=>{
   const channel=/standard/i.test(hotel)?"whatsapp":"sms";
   const body=dt?"Commission · "+hotel+" · "+(c.time||"heure non renseignée")+" · "+euros(c.commissionCents):
    "Commission · "+hotel+" · "+(c.date||"")+" "+(c.time||"")+" · "+euros(c.commissionCents)+" · "+(c.from||"")+" → "+(c.to||"");
-  commissionDraft={courseId:c.id,number,body,channel};
+  commissionDraft={courseId:c.id,number,body,channel,amountCents:c.commissionCents,contactId:c.contactId,hotelName:c.hotelName};
   $('commission-preview-recipient').textContent="Destinataire : "+contact.name+" · "+number+" · "+(channel==="sms"?"SMS":"WhatsApp");
   $('commission-preview-body').textContent=body;
   $('commission-send').textContent=channel==="sms"?"Ouvrir le SMS":"Ouvrir WhatsApp";
@@ -824,14 +824,17 @@ document.addEventListener("click",e=>{
  if(b.id==="commission-send"){safe(()=>{
   const c=current(),d=commissionDraft;
   if(!c||!d||d.courseId!==c.id||$('commission-preview').hidden)throw Error("Préparation expirée.");
+  if(!['loaded','in_progress','awaiting_payment'].includes(c.status)||c.commissionCents!==d.amountCents||c.contactId!==d.contactId||c.hotelName!==d.hotelName)throw Error("La course ou la commission a changé : prépare à nouveau le message.");
   const number=d.number.replace(/[^0-9]/g,"");
   const url=d.channel==="sms"?"sms:"+d.number+"?body="+encodeURIComponent(d.body):"https://api.whatsapp.com/send?phone="+number+"&text="+encodeURIComponent(d.body);
   if(!confirm("Vérifier le destinataire et le montant avant d’ouvrir "+(d.channel==="sms"?"SMS":"WhatsApp")+". L’envoi restera à confirmer."))return;
-  if(d.channel==="sms"&&typeof window.TaxiContacts?.open==="function")window.TaxiContacts.open(url);
-  else window.location.href=url;
+  if(d.channel==="sms"){
+   if(typeof window.TaxiContacts?.open!=="function")throw Error("SMS disponible uniquement dans l’application Android.");
+   window.TaxiContacts.open(url);
+  }else window.location.href=url;
   message("Message préparé. Aucun envoi confirmé dans Mon Taxi Pro.");
  });return;}
- if(b.id==="no-show"){safe(()=>{const c=current();if(!c||$("ride").hidden)throw Error("Aucune course sélectionnée.");if(!confirm("Confirmer la fausse course : client absent ? La commission sera annulée, sans encaissement."))return;controller.markNoShow(c.id);selected=null;renderLists();renderCashTotals();renderCommissions();show("archives");message("Fausse course archivée. Commission annulée.");});return;}
+ if(b.id==="no-show"){safe(()=>{const c=current();if(!c||$("ride").hidden)throw Error("Aucune course sélectionnée.");if(!confirm("Confirmer la fausse course : client absent ? La commission sera annulée, sans encaissement."))return;controller.markNoShow(c.id);commissionDraft=null;$('commission-preview').hidden=true;selected=null;renderLists();renderCashTotals();renderCommissions();show("archives");message("Fausse course archivée. Commission annulée.");});return;}
  if(b.id==="ride-next"){safe(()=>{
   const c=current();if(!c)throw Error("Course inconnue");
   if(c.status==="planned"){controller.load(c.id);show("ride");}
