@@ -37,4 +37,8 @@ for (const kind of ["reservation","direct","immediate","free"]) {
  check(new RegExp('article\\[data-course-kind="'+kind+'"\\]'), "Couleur de course : "+kind);
 }
 assert.match(ui, /box\.dataset\.courseKind=/, "Type de course raccordé aux couleurs");
+check(/\.reservation-slots\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/, "Grille réservation à emplacements fixes");
+assert.match(ui, /if\(c\.kind==="reservation"\)\{\s*const slots=document\.createElement\("div"\)/, "Réservation affichée avec grille dédiée");
+assert.match(ui, /\["Date",c\.date\],\["Heure",c\.time\],\["Hôtel",titleName\(c\.hotelName\)\],\["Destination",c\.to\]/, "Date, heure, hôtel et destination dans le bon ordre");
+assert.match(ui, /content\.textContent=value\|\|"—"/, "Emplacement préservé si donnée absente");
 console.log("Bloc 1 : contrôles statiques interface et ergonomie OK");
