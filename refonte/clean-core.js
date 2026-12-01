@@ -307,7 +307,15 @@ function makeCore(){
   for(const key of ["entries","fixed"])if(s[key]!==undefined&&(!s[key]||typeof s[key]!=="object"||Array.isArray(s[key])))throw Error("Comptabilité invalide");
   for(const [day,e] of Object.entries(s.entries||{}))if(!validDay(day)||!e||!fields.every(k=>validAmount(e[k])))throw Error("Journal invalide");
   for(const [month,cents] of Object.entries(s.fixed||{}))if(!validMonth(month)||!validAmount(cents))throw Error("Frais fixes invalides");
-  return {...s,entries:s.entries||{},fixed:s.fixed||{}};
+  const trash=s.trash??[];
+  if(!Array.isArray(trash))throw Error("Corbeille invalide");
+  const trashIds=new Set();
+  for(const item of trash){
+   if(!item?.course||!Array.isArray(item.ledger)||!Number.isFinite(Date.parse(item.deletedAt))||ids.has(item.course.id)||trashIds.has(item.course.id)||item.course.status==="payment_pending"||item.course.refundPending)throw Error("Élément de corbeille invalide");
+   trashIds.add(item.course.id);
+  }
+  if(trash.length)validateState({...s,trash:[],courses:[...s.courses,...trash.map(x=>x.course)],ledger:[...s.ledger,...trash.flatMap(x=>x.ledger)]});
+  return {...s,entries:s.entries||{},fixed:s.fixed||{},trash:trash.filter(x=>Date.now()-Date.parse(x.deletedAt)<30*86400000)};
  }
  function backup(s){
   validateState(s);if(s.courses.some(c=>c.status==="payment_pending"||c.refundPending))throw Error("Attendre la résolution du paiement avant sauvegarde.");
