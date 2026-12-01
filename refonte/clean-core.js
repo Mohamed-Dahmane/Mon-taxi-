@@ -86,7 +86,16 @@ function makeCore(){
   const c=state.courses[index];
   if(c.trashed||c.status==="archived"||c.status==="no_show"||c.status==="payment_pending"||c.payment)throw Error("Les arrêts de cette course ne sont plus modifiables.");
   const courses=state.courses.slice();
-  courses[index]={...c,stops:stops.map(stop=>stop.trim())};
+  courses[index]={...c,stops:stops.map(stop=>stop.trim()),nextStopIndex:0};
+  return {...state,courses};
+ }
+ function completeStop(state,id){
+  const index=state.courses.findIndex(c=>c.id===id);
+  if(index<0)throw Error("Course inconnue");
+  const c=state.courses[index],stops=c.stops||[],next=c.nextStopIndex||0;
+  if(c.trashed||c.status!=="in_progress"||next>=stops.length)throw Error("Aucun arrêt intermédiaire à valider.");
+  const courses=state.courses.slice();
+  courses[index]={...c,nextStopIndex:next+1};
   return {...state,courses};
  }
  function markArrival(state,id){const index=state.courses.findIndex(c=>c.id===id);if(index<0||state.courses[index].status!=="planned"||state.courses[index].arrivedAt)throw Error("Arrivée déjà enregistrée ou client déjà chargé.");const courses=state.courses.slice();courses[index]={...courses[index],arrivedAt:new Date().toISOString()};return {...state,courses};}
@@ -263,6 +272,7 @@ function makeCore(){
    ids.add(c.id);
    if(c.status==="no_show"&&(c.payment||c.commissionCents!==0||!Number.isFinite(Date.parse(c.arrivedAt))||!Number.isFinite(Date.parse(c.noShowAt))||Date.parse(c.noShowAt)<Date.parse(c.arrivedAt)||!validAmount(c.cancelledCommissionCents)||s.ledger.some(p=>p.courseId===c.id)))throw Error("Fausse course invalide");
    if(c.stops!==undefined&&(!Array.isArray(c.stops)||c.stops.length>30||c.stops.some(stop=>typeof stop!=="string"||!stop.trim()||stop.trim().length>250)))throw Error("Arrêts intermédiaires invalides");
+   if(c.nextStopIndex!==undefined&&(!Number.isSafeInteger(c.nextStopIndex)||c.nextStopIndex<0||c.nextStopIndex>(c.stops||[]).length))throw Error("Progression des arrêts invalide");
    if(c.trashed!==undefined&&typeof c.trashed!=="boolean")throw Error("Corbeille invalide");
    if(c.accountingExcluded!==undefined&&typeof c.accountingExcluded!=="boolean")throw Error("Choix comptable invalide");
    if(c.trashedAt!==undefined&&(typeof c.trashedAt!=="string"||!Number.isFinite(Date.parse(c.trashedAt))))throw Error("Date de corbeille invalide");
@@ -305,7 +315,7 @@ function makeCore(){
   if(s.courses.some(c=>c.status==="payment_pending"||c.refundPending))throw Error("Sauvegarde contenant un paiement incertain : restauration interdite.");
   return s;
  }
- return {directoryMatches,empty,setReceiptProfile,addCourse,setStops,markArrival,markNoShow,apply,savePaymentDraft,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,setFixed,dayTotals,monthTotals,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory};
+ return {directoryMatches,empty,setReceiptProfile,addCourse,setStops,completeStop,markArrival,markNoShow,apply,savePaymentDraft,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,setFixed,dayTotals,monthTotals,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory};
 }
 if(typeof module==='object'&&module.exports)module.exports=makeCore();
 else if(typeof window!=='undefined')window.TaxiCleanCore=makeCore();
