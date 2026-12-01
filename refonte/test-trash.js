@@ -69,6 +69,9 @@ function noShowScenario(){
  c.plan({id:"absent-1",kind:"reservation",date:"2026-12-01",time:"14:00",hotelName:"Hôtel",driverIsMe:true,commissionCents:1500});
  assert.throws(()=>c.markNoShow("absent-1"),/Fausse course impossible/,"Une réservation non prise en charge ne peut pas être déclarée client absent");
  c.markArrival("absent-1");
+ const firstArrival=c.snapshot().courses[0].arrivedAt;
+ assert.throws(()=>c.markArrival("absent-1"),/Arrivée déjà enregistrée/);
+ assert.equal(c.snapshot().courses[0].arrivedAt,firstArrival,"Ne pas écraser la première heure d’arrivée");
  assert.equal(c.snapshot().courses[0].status,"planned","L’arrivée ne signifie pas que le client est chargé");
  const result=c.markNoShow("absent-1");
  assert.equal(result.status,"no_show");
