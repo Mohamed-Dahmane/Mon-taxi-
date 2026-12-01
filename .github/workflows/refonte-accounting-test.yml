@@ -1,7 +1,7 @@
 name: Test comptabilité cumulative
 on:
   push:
-    branches: [integration/mon-taxi-pro-2205-sdk72-20261129]
+    branches: [integration/mon-taxi-pro-2205-sdk72-20261129, integration/lot-fonctionnel-20261130]
     paths: ['refonte/**', '.github/workflows/refonte-accounting-test.yml']
   workflow_dispatch:
 permissions:
