@@ -4,12 +4,17 @@
 const $=id=>document.getElementById(id);
 // Majuscules de présentation réservées aux noms propres : jamais aux remarques, adresses ou messages.
 function titleName(value){
- const exceptions=new Set(["BRU","CRL","NH","BMW","VIP","SMS","QR","USA"]);
- return String(value||"").trim().replace(/\p{L}[\p{L}\p{M}'’\-]*/gu,word=>{
+ const exceptions=new Set(["BRU","CRL","NH","BMW","VIP","SMS","QR","USA","IBIS"]);
+ function part(word){
   const upper=word.toLocaleUpperCase("fr-BE");
-  if(exceptions.has(upper)||/^[A-Z]{2,}$/.test(word))return word===word.toLocaleUpperCase("fr-BE")?upper:exceptions.has(upper)?upper:word.charAt(0).toLocaleUpperCase("fr-BE")+word.slice(1).toLocaleLowerCase("fr-BE");
-  return word.charAt(0).toLocaleUpperCase("fr-BE")+word.slice(1);
- });
+  if(exceptions.has(upper))return upper;
+  if(/^Mc[A-Z][a-z]+$/.test(word))return word;
+  if(/^mc[\p{L}]{2,}$/iu.test(word))return "Mc"+word.charAt(2).toLocaleUpperCase("fr-BE")+word.slice(3).toLocaleLowerCase("fr-BE");
+  return word.charAt(0).toLocaleUpperCase("fr-BE")+word.slice(1).toLocaleLowerCase("fr-BE");
+ }
+ return String(value||"").trim().replace(/\p{L}[\p{L}\p{M}]*(?:['’\-]\p{L}[\p{L}\p{M}]*)*/gu,word=>
+  word.split(/(['’\-])/).map(segment=>/^[\p{L}]/u.test(segment)?part(segment):segment).join("")
+ );
 }
 document.addEventListener("focusout",event=>{
  const el=event.target;
