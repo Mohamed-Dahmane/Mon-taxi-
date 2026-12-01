@@ -498,7 +498,7 @@ window.addEventListener("taxi-return-active-course",e=>safe(()=>{
 let arrivalCheck=null,arrivalSequence=0;
 function checkArrival(){
  const c=current();
- if(!c||c.status!=="in_progress"||!c.to||$("ride").hidden||typeof window.TaxiLocation?.checkArrival!=="function")return;
+ if(!c||c.status!=="in_progress"||!target(c)||$("ride").hidden||typeof window.TaxiLocation?.checkArrival!=="function")return;
  const token=String(Date.now())+String(++arrivalSequence%1000).padStart(3,"0");
  arrivalCheck={token,id:c.id,to:target(c),revision:(c.destinationHistory||[]).length,routeRevision:c.routeRevision||0,index:c.stopIndex||0};
  window.TaxiLocation.checkArrival(token,target(c));
@@ -809,7 +809,7 @@ function show(id){
     editor.append(add,save);
    }
    $('ride-next').textContent=c.status==='in_progress'&&nextStop(c)?'Valider cet arrêt':actions[c.status]||"Accéder au paiement";$('ride-next').disabled=c.status==="payment_pending";
-   $('waze-reopen').hidden=!(c.status==="planned"&&c.from||c.status==="in_progress"&&c.to);$('waze-reopen').textContent=c.status==="planned"?"Waze — lieu de prise en charge":"Ouvrir Waze";
+   $('waze-reopen').hidden=!(c.status==="planned"&&c.from||c.status==="in_progress"&&target(c));$('waze-reopen').textContent=c.status==="planned"?"Waze — lieu de prise en charge":"Ouvrir Waze";
    $('waze-overlay').hidden=c.status!=="in_progress";$('change-destination').hidden=c.status!=="in_progress";
    document.querySelectorAll('[data-step]').forEach(e=>{if(e.dataset.step===c.status)e.setAttribute("aria-current","step");else e.removeAttribute("aria-current");});
   }else {
