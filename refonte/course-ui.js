@@ -324,7 +324,7 @@ window.addEventListener("taxi-backup-result",e=>safe(()=>{
  }
 }));
 function selectOptions(select,items,emptyLabel,preferred=select.value){
- const options=[new Option(emptyLabel,""),...items.map(x=>new Option(x.name,x.id))];
+ const options=[new Option(emptyLabel,""),...items.map(x=>new Option(titleName(x.name),x.id))];
  select.replaceChildren(...options);select.value=items.some(x=>x.id===preferred)?preferred:"";
 }
 function refreshCourseContacts(kind,applyDefault=false){
@@ -354,8 +354,8 @@ function renderDirectory(){
   $(kind+'-empty').hidden=items.length>0;
   for(const item of items){
    const box=document.createElement("article");box.className="card";
-   const h=document.createElement("h3");h.textContent=item.name;box.append(h);
-   if(kind!=="hotels"){const p=document.createElement("p");p.textContent=[item.phone,...(item.otherPhones||[])].join(" / ")+(kind==="contacts"?" · "+(s.hotels.find(h=>h.id===item.hotelId)?.name||""):"");box.append(p);}
+   const h=document.createElement("h3");h.textContent=titleName(item.name);box.append(h);
+   if(kind!=="hotels"){const p=document.createElement("p");p.textContent=[item.phone,...(item.otherPhones||[])].join(" / ")+(kind==="contacts"?" · "+titleName(s.hotels.find(h=>h.id===item.hotelId)?.name||""):"");box.append(p);}
    if(kind==="contacts"){const h=s.hotels.find(h=>h.id===item.hotelId);if(h?.defaultContactId===item.id){const p=document.createElement("p");p.textContent="Contact par défaut";box.append(p);}else box.append(localButton("Définir par défaut","default",kind,item.id));}
    if(kind!=="hotels"&&window.TaxiCleanCore.directoryMatches(s,kind,item).length){
     box.append(localButton("Vérifier les doublons","edit",kind,item.id));
