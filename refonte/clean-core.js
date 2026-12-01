@@ -86,7 +86,10 @@ function makeCore(){
   const c=state.courses[index];
   if(c.trashed||c.status==="archived"||c.status==="no_show"||c.status==="payment_pending"||c.payment)throw Error("Les arrêts de cette course ne sont plus modifiables.");
   const courses=state.courses.slice();
-  courses[index]={...c,stops:stops.map(stop=>stop.trim()),nextStopIndex:0};
+  const normalized=stops.map(stop=>stop.trim()),completed=c.nextStopIndex||0;
+  if(completed&&normalized.slice(0,completed).some((stop,i)=>stop!==(c.stops||[])[i]))throw Error("Les arrêts déjà effectués ne peuvent pas être modifiés.");
+  if(normalized.length<completed)throw Error("Les arrêts déjà effectués ne peuvent pas être supprimés.");
+  courses[index]={...c,stops:normalized,nextStopIndex:completed};
   return {...state,courses};
  }
  function completeStop(state,id){
