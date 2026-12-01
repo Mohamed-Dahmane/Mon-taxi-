@@ -35,11 +35,7 @@ function create(core,sumupEvent,storage){
       throw Error("Suppression définitive désactivée tant que la confirmation biométrique Android n’est pas raccordée.");
     },
     clearRideHistory(){
-      if(state.courses.some(c=>c.status==="payment_pending"||c.refundPending))throw Error("Attends la confirmation du paiement ou du remboursement en cours.");
-      const entries=Object.fromEntries(Object.entries(state.entries||{}).map(([day,row])=>[
-        day,{...row,cash:0,appli:0,commission:0,invoiceHt:0}
-      ]));
-      commit({...state,courses:[],ledger:[],entries});
+      throw Error("Effacement global désactivé tant que la confirmation biométrique Android n’est pas raccordée.");
     },
     restore(raw){
       if(state.courses.some(c=>c.status==="payment_pending"||c.refundPending))throw Error("Paiement en attente : restauration interdite.");
