@@ -662,7 +662,7 @@ function show(id){
   if(id!=="ride"&&c.status!=="awaiting_payment"&&!(id==="sumup"&&c.status==="payment_pending"))throw Error("La course doit être terminée avant le paiement");
   if(id==="ride"){
    $('ride-step').textContent=labels[c.status];$('ride-route').textContent=route(c);
-   $('no-show').hidden=!['planned','loaded','in_progress','awaiting_payment'].includes(c.status);
+   $('no-show').hidden=!['loaded','in_progress','awaiting_payment'].includes(c.status);
    $('ride-next').textContent=actions[c.status]||"Accéder au paiement";$('ride-next').disabled=c.status==="payment_pending";
    $('waze-reopen').hidden=c.status!=="in_progress"||!c.to;
    $('waze-overlay').hidden=c.status!=="in_progress";
