@@ -1,6 +1,9 @@
 name: Mon Taxi Pro 2208 - APK signée manuelle
 on:
   workflow_dispatch:
+  push:
+    branches: [release/mon-taxi-pro-2208]
+    paths: ['.github/workflows/android-apk.yml']
 permissions:
   contents: write
   actions: read
@@ -168,6 +171,7 @@ jobs:
           echo "TAXI_SIGNING_STORE_FILE=$RUNNER_TEMP/taxi-release.jks" >> "$GITHUB_ENV"
       - name: Compiler la Release signée
         env:
+          EXPECTED_CERT: ${{ secrets.TAXI_INSTALLED_SIGNING_CERT_SHA256 }}
           TAXI_SIGNING_STORE_PASSWORD: ${{ secrets.TAXI_SIGNING_STORE_PASSWORD }}
           TAXI_SIGNING_KEY_ALIAS: ${{ secrets.TAXI_SIGNING_KEY_ALIAS }}
           TAXI_SIGNING_KEY_PASSWORD: ${{ secrets.TAXI_SIGNING_KEY_PASSWORD }}
@@ -175,7 +179,11 @@ jobs:
           set -o pipefail
           gradle --no-daemon --console=plain --stacktrace --max-workers=2 assembleRelease 2>&1 | tee android-build.log
           test -s app/build/outputs/apk/release/app-release.apk
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk > release-certificate.txt
+          actual=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' release-certificate.txt | tr '[:upper:]' '[:lower:]')
+          expected=$(printf '%s' "$EXPECTED_CERT" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')
+          test -n "$expected" && test "$actual" = "$expected" || { echo "Certificat stable absent ou différent : publication bloquée"; exit 1; }
+          echo "Certificat de signature identique à la référence installée : OK"
           mkdir -p dist
           cp app/build/outputs/apk/release/app-release.apk dist/Mon-Taxi-Pro-2208.apk
           (cd dist && sha256sum Mon-Taxi-Pro-2208.apk > Mon-Taxi-Pro-2208.sha256)
@@ -197,6 +205,8 @@ jobs:
                       assert forbidden not in data,(n,forbidden)
               for n in ('assets/app/mercedes-foreground.webp','assets/app/mercedes-studio.webp'):
                   assert z.read(n)==Path(n.removeprefix('assets/')).read_bytes(), n
+              assert Path('app/src/main/assets/belgium-poi.sqlite').is_file()
+              assert Path('app/src/main/assets/belgium-streets.sqlite').is_file()
               if Path('app/src/main/assets/belgium-poi.sqlite').exists():
                   assert z.read('assets/belgium-poi.sqlite')==Path('app/src/main/assets/belgium-poi.sqlite').read_bytes()
               if Path('app/src/main/assets/belgium-streets.sqlite').exists():
