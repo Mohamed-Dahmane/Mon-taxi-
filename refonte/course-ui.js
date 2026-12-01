@@ -506,7 +506,7 @@ function card(c,archived=false){
  const remove=document.createElement("button");remove.type="button";remove.textContent="Supprimer cette course";
  remove.addEventListener("click",()=>safe(()=>{
   chooseCourseAccounting("Mettre à la corbeille : "+h.textContent, "Conserver la recette", "Retirer la recette des totaux", exclude=>{
-   controller.trashCourse(c.id,exclude);if(selected===c.id)selected=null;renderLists();message("Course placée dans la corbeille.");
+   controller.trashCourse(c.id,exclude);if(selected===c.id)selected=null;renderLists();renderCashTotals();message("Course placée dans la corbeille.");
   });
  }));
  remove.hidden=true;
@@ -579,7 +579,7 @@ function renderLists(){
   const title=document.createElement("h3");title.textContent=c.client||"Course sans nom";
   const info=document.createElement("p");info.textContent=route(c)+(c.accountingExcluded?" · Recette retirée des totaux":" · Recette conservée");
   const restore=document.createElement("button");restore.type="button";restore.textContent="Restaurer cette course";
-  restore.addEventListener("click",()=>chooseCourseAccounting("Restaurer : "+title.textContent,"Restaurer la course sans réintégrer la recette","Restaurer la course avec sa recette",include=>{controller.restoreCourse(c.id,include);renderLists();message("Course restaurée.");}));
+  restore.addEventListener("click",()=>chooseCourseAccounting("Restaurer : "+title.textContent,"Restaurer la course sans réintégrer la recette","Restaurer la course avec sa recette",include=>{controller.restoreCourse(c.id,include);renderLists();renderCashTotals();message("Course restaurée.");}));
   item.append(title,info,restore);return item;
  }));
  $('trash-empty').hidden=trashed.length>0;
