@@ -67,6 +67,7 @@ function scenario(){
 function noShowScenario(){
  const c=create({load:()=>core.empty(),save:()=>{}});
  c.plan({id:"absent-1",kind:"reservation",date:"2026-12-01",time:"14:00",hotelName:"Hôtel",driverIsMe:true,commissionCents:1500});
+ assert.throws(()=>c.markNoShow("absent-1"),/Fausse course impossible/,"Une réservation non prise en charge ne peut pas être déclarée client absent");
  c.load("absent-1");
  const result=c.markNoShow("absent-1");
  assert.equal(result.status,"no_show");
