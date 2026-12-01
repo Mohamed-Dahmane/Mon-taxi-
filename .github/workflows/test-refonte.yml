@@ -8,6 +8,8 @@ on:
       - 'refonte/course-controller.js'
       - 'refonte/sumup-course-payment.js'
       - 'refonte/test-trash.js'
+      - 'refonte/course-ui.js'
+      - 'refonte/interface.html'
       - '.github/workflows/test-refonte.yml'
   workflow_dispatch:
 permissions:
@@ -27,5 +29,6 @@ jobs:
           node --check refonte/course-controller.js
           node --check refonte/sumup-course-payment.js
           node --check refonte/test-trash.js
+          node --check refonte/course-ui.js
       - name: Exécuter les tests corbeille et comptabilité
         run: node refonte/test-trash.js
