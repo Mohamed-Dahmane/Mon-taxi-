@@ -130,7 +130,7 @@ function create(core,sumupEvent,storage){
     },
     load:id=>apply(id,{type:"load"}),
     start:id=>apply(id,{type:"start"}),
-    finish:id=>apply(id,{type:"finish"}),
+    finish(id){const c=get(id);if((c.stopIndex||0)<(c.stops||[]).length)throw Error("Des arrêts restent à effectuer.");return apply(id,{type:"finish"});},
     prepareRefund(id,amountCents){commit(core.prepareRefund(state,id,amountCents));return clone(get(id))},
     confirmRefund(id,result){commit(core.confirmRefund(state,id,result));return clone(get(id))},
     refund(id,day,amountCents){commit(core.recordRefund(state,id,day,amountCents));return clone(get(id))},
