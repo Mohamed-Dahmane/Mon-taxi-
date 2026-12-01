@@ -4,7 +4,7 @@
 const $=id=>document.getElementById(id);
 // Majuscules de présentation réservées aux noms propres : jamais aux remarques, adresses ou messages.
 function titleName(value){
- const exceptions=new Set(["BRU","CRL","NH","BMW","VIP","SMS","QR","USA","IBIS"]);
+ const exceptions=new Set(["BRU","CRL","NH","BMW","VIP","SMS","QR","USA"]);
  function part(word){
   const upper=word.toLocaleUpperCase("fr-BE");
   if(exceptions.has(upper))return upper;
