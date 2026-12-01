@@ -79,6 +79,16 @@ function makeCore(){
   if(!course?.id||state.courses.some(c=>c.id===course.id))throw Error("Identifiant de course manquant ou en double");
   return {...state,courses:[...state.courses,{...course,status:"planned",payment:null}]};
  }
+ function setStops(state,id,stops){
+  if(!Array.isArray(stops)||stops.length>30||stops.some(stop=>typeof stop!=="string"||!stop.trim()||stop.trim().length>250))throw Error("Arrêts intermédiaires invalides.");
+  const index=state.courses.findIndex(c=>c.id===id);
+  if(index<0)throw Error("Course inconnue");
+  const c=state.courses[index];
+  if(c.trashed||c.status==="archived"||c.status==="no_show"||c.status==="payment_pending"||c.payment)throw Error("Les arrêts de cette course ne sont plus modifiables.");
+  const courses=state.courses.slice();
+  courses[index]={...c,stops:stops.map(stop=>stop.trim())};
+  return {...state,courses};
+ }
  function markArrival(state,id){const index=state.courses.findIndex(c=>c.id===id);if(index<0||state.courses[index].status!=="planned"||state.courses[index].arrivedAt)throw Error("Arrivée déjà enregistrée ou client déjà chargé.");const courses=state.courses.slice();courses[index]={...courses[index],arrivedAt:new Date().toISOString()};return {...state,courses};}
  function markNoShow(state,id){const index=state.courses.findIndex(c=>c.id===id);if(index<0)throw Error("Course inconnue");const c=state.courses[index];if(c.status!=="planned"||!Number.isFinite(Date.parse(c.arrivedAt))||c.payment||state.ledger.some(p=>p.courseId===id))throw Error("Fausse course impossible : arrivée non enregistrée, client chargé ou paiement déjà engagé.");const courses=state.courses.slice();courses[index]={...c,status:"no_show",noShowAt:new Date().toISOString(),cancelledCommissionCents:c.commissionCents||0,commissionCents:0};delete courses[index].paymentDraftCents;return {...state,courses};}
  const fields=["cash","appli","commission","fuel","expense","invoiceHt"];
@@ -252,6 +262,7 @@ function makeCore(){
    if(!c||typeof c.id!=="string"||!c.id||ids.has(c.id)||!statuses.has(c.status))throw Error("Course invalide ou doublon");
    ids.add(c.id);
    if(c.status==="no_show"&&(c.payment||c.commissionCents!==0||!Number.isFinite(Date.parse(c.arrivedAt))||!Number.isFinite(Date.parse(c.noShowAt))||Date.parse(c.noShowAt)<Date.parse(c.arrivedAt)||!validAmount(c.cancelledCommissionCents)||s.ledger.some(p=>p.courseId===c.id)))throw Error("Fausse course invalide");
+   if(c.stops!==undefined&&(!Array.isArray(c.stops)||c.stops.length>30||c.stops.some(stop=>typeof stop!=="string"||!stop.trim()||stop.trim().length>250)))throw Error("Arrêts intermédiaires invalides");
    if(c.trashed!==undefined&&typeof c.trashed!=="boolean")throw Error("Corbeille invalide");
    if(c.accountingExcluded!==undefined&&typeof c.accountingExcluded!=="boolean")throw Error("Choix comptable invalide");
    if(c.trashedAt!==undefined&&(typeof c.trashedAt!=="string"||!Number.isFinite(Date.parse(c.trashedAt))))throw Error("Date de corbeille invalide");
@@ -294,7 +305,7 @@ function makeCore(){
   if(s.courses.some(c=>c.status==="payment_pending"||c.refundPending))throw Error("Sauvegarde contenant un paiement incertain : restauration interdite.");
   return s;
  }
- return {directoryMatches,empty,setReceiptProfile,addCourse,markArrival,markNoShow,apply,savePaymentDraft,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,setFixed,dayTotals,monthTotals,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory};
+ return {directoryMatches,empty,setReceiptProfile,addCourse,setStops,markArrival,markNoShow,apply,savePaymentDraft,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,setFixed,dayTotals,monthTotals,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory};
 }
 if(typeof module==='object'&&module.exports)module.exports=makeCore();
 else if(typeof window!=='undefined')window.TaxiCleanCore=makeCore();
