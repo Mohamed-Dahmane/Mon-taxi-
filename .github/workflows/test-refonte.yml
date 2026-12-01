@@ -1,0 +1,31 @@
+name: Tests métier Mon Taxi Pro sans compilation APK
+on:
+  push:
+    branches:
+      - isolation/sumup-oauth-only-20261127
+    paths:
+      - 'refonte/clean-core.js'
+      - 'refonte/course-controller.js'
+      - 'refonte/sumup-course-payment.js'
+      - 'refonte/test-trash.js'
+      - '.github/workflows/test-refonte.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Vérifier la syntaxe JavaScript
+        run: |
+          node --check refonte/clean-core.js
+          node --check refonte/course-controller.js
+          node --check refonte/sumup-course-payment.js
+          node --check refonte/test-trash.js
+      - name: Exécuter les tests corbeille et comptabilité
+        run: node refonte/test-trash.js
