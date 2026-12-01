@@ -54,4 +54,8 @@ assert.doesNotMatch(html, /id="receipt-email"[^>]*\sdisabled(?:\s|>)/, "E-mail n
 assert.match(ui, /c\.kind==="immediate"\?"Course immédiate"/, "Course immédiate nommée correctement dans le planning");
 check(/Course libre : démarrage immédiat sans réservation préalable/, "Course libre expliquée sans la confondre avec Immédiate");
 assert.match(ui, /controller\.startFree\(\{id,from,to,client:/, "Course libre conservée dans son flux existant");
+assert.match(ui, /Client absent · Arrivée : /, "Historique : arrivée du chauffeur visible");
+assert.match(ui, /Absence constatée : /, "Historique : heure de constat d’absence visible");
+assert.match(ui, /format\(c\.arrivedAt\)/, "Historique : heure d’arrivée issue de la course");
+assert.match(ui, /format\(c\.noShowAt\)/, "Historique : heure de fausse course issue de la course");
 console.log("Bloc 1 : contrôles statiques interface et ergonomie OK");
