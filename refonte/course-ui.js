@@ -487,6 +487,15 @@ function requestBankRefund(c,amount,mode){
  window.TaxiRefund.request(updated.id,updated.payment.reference,updated.payment.attemptId,updated.payment.amountCents,amount,mode);
  refundMessages.set(c.id,"Vérification SumUp en cours…");renderLists();
 }
+function chooseCourseAccounting(title,first,second,callback){
+ const dialog=document.createElement("dialog");dialog.setAttribute("aria-label",title);
+ const heading=document.createElement("h3");heading.textContent=title;
+ const note=document.createElement("p");note.textContent="Aucune option présélectionnée. Choisis une action ou annule.";
+ const actions=document.createElement("div");actions.className="grid";
+ for(const [label,value] of [[first,false],[second,true]]){const b=document.createElement("button");b.type="button";b.textContent=label;b.addEventListener("click",()=>{dialog.close();dialog.remove();safe(()=>callback(value));});actions.append(b);}
+ const cancel=document.createElement("button");cancel.type="button";cancel.textContent="Annuler";cancel.addEventListener("click",()=>{dialog.close();dialog.remove();});
+ dialog.addEventListener("close",()=>dialog.remove());dialog.append(heading,note,actions,cancel);document.body.append(dialog);dialog.showModal();
+}
 function card(c,archived=false){
  const box=document.createElement("article");box.className="card";
  const h=document.createElement("h3");h.textContent=c.client||(c.kind==="free"?"Course libre":"Course sans nom");
@@ -496,11 +505,9 @@ function card(c,archived=false){
  more.textContent="⋮";more.setAttribute("aria-label","Actions pour "+h.textContent);
  const remove=document.createElement("button");remove.type="button";remove.textContent="Supprimer cette course";
  remove.addEventListener("click",()=>safe(()=>{
-  const impact=c.status==="archived"?" et son encaissement dans les comptes locaux":archived?" de l’historique":" du planning";
-  if(!confirm("Supprimer la course « "+h.textContent+" »"+impact+" ?"))return;
-  controller.removeCourse(c.id);
-  if(selected===c.id)selected=null;
-  renderLists();message("Course supprimée.");
+  chooseCourseAccounting("Mettre à la corbeille : "+h.textContent, "Conserver la recette", "Retirer la recette des totaux", exclude=>{
+   controller.trashCourse(c.id,exclude);if(selected===c.id)selected=null;renderLists();message("Course placée dans la corbeille.");
+  });
  }));
  remove.hidden=true;
  menu.append(more,remove);
@@ -565,7 +572,17 @@ for(const id of ["planning-reverse","archives-reverse"]){
  });
 }
 function renderLists(){
- const all=controller.snapshot().courses;
+ const all=controller.snapshot().courses.filter(c=>!c.trashed);
+ const trashed=controller.snapshot().courses.filter(c=>c.trashed);
+ $('trash-list').replaceChildren(...trashed.map(c=>{
+  const item=document.createElement("article");item.className="card";
+  const title=document.createElement("h3");title.textContent=c.client||"Course sans nom";
+  const info=document.createElement("p");info.textContent=route(c)+(c.accountingExcluded?" · Recette retirée des totaux":" · Recette conservée");
+  const restore=document.createElement("button");restore.type="button";restore.textContent="Restaurer cette course";
+  restore.addEventListener("click",()=>chooseCourseAccounting("Restaurer : "+title.textContent,"Restaurer la course sans réintégrer la recette","Restaurer la course avec sa recette",include=>{controller.restoreCourse(c.id,include);renderLists();message("Course restaurée.");}));
+  item.append(title,info,restore);return item;
+ }));
+ $('trash-empty').hidden=trashed.length>0;
  // Les horaires du planning sont enregistrés en heure locale au format ISO.
  const planningTime=c=>c.scheduledAt || (c.date ? c.date+"T"+(c.time || "99:99") : "");
  const active=all.filter(c=>c.status!=="archived"&&c.status!=="awaiting_payment").sort((a,b)=>{
@@ -600,7 +617,7 @@ function renderCommissions(){
  const month=$("commission-month").value;
  const groups=new Map();let monthly=0,total=0;
  for(const c of controller.snapshot().courses){
-  if(!c.hotelName||!c.commissionCents||!(c.finishedAt||c.status==="archived"))continue;
+  if(c.accountingExcluded||!c.hotelName||!c.commissionCents||!(c.finishedAt||c.status==="archived"))continue;
   total+=c.commissionCents;
   const day=c.finishedAt?window.TaxiCleanCore.paymentDay(c.finishedAt):c.date;
   if(!day||day.slice(0,7)!==month)continue;

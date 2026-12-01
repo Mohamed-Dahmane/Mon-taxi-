@@ -19,6 +19,18 @@ function create(core,sumupEvent,storage){
     daily:day=>core.dayTotals(state,day),
     monthly:month=>core.monthTotals(state,month),
     backup:()=>core.backup(state),
+    trashCourse(id,excludeRevenue){
+      const course=get(id);
+      if(typeof excludeRevenue!=="boolean")throw Error("Choix comptable obligatoire.");
+      if(course.trashed)throw Error("Course déjà dans la corbeille.");
+      if(course.status==="payment_pending"||course.refundPending)throw Error("Paiement ou remboursement en attente.");
+      commit({...state,courses:state.courses.map(x=>x.id===id?{...x,trashed:true,accountingExcluded:excludeRevenue,trashedAt:new Date().toISOString()}:x)});
+    },
+    restoreCourse(id,includeRevenue){
+      const course=get(id);
+      if(!course.trashed||typeof includeRevenue!=="boolean")throw Error("Choix de restauration obligatoire.");
+      commit({...state,courses:state.courses.map(x=>x.id===id?{...x,trashed:false,accountingExcluded:!includeRevenue}:x)});
+    },
     removeCourse(id){
       const course=get(id);
       if(course.status==="payment_pending"||course.refundPending)throw Error("Attends la confirmation du paiement ou du remboursement.");
