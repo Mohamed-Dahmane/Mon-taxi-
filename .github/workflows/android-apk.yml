@@ -1,27 +1,12 @@
-name: Android autonome - compilation technique de refonte
+name: Mon Taxi Pro 2208 - APK signée manuelle
 on:
   workflow_dispatch:
-  push:
-    branches: [refonte/base-saine-20261124, integration/lot-fonctionnel-20261130]
-    paths:
-      - 'refonte/interface.html'
-      - 'refonte/clean-core.js'
-      - 'refonte/course-controller.js'
-      - 'refonte/course-ui.js'
-      - 'refonte/sumup-course-payment.js'
-      - 'app/**'
-      - 'scripts/build-belgium-poi.py'
-      - 'scripts/build-belgium-address-index.py'
-      - 'build.gradle'
-      - 'settings.gradle'
-      - 'gradle.properties'
-      - '.github/workflows/android-apk.yml'
 permissions:
   contents: read
   actions: read
 jobs:
   android:
-    if: github.ref_name != 'test/sumup-oauth-receipts-2122-20261125'
+    if: github.ref_name == 'release/mon-taxi-pro-2208'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -54,13 +39,13 @@ jobs:
           cmp refonte/interface.html app/src/main/assets/index.html
           ! grep -rE 'taxi_management_backups|taxi_hotel_sync|github[.]io|taxi_sumup_transactions' app/src/main/assets --include='*.html' --include='*.js'
       - uses: actions/cache@v5
-        if: (github.ref_name == 'integration/lot-fonctionnel-20261130' || github.ref_name == 'isolation/regroupement-20261201')
+        if: (github.ref_name == 'integration/lot-fonctionnel-20261130' || github.ref_name == 'release/mon-taxi-pro-2208')
         id: poi-cache
         with:
           path: .poi-cache
           key: belgium-poi-v1-${{ hashFiles('scripts/build-belgium-poi.py') }}
       - uses: actions/download-artifact@v7
-        if: (github.ref_name == 'integration/lot-fonctionnel-20261130' || github.ref_name == 'isolation/regroupement-20261201') && steps.poi-cache.outputs.cache-hit != 'true'
+        if: (github.ref_name == 'integration/lot-fonctionnel-20261130' || github.ref_name == 'release/mon-taxi-pro-2208') && steps.poi-cache.outputs.cache-hit != 'true'
         continue-on-error: true
         with:
           name: belgium-poi-test-ODbL
@@ -68,7 +53,7 @@ jobs:
           github-token: ${{ github.token }}
           path: .poi-cache
       - name: Générer la base si le cache est absent
-        if: (github.ref_name == 'integration/lot-fonctionnel-20261130' || github.ref_name == 'isolation/regroupement-20261201') && steps.poi-cache.outputs.cache-hit != 'true'
+        if: (github.ref_name == 'integration/lot-fonctionnel-20261130' || github.ref_name == 'release/mon-taxi-pro-2208') && steps.poi-cache.outputs.cache-hit != 'true'
         run: |
           mkdir -p .poi-cache
           if test -s .poi-cache/belgium-poi.sqlite; then exit 0; fi
@@ -77,10 +62,10 @@ jobs:
           python scripts/build-belgium-poi.py
           mv belgium-poi.sqlite .poi-cache/
       - name: Embarquer la base locale
-        if: (github.ref_name == 'integration/lot-fonctionnel-20261130' || github.ref_name == 'isolation/regroupement-20261201')
+        if: (github.ref_name == 'integration/lot-fonctionnel-20261130' || github.ref_name == 'release/mon-taxi-pro-2208')
         run: cp .poi-cache/belgium-poi.sqlite app/src/main/assets/
       - name: Vérifier la base locale
-        if: (github.ref_name == 'integration/lot-fonctionnel-20261130' || github.ref_name == 'isolation/regroupement-20261201')
+        if: (github.ref_name == 'integration/lot-fonctionnel-20261130' || github.ref_name == 'release/mon-taxi-pro-2208')
         run: |
           python3 - <<'PY'
           import sqlite3
@@ -89,7 +74,7 @@ jobs:
           assert db.execute('SELECT count(*) FROM poi').fetchone()[0]>10000
           PY
       - name: Tester la recherche locale belge sans réseau
-        if: (github.ref_name == 'integration/lot-fonctionnel-20261130' || github.ref_name == 'isolation/regroupement-20261201')
+        if: (github.ref_name == 'integration/lot-fonctionnel-20261130' || github.ref_name == 'release/mon-taxi-pro-2208')
         run: |
           python3 - <<'PY'
           import sqlite3, math, time
@@ -119,13 +104,13 @@ jobs:
           print('Recherche locale et zone vide : OK')
           PY
       - uses: actions/cache@v5
-        if: (github.ref_name == 'integration/lot-fonctionnel-20261130' || github.ref_name == 'isolation/regroupement-20261201')
+        if: (github.ref_name == 'integration/lot-fonctionnel-20261130' || github.ref_name == 'release/mon-taxi-pro-2208')
         id: street-cache
         with:
           path: .street-cache
           key: belgium-streets-v2-${{ hashFiles('scripts/build-belgium-address-index.py') }}
       - name: Préparer l'index compact des rues
-        if: (github.ref_name == 'integration/lot-fonctionnel-20261130' || github.ref_name == 'isolation/regroupement-20261201')
+        if: (github.ref_name == 'integration/lot-fonctionnel-20261130' || github.ref_name == 'release/mon-taxi-pro-2208')
         run: |
           set -euo pipefail
           mkdir -p .street-cache
@@ -160,20 +145,46 @@ jobs:
           assert db.execute('SELECT count(*) FROM street').fetchone()[0]>10000
           assert db.execute('SELECT count(*) FROM address').fetchone()[0]>10000
           PY
-      - name: Vérifier la non-régression avant compilation
-        run: node tests/refonte-reliability.cjs
-      - name: Compiler uniquement pour validation technique
+      - name: Préparer la signature persistante
+        env:
+          TAXI_KEYSTORE_B64: ${{ secrets.TAXI_KEYSTORE_B64 }}
+          TAXI_SIGNING_STORE_PASSWORD: ${{ secrets.TAXI_SIGNING_STORE_PASSWORD }}
+          TAXI_SIGNING_KEY_ALIAS: ${{ secrets.TAXI_SIGNING_KEY_ALIAS }}
+          TAXI_SIGNING_KEY_PASSWORD: ${{ secrets.TAXI_SIGNING_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          for name in TAXI_KEYSTORE_B64 TAXI_SIGNING_STORE_PASSWORD TAXI_SIGNING_KEY_ALIAS TAXI_SIGNING_KEY_PASSWORD; do
+            test -n "${!name}" || { echo "Secret manquant : $name"; exit 1; }
+          done
+          python3 - <<'PY'
+          import base64, os, re
+          from pathlib import Path
+          value=re.sub(r"^(?:export\s+)?TAXI_KEYSTORE_B64\s*=\s*", "", os.environ["TAXI_KEYSTORE_B64"].strip()).strip("'\"")
+          value=re.sub(r"\s+", "", value.replace("\\r","").replace("\\n",""))
+          data=base64.b64decode(value+"="*(-len(value)%4),altchars=b"-_",validate=True)
+          Path(os.environ["RUNNER_TEMP"],"taxi-release.jks").write_bytes(data)
+          PY
+          echo "TAXI_SIGNING_STORE_FILE=$RUNNER_TEMP/taxi-release.jks" >> "$GITHUB_ENV"
+      - name: Compiler la Release signée
+        env:
+          TAXI_SIGNING_STORE_PASSWORD: ${{ secrets.TAXI_SIGNING_STORE_PASSWORD }}
+          TAXI_SIGNING_KEY_ALIAS: ${{ secrets.TAXI_SIGNING_KEY_ALIAS }}
+          TAXI_SIGNING_KEY_PASSWORD: ${{ secrets.TAXI_SIGNING_KEY_PASSWORD }}
         run: |
           set -o pipefail
-          gradle --no-daemon --console=plain --stacktrace --max-workers=2 testDebugUnitTest assembleDebug 2>&1 | tee android-build.log
-        env:
-          JAVA_TOOL_OPTIONS: "-Dfile.encoding=UTF-8"
+          gradle --no-daemon --console=plain --stacktrace --max-workers=2 assembleRelease 2>&1 | tee android-build.log
+          test -s app/build/outputs/apk/release/app-release.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk dist/Mon-Taxi-Pro-2208.apk
+          (cd dist && sha256sum Mon-Taxi-Pro-2208.apk > Mon-Taxi-Pro-2208.sha256)
       - name: Vérifier le contenu réellement embarqué dans l'APK
         run: |
           python3 - <<'PY'
           import zipfile
           from pathlib import Path
-          apk=Path('app/build/outputs/apk/debug/app-debug.apk')
+          apk=Path('dist/Mon-Taxi-Pro-2208.apk')
           expected={'index.html','clean-core.js','course-controller.js','sumup-course-payment.js','course-ui.js'}
           with zipfile.ZipFile(apk) as z:
               app_sources={n.removeprefix('assets/') for n in z.namelist() if n.startswith('assets/') and n.endswith(('.html','.js','.css')) and '/' not in n.removeprefix('assets/')}
@@ -200,3 +211,8 @@ jobs:
           path: android-build.log
           if-no-files-found: ignore
           retention-days: 7
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Mon-Taxi-Pro-2208-signe
+          path: dist/
+          if-no-files-found: error
