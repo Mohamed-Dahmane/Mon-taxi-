@@ -1179,7 +1179,8 @@ public class MainActivity extends Activity {
     @android.webkit.JavascriptInterface public void cashPdf(String raw){runOnUiThread(()->exportCashReceipt(raw));}
     @android.webkit.JavascriptInterface public void cardPdf(String raw){runOnUiThread(()->exportReceiptPdf(raw,true));}
     @android.webkit.JavascriptInterface public void emailPdf(String token,String raw,boolean card,String to){runOnUiThread(()->{
-     if(!receiptTrusted()||token==null||!token.equals(sharePreviewToken)||raw==null||!raw.equals(sharePreviewRaw)||card!=sharePreviewCard||sharePreviewBytes==null||gmailBridge==null)return;
+     if(!receiptTrusted())return;
+     if(token==null||!token.equals(sharePreviewToken)||raw==null||!raw.equals(sharePreviewRaw)||card!=sharePreviewCard||sharePreviewBytes==null||gmailBridge==null){Toast.makeText(MainActivity.this,"Reçu indisponible : ouvre et confirme à nouveau le reçu.",Toast.LENGTH_LONG).show();return;}
      try{if(!receiptArchive(raw,card).isFile())throw new IOException();gmailBridge.sendReceipt(to,sharePreviewBytes.clone());}
      catch(Exception ex){Toast.makeText(MainActivity.this,"Reçu non confirmé.",Toast.LENGTH_LONG).show();}
     });}
