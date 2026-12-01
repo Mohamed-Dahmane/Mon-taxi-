@@ -248,3 +248,13 @@ console.log("Rappels : deux échéances distinctes, aucune mutation et retrait a
  assert.equal(core.dayTotals(next,day).cashReal,3500);
  console.log("Papa, commissions libres et changement de bénéficiaire sans doublon : OK");
 }
+
+// Round-trip into an independent installation, preserving the complete accounting state.
+{
+ const original=c.snapshot();
+ const fresh=create();
+ fresh.restore(c.backup());
+ assert.deepEqual(fresh.snapshot(),original);
+ assert.deepEqual(core.readBackup(fresh.backup()),original);
+ console.log("Restauration complète sur installation indépendante : OK");
+}
