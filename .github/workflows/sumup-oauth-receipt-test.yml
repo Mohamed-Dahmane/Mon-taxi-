@@ -1,7 +1,8 @@
 name: OAuth SumUp 2122 - tests isolés
 on:
   push:
-    branches: [test/sumup-oauth-receipts-2122-20261125, isolation/sumup-oauth-only-20261127]
+    branches: [test/sumup-oauth-receipts-2122-20261125, isolation/sumup-oauth-only-20261127, integration/lot-fonctionnel-20261130]
+    paths: ['.github/workflows/sumup-oauth-receipt-test.yml']
   workflow_dispatch:
 permissions:
   contents: read
