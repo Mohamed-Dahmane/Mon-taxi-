@@ -800,7 +800,7 @@ function show(id){
     const addRow=(value="",done=false)=>{
      const row=document.createElement("div"),input=document.createElement("input"),remove=document.createElement("button");
      row.className="field";input.type="text";input.maxLength=250;input.placeholder="Adresse de l’arrêt";input.setAttribute("aria-label","Adresse de l’arrêt");input.value=value;input.readOnly=done;
-     remove.type="button";remove.textContent="Supprimer cet arrêt";remove.hidden=done;remove.onclick=()=>row.remove();row.append(input,remove);list.append(row);
+     remove.type="button";remove.textContent="Supprimer cet arrêt";remove.hidden=done;remove.onclick=()=>row.remove();row.append(input,remove);list.append(row);if(!done)attachAddressSuggestions(input);
     };
     (c.stops||[]).forEach((value,i)=>addRow(value,i<(c.stopIndex||0)));
     const add=document.createElement("button"),save=document.createElement("button");
@@ -1055,7 +1055,7 @@ document.addEventListener("click",e=>{
 function words(value){
  return value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("fr").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 }
-let addressSearchToken=Date.now();
+var addressSearchToken=Date.now();
 function suggest(input,choices,accept,offline=false){
  const menu=document.createElement("div");
  menu.className="actions";
@@ -1129,6 +1129,10 @@ for(const field of document.querySelectorAll("input[name=from],input[name=to],in
   return Array.from(new Set(values.filter(Boolean)),label=>({label}));
  },choice=>{field.value=choice.label;field.dispatchEvent(new Event("input",{bubbles:true}));field.dispatchEvent(new Event("change",{bubbles:true}));},["from","to"].includes(field.name));
 }
+function attachAddressSuggestions(field){
+ suggest(field,()=>{const state=controller.snapshot();return Array.from(new Set([...state.hotels.map(h=>h.name),...state.courses.flatMap(c=>[c.from,c.to,...(c.stops||[])])].filter(Boolean)),label=>({label}));},choice=>{field.value=choice.label;field.dispatchEvent(new Event("input",{bubbles:true}));field.dispatchEvent(new Event("change",{bubbles:true}));},true);
+}
+attachAddressSuggestions($("new-destination"));
 const reservationTime=$("reservation-time");
 reservationTime.type="text";reservationTime.inputMode="numeric";reservationTime.maxLength=5;
 reservationTime.placeholder="8:35";reservationTime.addEventListener("focus",()=>reservationTime.select());
@@ -1155,7 +1159,7 @@ function readDraftStops(form){return [...form.querySelectorAll("[data-stop-addre
 for(const form of draftForms){
  const list=document.createElement("div"),add=document.createElement("button");
  add.type="button";add.textContent="+ Ajouter un arrêt";
- const addRow=(value="")=>{const row=document.createElement("div"),input=document.createElement("input"),remove=document.createElement("button");row.className="field";input.type="text";input.maxLength=250;input.dataset.stopAddress="true";input.placeholder="Adresse de l’arrêt";input.setAttribute("aria-label","Adresse de l’arrêt");input.value=value;remove.type="button";remove.textContent="Supprimer cet arrêt";remove.onclick=()=>{row.remove();safe(()=>saveCourseDraft(form));};row.append(input,remove);list.append(row);};
+ const addRow=(value="")=>{const row=document.createElement("div"),input=document.createElement("input"),remove=document.createElement("button");row.className="field";input.type="text";input.maxLength=250;input.dataset.stopAddress="true";input.placeholder="Adresse de l’arrêt";input.setAttribute("aria-label","Adresse de l’arrêt");input.value=value;remove.type="button";remove.textContent="Supprimer cet arrêt";remove.onclick=()=>{row.remove();safe(()=>saveCourseDraft(form));};row.append(input,remove);list.append(row);attachAddressSuggestions(input);};
  const destination=form.elements.namedItem("to");(destination?.closest(".field")||destination||form.firstElementChild).before(list,add);
  add.onclick=()=>addRow();form.addEventListener("reset",()=>list.replaceChildren());
  const raw=localStorage.getItem(draftKey(form));
