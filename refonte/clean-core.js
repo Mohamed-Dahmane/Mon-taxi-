@@ -315,7 +315,10 @@ function makeCore(){
    trashIds.add(item.course.id);
   }
   if(trash.length)validateState({...s,trash:[],courses:[...s.courses,...trash.map(x=>x.course)],ledger:[...s.ledger,...trash.flatMap(x=>x.ledger)]});
-  return {...s,entries:s.entries||{},fixed:s.fixed||{},trash:trash.filter(x=>Date.now()-Date.parse(x.deletedAt)<30*86400000)};
+  const result={...s,entries:s.entries||{},fixed:s.fixed||{}};
+  const retained=trash.filter(x=>Date.now()-Date.parse(x.deletedAt)<30*86400000);
+  if(retained.length)result.trash=retained;else delete result.trash;
+  return result;
  }
  function backup(s){
   validateState(s);if(s.courses.some(c=>c.status==="payment_pending"||c.refundPending))throw Error("Attendre la résolution du paiement avant sauvegarde.");
