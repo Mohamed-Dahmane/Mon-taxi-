@@ -196,7 +196,7 @@ console.log("Destination modifiée et reprise sans double encaissement OK.");
  assert.ok(start>=0&&end>start);
  let c={id:"gps",to:"BRU",status:"in_progress"},token,finished=0,page="ride";
  const events={};
- const ctx={current:()=>c,$:()=>({hidden:page!=="ride"}),window:{TaxiLocation:{checkArrival:t=>token=t},addEventListener:(k,f)=>events[k]=f},safe:f=>f(),controller:{finish:()=>{finished++;c.status="awaiting_payment";}},show:p=>page=p,message:()=>{},resumeWaze:()=>{}};
+ const ctx={current:()=>c,$:()=>({hidden:page!=="ride"}),window:{TaxiLocation:{checkArrival:t=>token=t},addEventListener:(k,f)=>events[k]=f},safe:f=>f(),controller:{finish:()=>{finished++;c.status="awaiting_payment";},completeStop:(id,index,revision)=>{assert.equal(id,c.id);assert.equal(index,c.stopIndex||0);assert.equal(revision,c.routeRevision||0);c.stopIndex=index+1;}},show:p=>page=p,message:()=>{},resumeWaze:()=>{}};
  const helpersStart=source.indexOf("const nextStop="),helpersEnd=source.indexOf("const route=",helpersStart);
  assert.ok(helpersStart>=0&&helpersEnd>helpersStart);
  vm.createContext(ctx);vm.runInContext(source.slice(helpersStart,helpersEnd)+source.slice(start,end),ctx);
@@ -208,6 +208,10 @@ console.log("Destination modifiée et reprise sans double encaissement OK.");
  c.to="CRL";emit(29);assert.equal(finished,0);
  check();emit(30);assert.equal(finished,1);assert.equal(page,"payment");
  emit(29);assert.equal(finished,1);
+ c={id:"free-gps",to:"",stops:["A","B"],stopIndex:0,status:"in_progress"};page="ride";
+ check();const oldToken=token;emit(29);assert.equal(c.stopIndex,1);assert.equal(finished,1);assert.equal(page,"ride");
+ check();emit(29,10,oldToken);assert.equal(c.stopIndex,1);
+ emit(29);assert.equal(c.stopIndex,2);assert.equal(finished,1);assert.equal(page,"ride");
 }
 console.log("GPS : seuil 30 m, précision, destination modifiée et événement répété OK.");
 
