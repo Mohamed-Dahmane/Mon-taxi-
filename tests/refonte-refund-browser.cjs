@@ -29,6 +29,7 @@ core.validateState(fixture);
  assert.equal(await page.locator("#amount").inputValue(),"30,00");
  await page.locator("#pay-sumup").click();assert.ok(await page.locator("#sumup").isVisible());await geometry("Confirmation SumUp");await page.locator("#sumup-back").click();assert.ok(await page.locator("#payment").isVisible());
  await geometry("Cloture sans encaissement");await page.locator("#finish-unpaid").click();assert.ok(await page.locator("#planning").isVisible());
+ await page.locator("[data-page=home]").click();assert.ok(await page.locator("#home").isVisible());
  await page.locator('[data-go=archives]:not([data-jump])').click();await page.locator('#archive-list [data-course="pending-demo"]').click();assert.ok(await page.locator("#payment").isVisible());assert.equal(await page.locator("#amount").inputValue(),"30,00");
  await page.locator("#pay-cash").click();assert.ok(await page.locator("#receipt").isVisible());await geometry("Recu apres paiement especes");
  const paid=await page.evaluate(()=>JSON.parse(localStorage.getItem("mon-taxi-android-refonte:v1")).state);assert.equal(paid.ledger.filter(x=>x.courseId==="pending-demo").length,1);assert.equal(paid.ledger.find(x=>x.courseId==="pending-demo").amountCents,3000);
