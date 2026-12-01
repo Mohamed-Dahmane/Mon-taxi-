@@ -857,12 +857,12 @@ async function checkBookingRoom(frame,id){
    await card.getByText('Contact · Papas',{exact:true}).waitFor();
    assert.equal((await storedCourse(candidate.id)).contact,'Papas');
    assert.equal((await storedCourse(candidate.id)).reservationStatus,candidate.reservationStatus);
-   assert.equal(await card.getByRole('button',{name:'Charger · Demarrer',exact:true}).isVisible(),true);
+   assert.equal(await card.getByRole('button',{name:'Charger',exact:true}).isVisible(),true);
    await papa.click();
    await card.getByText('Contact · '+original,{exact:true}).waitFor();
    assert.equal((await storedCourse(candidate.id)).contact,original);
    assert.equal((await storedCourse(candidate.id)).reservationStatus,candidate.reservationStatus);
-   assert.equal(await card.getByRole('button',{name:'Charger · Demarrer',exact:true}).isVisible(),true);
+   assert.equal(await card.getByRole('button',{name:'Charger',exact:true}).isVisible(),true);
   }
  }
  const papaVariants=[
@@ -907,11 +907,11 @@ async function checkBookingRoom(frame,id){
  // The unified lifecycle no longer has legacy 'Chargé' validation buttons.
  // Starting navigation must preserve the pending status until payment and confirmation.
  assert.equal(await earlyRow.getByRole('button',{name:'Chargé',exact:true}).count(),0);
- assert.equal(await earlyRow.getByRole('button',{name:'Charger · Demarrer',exact:true}).isVisible(),true);
+ assert.equal(await earlyRow.getByRole('button',{name:'Charger',exact:true}).isVisible(),true);
  const doubleTreeDirect=papaVariants.find(course=>course.bookingMode==='Direct');
  const doubleTreeDirectRow=frame.locator('[data-entry-id="'+doubleTreeDirect.id+'"]');
  const externalCount=await integrated.evaluate(()=>externalActions.length);
- await doubleTreeDirectRow.getByRole('button',{name:'Charger · Demarrer',exact:true}).click();
+ await doubleTreeDirectRow.getByRole('button',{name:'Charger',exact:true}).click();
  assert.ok((await storedCourse(doubleTreeDirect.id)).rideStartedAt);
  assert.equal((await storedCourse(doubleTreeDirect.id)).reservationStatus,'pending');
  assert.equal(await integrated.evaluate(()=>externalActions.length),externalCount+1);
@@ -943,7 +943,7 @@ async function checkBookingRoom(frame,id){
  assert.equal(commissionChat.number,'+32470000033');
  assert.equal(commissionChat.text,'The Standard 10');
  assert.equal((await storedCourse(celineCourse.id)).reservationStatus,'pending');
- assert.equal(await celineRow.getByRole('button',{name:'Charger · Demarrer',exact:true}).isVisible(),true);
+ assert.equal(await celineRow.getByRole('button',{name:'Charger',exact:true}).isVisible(),true);
  await frame.evaluate(id=>{data=data.filter(course=>course.id!==id);save();renderReservations();},celineCourse.id);
  const chargeOther={...linked.car,id:'planning-charge-other',hotel:'Moxy',hotelGroup:'Autre',contact:'Petit test',amount:10,scheduledDate:linked.car.date};
  assert.deepEqual(await frame.evaluate(()=>{
@@ -968,7 +968,7 @@ async function checkBookingRoom(frame,id){
  await otherRow.getByRole('button',{name:'Message de commission',exact:true}).click();
  assert.equal(await commissionOnDay(),commissionBeforeCharging+1000);
  assert.equal((await storedCourse(chargeOther.id)).reservationStatus,'pending');
- assert.equal(await otherRow.getByRole('button',{name:'Charger · Demarrer',exact:true}).isVisible(),true);
+ assert.equal(await otherRow.getByRole('button',{name:'Charger',exact:true}).isVisible(),true);
  await frame.evaluate(id=>{data=data.filter(course=>course.id!==id);save();renderReservations();},chargeOther.id);
  await frame.evaluate(ids=>{data=data.filter(course=>!ids.includes(course.id));save();renderReservations();},papaVariants.map(course=>course.id));
 
