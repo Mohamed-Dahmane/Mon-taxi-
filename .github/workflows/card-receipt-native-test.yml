@@ -108,6 +108,7 @@ jobs:
           id=$(openssl rand -hex 32)
           base=https://uenyvsiturkihectolxp.supabase.co/functions/v1
           status=$(curl --silent --show-error --max-time 40 --output /tmp/publish-response --write-out '%{http_code}' -H "Authorization: Bearer $RECEIPT_PUBLISH_TOKEN" -H 'Content-Type: image/png' --data-binary @output/receipt.png "$base/taxi-receipt-publish-v1?id=$id")
+          echo "Receipt publication HTTP status: $status"
           [[ "$status" == 200 || "$status" == 201 ]]
           curl --fail --silent --show-error --max-time 40 "$base/taxi-receipt-view-v1?id=$id" -o /tmp/remote-receipt.png
           cmp output/receipt.png /tmp/remote-receipt.png
