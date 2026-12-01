@@ -49,6 +49,7 @@ function create(core,sumupEvent,storage){
       const next=core.apply(core.apply(core.addCourse(state,{...clone(course),kind:"free",driverIsMe:true,commissionCents:0}),id,{type:"load"}),id,{type:"start"});
       commit(next);return clone(get(id));
     },
+    markArrival(id){active(id);commit(core.markArrival(state,id));return clone(get(id));},
     markNoShow(id){const c=active(id);if(c.refundPending)throw Error("Remboursement en attente.");commit(core.markNoShow(state,id));return clone(get(id));},
     load:id=>apply(id,{type:"load"}),
     start:id=>apply(id,{type:"start"}),
