@@ -699,6 +699,12 @@ function show(id){
   if(id!=="ride"&&c.status!=="awaiting_payment"&&!(id==="sumup"&&c.status==="payment_pending"))throw Error("La course doit être terminée avant le paiement");
   if(id==="ride"){
    $('ride-step').textContent=labels[c.status];$('ride-route').textContent=route(c);
+   const stops=c.stops||[],next=c.nextStopIndex||0,list=$("ride-stops-list");
+   list.replaceChildren(...stops.map((stop,i)=>{const li=document.createElement("li");li.textContent=(i<next?"✓ ":"")+(i===next?"Prochain arrêt : ":"")+stop;
+    if(i>=next){const remove=document.createElement("button");remove.type="button";remove.textContent="Supprimer";remove.addEventListener("click",()=>safe(()=>{controller.setStops(c.id,stops.filter((_,j)=>j!==i));show("ride");}));li.append(" ",remove);}
+    return li;}));
+   $("ride-complete-stop").hidden=c.status!=="in_progress"||next>=stops.length;
+   $("ride-add-stop").disabled=!["planned","loaded","in_progress","awaiting_payment"].includes(c.status);
    $('mark-arrival').hidden=c.status!=="planned"||!!c.arrivedAt;
    $('arrival-status').hidden=!(c.status==="planned"&&c.arrivedAt);
    $('no-show').hidden=!(c.status==="planned"&&c.arrivedAt);
@@ -876,6 +882,8 @@ document.addEventListener("click",e=>{
   }else window.location.href=url;
   message("Message préparé. Aucun envoi confirmé dans Mon Taxi Pro.");
  });return;}
+ if(b.id==="ride-add-stop"){safe(()=>{const c=current(),input=$("ride-stop-input"),stop=input.value.trim();if(!c||$("ride").hidden)throw Error("Aucune course sélectionnée.");if(!stop)throw Error("Indique l’adresse de l’arrêt.");controller.setStops(c.id,[...(c.stops||[]),stop]);input.value="";show("ride");message("Arrêt ajouté.");});return;}
+ if(b.id==="ride-complete-stop"){safe(()=>{const c=current();if(!c||$("ride").hidden)throw Error("Aucune course sélectionnée.");controller.completeStop(c.id);show("ride");message("Arrêt effectué. Prochaine étape actualisée.");});return;}
  if(b.id==="mark-arrival"){safe(()=>{const c=current();if(!c||$("ride").hidden)throw Error("Aucune réservation sélectionnée.");controller.markArrival(c.id);show("ride");message("Arrivée au départ enregistrée. Client non chargé.");});return;}
  if(b.id==="no-show"){safe(()=>{const c=current();if(!c||$("ride").hidden)throw Error("Aucune course sélectionnée.");if(!confirm("Confirmer la fausse course : client absent ? La commission sera annulée, sans encaissement."))return;controller.markNoShow(c.id);commissionDraft=null;$('commission-preview').hidden=true;selected=null;renderLists();renderCashTotals();renderCommissions();show("archives");message("Fausse course archivée. Commission annulée.");});return;}
  if(b.id==="ride-next"){safe(()=>{
