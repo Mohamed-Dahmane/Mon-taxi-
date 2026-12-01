@@ -19,6 +19,7 @@ const storage={
  },
  save(state){localStorage.setItem(storeKey,JSON.stringify({version:1,state}));}
 };
+let commissionDraft=null;
 let controller,selected=null,cashDraft=null,sumupDraft=null,restoreDraft=null;let tipPercent=null;
 let receiptCourse=null,receiptReturn='success',successCourse=null;const receiptVerified=new Map();
 let hotelEdit=null,personDraft=null,contactRequest=null,deleteDraft=null;
@@ -663,6 +664,8 @@ function show(id){
   if(id==="ride"){
    $('ride-step').textContent=labels[c.status];$('ride-route').textContent=route(c);
    $('no-show').hidden=!['loaded','in_progress','awaiting_payment'].includes(c.status);
+   $('commission-prepare').hidden=!(c.commissionCents>0&&c.hotelName&&['loaded','in_progress','awaiting_payment'].includes(c.status));
+   $('commission-preview').hidden=true;commissionDraft=null;
    $('ride-next').textContent=actions[c.status]||"Accéder au paiement";$('ride-next').disabled=c.status==="payment_pending";
    $('waze-reopen').hidden=c.status!=="in_progress"||!c.to;
    $('waze-overlay').hidden=c.status!=="in_progress";
@@ -800,6 +803,34 @@ document.addEventListener("click",e=>{
  });return;}
  if(b.dataset.receiptChannel){message("Envoi sécurisé non encore disponible.",true);return;}
  if(b.id==="success-home"){safe(()=>show("home"));return;}
+ if(b.id==="commission-prepare"){safe(()=>{
+  const c=current();if(!c||$("ride").hidden||!['loaded','in_progress','awaiting_payment'].includes(c.status)||!c.commissionCents)throw Error("Commission indisponible.");
+  const hotel=String(c.hotelName||"");const dt=/doubletree/i.test(hotel);const solat=/solat/i.test(c.contactName||"");
+  if(dt&&!solat)throw Error("DoubleTree : commission enregistrée dans le pot interne, aucun message à envoyer.");
+  const contact=controller.snapshot().contacts.find(x=>x.id===c.contactId);
+  if(!contact?.phone)throw Error("Contact attributaire sans numéro : complète le répertoire avant de préparer le message.");
+  const number=String(contact.phone).replace(/[\\s().-]/g,"");
+  if(!/^\\+?[0-9]{7,15}$/.test(number))throw Error("Numéro attributaire invalide.");
+  const channel=/standard/i.test(hotel)?"whatsapp":"sms";
+  const body=dt?"Commission · "+hotel+" · "+(c.time||"heure non renseignée")+" · "+euros(c.commissionCents):
+   "Commission · "+hotel+" · "+(c.date||"")+" "+(c.time||"")+" · "+euros(c.commissionCents)+" · "+(c.from||"")+" → "+(c.to||"");
+  commissionDraft={courseId:c.id,number,body,channel};
+  $('commission-preview-recipient').textContent="Destinataire : "+contact.name+" · "+number+" · "+(channel==="sms"?"SMS":"WhatsApp");
+  $('commission-preview-body').textContent=body;
+  $('commission-send').textContent=channel==="sms"?"Ouvrir le SMS":"Ouvrir WhatsApp";
+  $('commission-preview').hidden=false;
+ });return;}
+ if(b.id==="commission-close"){$('commission-preview').hidden=true;commissionDraft=null;return;}
+ if(b.id==="commission-send"){safe(()=>{
+  const c=current(),d=commissionDraft;
+  if(!c||!d||d.courseId!==c.id||$('commission-preview').hidden)throw Error("Préparation expirée.");
+  const number=d.number.replace(/[^0-9]/g,"");
+  const url=d.channel==="sms"?"sms:"+d.number+"?body="+encodeURIComponent(d.body):"https://api.whatsapp.com/send?phone="+number+"&text="+encodeURIComponent(d.body);
+  if(!confirm("Vérifier le destinataire et le montant avant d’ouvrir "+(d.channel==="sms"?"SMS":"WhatsApp")+". L’envoi restera à confirmer."))return;
+  if(d.channel==="sms"&&typeof window.TaxiContacts?.open==="function")window.TaxiContacts.open(url);
+  else window.location.href=url;
+  message("Message préparé. Aucun envoi confirmé dans Mon Taxi Pro.");
+ });return;}
  if(b.id==="no-show"){safe(()=>{const c=current();if(!c||$("ride").hidden)throw Error("Aucune course sélectionnée.");if(!confirm("Confirmer la fausse course : client absent ? La commission sera annulée, sans encaissement."))return;controller.markNoShow(c.id);selected=null;renderLists();renderCashTotals();renderCommissions();show("archives");message("Fausse course archivée. Commission annulée.");});return;}
  if(b.id==="ride-next"){safe(()=>{
   const c=current();if(!c)throw Error("Course inconnue");
