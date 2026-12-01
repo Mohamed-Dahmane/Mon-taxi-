@@ -52,4 +52,6 @@ for (const channel of ["email","whatsapp-link","whatsapp","sms","qr"]) {
 }
 assert.doesNotMatch(html, /id="receipt-email"[^>]*\sdisabled(?:\s|>)/, "E-mail non grisé dans le HTML");
 assert.match(ui, /c\.kind==="immediate"\?"Course immédiate"/, "Course immédiate nommée correctement dans le planning");
+check(/Course libre : démarrage immédiat sans réservation préalable/, "Course libre expliquée sans la confondre avec Immédiate");
+assert.match(ui, /controller\.startFree\(\{id,from,to,client:/, "Course libre conservée dans son flux existant");
 console.log("Bloc 1 : contrôles statiques interface et ergonomie OK");
