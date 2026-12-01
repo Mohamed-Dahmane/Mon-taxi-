@@ -24,6 +24,13 @@ textarea{font:inherit;color:inherit;background:#191919;border:1px solid var(--li
 #main-menu .grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))}
 #course-list article>button.primary,#archive-list article>button.primary{background:#1756a3;border-color:#76a9ed;color:white}
 @media(max-width:350px){.grid,.actions{grid-template-columns:minmax(0,1fr)}}
+#receipt-share-options{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;min-width:0;padding:12px 0}
+#receipt-share-options>button,#receipt-share-options>input{width:100%;min-width:0;max-width:100%}
+#receipt-share-options>label{display:block;margin:4px 0 -8px;line-height:1.45}
+#receipt-share-options>.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+#receipt-share-options button{min-height:56px;padding:12px 14px;position:static}
+#receipt-share-options .muted{margin:0;line-height:1.5}
+@media(max-width:420px){#receipt-share-options>.grid{grid-template-columns:minmax(0,1fr);gap:12px}}
 .menu-group{display:grid;gap:8px;min-width:0}.menu-group+.menu-group{border-top:1px solid var(--line);padding-top:12px}.menu-group h3{font-size:.9rem;color:#dedede}
 </style>
 <style>
