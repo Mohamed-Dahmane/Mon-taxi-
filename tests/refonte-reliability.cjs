@@ -230,3 +230,21 @@ console.log("GPS : seuil 30 m, précision, destination modifiée et événement 
  all[0].status="in_progress";vm.runInNewContext(block,ctx);assert.equal(rows.length,0);
 }
 console.log("Rappels : deux échéances distinctes, aucune mutation et retrait après chargement OK.");
+
+{
+ const t=create();
+ t.plan({id:"papa-check",hotelName:"DoubleTree",contactName:"Papa",driverIsMe:true,commissionCents:1000});
+ t.load("papa-check");t.start("papa-check");t.finish("papa-check");t.cash("papa-check",5000);
+ const s=t.snapshot(),day=core.paymentDay(s.courses[0].loadedAt);
+ assert.equal(core.doubleTreePot(s.courses[0]),"Papa");
+ assert.equal(core.dayTotals(s,day).cashReal,4000);
+ let next=core.saveFreeCommission(s,{id:"free-check",day,amountCents:500,paidByMe:true,beneficiary:"A"});
+ assert.equal(core.dayTotals(next,day).cashReal,3500);
+ next=core.saveFreeCommission(next,{id:"free-check",day,amountCents:500,paidByMe:true,beneficiary:"B"});
+ assert.equal(next.freeCommissions.length,1);
+ assert.equal(core.dayTotals(next,day).cashReal,3500);
+ next=core.saveFreeCommission(next,{id:"free-other",day,amountCents:700,paidByMe:false,beneficiary:"C"});
+ assert.equal(core.dayTotals(next,day).freeCommission,1200);
+ assert.equal(core.dayTotals(next,day).cashReal,3500);
+ console.log("Papa, commissions libres et changement de bénéficiaire sans doublon : OK");
+}
