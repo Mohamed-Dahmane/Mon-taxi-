@@ -33,4 +33,8 @@ check(/data-receipt-channel="qr"/, "QR indépendant des onglets");
 assert.match(ui, /function selectReceiptContactTab\(tab\)/, "Changement d'onglet défini");
 assert.match(ui, /selectReceiptContactTab\("email"\)/, "Réinitialisation de l'onglet e-mail");
 assert.match(ui, /b\.id==="receipt-tab-email"\|\|b\.id==="receipt-tab-phone"/, "Actions des deux onglets raccordées");
+for (const kind of ["reservation","direct","immediate","free"]) {
+ check(new RegExp('article\\[data-course-kind="'+kind+'"\\]'), "Couleur de course : "+kind);
+}
+assert.match(ui, /box\.dataset\.courseKind=/, "Type de course raccordé aux couleurs");
 console.log("Bloc 1 : contrôles statiques interface et ergonomie OK");
