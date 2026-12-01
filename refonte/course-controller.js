@@ -38,7 +38,14 @@ function create(core,sumupEvent,storage){
     removeCourse(id){
       const course=get(id);
       if(course.status==="payment_pending"||course.refundPending)throw Error("Attends la confirmation du paiement ou du remboursement.");
-      commit({...state,courses:state.courses.filter(c=>c.id!==id),ledger:state.ledger.filter(row=>row.courseId!==id)});
+      commit({...state,trash:[...(state.trash||[]),{course,ledger:state.ledger.filter(row=>row.courseId===id),deletedAt:new Date().toISOString()}],courses:state.courses.filter(c=>c.id!==id),ledger:state.ledger.filter(row=>row.courseId!==id)});
+    },
+    trashItems(){commit(state);return clone(state.trash);},
+    restoreCourse(id){
+      commit(state);
+      const item=state.trash.find(x=>x.course.id===id);
+      if(!item)throw Error("Course absente ou délai de récupération dépassé.");
+      commit({...state,trash:state.trash.filter(x=>x.course.id!==id),courses:[...state.courses,item.course],ledger:[...state.ledger,...item.ledger]});
     },
     clearRideHistory(){
       if(state.courses.some(c=>c.status==="payment_pending"||c.refundPending))throw Error("Attends la confirmation du paiement ou du remboursement en cours.");
