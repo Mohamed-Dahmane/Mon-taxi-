@@ -2,7 +2,7 @@ name: Mon Taxi Pro 2208 - APK signée manuelle
 on:
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
   actions: read
 jobs:
   android:
@@ -216,3 +216,14 @@ jobs:
           name: Mon-Taxi-Pro-2208-signe
           path: dist/
           if-no-files-found: error
+      - name: Publier le fichier APK direct dans une release GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=mon-taxi-pro-2208
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "La release existe déjà : publication arrêtée pour éviter un remplacement."
+            exit 1
+          fi
+          gh release create "$tag" --target "$GITHUB_SHA" --title "Mon Taxi Pro 2208" --notes "APK Android signée et empreinte SHA-256." dist/Mon-Taxi-Pro-2208.apk dist/Mon-Taxi-Pro-2208.sha256
