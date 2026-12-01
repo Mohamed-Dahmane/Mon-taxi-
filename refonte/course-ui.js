@@ -561,7 +561,7 @@ function card(c,archived=false){
  menu.addEventListener("toggle",()=>{remove.hidden=!menu.open;heading.style.gridTemplateColumns=menu.open?"minmax(0,1fr)":"minmax(0,1fr) auto";});
  remove.style.marginTop="8px";
  if(c.startedAt||c.finishedAt){const times=document.createElement("p");times.className="muted";const format=t=>t?new Date(t).toLocaleString("fr-BE",{timeZone:"Europe/Brussels",dateStyle:"short",timeStyle:"short"}):"—";times.textContent="Début : "+format(c.startedAt)+" · Fin : "+format(c.finishedAt);box.append(times);}
- if(c.status==="no_show"){const note=document.createElement("p");note.className="muted";note.textContent="Commission annulée — Fausse course"+(c.cancelledCommissionCents?" · Prévue : "+euros(c.cancelledCommissionCents):"");box.append(note);}
+ if(c.status==="no_show"){const note=document.createElement("p");note.className="muted";const format=t=>Number.isFinite(Date.parse(t))?new Date(t).toLocaleString("fr-BE",{timeZone:"Europe/Brussels",dateStyle:"short",timeStyle:"short"}):"—";note.textContent="Client absent · Arrivée : "+format(c.arrivedAt)+" · Absence constatée : "+format(c.noShowAt)+" · Commission annulée"+(c.cancelledCommissionCents?" (prévue : "+euros(c.cancelledCommissionCents)+")":"");box.append(note);}
  if(c.hotelName||c.driverName){const a=document.createElement("p");a.textContent=[titleName(c.hotelName),titleName(c.driverName),c.commissionCents?euros(c.commissionCents):""].filter(Boolean).join(" · ");box.append(a);}
  if(archived&&c.payment){
   if(["cash","sumup"].includes(c.payment.method)){const receipt=document.createElement("button");receipt.type="button";receipt.textContent="Justificatif de paiement";receipt.dataset.receiptCourse=c.id;box.append(receipt);}
