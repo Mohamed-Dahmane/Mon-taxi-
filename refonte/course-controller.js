@@ -29,8 +29,9 @@ function create(core,sumupEvent,storage){
     },
     restoreCourse(id,includeRevenue){
       const course=get(id);
+      if(course.status==="payment_pending"||course.refundPending)throw Error("Paiement ou remboursement en attente.");
       if(!course.trashed||typeof includeRevenue!=="boolean")throw Error("Choix de restauration obligatoire.");
-      commit({...state,courses:state.courses.map(x=>x.id===id?{...x,trashed:false,accountingExcluded:!includeRevenue}:x)});
+      commit({...state,courses:state.courses.map(x=>x.id===id?{...x,trashed:false,accountingExcluded:x.status==="archived"?!includeRevenue:false}:x)});
     },
     removeCourse(id){
       throw Error("Suppression définitive désactivée tant que la confirmation biométrique Android n’est pas raccordée.");
