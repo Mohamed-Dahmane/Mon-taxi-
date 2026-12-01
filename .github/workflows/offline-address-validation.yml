@@ -1,0 +1,32 @@
+name: Validation adresses locales sans APK
+on:
+  push:
+    branches: [isolation/adresses-locales-20261201]
+  workflow_dispatch:
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: node --input-type=module --check < refonte/course-ui.js
+      - run: python3 -m py_compile scripts/build-belgium-address-index.py
+      - run: node tests/refonte-reliability.cjs
+      - name: Test SQLite street and house separation
+        run: |
+          python3 - <<'PY'
+          import sqlite3, unicodedata
+          db=sqlite3.connect(':memory:')
+          db.create_function('normalize',1,lambda s: ' '.join(''.join(c for c in unicodedata.normalize('NFKD',s.casefold()) if not unicodedata.combining(c)).split()))
+          db.execute('CREATE TABLE address(label,normalized,lat,lon,street_label,house_number)')
+          for street,number in [('Rue du 11 Novembre','12'),('Église','4'),('Kerkstraat','20')]:
+              label=street+' '+number
+              db.execute('INSERT INTO address VALUES(?,?,?,?,?,?)',(label,db.execute('SELECT normalize(?)',(label,)).fetchone()[0],50.8,4.3,street,number))
+          db.execute('CREATE TABLE street AS SELECT min(street_label) label,normalize(street_label) normalized,avg(lat) lat,avg(lon) lon FROM address GROUP BY normalize(street_label),round(lat,2),round(lon,2)')
+          assert db.execute("SELECT label FROM street WHERE normalized LIKE 'rue du 11%'").fetchone()[0]=='Rue du 11 Novembre'
+          assert db.execute("SELECT label FROM address WHERE normalized LIKE 'eglise 4%'").fetchone()[0]=='Église 4'
+          assert db.execute("SELECT label FROM address WHERE normalized LIKE 'kerkstraat 20%'").fetchone()[0]=='Kerkstraat 20'
+          print('SQLite fixtures: OK')
+          PY
