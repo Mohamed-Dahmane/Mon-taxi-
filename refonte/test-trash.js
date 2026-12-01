@@ -78,6 +78,9 @@ function noShowScenario(){
  assert.equal(result.commissionCents,0);
  assert.equal(result.cancelledCommissionCents,1500);
  assert.equal(c.snapshot().ledger.length,0);
+ assert.ok(Number.isFinite(Date.parse(result.arrivedAt)), "L’heure d’arrivée reste disponible dans l’historique");
+ assert.ok(Number.isFinite(Date.parse(result.noShowAt)), "L’heure du constat d’absence est enregistrée");
+ assert.equal(result.payment,undefined, "Aucun paiement ne doit être créé pour une fausse course");
  const day="2026-12-01";
  assert.equal(c.daily(day).hotelCommission,0,"Commission annulée non déduite de la caisse");
  assert.equal(c.daily(day).revenue,0,"Fausse course sans recette");
