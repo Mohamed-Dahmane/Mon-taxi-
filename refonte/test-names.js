@@ -25,4 +25,8 @@ assert(source.includes('h.textContent=titleName(item.name)'),"Répertoires : aff
 assert(source.includes('name:titleName($(\'hotel-name\').value)'),"Nom hôtel normalisé à l'enregistrement");
 assert(source.includes('name:titleName($(\'person-name\').value)'),"Nom contact normalisé à l'enregistrement");
 assert(!source.includes('titleName($(\'receipt-remark\').value)'),"Les remarques doivent rester libres");
+assert(source.includes('h.textContent=c.client?titleName(c.client)'),"Planning : noms clients uniformisés");
+assert(source.includes('title.textContent=c.client?titleName(c.client)'),"Historique : noms clients uniformisés");
+assert(source.includes('titleName(c.hotelName),titleName(c.driverName)'),"Planning : hôtels et chauffeurs uniformisés");
+assert(source.includes('titleName(contact.name)'),"Prévisualisation commission : nom destinataire uniformisé");
 console.log("Capitalisation des noms : tests terminés");
