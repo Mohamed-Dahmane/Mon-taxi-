@@ -49,7 +49,7 @@ const current=()=>controller.snapshot().courses.find(c=>c.id===selected);
 const route=c=>[c.from,c.to].filter(x=>typeof x==="string"&&x.trim()).join(" → ")||"Course libre";
 function playConfirmedPayment(){try{window.TaxiPaymentSound?.play();}catch(_){/* A sound cannot reverse a recorded receipt. */}}
 function showPaymentSuccess(c){
-  successCourse=c.id;$('success-receipt').hidden=false;
+  successCourse=c.id;$('success-receipt').hidden=c.payment.method==='cash';
   $('success-amount').textContent=euros(c.payment.amountCents);
   $('success-route').textContent=route(c);
   $('success-method').textContent=c.payment.method==="cash"?"Espèces enregistrées":"Paiement réussi";
