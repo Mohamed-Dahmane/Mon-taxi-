@@ -262,7 +262,7 @@ console.log("Rappels : deux échéances distinctes, aucune mutation et retrait a
 {
  const t=create();
  t.saveDirectory("hotels",{id:"std",name:"The Standard"});
- for(const id of ["a","b"])t.saveDirectory("contacts",{id,hotelId:"std",name:id,phone:"+32470000001"});
+ for(const id of ["a","b"])t.saveDirectory("contacts",{id,hotelId:"std",name:id,phone:id==="a"?"+32470000001":"+32470000002"});
  t.plan({id:"rectification",hotelId:"std",hotelName:"The Standard",contactId:"a",contactName:"a",from:"A",to:"B",driverIsMe:true,commissionCents:1000});
  t.load("rectification");t.start("rectification");t.finish("rectification");t.cash("rectification",5000);
  const key="commission:"+JSON.stringify(["a",1000]);
