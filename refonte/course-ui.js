@@ -6,7 +6,7 @@ function refreshHeaderClock(){const clock=$("header-clock");if(clock){const now=
 refreshHeaderClock();setInterval(refreshHeaderClock,30000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshHeaderClock();});
 const screens=[...document.querySelectorAll('.screen')];
 const storeKey="mon-taxi-android-refonte:v1";
-const statuses=new Set(['planned','loaded','in_progress','awaiting_payment','payment_pending','archived']);
+const statuses=new Set(['planned','loaded','in_progress','awaiting_payment','payment_pending','archived','no_show']);
 const storage={
  load(){
   const raw=localStorage.getItem(storeKey);
@@ -458,7 +458,7 @@ window.addEventListener("taxi-sumup-diagnostic",e=>{
  $('sumup-diagnostic').textContent=String(d.message||"");$('sumup-diagnostic').hidden=false;
 });
 window.addEventListener("taxi-native-resume",recoverSumUp);
-const labels={planned:"Client à charger",loaded:"Client chargé",in_progress:"Course en cours",awaiting_payment:"Effectuée – Non encaissée",payment_pending:"Paiement en attente",archived:"Course archivée"};
+const labels={planned:"Client à charger",loaded:"Client chargé",in_progress:"Course en cours",awaiting_payment:"Effectuée – Non encaissée",payment_pending:"Paiement en attente",archived:"Course archivée",no_show:"Fausse course — Client absent"};
 function launchWaze(c){
  if(c.status!=="in_progress")throw Error("La course doit être démarrée.");
  if(!window.TaxiContacts||typeof window.TaxiContacts.navigateWaze!=="function")throw Error("Waze est disponible uniquement dans l’application Android.");
@@ -524,6 +524,7 @@ function card(c,archived=false){
  menu.addEventListener("toggle",()=>{remove.hidden=!menu.open;heading.style.gridTemplateColumns=menu.open?"minmax(0,1fr)":"minmax(0,1fr) auto";});
  remove.style.marginTop="8px";
  if(c.startedAt||c.finishedAt){const times=document.createElement("p");times.className="muted";const format=t=>t?new Date(t).toLocaleString("fr-BE",{timeZone:"Europe/Brussels",dateStyle:"short",timeStyle:"short"}):"—";times.textContent="Début : "+format(c.startedAt)+" · Fin : "+format(c.finishedAt);box.append(times);}
+ if(c.status==="no_show"){const note=document.createElement("p");note.className="muted";note.textContent="Commission annulée — Fausse course"+(c.cancelledCommissionCents?" · Prévue : "+euros(c.cancelledCommissionCents):"");box.append(note);}
  if(c.hotelName||c.driverName){const a=document.createElement("p");a.textContent=[c.hotelName,c.driverName,c.commissionCents?euros(c.commissionCents):""].filter(Boolean).join(" · ");box.append(a);}
  if(archived&&c.payment){
   if(["cash","sumup"].includes(c.payment.method)){const receipt=document.createElement("button");receipt.type="button";receipt.textContent="Justificatif de paiement";receipt.dataset.receiptCourse=c.id;box.append(receipt);}
@@ -591,7 +592,7 @@ function renderLists(){
  $('trash-empty').hidden=trashed.length>0;
  // Les horaires du planning sont enregistrés en heure locale au format ISO.
  const planningTime=c=>c.scheduledAt || (c.date ? c.date+"T"+(c.time || "99:99") : "");
- const active=all.filter(c=>c.status!=="archived"&&c.status!=="awaiting_payment").sort((a,b)=>{
+ const active=all.filter(c=>c.status!=="archived"&&c.status!=="awaiting_payment"&&c.status!=="no_show").sort((a,b)=>{
   const first=planningTime(a),second=planningTime(b);
   if(!first || !second)return Number(!first)-Number(!second);
   return first.localeCompare(second);
@@ -603,7 +604,7 @@ function renderLists(){
   }
   return -Infinity;
  };
- const archived=all.filter(c=>c.status==="archived"||c.status==="awaiting_payment").reverse().sort((a,b)=>executionTime(b)-executionTime(a));
+ const archived=all.filter(c=>c.status==="archived"||c.status==="awaiting_payment"||c.status==="no_show").reverse().sort((a,b)=>executionTime(b)-executionTime(a));
  if($("planning-reverse").getAttribute("aria-pressed")==="true")active.reverse();
  if($("archives-reverse").getAttribute("aria-pressed")==="true")archived.reverse();
  $('course-list').replaceChildren(...active.map(c=>card(c)));
@@ -661,6 +662,7 @@ function show(id){
   if(id!=="ride"&&c.status!=="awaiting_payment"&&!(id==="sumup"&&c.status==="payment_pending"))throw Error("La course doit être terminée avant le paiement");
   if(id==="ride"){
    $('ride-step').textContent=labels[c.status];$('ride-route').textContent=route(c);
+   $('no-show').hidden=!['planned','loaded','in_progress','awaiting_payment'].includes(c.status);
    $('ride-next').textContent=actions[c.status]||"Accéder au paiement";$('ride-next').disabled=c.status==="payment_pending";
    $('waze-reopen').hidden=c.status!=="in_progress"||!c.to;
    $('waze-overlay').hidden=c.status!=="in_progress";
@@ -798,6 +800,7 @@ document.addEventListener("click",e=>{
  });return;}
  if(b.dataset.receiptChannel){message("Envoi sécurisé non encore disponible.",true);return;}
  if(b.id==="success-home"){safe(()=>show("home"));return;}
+ if(b.id==="no-show"){safe(()=>{const c=current();if(!c||$("ride").hidden)throw Error("Aucune course sélectionnée.");if(!confirm("Confirmer la fausse course : client absent ? La commission sera annulée, sans encaissement."))return;controller.markNoShow(c.id);selected=null;renderLists();renderCashTotals();renderCommissions();show("archives");message("Fausse course archivée. Commission annulée.");});return;}
  if(b.id==="ride-next"){safe(()=>{
   const c=current();if(!c)throw Error("Course inconnue");
   if(c.status==="planned"){controller.load(c.id);show("ride");}
