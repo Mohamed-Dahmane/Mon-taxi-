@@ -172,6 +172,7 @@ jobs:
       - name: Compiler la Release signée
         env:
           EXPECTED_CERT: ${{ secrets.TAXI_INSTALLED_SIGNING_CERT_SHA256 }}
+          TAXI_GOOGLE_PLACES_ANDROID_KEY: ${{ secrets.TAXI_GOOGLE_PLACES_ANDROID_KEY }}
           TAXI_SIGNING_STORE_PASSWORD: ${{ secrets.TAXI_SIGNING_STORE_PASSWORD }}
           TAXI_SIGNING_KEY_ALIAS: ${{ secrets.TAXI_SIGNING_KEY_ALIAS }}
           TAXI_SIGNING_KEY_PASSWORD: ${{ secrets.TAXI_SIGNING_KEY_PASSWORD }}

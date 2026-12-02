@@ -1443,10 +1443,36 @@ public class MainActivity extends Activity {
   }else Toast.makeText(this,"Alertes de courses activées",Toast.LENGTH_SHORT).show();
  }
  private boolean taxiNearbyRunning=false;
+ private TaxiGooglePlaces taxiGooglePlaces;
+ private TaxiGooglePlaces googlePlaces(){
+  if(taxiGooglePlaces==null)taxiGooglePlaces=new TaxiGooglePlaces(this);
+  return taxiGooglePlaces;
+ }
+ private void publishGoogleNearby(String token,double lat,double lon,org.json.JSONArray rows,boolean success){
+  // A Google failure is not silently replaced by the old POI database.
+  // On empty/error, only the Android system reverse geocoder supplies an editable street.
+  new Thread(()->{
+   org.json.JSONObject result=new org.json.JSONObject();
+   try{
+    result.put("elements",rows);
+    result.put("provider","google-places");
+    result.put("placesAvailable",success);
+    if(rows.length()==0){
+     String street=reverseAndroidStreet(lat,lon);
+     if(street!=null){result.put("street",street);result.put("streetApproximate",true);result.put("streetProvider","android");}
+    }
+   }catch(Exception ignored){}
+   runOnUiThread(()->{taxiNearbyRunning=false;publishTaxiNearby(token,result);});
+  },"TaxiGoogleNearby").start();
+ }
  private void requestTaxiNearby(String token,double lat,double lon){
   if(!taxiLocationTrusted()||token==null||!token.matches("[0-9]{1,16}")||!Double.isFinite(lat)||!Double.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)return;
   if(taxiNearbyRunning){publishTaxiNearby(token,null);return;}
   taxiNearbyRunning=true;
+  if(googlePlaces().configured()){
+   googlePlaces().nearby(lat,lon,(rows,ok)->publishGoogleNearby(token,lat,lon,rows,ok));
+   return;
+  }
   new Thread(()->{
    org.json.JSONObject result=new org.json.JSONObject();
    org.json.JSONArray elements=new org.json.JSONArray();
@@ -1518,6 +1544,9 @@ public class MainActivity extends Activity {
   }catch(Exception e){android.util.Log.w("TaxiNearby","Offline street index unavailable",e);}
   if(addressLabel!=null&&addressDistance<=40)return addressLabel;
   if(best!=null)return best;
+  return reverseAndroidStreet(lat,lon);
+ }
+ private String reverseAndroidStreet(double lat,double lon){
   // A real Android reverse-geocoded street is the last fallback, never raw coordinates.
   try{
    if(android.location.Geocoder.isPresent()){
@@ -1541,6 +1570,10 @@ public class MainActivity extends Activity {
  }
  private void searchTaxiAddress(String token,String query){
   if(!taxiLocationTrusted()||token==null||!token.matches("[0-9]{1,16}")||query==null||query.trim().length()<3||query.length()>250)return;
+  if(googlePlaces().configured()){
+   googlePlaces().autocomplete(query.trim(),(rows,ok)->publishTaxiAddress(token,rows,ok,"google-places"));
+   return;
+  }
   new Thread(()->{
    org.json.JSONArray rows=new org.json.JSONArray();boolean ok=false;
    try{
@@ -1554,8 +1587,16 @@ public class MainActivity extends Activity {
     ok=true;
    }catch(Exception e){android.util.Log.w("TaxiAddress","Offline address search unavailable",e);}
    final boolean success=ok;
-   runOnUiThread(()->{if(!taxiLocationTrusted())return;try{org.json.JSONObject d=new org.json.JSONObject();d.put("token",token);d.put("results",rows);d.put("ok",success);web.evaluateJavascript("window.dispatchEvent(new CustomEvent('taxi-address',{detail:"+d.toString()+"}))",null);}catch(Exception ignored){}});
+   runOnUiThread(()->publishTaxiAddress(token,rows,success,"local"));
+
   },"TaxiAddress").start();
+ }
+ private void publishTaxiAddress(String token,org.json.JSONArray rows,boolean success,String provider){
+  if(!taxiLocationTrusted())return;
+  try{
+   org.json.JSONObject d=new org.json.JSONObject();d.put("token",token);d.put("results",rows);d.put("ok",success);d.put("provider",provider);
+   web.evaluateJavascript("window.dispatchEvent(new CustomEvent('taxi-address',{detail:"+d.toString()+"}))",null);
+  }catch(Exception ignored){}
  }
  private int arrivalSequence=0;
  private void checkTaxiArrival(String token,String address){

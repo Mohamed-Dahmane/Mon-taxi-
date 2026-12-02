@@ -1,4 +1,9 @@
 plugins { id 'com.android.application' }
+// Android-restricted Places key, supplied only by the build environment.
+def placesAndroidKey = (System.getenv('TAXI_GOOGLE_PLACES_ANDROID_KEY') ?: '').trim()
+if (placesAndroidKey && !(placesAndroidKey ==~ /AIza[A-Za-z0-9_-]{30,60}/)) {
+ throw new GradleException('Clé Google Places Android invalide.')
+}
 android {
  namespace 'be.montaxi.gestion'
  buildFeatures { buildConfig = true }
@@ -7,7 +12,7 @@ android {
   version = release(37) { minorApiLevel = 0 }
  }
  compileOptions { coreLibraryDesugaringEnabled true; sourceCompatibility JavaVersion.VERSION_21; targetCompatibility JavaVersion.VERSION_21 }
- defaultConfig { applicationId 'be.montaxi.pro'; minSdk 26; targetSdk 35; versionCode 2208; versionName 'Mon Taxi Pro 2208' }
+ defaultConfig { applicationId 'be.montaxi.pro'; minSdk 26; targetSdk 35; versionCode 2208; versionName 'Mon Taxi Pro 2208'; buildConfigField 'String', 'PLACES_API_KEY', '"' + placesAndroidKey + '"' }
 }
 
 def signingFile = System.getenv('TAXI_SIGNING_STORE_FILE')
@@ -65,6 +70,7 @@ dependencies {
  testImplementation 'junit:junit:4.13.2'
  implementation platform('com.squareup.okhttp3:okhttp-bom:5.5.1')
  implementation 'com.sumup:merchant-sdk:7.2.0'
+ implementation 'com.google.android.libraries.places:places:6.0.2'
  implementation 'com.google.zxing:core:3.5.3'
  implementation 'androidx.core:core:1.15.0'
  coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'

@@ -653,6 +653,7 @@ function card(c,archived=false){
    const input=document.createElement("input");input.name=key;input.type=type;input.defaultValue=c[key]||"";input.value=input.defaultValue;input.maxLength=250;
    if(c.kind!=="free"&&["from","to"].includes(key))input.required=true;
    wrapper.append(input);panel.append(wrapper);
+   if(key==="from"||key==="to")attachAddressSuggestions(input);
   }
   if(c.kind!=="free"){const wrapper=document.createElement("label");wrapper.className="field";wrapper.textContent="Commission (€ entiers)";const input=document.createElement("input");input.name="commissionEuros";input.type="text";input.inputMode="numeric";input.pattern="[0-9]{0,9}";input.value=c.commissionCents?String(c.commissionCents/100):"";input.defaultValue=input.value;wrapper.append(input);panel.append(wrapper);}
   if(c.hotelId){const wrapper=document.createElement("label");wrapper.className="field";wrapper.textContent="Bénéficiaire de la commission";const sel=document.createElement("select");sel.name="commissionContactId";selectOptions(sel,controller.snapshot().contacts.filter(x=>x.hotelId===c.hotelId),"Sans bénéficiaire",c.contactId||"");wrapper.append(sel);panel.append(wrapper);}
@@ -1181,7 +1182,18 @@ function suggest(input,choices,accept,offline=false){
   if(!input.isConnected||!pending||e.detail?.token!==pending.token||input.value!==pending.query||document.activeElement!==input)return;
   pending=null;activeAddressResponse=null;
   const seen=new Set(Array.from(menu.children,b=>b.textContent));
-  for(const choice of (e.detail.results||[])){if(menu.children.length>=12)break;if(choice.label&&!seen.has(choice.label)){seen.add(choice.label);appendChoice(choice);}}
+  const google=e.detail.provider==="google-places";
+  let added=0;
+  for(const choice of (e.detail.results||[])){
+   if(menu.children.length>=12)break;
+   if(choice.label&&!seen.has(choice.label)){seen.add(choice.label);appendChoice(choice);if(google)menu.lastElementChild.dataset.placeProvider="google-places";added++;}
+  }
+  if(google&&added){
+   const credit=document.createElement("small");
+   credit.textContent="Google Maps";credit.translate=false;credit.className="muted";credit.dataset.placeAttribution="google-places";menu.append(credit);
+  }else if(google&&!e.detail.ok&&!menu.children.length){
+   const notice=document.createElement("small");notice.textContent="Google Places indisponible — saisie manuelle possible.";notice.className="muted";menu.append(notice);
+  }
  }
  function display(){
   close();
@@ -1370,9 +1382,10 @@ function receiveTaxiLocation(d,request=locationTarget){
    return {name:e.tags?.name,registered:registeredPickupName(e.tags?.name,hotels),distance:positionDistance(p.lat,p.lon,d)};
   }).filter(e=>e&&typeof e.name==="string"&&e.name.trim()&&e.distance<=150).sort((a,b)=>Number(!!b.registered)-Number(!!a.registered)||a.distance-b.distance);
   const road=elements.filter(e=>e.tags?.highway&&typeof e.tags?.name==="string"&&e.tags.name.trim()).map(e=>({name:e.tags.name,distance:roadDistance(e.geometry,d)})).filter(e=>e.distance<=150).sort((a,b)=>a.distance-b.distance)[0];
-  const street=typeof data.street==="string"&&data.street.trim()?data.street.trim():road?.name;
+  const isCoordinates=value=>typeof value==="string"&&/^[-+]?\d{1,3}(?:\.\d+)?\s*[,;]\s*[-+]?\d{1,3}(?:\.\d+)?$/.test(value.trim());
+  const street=typeof data.street==="string"&&data.street.trim()&&!isCoordinates(data.street)?data.street.trim():road?.name;
   const seen=new Set(),places=[];
-  for(const item of candidates){const name=(item.registered||item.name).trim(),key=name.toLocaleLowerCase();if(seen.has(key))continue;seen.add(key);places.push(name);}
+  for(const item of candidates){const name=(item.registered||item.name).trim();if(isCoordinates(name))continue;const key=name.toLocaleLowerCase();if(seen.has(key))continue;seen.add(key);places.push(name);}
   if(street&&!seen.has(street.toLocaleLowerCase()))places.push(street);
   if(!places.length){target.result.textContent="Aucun établissement ni rue identifiable. Saisis le départ manuellement.";return;}
   function accept(name,close=false){
@@ -1382,7 +1395,8 @@ function receiveTaxiLocation(d,request=locationTarget){
   accept(places[0]);target.result.replaceChildren();
   const status=document.createElement("p");status.textContent=candidates[0]?.registered?"Établissement du répertoire sélectionné.":candidates.length?"Établissement le plus proche sélectionné.":data.streetApproximate?"Adresse à proximité détectée — modifiable.":"Rue ou adresse détectée — modifiable.";target.result.append(status);
   if(places.length>1){const list=document.createElement("div");list.className="actions";for(const name of places){const choice=document.createElement("button");choice.type="button";choice.textContent=name;choice.addEventListener("click",()=>accept(name,true));list.append(choice);}target.result.append(list);}
-  const credit=document.createElement("small");credit.textContent="© OpenStreetMap contributors (ODbL)";target.result.append(credit);
+  const credit=document.createElement("small");credit.textContent=data.provider==="google-places"?(candidates.length?"Google Maps":"Adresse issue du service de localisation Android"):"© OpenStreetMap contributors (ODbL)";
+  credit.translate=false;credit.className="muted";target.result.append(credit);
  }).catch(()=>{if(current())target.result.textContent="Lieu ou rue indisponible. Saisis le départ manuellement.";});
 }
 window.addEventListener("taxi-location",e=>receiveTaxiLocation(e.detail));
