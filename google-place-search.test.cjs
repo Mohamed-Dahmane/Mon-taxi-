@@ -7,3 +7,7 @@ assert.equal(result.length,1);
 assert.deepEqual(places.selected(result[0]),{label:"Brussels Airport, Zaventem",placeId:"place-1",provider:"google-places"});
 assert.throws(()=>places.selected({label:"unknown"}));
 console.log("Google Places mapping: OK");
+
+assert.equal(places.endpoint(),"https://places.googleapis.com/v1/places:autocomplete");
+assert.equal(places.headers("test-key")["X-Goog-Api-Key"],"test-key");
+assert.throws(()=>places.headers(""),/absente/);
