@@ -384,6 +384,21 @@ $('accounts-entry').addEventListener("submit",e=>{e.preventDefault();safe(()=>{
  for(const k of window.TaxiCleanCore.fields)$('entry-'+k).value="";
  renderCashTotals();message("Encodage supplémentaire enregistré.");
 });});
+function renderAppsTotal(){
+ const day=$("apps-day").value;
+ $("apps-total").textContent=day?euros(controller.daily(day).appli):"";
+}
+$("apps-day").addEventListener("change",()=>safe(renderAppsTotal));
+$("apps-entry").addEventListener("submit",e=>{e.preventDefault();safe(()=>{
+ const day=$("apps-day").value,amount=entryCents($("apps-amount").value);
+ if(!amount)throw Error("Saisis le montant de la recette.");
+ const previous=controller.snapshot().entries?.[day]||{};
+ const entry=Object.fromEntries(window.TaxiCleanCore.fields.map(key=>[key,previous[key]||0]));
+ entry.appli+=amount;
+ controller.setDay(day,entry);
+ $("apps-amount").value="";
+ closeMoneyPad();renderAppsTotal();renderCashTotals();message("Recette appli enregistrée.");
+});});
 $('fixed-entry').addEventListener("submit",e=>{e.preventDefault();safe(()=>{
  controller.setFixed($('account-day').value.slice(0,7),entryCents($('monthly-fixed').value));loadAccountFields();message("Frais fixes enregistrés.");
 });});
@@ -1041,6 +1056,7 @@ function show(id){
  const previous=screens.find(e=>!e.hidden)?.id;
  if(previous!==id)window.TaxiContacts?.cancelWazeLookup?.();
  closeMenu();
+ if(id==="apps"){if(!$("apps-day").value)$("apps-day").value=today();renderAppsTotal();}
  if(id==="trash")renderTrash();
  if(id==="commissions"){
   if(!$("commission-month").value)$("commission-month").value=localDate(new Date()).slice(0,7);
