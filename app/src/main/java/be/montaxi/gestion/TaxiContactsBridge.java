@@ -57,6 +57,17 @@ public final class TaxiContactsBridge {
    result("chosen",contacts,null);
   }catch(Exception e){result("chosen",null,"Ce contact n’a pas pu être importé.");}
  }
+ @JavascriptInterface public void editLinkedContact(String id,String name,String phone){activity.runOnUiThread(()->{
+  if(!trusted()||id==null||!id.matches("[1-9][0-9]{0,17}")||name==null||name.length()>160||phone==null||!phone.matches("[+]?[0-9]{3,20}"))return;
+  Uri uri=android.content.ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI,Long.parseLong(id));
+  Intent edit=new Intent(Intent.ACTION_EDIT).setDataAndType(uri,ContactsContract.Contacts.CONTENT_ITEM_TYPE);
+  edit.putExtra(ContactsContract.Intents.Insert.NAME,name);
+  edit.putExtra(ContactsContract.Intents.Insert.PHONE,phone);
+  edit.putExtra("finishActivityOnSaveCompleted",true);
+  try{activity.startActivity(edit);}catch(android.content.ActivityNotFoundException|SecurityException ex){
+   android.widget.Toast.makeText(activity,"Impossible d’ouvrir cette fiche Samsung.",android.widget.Toast.LENGTH_LONG).show();
+  }
+ });}
  private android.view.WindowManager bubbleManager;
  private android.widget.TextView bubble;
  private android.view.WindowManager.LayoutParams bubbleParams;
