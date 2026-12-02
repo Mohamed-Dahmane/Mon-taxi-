@@ -303,8 +303,9 @@ function resolvedName(r,key,other){return (r[key]==="Autre"||r[key]==="Autre hô
     $("commissionExplain").textContent="Saisir une commission entière en euros et un nombre de véhicules valide."
     return
   }
-  $("commission").value=(n*u).toFixed(2)
-  $("commissionExplain").textContent=n+" × "+u.toFixed(2)+" € par "+($("vehicle").value==="Van"?"van":"véhicule")+" = "+(n*u).toFixed(2)+" € au total"
+  const total=n*u
+  $("commission").value=total.toFixed(2)
+  $("commissionExplain").textContent=n+" × "+u.toFixed(2)+" € par "+($("vehicle").value==="Van"?"van":"véhicule")+" = "+total.toFixed(2)+" € au total"
 }$("commissionUnit").addEventListener("input",updateCommission);$("vans").addEventListener("input",updateCommission);function refreshCommissionDefault(){
   $("commissionUnit").value=String(commissionDefault())
   updateCommission()
