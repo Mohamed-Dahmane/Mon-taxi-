@@ -19,7 +19,7 @@ if(realId){
   if(!Number.isFinite(startTime))startTime=Date.now();
   seconds=Math.max(0,Math.floor((Date.now()-startTime)/1000));
   stage=2;
-  const navigate=()=>{const url='https://waze.com/ul?q='+encodeURIComponent(course.destination==='BRU'||course.destination==='Airport BRU'?'Brussels Airport, Belgique':course.destination)+'&navigate=yes';const bridge=window.parent.TaxiContacts;if(bridge?.open){bridge.showBubble?.();bridge.open(url)}else window.open(url,'_blank')};
+  const navigate=()=>{const url='https://waze.com/ul?q='+encodeURIComponent(course.destination==='BRU'||course.destination==='Airport BRU'?'Brussels Airport, Belgique':course.destination)+'&navigate=yes';const bridge=window.parent.TaxiContacts;if(bridge?.open){bridge.open(url)}else window.open(url,'_blank')};
   $('waze').onclick=navigate;
   // Confirmation intégrée : certains WebView Android suppriment window.confirm().
   let cashAwaitingConfirmation=false;
