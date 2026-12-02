@@ -1167,7 +1167,7 @@ document.addEventListener("submit",e=>{
   if(!date||!time)throw Error("Renseigne la date et l’heure.");
   const s=controller.snapshot(),hotel=s.hotels.find(x=>x.id===fields.hotelId),contact=s.contacts.find(x=>x.id===fields.contactId&&x.hotelId===hotel?.id),driver=s.drivers.find(x=>x.id===fields.driverId);
   if((fields.hotelId&&!hotel)||(fields.contactId&&!contact)||(fields.driverId&&!driver))throw Error("Répertoire modifié : vérifier la sélection.");
-  controller.plan({id:newId(),kind,stops:readDraftStops(form),...formPlaceRefs(form),direction:fields.direction,vehicle:fields.vehicle||"car",client:String(fields.client||"").trim(),phone:String(fields.phone||"").trim(),from,to,date,time,scheduledAt:date+"T"+time,initialScheduledAt:date+"T"+time,hotelId:hotel?.id||null,hotelName:hotel?.name||"",contactId:contact?.id||null,contactName:contact?.name||"",driverId:driver?.id||null,driverName:driver?.name||"Moi",driverPhone:driver?.phone||"",driverIsMe:!driver,commissionCents:Number(fields.commission||0)*100});
+  controller.plan({id:newId(),kind,stops:readDraftStops(form),...formPlaceRefs(form),direction:fields.direction,vehicle:fields.vehicle||"car",client:String(fields.client||"").trim(),room:kind==="reservation"?String(fields.room||"").trim().slice(0,40):"",phone:String(fields.phone||"").trim(),from,to,date,time,scheduledAt:date+"T"+time,initialScheduledAt:date+"T"+time,hotelId:hotel?.id||null,hotelName:hotel?.name||"",contactId:contact?.id||null,contactName:contact?.name||"",driverId:driver?.id||null,driverName:driver?.name||"Moi",driverPhone:driver?.phone||"",driverIsMe:!driver,commissionCents:Number(fields.commission||0)*100});
   clearCourseDraft(form);form.reset();show("home");message("Course enregistrée dans le planning.");
  });
 });
