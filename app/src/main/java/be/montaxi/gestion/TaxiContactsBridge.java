@@ -16,8 +16,9 @@ public final class TaxiContactsBridge {
  private final Activity activity;
  private final WebView web;
 
- TaxiContactsBridge(Activity activity,WebView web){this.activity=activity;this.web=web;}
+ TaxiContactsBridge(Activity activity,WebView web){this.activity=activity;this.web=web;overlay=TaxiCourseOverlay.get(activity);overlay.attach(this);}
  private boolean trusted(){
+  if(activity.isDestroyed()||activity.isFinishing())return false;
   String url=web.getUrl();if(url==null)return false;
   Uri uri=Uri.parse(url);
   return "file".equals(uri.getScheme())&&(uri.getAuthority()==null||uri.getAuthority().isEmpty())&&"/android_asset/index.html".equals(uri.getPath());
@@ -68,10 +69,7 @@ public final class TaxiContactsBridge {
    android.widget.Toast.makeText(activity,"Impossible d’ouvrir cette fiche Samsung.",android.widget.Toast.LENGTH_LONG).show();
   }
  });}
- private android.view.WindowManager bubbleManager;
- private android.widget.TextView bubble;
- private android.view.WindowManager.LayoutParams bubbleParams;
- private String bubbleCourseId;
+ private final TaxiCourseOverlay overlay;
  private android.content.SharedPreferences wazeState(){return activity.getSharedPreferences("taxi_waze_refonte",Activity.MODE_PRIVATE);}
  private boolean validCourseId(String id){return id!=null&&id.matches("[a-zA-Z0-9_-]{1,80}");}
  private void dispatch(String event,JSONObject detail){
@@ -84,17 +82,17 @@ public final class TaxiContactsBridge {
   if(!trusted()||!validCourseId(courseId))return;
   String address=destination==null?"":destination.trim();
   if(address.isEmpty()||address.length()>250){wazeResult(courseId,"error",false,"Destination invalide.");return;}
-  hideBubble();
+  activateBubble(courseId);
   Uri uri=new Uri.Builder().scheme("https").authority("waze.com").path("/ul").appendQueryParameter("q",address).appendQueryParameter("navigate","yes").build();
   Intent intent=new Intent(Intent.ACTION_VIEW,uri);
   intent.setPackage("com.waze");
-  boolean overlay=false;
+  boolean overlayVisible=false;
   try{
-   overlay=showBubble(courseId);
+   overlayVisible=overlay.isShowing(courseId);
    activity.startActivity(intent);
-   if(!overlay)android.widget.Toast.makeText(activity,"Retour manuel à Mon Taxi Pro possible. Autorise le bouton flottant pour la prochaine navigation.",android.widget.Toast.LENGTH_LONG).show();
-   wazeResult(courseId,"opened",overlay,null);
-  }catch(Exception e){hideBubble();wazeResult(courseId,"error",false,"Waze indisponible. La course reste en cours.");}
+   if(!overlayVisible)android.widget.Toast.makeText(activity,"Retour manuel à Mon Taxi Pro possible. Autorise le bouton flottant pour la prochaine navigation.",android.widget.Toast.LENGTH_LONG).show();
+   wazeResult(courseId,"opened",overlayVisible,null);
+  }catch(Exception e){wazeResult(courseId,"error",overlay.isShowing(courseId),"Waze indisponible. La course reste en cours.");}
  });}
  @JavascriptInterface public void enableWazeOverlay(){activity.runOnUiThread(()->{
   if(!trusted())return;
@@ -109,71 +107,30 @@ public final class TaxiContactsBridge {
  @JavascriptInterface public void ackWazeReturn(String id){activity.runOnUiThread(()->{
   if(trusted()&&validCourseId(id)&&id.equals(wazeState().getString("returnCourse",null)))wazeState().edit().remove("returnCourse").commit();
  });}
- private boolean showBubble(String courseId){
-  if(!android.provider.Settings.canDrawOverlays(activity))return false;
-  if(bubble!=null)return false;
-  bubbleCourseId=courseId;
-  bubbleManager=(android.view.WindowManager)activity.getSystemService(Activity.WINDOW_SERVICE);
-  bubble=new android.widget.TextView(activity);
-  bubble.setText("🚕");
-  bubble.setContentDescription("Retour à la course Mon Taxi Pro");
-  bubble.setTextSize(25f);
-  bubble.setGravity(android.view.Gravity.CENTER);
-  bubble.setTextColor(android.graphics.Color.WHITE);
-  android.graphics.drawable.GradientDrawable background=new android.graphics.drawable.GradientDrawable();
-  background.setColor(0xff173b70);
-  background.setCornerRadius(100f);
-  background.setStroke(3,0xffe7f1ff);
-  bubble.setBackground(background);
-  int size=(int)(58*activity.getResources().getDisplayMetrics().density);
-  bubbleParams=new android.view.WindowManager.LayoutParams(size,size,
-   android.os.Build.VERSION.SDK_INT>=26?android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY:android.view.WindowManager.LayoutParams.TYPE_PHONE,
-   android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-   android.graphics.PixelFormat.TRANSLUCENT);
-  bubbleParams.gravity=android.view.Gravity.TOP|android.view.Gravity.START;
-  bubbleParams.x=12;
-  bubbleParams.y=(int)(190*activity.getResources().getDisplayMetrics().density);
-  bubble.setOnTouchListener(new android.view.View.OnTouchListener(){
-   float startX,startY;int initialX,initialY;boolean moved;
-   @Override public boolean onTouch(android.view.View v,android.view.MotionEvent event){
-    switch(event.getActionMasked()){
-     case android.view.MotionEvent.ACTION_DOWN:
-      startX=event.getRawX();startY=event.getRawY();initialX=bubbleParams.x;initialY=bubbleParams.y;moved=false;return true;
-     case android.view.MotionEvent.ACTION_MOVE:
-      int dx=Math.round(event.getRawX()-startX),dy=Math.round(event.getRawY()-startY);
-      if(Math.abs(dx)+Math.abs(dy)>12)moved=true;
-      if(moved&&bubble!=null){
-       android.graphics.Rect bounds;
-       if(android.os.Build.VERSION.SDK_INT>=30)bounds=bubbleManager.getCurrentWindowMetrics().getBounds();
-       else{android.util.DisplayMetrics dm=new android.util.DisplayMetrics();bubbleManager.getDefaultDisplay().getRealMetrics(dm);bounds=new android.graphics.Rect(0,0,dm.widthPixels,dm.heightPixels);}
-       bubbleParams.x=Math.max(0,Math.min(Math.max(0,bounds.width()-size),initialX+dx));bubbleParams.y=Math.max(0,Math.min(Math.max(0,bounds.height()-size),initialY+dy));
-       try{bubbleManager.updateViewLayout(bubble,bubbleParams);}catch(Exception ignored){}
-      }
-      return true;
-     case android.view.MotionEvent.ACTION_UP:
-      if(!moved){
-       String returning=bubbleCourseId;
-       if(!validCourseId(returning))return true;
-       if(!wazeState().edit().putString("returnCourse",returning).commit())return true;
-       hideBubble();
-       Intent back=new Intent(activity,MainActivity.class);
-       back.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT|Intent.FLAG_ACTIVITY_SINGLE_TOP);
-       activity.startActivity(back);
-
-      }
-      return true;
-     case android.view.MotionEvent.ACTION_CANCEL:return true;
-    }
-    return false;
-   }
-  });
-  try{bubbleManager.addView(bubble,bubbleParams);return true;}
-  catch(Exception error){bubble=null;bubbleCourseId=null;return false;}
+ private void activateBubble(String id){
+  if(!validCourseId(id))return;
+  wazeState().edit().putString("activeCourse",id).apply();
+  overlay.show(id);
  }
- public void hideBubble(){
-  if(bubble!=null)try{bubbleManager.removeView(bubble);}catch(Exception ignored){}
-  bubble=null;bubbleCourseId=null;
- }
+ @JavascriptInterface public void activateCourseBubble(String id){activity.runOnUiThread(()->{
+  if(trusted())activateBubble(id);
+ });}
+ @JavascriptInterface public void syncWazeCourses(String raw){activity.runOnUiThread(()->{
+  if(!trusted()||raw==null)return;
+  try{
+   JSONArray ids=new JSONArray(raw);
+   String active=wazeState().getString("activeCourse",null);
+   if(!validCourseId(active))return;
+   boolean found=false;
+   for(int i=0;i<ids.length();i++)if(active.equals(ids.optString(i))){found=true;break;}
+   if(!found){
+    wazeState().edit().remove("activeCourse").remove("returnCourse").apply();
+    overlay.hide();
+   }else overlay.show(active);
+  }catch(Exception ignored){}
+ });}
+ // Activity recreation must not remove the application-owned overlay.
+ void detachOverlay(){overlay.detach(this);}
  @JavascriptInterface public void open(String url){activity.runOnUiThread(()->{
   if(!trusted()||url==null)return;
   try{Uri uri=Uri.parse(url);String scheme=uri.getScheme();Intent intent;

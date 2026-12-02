@@ -1,7 +1,7 @@
 "use strict";
 const {chromium}=require("playwright");
 const fs=require("node:fs"),assert=require("node:assert/strict"),path=require("node:path");
-const root=path.resolve("refonte");
+const root=path.resolve("refonte");fs.mkdirSync("refund-preview",{recursive:true});
 const core=require("../refonte/clean-core");
 const paidAt=new Date().toISOString(),day=core.paymentDay(paidAt);
 const p={method:"sumup",amountCents:3500,attemptId:"demo-attempt",reference:"demo-reference",paidAt};
@@ -11,9 +11,9 @@ core.validateState(fixture);
 (async()=>{
  const browser=await chromium.launch({executablePath:fs.existsSync("/usr/bin/google-chrome")?"/usr/bin/google-chrome":undefined,headless:true,args:["--no-sandbox"]});
  try{
- for(const width of [320,360,412,560,720,840]){
+ for(const width of require("./refonte-browser-widths.cjs")){
  const context=await browser.newContext({viewport:{width,height:780},isMobile:true,hasTouch:true,deviceScaleFactor:1});
- await context.route("**/*",r=>{const u=new URL(r.request().url());const file=u.pathname.slice(1)||"interface.html";if(u.origin!=="http://refund.test"||!["interface.html","clean-core.js","course-controller.js","sumup-course-payment.js","course-ui.js"].includes(file))return r.abort();return r.fulfill({contentType:file.endsWith(".js")?"application/javascript":"text/html",body:fs.readFileSync(path.join(root,file))});});
+ await context.route("**/*",r=>{const u=new URL(r.request().url());const file=u.pathname.slice(1)||"interface.html";if(file==="app/mercedes-foreground.webp"&&u.origin==="http://refund.test")return r.fulfill({contentType:"image/webp",body:fs.readFileSync(file)});if(u.origin!=="http://refund.test"||!["interface.html","clean-core.js","course-controller.js","sumup-course-payment.js","course-ui.js"].includes(file))return r.abort();return r.fulfill({contentType:file.endsWith(".js")?"application/javascript":"text/html",body:fs.readFileSync(path.join(root,file))});});
  await context.addInitScript(s=>{if(!localStorage.getItem("mon-taxi-android-refonte:v1"))localStorage.setItem("mon-taxi-android-refonte:v1",JSON.stringify({version:1,state:s}));},fixture);
  const page=await context.newPage(),errors=[];page.on("pageerror",e=>errors.push(e.message));
  await page.goto("http://refund.test/");
@@ -30,12 +30,12 @@ core.validateState(fixture);
  await page.locator("#pay-sumup").click();assert.ok(await page.locator("#sumup").isVisible());await geometry("Confirmation SumUp");await page.locator("#sumup-back").click();assert.ok(await page.locator("#payment").isVisible());
  await geometry("Cloture sans encaissement");await page.locator("#finish-unpaid").click();assert.ok(await page.locator("#planning").isVisible());
  await page.locator("[data-page=home]").click();assert.ok(await page.locator("#home").isVisible());
- await page.locator('[data-go=archives]:not([data-jump])').click();await page.locator('#archive-list [data-course="pending-demo"]').click();assert.ok(await page.locator("#payment").isVisible());assert.equal(await page.locator("#amount").inputValue(),"30,00");
+ await page.locator("#menu-toggle").click();await page.locator("#main-menu [data-go=archives]").click();await page.locator('#archive-list [data-course="pending-demo"]').click();assert.ok(await page.locator("#payment").isVisible());assert.equal(await page.locator("#amount").inputValue(),"30,00");
  await page.locator("#pay-cash").click();assert.ok(await page.locator("#receipt").isVisible());await geometry("Recu apres paiement especes");
  const paid=await page.evaluate(()=>JSON.parse(localStorage.getItem("mon-taxi-android-refonte:v1")).state);assert.equal(paid.ledger.filter(x=>x.courseId==="pending-demo").length,1);assert.equal(paid.ledger.find(x=>x.courseId==="pending-demo").amountCents,3000);
  console.log("Geometrie clavier, especes, SumUp et cloture : "+width+" px");
- await page.locator("[data-page=home]").click();
- await page.locator('[data-go=archives]:not([data-jump])').click();
+ await page.locator("#receipt-close-course").click();await page.locator("[data-page=home]").click();
+ await page.locator("#menu-toggle").click();await page.locator("#main-menu [data-go=archives]").click();
  const card=page.locator("#archive-list article").filter({has:page.getByRole("heading",{name:"Client fictif",exact:true})});
  const button=card.getByRole("button",{name:"Remboursement",exact:true});
  await geometry("Historique");await button.click();await geometry("Confirmation remboursement");await page.setViewportSize({width,height:420});await geometry("Remboursement viewport reduit");await page.setViewportSize({width,height:780});
@@ -57,9 +57,9 @@ core.validateState(fixture);
  const ca=cashCard.getByLabel("Montant remboursé (€)");assert.equal(await ca.inputValue(),"15,00");await ca.fill("5,00");await cashCard.getByRole("button",{name:"Confirmer le remboursement effectué",exact:true}).click();assert.match(await cashCard.innerText(),/Remboursée partiellement/);
  const cs=await page.evaluate(()=>JSON.parse(localStorage.getItem("mon-taxi-android-refonte:v1")).state);assert.equal(core.dayTotals(cs,day).cash,4000);assert.deepEqual(cs.ledger.filter(x=>x.courseId!=="pending-demo"),fixture.ledger);
  await page.locator("[data-page=accounts]").click();assert.match(await page.locator("#accounts-card").innerText(),/0,00/);
- await page.reload();await page.locator("[data-go=archives]:not([data-jump])").click();assert.match(await page.locator("#archive-list").innerText(),/Remboursée/);assert.deepEqual(errors,[]);
+ await page.reload();await page.locator("#menu-toggle").click();await page.locator("#main-menu [data-go=archives]").click();assert.match(await page.locator("#archive-list").innerText(),/Remboursée/);assert.deepEqual(errors,[]);
  await geometry("Historique apres remboursement");console.log("Geometrie remboursement OK : "+width+" px");await context.close();
  }
  }finally{await browser.close()}
- console.log("Interface remboursement testée sur six largeurs de 320 à 840 px : confirmation, annulation, comptabilité et persistance.");
+ console.log("Interface remboursement testée sur huit largeurs de 320 à 920 px : confirmation, annulation, comptabilité et persistance.");
 })().catch(e=>{console.error(e);process.exitCode=1});

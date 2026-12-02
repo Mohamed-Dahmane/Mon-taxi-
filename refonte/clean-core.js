@@ -67,10 +67,13 @@ function makeCore(){
   const profile=state.receiptProfile;
   const receiptIdentity=profile?validateReceiptProfile(profile):null;
   courses[index]={...courses[index],status:"archived",payment,...(receiptIdentity?{receiptIdentity}: {})};
+  // A course closed provisionally at zero can later be collected from History.
+  // The old zero draft no longer describes the paid course.
+  if(courses[index].paymentDraftCents===0)delete courses[index].paymentDraftCents;
   return {...state,courses,ledger:[...state.ledger,{courseId:id,...payment}]};
  }
  function savePaymentDraft(state,id,cents,explicit=false){
-  if(!Number.isSafeInteger(cents)||cents<100||cents>9999900)throw Error("Montant terminal invalide");
+  if(!Number.isSafeInteger(cents)||cents>(9999900)||cents<0||(cents<100&&!(explicit===true&&cents===0)))throw Error("Montant terminal invalide");
   const index=state.courses.findIndex(c=>c.id===id);
   if(index<0||state.courses[index].status!=="awaiting_payment")throw Error("Course non disponible pour la saisie du montant");
   const courses=state.courses.slice();courses[index]={...courses[index],paymentDraftCents:cents,unpaidExplicit:explicit===true};
@@ -291,7 +294,7 @@ function makeCore(){
    if(c.stopIndex!==undefined&&(!Number.isSafeInteger(c.stopIndex)||c.stopIndex<0||c.stopIndex>(c.stops||[]).length))throw Error("Progression des arrêts invalide");
    if(c.receiptIdentity!==undefined){if(c.status!=="archived"||c.payment?.method!=="cash")throw Error("Identité de reçu incompatible");validateReceiptProfile(c.receiptIdentity);}
    if(c.commissionCents!==undefined&&!validAmount(c.commissionCents))throw Error("Commission invalide");
-   if(c.paymentDraftCents!==undefined&&(!validAmount(c.paymentDraftCents)||c.paymentDraftCents===0))throw Error("Montant à payer invalide");
+   if(c.paymentDraftCents!==undefined&&(!validAmount(c.paymentDraftCents)||(c.paymentDraftCents===0&&!(c.status==="awaiting_payment"&&c.unpaidExplicit===true))))throw Error("Montant à payer invalide");
    if(c.status==="payment_pending"&&(!c.payment||c.payment.method!=="sumup"||!validAmount(c.payment.amountCents)||c.payment.amountCents<=0||typeof c.payment.attemptId!=="string"||!c.payment.attemptId))throw Error("Tentative en attente invalide");
   }
   for(const p of s.ledger){

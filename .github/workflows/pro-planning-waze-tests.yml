@@ -1,0 +1,135 @@
+name: Mon Taxi Pro - navigation et saisie client
+on:
+  push:
+    branches: [fix/pro-planning-waze-20261202, work/pro-2208-fold-planning]
+  workflow_dispatch:
+    inputs:
+      full_width_matrix:
+        description: "Diagnostic exceptionnel : anciennes huit largeurs"
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  validation-scope:
+    runs-on: ubuntu-24.04
+    outputs:
+      full: ${{ steps.scope.outputs.full }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+      - id: scope
+        name: Déterminer le périmètre sans écarter une modification fonctionnelle
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          python3 - <<'PY'
+          import os, subprocess
+          allowed = {
+              "app/src/main/AndroidManifest.xml", "refonte/interface.html",
+              ".github/workflows/pro-planning-waze-tests.yml",
+              "tests/refonte-browser-widths.cjs", "tests/refonte-portrait-browser.cjs",
+              "tests/refonte-planning-waze-browser.cjs", "tests/refonte-position-name-browser.cjs",
+              "tests/refonte-receipt-browser.cjs", "tests/refonte-refund-browser.cjs",
+              "tests/refonte-upgrade-2208.cjs",
+          }
+          full = True
+          # Only a single, explicitly scoped layout commit may use targeted validation.
+          # Full validation remains the default, and is always run on manual dispatch.
+          if os.environ["EVENT"] == "push" and os.environ["MESSAGE"].rstrip().endswith("[portrait-only]"):
+              try:
+                  parent = subprocess.check_output(["git", "rev-parse", "HEAD^"], text=True).strip()
+                  if parent == os.environ["BEFORE"]:
+                      files = set(subprocess.check_output(["git", "diff", "--name-only", parent, "HEAD"], text=True).splitlines())
+                      full = not (files and files <= allowed)
+              except subprocess.CalledProcessError:
+                  pass
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              output.write("full=" + str(full).lower() + "\n")
+          print("Validation complète" if full else "Validation ciblée : portrait et continuité")
+          PY
+  portrait:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/refonte-portrait-browser.cjs
+  tests:
+    needs: validation-scope
+    if: needs.validation-scope.outputs.full == 'true'
+    env:
+      TAXI_BROWSER_WIDTHS: ${{ inputs.full_width_matrix && '320,350,360,412,560,720,840,920' || '360' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/refonte-google-places-contract.cjs
+      - run: node tests/refonte-overlay-contract.cjs
+      - run: node tests/refonte-reliability.cjs
+      - name: Récupérer la référence exacte de Mon Taxi Pro 2208
+        run: git fetch --no-tags --depth=1 origin 2707bcd5b3642527cd712fc598d99b6e5607682c
+      - run: node tests/refonte-upgrade-2208.cjs --browser
+      - run: node tests/refonte-cash-receipt.cjs
+      - run: node tests/refonte-receipt-credential.cjs
+      - run: node tests/refonte-refund.cjs
+      - run: node tests/refund-bank-2112.mjs
+      - run: |
+          for test in tests/sumup-oauth-*.mjs; do node "$test" || exit 1; done
+      - run: node tests/refonte-receipt-browser.cjs
+        if: success() || failure()
+      - run: node tests/refonte-refund-browser.cjs
+        if: success() || failure()
+      - run: node tests/refonte-planning-waze-browser.cjs
+        if: success() || failure()
+      - run: node tests/refonte-position-name-browser.cjs
+        if: success() || failure()
+  places-configuration:
+    needs: validation-scope
+    if: needs.validation-scope.outputs.full == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Vérifier la présence de la configuration Google (sans requête)
+        env:
+          TAXI_GOOGLE_PLACES_ANDROID_KEY: ${{ secrets.TAXI_GOOGLE_PLACES_ANDROID_KEY }}
+        run: |
+          python3 - <<'PY'
+          import os, re
+          key = os.environ.get("TAXI_GOOGLE_PLACES_ANDROID_KEY", "").strip()
+          if not key:
+              print("GOOGLE_PLACES_CONFIGURATION=ABSENTE")
+          elif re.fullmatch(r"AIza[A-Za-z0-9_-]{30,60}", key):
+              print("GOOGLE_PLACES_CONFIGURATION=PRESENTE_FORMAT_OK")
+          else:
+              print("GOOGLE_PLACES_CONFIGURATION=FORMAT_INVALIDE")
+              raise SystemExit(1)
+          PY
+  android-source-check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '9.6.0'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-37.0 build-tools;36.0.0'
+      - name: Vérifier les sources Android sans créer une APK
+        run: |
+          gradle --no-daemon --console=plain --max-workers=2 :app:compileDebugJavaWithJavac
+          test ! -d app/build/outputs/apk

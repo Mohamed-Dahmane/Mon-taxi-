@@ -4,13 +4,37 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <title>Mon Taxi Pro</title>
+<script>
+/* Keep the last stable phone width on a larger display. Only presentation data is stored. */
+(()=>{
+ const maxPhoneWidth=412, key="mon-taxi:phone-layout-width";
+ let phoneWidth=maxPhoneWidth, timer;
+ try{
+  const saved=Number(sessionStorage.getItem(key));
+  if(Number.isInteger(saved)&&saved>=280&&saved<=maxPhoneWidth)phoneWidth=saved;
+ }catch{}
+ function fitPhone(){
+  const width=document.documentElement.clientWidth;
+  if(width>=280&&width<=maxPhoneWidth){
+   phoneWidth=width;
+   try{sessionStorage.setItem(key,String(width));}catch{}
+  }
+  document.documentElement.style.setProperty("--taxi-phone-width",phoneWidth+"px");
+ }
+ fitPhone();
+ document.addEventListener("DOMContentLoaded",fitPhone,{once:true});
+ window.addEventListener("resize",()=>{
+  clearTimeout(timer);
+  timer=setTimeout(fitPhone,180);
+ },{passive:true});
+})();
+</script>
 <style>
 :root{color-scheme:dark;font:16px system-ui,sans-serif;background:#141414;color:#f2f2f2;--line:#626262;--surface:#222222}
-*{box-sizing:border-box}body{margin:0}main{max-width:920px;margin:auto;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));display:grid;gap:16px}
+*{box-sizing:border-box}body{width:100%;max-width:var(--taxi-phone-width,412px);margin:0 auto;container-type:inline-size}main{margin:auto;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));display:grid;gap:16px}
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}h1,h2,h3,p{margin:0;overflow-wrap:anywhere}h1{font-size:1.45rem}h2{font-size:1.25rem}h3{font-size:1rem}.muted{color:#c2c2c2;font-size:.9rem;line-height:1.5}
 button,input{font:inherit;color:inherit;min-width:0;min-height:48px;border-radius:10px;border:1px solid var(--line);padding:10px 12px;background:#343434}button{font-weight:650;cursor:pointer;white-space:normal;overflow-wrap:anywhere;touch-action:manipulation}button:focus-visible,input:focus-visible{outline:2px solid #ffffff;outline-offset:2px}button:disabled{opacity:.55;cursor:default}.primary{background:#404040;border-color:#898989}.cash{background:#404040;border-color:#898989}.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:12px;min-width:0}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:stretch}.grid>*{min-width:0}.nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.nav button[aria-current=page]{background:#404040;border-color:#dedede;text-decoration:underline;text-underline-offset:4px}.screen{display:grid;gap:14px;min-width:0}[hidden]{display:none!important}.amount{font-size:1.5rem;font-weight:750;font-variant-numeric:tabular-nums}.field{display:grid;gap:8px;min-width:0}.field input{width:100%;background:#191919}.notice{font-size:.84rem;line-height:1.4;color:#dedede;border:1px solid #898989;padding:10px;border-radius:10px}.pay{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.pay button{min-height:64px;padding:10px 6px}.steps{display:flex;flex-wrap:wrap;gap:8px;color:#c2c2c2;font-size:.9rem}.steps span{border:1px solid var(--line);border-radius:8px;padding:7px}.actions{display:grid;gap:12px}.status{min-height:1.5em;line-height:1.5}.line{display:grid;gap:6px}.balance{display:grid;gap:8px}
-@media(min-width:560px){main{padding:20px max(20px,env(safe-area-inset-right)) 28px max(20px,env(safe-area-inset-left));gap:20px}.nav{grid-template-columns:repeat(4,minmax(0,1fr))}.actions{grid-template-columns:repeat(2,minmax(0,1fr))}.card{padding:18px}.overview{grid-template-columns:repeat(2,minmax(0,1fr))}.overview .balance{grid-column:1/-1}}
-@media(max-width:350px){main{padding-left:10px;padding-right:10px}.card{padding:12px}.grid,.pay{gap:8px}button{padding-inline:8px}}
+@container (max-width:350px){main{padding-left:10px;padding-right:10px}.card{padding:12px}.grid,.pay{gap:8px}button{padding-inline:8px}}
 .money-pad-currency{grid-column:1/-1;text-align:center;font-weight:700;padding:2px;font-size:1.1rem}
 .refund-notice{color:#d74343;font-weight:700}
 .list-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}.list-heading button{width:auto;min-width:48px;min-height:48px}.list-heading button[aria-pressed="true"]{outline:2px solid currentColor}
@@ -23,9 +47,19 @@ textarea{font:inherit;color:inherit;background:#191919;border:1px solid var(--li
 .list-heading h2{flex:1 1 120px}
 #main-menu .grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))}
 #course-list article>button.primary,#archive-list article>button.primary{background:#1756a3;border-color:#76a9ed;color:white}
-@media(max-width:350px){.grid,.actions{grid-template-columns:minmax(0,1fr)}}
+@container (max-width:350px){.grid,.actions{grid-template-columns:minmax(0,1fr)}}
 .menu-group{display:grid;gap:8px;min-width:0}.menu-group+.menu-group{border-top:1px solid var(--line);padding-top:12px}.menu-group h3{font-size:.9rem;color:#dedede}
 
+/* Header: the original splash vehicle above the clock, with a compact sound toggle. */
+.taxi-header-identity{display:grid;gap:2px;min-width:0;flex:1 1 190px}
+.taxi-header-brand,.taxi-header-time{display:flex;align-items:center;gap:8px;min-width:0}
+.taxi-header-brand h1{font-size:1.15rem;min-width:0}
+#taxi-header-logo{display:block;flex:0 0 36px;width:36px;height:36px;object-fit:contain;background:#101319;border-radius:8px}
+#taxi-header-clock{font-size:.8rem;color:#c2c2c2;white-space:nowrap}
+#taxi-confirmation-sounds{display:grid;place-items:center;flex:0 0 48px;width:48px;height:48px;min-height:48px;padding:0;border:0;background:transparent;color:#e7d2a6}
+#taxi-confirmation-sounds svg{display:block;width:22px;height:22px}
+#taxi-confirmation-sounds[aria-pressed="true"] .taxi-bell-slash{display:none}
+#taxi-confirmation-sounds[aria-pressed="false"]{color:#c2c2c2}
 /* Course category buttons — Mon Taxi Pro */
 button[data-go="reservation"]{background:#1756a3;border-color:#76a9ed;color:#fff}
 button[data-go="direct"]{background:#438bc9;border-color:#a9d2f4;color:#101820}
@@ -45,9 +79,9 @@ select{font:inherit;color:inherit;min-height:48px;width:100%;min-width:0;backgro
 .money-pad .money-pad-action{grid-column:span 3;font-size:1rem;min-height:48px}
 .money-pad button[data-money-key="00"]{border-color:#bdbdbd;font-weight:800}
 .money-pad button[data-money-key="done"]{background:#555555;border-color:#a0a0a0}
-#amount{font-size:clamp(2.5rem,9vw,3.75rem);font-weight:750;font-variant-numeric:tabular-nums;text-align:center;min-height:90px;padding:10px 4px}
-#cash-confirm-amount,#sumup-amount{font-size:clamp(2.5rem,8vw,3.75rem);line-height:1.15}
-#success-amount{font-size:clamp(1.9rem,6vw,2.3rem)}
+#amount{font-size:clamp(2.5rem,9cqw,3.75rem);font-weight:750;font-variant-numeric:tabular-nums;text-align:center;min-height:90px;padding:10px 4px}
+#cash-confirm-amount,#sumup-amount{font-size:clamp(2.5rem,8cqw,3.75rem);line-height:1.15}
+#success-amount{font-size:clamp(1.9rem,6cqw,2.3rem)}
 #success-method{font-size:1.5rem}#success-next-time{font-size:1.4rem}
 .success-check{width:84px;height:84px;margin:auto}
 #signature-pad,#receipt-signature{display:block;width:100%;max-width:360px;height:auto;background:#ffffff;border:1px solid #898989;border-radius:8px;touch-action:none}
@@ -68,7 +102,21 @@ button{padding:7px 10px;font-size:.94rem;line-height:1.25}
 <script defer src="course-controller.js"></script>
 <script defer src="course-ui.js"></script>
 <style>
-/* Closed course actions must not occupy or overlap the primary action. */
+#course-list .planning-waze{width:100%;min-height:48px;background:#c5eaff;color:#102d46;border-color:#75c8ef;font-weight:750}
+#receipt-phone,#receipt-email{display:block;width:100%;min-height:64px;font-size:clamp(1.25rem,4.8cqw,1.7rem);padding:12px}
+#receipt-phone:focus,#receipt-email:focus{min-height:80px;border-color:#75c8ef;background:#111}
+[data-place-provider="google-places"]{border-inline-start:3px solid #75c8ef}
+[data-address-suggestions] [data-place-kind]::after{content:attr(data-place-kind);display:block;font-size:.72rem;color:#d6e3ea;font-weight:400;margin-top:2px}
+[data-address-suggestions] [data-place-source="directory"]{border-inline-start:3px solid #e7d2a6}
+[data-address-suggestions] [data-place-source="directory"]::after{content:"Hôtel du répertoire";display:block;font-size:.72rem;color:#e7d2a6;font-weight:400;margin-top:2px}
+[data-place-attribution="google-places"]{grid-column:1/-1;text-align:end;font-size:12px;color:#f2f2f2}
+.receipt-keyboard{display:grid;gap:5px;width:100%;margin:8px 0}
+.receipt-keyboard-row{display:grid;gap:3px;grid-template-columns:repeat(var(--keys),minmax(0,1fr))}
+.receipt-keyboard button{min-width:0;min-height:48px;padding:4px 0;font-size:1rem}
+.receipt-keyboard[data-mode="phone"] button{font-size:1.4rem}
+.receipt-keyboard .receipt-keyboard-controls button{font-size:.9rem}
+.receipt-keyboard .receipt-keyboard-controls{grid-template-columns:repeat(var(--keys),minmax(0,1fr))}
+ /* Closed course actions must not occupy or overlap the primary action. */
 #course-list details:not([open]) > :not(summary),#archive-list details:not([open]) > :not(summary){display:none!important}
 #course-list details[open],#archive-list details[open]{display:grid;gap:10px;min-width:0}
 #course-list details[open] > button,#archive-list details[open] > button{width:100%;margin:0}
@@ -76,7 +124,7 @@ button{padding:7px 10px;font-size:.94rem;line-height:1.25}
 </style>
 </head>
 <body><main>
-<header><div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1 1 160px"><span aria-hidden="true" style="display:grid;place-items:center;flex:0 0 36px;height:36px;border-radius:9px;background:#e8bc45;color:#161616;font-size:12px;font-weight:800">MTP</span><div style="min-width:0"><h1 style="font-size:1.15rem">Mon Taxi Pro</h1><time id="taxi-header-clock" style="font-size:.8rem;color:#c2c2c2;white-space:nowrap"></time></div></div><label style="display:inline-flex;align-items:center;gap:8px;font-size:12px"><input id="taxi-confirmation-sounds" type="checkbox" style="box-sizing:border-box;width:48px;min-width:48px;height:48px;min-height:48px;flex:0 0 48px;margin:0;padding:0" checked> Sons</label><button id="menu-toggle" aria-expanded="false" aria-controls="main-menu">Menu</button></header>
+<header><div class="taxi-header-identity"><div class="taxi-header-brand"><img id="taxi-header-logo" alt="" width="36" height="36" src="app/mercedes-foreground.webp"><h1>Mon Taxi Pro</h1></div><div class="taxi-header-time"><button id="taxi-confirmation-sounds" type="button" aria-pressed="true" aria-label="Son de confirmation activé" title="Désactiver le son de confirmation"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/><path class="taxi-bell-slash" d="M3 3l18 18" stroke-width="2.5"/></svg></button><time id="taxi-header-clock"></time></div></div><button id="menu-toggle" aria-expanded="false" aria-controls="main-menu">Menu</button></header>
 <nav id="main-menu" aria-label="Menu" hidden><div class="card"><section class="menu-group" aria-label="Gestion"><h3>Gestion</h3><button data-go="archives" data-jump="">Historique</button><button data-go="accounts" data-jump="">Comptabilité</button><button data-go="commissions" data-jump="">Commissions hôtels</button></section><section class="menu-group" aria-label="Répertoire"><h3>Répertoire</h3><button data-go="directory" data-jump="">Hôtels, contacts et chauffeurs</button><button data-go="dispatch" data-jump="">Appels et SMS chauffeurs</button></section><section class="menu-group" aria-label="Paramètres"><button data-go="settings" data-jump="">Paramètres</button></section></div></nav>
 <p class="notice">Version de test locale. Waze et l’enregistrement local des espèces sont raccordés. Le terminal est raccordé au SDK Android ; essais matériels et comptabilité définitive restent à valider. Répertoire local, vierge au départ.</p>
 <nav class="nav" aria-label="Navigation principale"><button data-page="home" aria-current="page">Accueil</button><button data-page="planning">Planning</button><button data-page="accounts">Comptabilité</button><button data-page="directory">Répertoire</button></nav>
@@ -137,7 +185,7 @@ button{padding:7px 10px;font-size:.94rem;line-height:1.25}
 <svg class="success-check" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="#19854D"/><path d="M27 50 L43 66 L75 34" fill="none" stroke="white" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>
 <h2 id="success-method">Paiement réussi</h2><strong class="amount" id="success-amount"></strong><p id="success-route"></p><p class="muted">Merci de votre confiance</p></div>
 <div class="card" id="success-receipt" hidden><h3>Justificatif de paiement</h3><button id="receipt-open">Voir le reçu PDF</button></div><div class="card"><h3>Prochaine course planifiée</h3><strong id="success-next-time"></strong><button id="success-next" class="primary" hidden>Ouvrir la prochaine course</button><button id="success-home" class="primary">Clôturer la course</button></div></section>
-<section class="screen" id="receipt" hidden><h2>Justificatif de paiement</h2><div class="card"><label for="receipt-remark">Remarque (facultative)</label><textarea id="receipt-remark" maxlength="300" rows="2"></textarea><p id="receipt-summary" style="white-space:pre-line"></p><img id="receipt-pdf-preview" hidden alt="Aperçu du document PDF réel" style="display:block;width:100%;height:auto;background:white;border-radius:8px"><p id="receipt-identity-note" class="muted" hidden>Ce reçu espèces ne contient pas de profil chauffeur complet. Pour les prochains reçus, importe et active ton profil dans Comptabilité.</p><button id="receipt-preview-retry">Actualiser l’aperçu</button><button id="receipt-confirm-preview" class="primary" disabled>Confirmer le reçu</button><p id="receipt-delivery-note" role="status" hidden>Reçu confirmé. Tu peux choisir une application de partage. Aucun message n’a été envoyé.</p><button id="receipt-share-pdf" class="primary" hidden>Partager le reçu</button><button id="receipt-verify">Consulter les données officielles SumUp</button><button id="receipt-configure">Configurer l’accès SumUp (une seule fois)</button><p id="receipt-status" role="status" aria-live="polite"></p><canvas id="receipt-signature" width="360" height="120" hidden aria-label="Signature du chauffeur"></canvas><p id="receipt-privacy" class="muted" hidden>Le reçu reste accessible depuis la course archivée, sans enregistrement dans Mes fichiers. Le PDF partagé est un justificatif Mon Taxi Pro. Pour un reçu émis par SumUp, conserver l’option native SumUp lors du paiement.</p><p class="muted">Justificatif Mon Taxi Pro : les données officielles peuvent être vérifiées en ligne. Aucun nouveau paiement.</p><div id="receipt-share-options" hidden><button data-receipt-channel="qr" class="primary">Afficher le QR code</button><label for="receipt-phone">Téléphone du client</label><input id="receipt-phone" type="tel" inputmode="tel" autocomplete="off" placeholder="+32 …" maxlength="32"><div class="grid"><button data-receipt-channel="whatsapp">WhatsApp</button><button data-receipt-channel="sms">SMS</button></div><button data-receipt-channel="whatsapp-png">Partager le PNG (choisir le contact)</button><p class="muted">WhatsApp utilise le numéro international saisi pour envoyer le lien du reçu. Sans numéro, partage classique. Pour joindre le PNG, choisir le bouton séparé.</p><label for="receipt-email">Adresse e-mail du client</label><input id="receipt-email" type="email" inputmode="email" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="client@exemple.com"><button data-receipt-channel="email">Envoyer le PDF par e-mail</button><p class="muted">Envoi sécurisé du reçu PDF, sans ouvrir Gmail.</p></div><button id="receipt-share-other" data-receipt-channel="share" hidden>Autre application</button><button id="receipt-back">Retour</button><button id="receipt-close-course" class="primary" hidden>Clôturer la course</button></div></section><section class="screen" id="accounts" hidden><h2>Comptabilité</h2>
+<section class="screen" id="receipt" hidden><h2>Justificatif de paiement</h2><div class="card"><label for="receipt-remark">Remarque (facultative)</label><textarea id="receipt-remark" maxlength="300" rows="2"></textarea><p id="receipt-summary" style="white-space:pre-line"></p><img id="receipt-pdf-preview" hidden alt="Aperçu du document PDF réel" style="display:block;width:100%;height:auto;background:white;border-radius:8px"><p id="receipt-identity-note" class="muted" hidden>Ce reçu espèces ne contient pas de profil chauffeur complet. Pour les prochains reçus, importe et active ton profil dans Comptabilité.</p><button id="receipt-preview-retry">Actualiser l’aperçu</button><button id="receipt-confirm-preview" class="primary" disabled>Confirmer le reçu</button><p id="receipt-delivery-note" role="status" hidden>Reçu confirmé. Tu peux choisir une application de partage. Aucun message n’a été envoyé.</p><button id="receipt-share-pdf" class="primary" hidden>Partager le reçu</button><button id="receipt-verify">Consulter les données officielles SumUp</button><button id="receipt-configure">Configurer l’accès SumUp (une seule fois)</button><p id="receipt-status" role="status" aria-live="polite"></p><canvas id="receipt-signature" width="360" height="120" hidden aria-label="Signature du chauffeur"></canvas><p id="receipt-privacy" class="muted" hidden>Le reçu reste accessible depuis la course archivée, sans enregistrement dans Mes fichiers. Le PDF partagé est un justificatif Mon Taxi Pro. Pour un reçu émis par SumUp, conserver l’option native SumUp lors du paiement.</p><p class="muted">Justificatif Mon Taxi Pro : les données officielles peuvent être vérifiées en ligne. Aucun nouveau paiement.</p><div id="receipt-share-options" hidden><button data-receipt-channel="qr" class="primary">Afficher le QR code</button><label for="receipt-phone">Téléphone du client</label><input id="receipt-phone" type="tel" inputmode="none" autocomplete="off" placeholder="+32 …" maxlength="32"><div class="grid"><button data-receipt-channel="whatsapp">WhatsApp</button><button data-receipt-channel="sms">SMS</button></div><button data-receipt-channel="whatsapp-png">Partager le PNG (choisir le contact)</button><p class="muted">WhatsApp utilise le numéro international saisi pour envoyer le lien du reçu. Sans numéro, partage classique. Pour joindre le PNG, choisir le bouton séparé.</p><label for="receipt-email">Adresse e-mail du client</label><input id="receipt-email" type="text" inputmode="none" lang="en" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="client@exemple.com"><button data-receipt-channel="email">Envoyer le PDF par e-mail</button><p class="muted">Envoi sécurisé du reçu PDF, sans ouvrir Gmail.</p></div><button id="receipt-share-other" data-receipt-channel="share" hidden>Autre application</button><button id="receipt-back">Retour</button><button id="receipt-close-course" class="primary" hidden>Clôturer la course</button></div></section><section class="screen" id="accounts" hidden><h2>Comptabilité</h2>
 <div class="card"><div class="field"><label for="account-day">Jour comptable</label><input type="date" id="account-day"></div>
 <div class="grid"><div class="line"><span class="muted">Cash reçu</span><strong id="accounts-cash">0,00 €</strong></div><div class="line"><span class="muted">Commissions</span><strong id="accounts-commission">0,00 €</strong></div><div class="line"><span class="muted">Cash réel</span><strong id="accounts-cashReal">0,00 €</strong></div><div class="line"><span class="muted">Carte brute</span><strong id="accounts-card">0,00 €</strong></div><div class="line"><span class="muted">Frais SumUp (1,69 %)</span><strong id="accounts-fee">0,00 €</strong></div><div class="line"><span class="muted">Carte nette</span><strong id="accounts-cardNet">0,00 €</strong></div><div class="line"><span class="muted">Applis</span><strong id="accounts-appli">0,00 €</strong></div><div class="line"><span class="muted">Facturation TTC (6 %)</span><strong id="accounts-invoiceTtc">0,00 €</strong></div><div class="line"><span class="muted">Recette nette</span><strong id="accounts-revenue">0,00 €</strong></div><div class="line"><span class="muted">Carburant</span><strong id="accounts-fuel">0,00 €</strong></div><div class="line"><span class="muted">Dépenses</span><strong id="accounts-expense">0,00 €</strong></div><div class="line"><span class="muted">Frais fixes du jour</span><strong id="accounts-fixed">0,00 €</strong></div><div class="line"><span class="muted">Résultat du jour</span><strong id="accounts-result">0,00 €</strong></div></div></div>
 <form class="card" id="accounts-entry"><h3>Encodage complémentaire du jour</h3><p class="muted">Ne pas ressaisir les courses déjà encaissées. Saisir uniquement les montants complémentaires et les dépenses.</p>

@@ -1,0 +1,113 @@
+"use strict";
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm"),{execFileSync}=require("node:child_process");
+const previousRelease="2707bcd5b3642527cd712fc598d99b6e5607682c";
+const previous=path=>execFileSync("git",["show",previousRelease+":"+path],{encoding:"utf8",maxBuffer:10*1024*1024});
+const json=value=>JSON.parse(JSON.stringify(value));
+const old=vm.createContext({});
+old.window=old;
+for(const file of ["clean-core.js","sumup-course-payment.js","course-controller.js"])vm.runInContext(previous("refonte/"+file),old,{filename:"2208/"+file});
+const core=require("../refonte/clean-core"),create=require("../refonte/course-controller");
+let oldDisk=null;
+const oldStorage={load:()=>oldDisk&&json(oldDisk),save:s=>{oldDisk=json(s);}};
+const c=old.createTaxiCourseController(oldStorage);
+c.saveDirectory("hotels",{id:"hotel-test",name:"Hôtel fictif"});
+c.saveDirectory("contacts",{id:"contact-test",hotelId:"hotel-test",name:"Contact fictif",phone:"+32470000001"});
+c.saveDirectory("drivers",{id:"driver-test",name:"Chauffeur fictif",phone:"+32470000002",nativeId:"fictif"});
+c.setReceiptProfile({driverNumber:"TEST-2208",enabled:true,strokes:[[[10,20],[30,40]]]});
+const day=core.paymentDay(new Date().toISOString()),month=day.slice(0,7);
+c.setDay(day,{cash:7000,appli:4200,commission:1000,fuel:1200,expense:700,invoiceHt:10000});
+c.setFixed(month,3000);
+c.saveFreeCommission({id:"commission-test",day,amountCents:500,paidByMe:true,beneficiary:"Fictif"});
+const plan=id=>c.plan({id,kind:"reservation",from:"Hôtel fictif",to:"Destination fictive",date:day,time:"12:00",scheduledAt:day+"T12:00",client:"Client "+id,hotelId:"hotel-test",contactId:"contact-test",driverIsMe:true,commissionCents:1000});
+const ready=id=>{plan(id);c.load(id);c.start(id);c.finish(id);};
+ready("cash");c.cash("cash",5000);c.refund("cash",day,500);
+ready("card");c.beginSumUp("card",6500,"test-card");c.receiveSumUp("card",{attemptId:"test-card",status:"success",transactionCode:"TEST-TX",amountCents:6500,currency:"EUR"});
+ready("deferred");c.savePaymentDraft("deferred",3500,true);
+plan("planned");plan("loaded");c.load("loaded");
+plan("active");c.load("active");c.start("active");c.setStops("active",["Arrêt fictif"]);
+plan("trash");c.removeCourse("trash");
+const backup=c.backup(),beforeBackup=json(c.snapshot());
+const restored=create();restored.restore(backup);assert.deepEqual(restored.snapshot(),beforeBackup);
+assert.deepEqual(restored.daily(day),json(c.daily(day)));assert.deepEqual(restored.monthly(month),json(c.monthly(month)));
+ready("pending");c.beginSumUp("pending",3000,"test-pending");
+const before=json(c.snapshot()),daily=json(c.daily(day)),monthly=json(c.monthly(month));
+let disk=json(oldDisk),writes=0;
+const storage={load:()=>json(disk),save:s=>{disk=json(s);writes++;}};
+let upgraded=create(storage);
+assert.deepEqual(upgraded.snapshot(),before);
+assert.equal(writes,0,"L'ouverture de la nouvelle version ne doit rien réécrire.");
+assert.deepEqual(upgraded.daily(day),daily);assert.deepEqual(upgraded.monthly(month),monthly);
+assert.throws(()=>upgraded.cash("pending",3000));assert.equal(writes,0);
+upgraded.receiveSumUp("pending",{attemptId:"test-pending",status:"success",transactionCode:"TEST-PENDING-TX",amountCents:3000,currency:"EUR"});
+upgraded=create(storage);assert.equal(upgraded.snapshot().ledger.filter(p=>p.courseId==="pending").length,1);
+assert.throws(()=>upgraded.receiveSumUp("pending",{attemptId:"test-pending",status:"success",transactionCode:"TEST-PENDING-TX",amountCents:3000,currency:"EUR"}));
+assert.deepEqual(upgraded.snapshot().ledger.filter(p=>p.courseId!=="pending"),before.ledger);
+for(const id of ["zero-cash","zero-card"]){upgraded.startFree({id,from:"Départ fictif",to:""});upgraded.finish(id);upgraded.savePaymentDraft(id,0,true);assert.equal(upgraded.snapshot().courses.find(x=>x.id===id).paymentDraftCents,0);}
+upgraded=create(storage);
+upgraded.cash("zero-cash",1200);
+upgraded.beginSumUp("zero-card",1400,"zero-card-attempt");
+upgraded.receiveSumUp("zero-card",{attemptId:"zero-card-attempt",status:"success",transactionCode:"ZERO-CARD-TX",amountCents:1400,currency:"EUR"});
+upgraded=create(storage);
+for(const id of ["zero-cash","zero-card"]){assert.equal(upgraded.snapshot().courses.find(x=>x.id===id).status,"archived");assert.equal(upgraded.snapshot().ledger.filter(p=>p.courseId===id).length,1);}
+assert.deepEqual(core.readBackup(upgraded.backup()),upgraded.snapshot());
+// Preserve the app identity and the actual production WebView storage origin.
+const oldGradle=previous("app/build.gradle"),newGradle=fs.readFileSync("app/build.gradle","utf8"),oldNative=previous("app/src/main/java/be/montaxi/gestion/MainActivity.java"),native=fs.readFileSync("app/src/main/java/be/montaxi/gestion/MainActivity.java","utf8"),oldUI=previous("refonte/course-ui.js"),ui=fs.readFileSync("refonte/course-ui.js","utf8");
+for(const gradle of [oldGradle,newGradle])assert.match(gradle,/applicationId 'be\.montaxi\.pro'/);
+for(const source of [oldNative,native]){assert.match(source,/LOCAL_APP_URL="file:\/\/\/android_asset\/index\.html"/);assert.match(source,/setDomStorageEnabled\(true\)/);}
+for(const source of [oldUI,ui]){assert.match(source,/storeKey="mon-taxi-android-refonte:v1"/);assert.match(source,/mon-taxi-pro:draft:v1:/);assert.match(source,/taxiQuietSounds/);}
+const release=fs.readFileSync(".github/workflows/android-apk.yml","utf8");
+assert.match(release,/TAXI_INSTALLED_SIGNING_CERT_SHA256/);
+assert.match(release,/test "\$actual" = "\$expected"/);
+assert.match(release,/if: github\.ref_name == 'release\/mon-taxi-pro-2208'/);
+console.log("2208 → branche de préparation : données, sauvegarde, historique, corbeille, répertoire, comptabilité, signature, paiement en attente et encaissement différé à 0 € validés (données fictives).");
+
+if(process.argv.includes("--browser"))(async()=>{
+ const {chromium}=require("playwright");
+ const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ const files=["interface.html","clean-core.js","course-controller.js","sumup-course-payment.js","course-ui.js"];
+ const oldFiles=Object.fromEntries(files.map(f=>[f,previous("refonte/"+f)]));
+ const key="mon-taxi-android-refonte:v1",draftKey="mon-taxi-pro:draft:v1:reservation";
+ const draft={date:day,time:"13:35",from:"Départ brouillon 2208",to:"Destination brouillon 2208",stops:["Arrêt brouillon"]};
+ const original={version:1,state:before};
+ try{for(const width of require("./refonte-browser-widths.cjs")){
+  const context=await browser.newContext({viewport:{width,height:780},hasTouch:true,isMobile:true});
+  let upgradedUI=false;
+  await context.route("**/*",r=>{
+   const url=new URL(r.request().url()),file=url.pathname.slice(1)||"interface.html";
+   if(url.origin!=="http://upgrade.test")return r.abort();
+   if(file==="app/mercedes-foreground.webp")return r.fulfill({contentType:"image/webp",body:fs.readFileSync(file)});
+   if(!files.includes(file))return r.abort();
+   return r.fulfill({contentType:file.endsWith(".js")?"application/javascript":"text/html",body:upgradedUI?fs.readFileSync("refonte/"+file):oldFiles[file]});
+  });
+  await context.addInitScript(({key,draftKey,original,draft})=>{
+   if(!localStorage.getItem(key)){
+    localStorage.setItem(key,JSON.stringify(original));localStorage.setItem(draftKey,JSON.stringify(draft));localStorage.setItem("taxiQuietSounds","off");
+   }
+  },{key,draftKey,original,draft});
+  const page=await context.newPage(),errors=[];page.on("pageerror",e=>errors.push(e.message));
+  await page.goto("http://upgrade.test/");
+  assert.equal(await page.locator("#taxi-confirmation-sounds").isChecked(),false);
+  await page.locator('[data-go=reservation]:not([data-jump])').click();
+  assert.equal(await page.locator("#reservation-time").inputValue(),draft.time);
+  assert.equal(await page.locator('#reservation [name=from]').inputValue(),draft.from);
+  assert.equal(await page.locator("#reservation [data-stop-address]").inputValue(),draft.stops[0]);
+  const beforeUpgrade=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key);
+  assert.deepEqual(beforeUpgrade,original);
+  upgradedUI=true;await page.reload();
+  assert.equal(await page.locator("#taxi-confirmation-sounds").getAttribute("aria-pressed"),"false");
+  assert.deepEqual(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key),beforeUpgrade);
+  await page.locator('[data-go=reservation]:not([data-jump])').click();
+  assert.equal(await page.locator("#reservation-time").inputValue(),draft.time);
+  assert.equal(await page.locator('#reservation [name=from]').inputValue(),draft.from);
+  assert.equal(await page.locator("#reservation [data-stop-address]").inputValue(),draft.stops[0]);
+  await page.locator("[data-page=planning]").click();
+  for(const id of ["planned","loaded","active","pending"])assert.equal(await page.locator('#course-list [data-course="'+id+'"]').isVisible(),true);
+  await page.locator("#menu-toggle").click();await page.locator("#main-menu [data-go=archives]").click();
+  for(const id of ["cash","card"])assert.equal(await page.locator('#archive-list [data-receipt-course="'+id+'"]').isVisible(),true);
+  assert.equal(await page.locator('#archive-list [data-course="deferred"]').isVisible(),true);
+  assert.deepEqual(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key),beforeUpgrade);
+  assert.deepEqual(errors,[]);
+  console.log("Reprise réelle du stockage navigateur 2208, brouillon, son et historique : "+width+" px");
+  await context.close();
+ }}finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});
