@@ -12,3 +12,13 @@ assert.equal(places.search(rows,"IX")[0].placeId,"xyz");
 assert.deepEqual(places.search(rows,"inconnu"),[]);
 assert.throws(()=>places.record({placeId:"abc"}));
 console.log("Local places ranking: OK");
+
+const memory=new Map();
+const storage={getItem:key=>memory.get(key)||null,setItem:(key,value)=>memory.set(key,value)};
+const store=places.createStore(storage);
+store.remember({placeId:"hotel-1",alias:"Mon hôtel",favorite:true},500);
+assert.equal(places.createStore(storage).find("hotel")[0].placeId,"hotel-1");
+assert.equal(store.remove("hotel-1").length,0);
+assert.deepEqual(store.list(),[]);
+memory.set("montaxi:local-places:v1","invalid json");
+assert.deepEqual(store.list(),[]);
