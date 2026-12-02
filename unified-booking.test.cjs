@@ -20,3 +20,17 @@ console.log("Shared booking model: OK");
 
 assert.ok(validate(normalize({kind:"reservation",departure:"The Standard",destination:"BRU",time:"14:30"},hotels)).includes("Date requise"));
 assert.ok(validate(normalize({kind:"reservation",departure:"The Standard",destination:"BRU",date:"2026-12-03",time:"14:30",fixedPriceEnabled:true,fixedPrice:"abc"},hotels)).includes("Prix fixe invalide"));
+
+const {updateFromPlanning}=require("./unified-booking.js");
+const original={id:"course-42",status:"planned",paymentStatus:"unpaid",amountReceived:0,accountingPosted:false,departure:"Hôtel",destination:"BRU",room:"101",stops:["Centre"]};
+const edited=updateFromPlanning(original,{destination:"CRL",room:"202",stops:["Gare","Centre"],status:"closed",amountReceived:100,accountingPosted:true,id:"forged"});
+assert.equal(edited.id,"course-42");
+assert.equal(edited.status,"planned");
+assert.equal(edited.amountReceived,0);
+assert.equal(edited.accountingPosted,false);
+assert.equal(edited.destination,"CRL");
+assert.deepEqual(edited.stops,["Gare","Centre"]);
+assert.equal(original.destination,"BRU");
+assert.deepEqual(original.stops,["Centre"]);
+assert.equal(updateFromPlanning(original,{room:""}).room,"");
+console.log("Planning edits preserve lifecycle and accounting: OK");
