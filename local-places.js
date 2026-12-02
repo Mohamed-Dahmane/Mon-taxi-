@@ -20,5 +20,17 @@ function search(records,query,limit=8){
  .sort((a,b)=>Number(Boolean(b.favorite))-Number(Boolean(a.favorite))||Number(b.uses||0)-Number(a.uses||0)||Number(b.lastUsed||0)-Number(a.lastUsed||0))
  .slice(0,limit).map(item=>({...item,source:"local"}));
 }
-return {record,upsert,search,normalize};
+function createStore(storage,key="montaxi:local-places:v1"){
+ if(!storage||typeof storage.getItem!=="function"||typeof storage.setItem!=="function")throw new Error("Stockage local indisponible");
+ function read(){
+  try{const parsed=JSON.parse(storage.getItem(key)||"[]");return Array.isArray(parsed)?parsed.filter(item=>item&&typeof item.placeId==="string"&&typeof item.alias==="string"):[];}catch{return [];}
+ }
+ return {
+  list:read,
+  find:(query,limit)=>search(read(),query,limit),
+  remember:(input,now)=>{const updated=upsert(read(),input,now);storage.setItem(key,JSON.stringify(updated));return updated;},
+  remove:(placeId)=>{const updated=read().filter(item=>item.placeId!==placeId);storage.setItem(key,JSON.stringify(updated));return updated;}
+ };
+}
+return {record,upsert,search,normalize,createStore};
 });
