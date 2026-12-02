@@ -143,6 +143,8 @@ button{padding:7px 10px;font-size:.94rem;line-height:1.25}
 .course-options{display:grid;gap:12px}
 :is(#reservation,#direct) summary{padding-block:12px;cursor:pointer}
 main:has(:is(#reservation,#direct):not([hidden]))>.notice,:is(#reservation,#direct) .actions:empty{display:none}
+#driver-batch:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+#driver-batch>button{width:100%;min-height:48px}
 </style>
 </head>
 <body><main>
