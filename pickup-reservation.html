@@ -84,6 +84,26 @@
     </div>
   </div>
 </main>
+<script src="google-place-search.js"></script>
+<script src="local-places.js"></script>
+<script src="google-places-input.js"></script>
+<script>
+/* Optional integration: local suggestions first, Google transport only if explicitly supplied. */
+(function(){
+ const store=window.TaxiLocalPlaces?.createStore?.(window.localStorage);
+ const provider=window.MonTaxiPlacesProvider;
+ if(!store||!window.TaxiPlacesInput)return;
+ for(const id of ["destinationOther","otherHotel"]){
+  const field=document.getElementById(id);
+  if(!field)continue;
+  window.TaxiPlacesInput.attach(field,{
+   localSearch:query=>store.find(query).map(place=>({...place,label:place.alias})),
+   search:query=>typeof provider?.search==="function"?provider.search(query):Promise.resolve([]),
+   onSelect:place=>{field.dataset.placeId=place.placeId;field.dataset.placeSource=place.provider;}
+  });
+ }
+})();
+</script>
 <script>
 const ids="date timeMode time place otherPlace hotel otherHotel contact otherContact destination destinationOther driver otherDriver vehicle vans commissionUnit commission price client phone company flight arrival room passengers luggage driverPhone notes".split(" ");const $=id=>document.getElementById(id)
 let integrated=null
