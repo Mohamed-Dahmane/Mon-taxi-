@@ -527,6 +527,20 @@ function requestBankRefund(c,amount,mode){
  window.TaxiRefund.request(updated.id,updated.payment.reference,updated.payment.attemptId,updated.payment.amountCents,amount,mode);
  refundMessages.set(c.id,"Vérification SumUp en cours…");renderLists();
 }
+function loadFromPlanning(c,afterLoad){
+ const loaded=controller.load(c.id);
+ renderLists();
+ if(afterLoad)afterLoad();
+ const draft=window.TaxiCleanCore.commissionMessage(loaded);
+ if(draft?.channel!=="whatsapp")return;
+ const contact=controller.snapshot().contacts.find(item=>item.id===loaded.contactId&&item.hotelId===loaded.hotelId);
+ let phone=String(contact?.phone||"").replace(/[\s().-]/g,"");
+ if(phone.startsWith("00"))phone="+"+phone.slice(2);
+ else if(/^0[1-9][0-9]{7,8}$/.test(phone))phone="+32"+phone.slice(1);
+ if(!/^\+[1-9][0-9]{6,14}$/.test(phone))throw Error("Course chargée. Vérifie le numéro du contact de l’hôtel.");
+ if(typeof window.TaxiContacts?.open!=="function")throw Error("Course chargée. L’ouverture de WhatsApp nécessite Android.");
+ window.TaxiContacts.open("https://wa.me/"+phone.slice(1)+"?text="+encodeURIComponent(draft.text));
+}
 function card(c,archived=false){
  const box=document.createElement("article");box.className="card";
  // Course category colors: retain dark-theme contrast and existing status/actions.
@@ -654,6 +668,10 @@ function card(c,archived=false){
   }
  }
  if(archived&&c.status==="awaiting_payment"&&Number.isSafeInteger(c.paymentDraftCents)){const due=document.createElement("p");due.textContent="À encaisser : "+euros(c.paymentDraftCents);box.append(due);}
+ if(!archived&&c.status==="planned"){
+  const load=document.createElement("button");load.type="button";load.textContent="Chargé";
+  load.onclick=()=>safe(()=>loadFromPlanning(c));box.append(load);
+ }
  if(!archived||c.status==="awaiting_payment"){const b=document.createElement("button");b.type="button";b.className="primary";b.dataset.course=c.id;b.textContent=c.status==="awaiting_payment"||c.status==="payment_pending"?"Ouvrir le paiement":"Ouvrir la course";box.append(b);}
  return box;
 }
@@ -971,7 +989,7 @@ document.addEventListener("click",e=>{
  if(b.id==="success-home"||b.id==="receipt-close-course"){safe(()=>{renderLists();show("planning");});return;}
  if(b.id==="ride-next"){safe(()=>{
   const c=current();if(!c)throw Error("Course inconnue");
-  if(c.status==="planned"){controller.load(c.id);renderLists();show("ride");}
+  if(c.status==="planned"){loadFromPlanning(c,()=>show("ride"));}
   else if(c.status==="loaded"){controller.start(c.id);show("ride");launchWaze(current());}
   else if(c.status==="in_progress"){if(nextStop(c)){controller.completeStop(c.id,c.stopIndex||0,c.routeRevision||0);show("ride");message("Arrêt validé — prochaine étape disponible dans Waze.");}else{controller.finish(c.id);show("payment");}}
   else if(c.status==="awaiting_payment")show("payment");
