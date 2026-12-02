@@ -1,0 +1,13 @@
+const assert=require("node:assert/strict");
+const p=require("./samsung-contact-import-policy.js");
+const alice={name:"TX Alice",phone:"+32 470 11 22 33"};
+const bob={name:"TX Bob",phone:"+32470112244"};
+const excluded=p.excludeDeleted([],alice);
+const result=p.importContacts([],[alice,bob,bob],excluded);
+assert.deepEqual(result.added.map(x=>x.name),["TX Bob"]);
+assert.equal(result.skipped.length,2);
+assert.equal(result.contacts.length,1);
+assert.deepEqual(result.excluded,excluded);
+assert.equal(p.importContacts([], [alice],excluded,true).added.length,1);
+assert.equal(p.importContacts([bob],[bob],[]).added.length,0);
+console.log("Samsung import safety policy: OK");
