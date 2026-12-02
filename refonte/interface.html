@@ -176,7 +176,7 @@ main:has(:is(#reservation,#direct):not([hidden]))>.notice,:is(#reservation,#dire
 <div class="field"><label for="reservation-client">Nom du client</label><input id="reservation-client" name="client" autocomplete="off" maxlength="160"></div></div>
 <div class="reservation-pair"><div class="field"><label for="reservation-date">Date</label><input id="reservation-date" type="date" name="date" required></div>
 <div class="field"><label for="reservation-time">Heure</label><input id="reservation-time" type="time" name="time" required></div></div>
-<details><summary>Options de la réservation</summary><div class="course-options"><div class="field"><label for="reservation-hotel">Hôtel (facultatif)</label><select id="reservation-hotel" name="hotelId"><option value="">Autre / aucun</option></select></div>
+<details><summary>Options de la réservation</summary><div class="course-options"><div hidden><select hidden aria-label="Hôtel associé au trajet" id="reservation-hotel" name="hotelId"><option value="">Autre / aucun</option></select></div>
 <div class="field"><label for="reservation-contact">Contact de l'hôtel</label><select id="reservation-contact" name="contactId"><option value="">Aucun</option></select></div>
 <div class="field"><label for="reservation-phone">Téléphone</label><input id="reservation-phone" name="phone" type="tel" autocomplete="off" maxlength="40"></div>
 <div class="field"><label for="reservation-vehicle">Véhicule demandé</label><select id="reservation-vehicle" name="vehicle"><option value="car">Voiture</option><option value="van">Van</option></select></div>
