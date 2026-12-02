@@ -8,3 +8,8 @@ for(const invalid of ["","10,50","10.50","-1","abc"])assert.equal(commission.par
 assert.equal(commission.shouldShow({commissionApplicable:true}),true);
 assert.equal(commission.shouldShow({commissionApplicable:false}),false);
 console.log("Commission integer rules: OK");
+
+assert.deepEqual(commission.validatePerVehicle("10",3),{valid:true,amount:10,total:30});
+assert.deepEqual(commission.validatePerVehicle("0",3),{valid:true,amount:0,total:0});
+assert.equal(commission.validatePerVehicle("10.50",2).valid,false);
+assert.equal(commission.validatePerVehicle("10",0).valid,false);
