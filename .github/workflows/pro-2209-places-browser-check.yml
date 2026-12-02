@@ -1,0 +1,23 @@
+name: Mon Taxi Pro - contrôle ciblé Google Places via Chrome
+on:
+  push:
+    branches: [check/pro-2209-places-browser]
+permissions:
+  contents: read
+jobs:
+  places:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright
+      - name: Contrôler le parcours Google et le stockage
+        run: |
+          set -euo pipefail
+          export CHROME_PATH="$(command -v google-chrome)"
+          test -x "$CHROME_PATH"
+          node tests/refonte-google-places-contract.cjs
+          node tests/refonte-position-name-browser.cjs
