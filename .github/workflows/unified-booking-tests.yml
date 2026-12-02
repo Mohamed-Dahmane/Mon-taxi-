@@ -6,6 +6,8 @@ on:
       - 'unified-booking.test.cjs'
       - 'planning-view.js'
       - 'planning-view.test.cjs'
+      - 'free-course.js'
+      - 'free-course.test.cjs'
       - '.github/workflows/unified-booking-tests.yml'
   workflow_dispatch:
 jobs:
@@ -22,5 +24,7 @@ jobs:
           node --check unified-booking.test.cjs
           node --check planning-view.js
           node --check planning-view.test.cjs
+          node --check free-course.js
+          node --check free-course.test.cjs
       - name: Exécuter les tests du bloc 1 et du Planning
-        run: node --test unified-booking.test.cjs planning-view.test.cjs
+        run: node --test unified-booking.test.cjs planning-view.test.cjs free-course.test.cjs
