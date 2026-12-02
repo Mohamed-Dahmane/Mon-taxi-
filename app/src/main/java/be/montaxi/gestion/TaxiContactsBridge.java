@@ -114,6 +114,31 @@ public final class TaxiContactsBridge {
    wazeResult(courseId,"opened",overlayVisible,null);
   }catch(Exception e){wazeResult(courseId,"error",overlay.isShowing(courseId),"Waze indisponible. La course reste en cours.");}
  }
+ // Navigation Appli : indépendante des courses Pro, préserve une éventuelle course active.
+ private void appWazeResult(String error){
+  try{JSONObject d=new JSONObject();if(error!=null)d.put("error",error);dispatch("taxi-app-waze-result",d);}catch(Exception ignored){}
+ }
+ private void openAppWaze(Uri uri){
+  try{activity.startActivity(new Intent(Intent.ACTION_VIEW,uri).setPackage("com.waze"));appWazeResult(null);}
+  catch(Exception ex){appWazeResult("Waze indisponible. La recette n’a pas été modifiée.");}
+ }
+ @JavascriptInterface public void navigateAppWaze(String destination){activity.runOnUiThread(()->{
+  if(!trusted())return;
+  String address=destination==null?"":destination.trim();
+  if(address.isEmpty()||address.length()>250){appWazeResult("Destination invalide.");return;}
+  ++navigationSequence;
+  openAppWaze(new Uri.Builder().scheme("https").authority("waze.com").path("/ul").appendQueryParameter("q",address).appendQueryParameter("navigate","yes").build());
+ });}
+ @JavascriptInterface public void navigateAppWazePlace(String placeId){activity.runOnUiThread(()->{
+  if(!trusted()||!TaxiGooglePlaces.validPlaceId(placeId))return;
+  final int seq=++navigationSequence;
+  if(places==null)places=new TaxiGooglePlaces(activity);
+  places.coordinates(placeId,point->{
+   if(!trusted()||seq!=navigationSequence||!activity.hasWindowFocus())return;
+   if(point==null){appWazeResult("Lieu Google indisponible.");return;}
+   openAppWaze(new Uri.Builder().scheme("https").authority("waze.com").path("/ul").appendQueryParameter("ll",Double.toString(point.latitude)+","+Double.toString(point.longitude)).appendQueryParameter("navigate","yes").build());
+  });
+ });}
  @JavascriptInterface public void cancelWazeLookup(){activity.runOnUiThread(()->{if(trusted())++navigationSequence;});}
  @JavascriptInterface public void enableWazeOverlay(){activity.runOnUiThread(()->{
   if(!trusted())return;

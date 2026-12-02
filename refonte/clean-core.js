@@ -95,6 +95,20 @@ function makeCore(){
   if(!validDay(day)||!entry||!fields.every(k=>validAmount(entry[k])))throw Error("Montants journaliers invalides");
   return {...s,entries:{...(s.entries||{}),[day]:Object.fromEntries(fields.map(k=>[k,entry[k]]))}};
  }
+ const appPlatforms=["uber","bolt","heetch","other"];
+ function appReceiptTotals(s,day){
+  if(!validDay(day))throw Error("Jour invalide");
+  const result=Object.fromEntries(appPlatforms.map(p=>[p,0]));
+  for(const row of s.appReceipts||[])if(row.day===day)result[row.platform]+=row.amountCents;
+  result.unallocated=(s.entries?.[day]?.appli||0)-Object.values(result).reduce((a,b)=>a+b,0);
+  return result;
+ }
+ function addAppReceipt(s,row){
+  if(!row||!validId(row.id)||!validDay(row.day)||!appPlatforms.includes(row.platform)||!validAmount(row.amountCents)||!row.amountCents||(s.appReceipts||[]).some(r=>r.id===row.id)||![row.from,row.to].every(x=>typeof x==="string"&&x.length<=250))throw Error("Recette appli invalide.");
+  const entry={...blank(),...(s.entries?.[row.day]||{})};entry.appli+=row.amountCents;
+  const next=setDay(s,row.day,entry);
+  return {...next,appReceipts:[...(s.appReceipts||[]),{id:row.id,day:row.day,platform:row.platform,amountCents:row.amountCents,from:row.from.trim(),to:row.to.trim()}]};
+ }
  function setFixed(s,month,cents){
   if(!validMonth(month)||!validAmount(cents))throw Error("Frais fixes invalides");
   const next={...s,fixed:{...(s.fixed||{}),[month]:cents}};
@@ -382,6 +396,11 @@ function makeCore(){
   for(const key of ["entries","fixed"])if(s[key]!==undefined&&(!s[key]||typeof s[key]!=="object"||Array.isArray(s[key])))throw Error("Comptabilité invalide");
   for(const [day,e] of Object.entries(s.entries||{}))if(!validDay(day)||!e||!fields.every(k=>validAmount(e[k])))throw Error("Journal invalide");
   for(const [month,cents] of Object.entries(s.fixed||{}))if(!validMonth(month)||!validAmount(cents))throw Error("Frais fixes invalides");
+  if(s.appReceipts!==undefined){
+   if(!Array.isArray(s.appReceipts)||s.appReceipts.some(row=>!row||!validId(row.id)||!validDay(row.day)||!appPlatforms.includes(row.platform)||!validAmount(row.amountCents)||!row.amountCents||![row.from,row.to].every(x=>typeof x==="string"&&x.length<=250))||new Set(s.appReceipts.map(r=>r.id)).size!==s.appReceipts.length)throw Error("Recettes appli invalides");
+   const totals=new Map();for(const r of s.appReceipts)totals.set(r.day,(totals.get(r.day)||0)+r.amountCents);
+   for(const [day,total] of totals)if(!validAmount(total)||total>(s.entries?.[day]?.appli||0))throw Error("Recettes appli incohérentes");
+  }
   if(s.fixedDetails!==undefined){
    if(!s.fixedDetails||typeof s.fixedDetails!=="object"||Array.isArray(s.fixedDetails))throw Error("Détail de frais fixes invalide");
    for(const [month,rows] of Object.entries(s.fixedDetails)){
@@ -412,7 +431,7 @@ function makeCore(){
   if(s.courses.some(c=>c.status==="payment_pending"||c.refundPending))throw Error("Sauvegarde contenant un paiement incertain : restauration interdite.");
   return s;
  }
- return {validPlaceId,withPlaceRefs,defaultAirportCommission,commissionMessage,doubleTreeOrder,doubleTreePot,saveFreeCommission,removeFreeCommission,directoryMatches,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,setFixed,fixedRows,saveFixedRow,removeFixedRow,dayTotals,monthTotals,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory};
+ return {validPlaceId,withPlaceRefs,defaultAirportCommission,commissionMessage,doubleTreeOrder,doubleTreePot,saveFreeCommission,removeFreeCommission,directoryMatches,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,addAppReceipt,appReceiptTotals,setFixed,fixedRows,saveFixedRow,removeFixedRow,dayTotals,monthTotals,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory};
 }
 if(typeof module==='object'&&module.exports)module.exports=makeCore();
 else if(typeof window!=='undefined')window.TaxiCleanCore=makeCore();

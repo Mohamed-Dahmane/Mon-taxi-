@@ -27,15 +27,20 @@ const widths=[320,360,412];
    },{screen,selectors}); console.log("AUDIT "+JSON.stringify(r));return r;
   }
   const home=()=>p.locator('[data-page="home"]').click();
-  await metric("home",["header","main>.notice",".nav","#home>.overview","#home [data-go=reservation]","#home [data-go=direct]","#home [data-go=free-ride]","#home [data-go=apps]"]);
+  const homeMetrics=await metric("home",["header","main>.notice",".nav","#home>.overview","#home [data-go=reservation]","#home [data-go=direct]","#home [data-go=free-ride]","#home [data-go=apps]"]);
+  assert.equal(homeMetrics.horizontalOverflow,false);assert.deepEqual(homeMetrics.firstViewportButtons,["Réservation","Direct","Immédiate","Appli"]);
   for(const [id,fields] of [
    ["reservation",["#reservation-from","#reservation-to","#reservation-room","#reservation-client","#reservation-date","#reservation-time","#reservation-vehicle","#reservation form button[type=submit]"]],
    ["direct",["#direct-from","#direct-to","#direct-vehicle","#direct form button[type=submit]"]],
    ["free-ride",["#free-ride-form [name=from]","#free-ride-form [name=to]","#free-ride-form button[type=submit]"]],
    ["apps",["#apps-amount","#apps-entry button[type=submit]"]]
-  ]){await home();await p.locator('#home [data-go="'+id+'"]').click();await metric(id,fields);if(id==="direct")console.log("DIRECT_START_REQUIRED "+await p.locator("#direct-from").getAttribute("required"));}
+  ]){await home();await p.locator('#home [data-go="'+id+'"]').click();const metrics=await metric(id,fields);assert.equal(metrics.horizontalOverflow,false);assert.ok(Object.values(metrics.sections).at(-1)?.aboveFold,id+" : action principale visible à "+width+" px");if(id==="direct")console.log("DIRECT_START_REQUIRED "+await p.locator("#direct-from").getAttribute("required"));}
   await p.locator('[data-page=planning]').click();await metric("planning",["#course-list article","#course-list article h3","#course-list article .planning-waze","#course-list article summary"]);
-  console.log("PLANNING_CARD "+(await p.locator("#course-list article").first().innerText()).replaceAll("\n"," | "));
+  const card=p.locator("#course-list article").first();
+  console.log("PLANNING_CARD "+(await card.innerText()).replaceAll("\n"," | "));
+  assert.equal(await card.locator(".course-card-time").evaluate(el=>getComputedStyle(el).fontSize),"24px");
+  assert.doesNotMatch(await card.innerText(),/Commission|15,00/);
+  await card.locator(".course-card-route").click();assert.equal(await p.locator("#ride").isVisible(),true);await p.locator('[data-page=planning]').click();
   await p.locator('[data-page=directory]').click();await metric("directory",["#hotel-form","#hotels-list","#pick-driver","#pick-drivers","#add-contact"]);
   await p.locator('[data-page=accounts]').click();await metric("accounts",["#daily-entry","#fixed-entry","#receipt-profile","#backup-export"]);
   await p.locator("#menu-toggle").click();console.log("MENU "+(await p.locator("#main-menu").innerText()).replaceAll("\n"," | "));await p.locator("#main-menu [data-go=settings]").click();await metric("settings",["#settings .card:first-of-type"]);

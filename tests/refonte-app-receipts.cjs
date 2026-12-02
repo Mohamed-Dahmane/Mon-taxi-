@@ -1,0 +1,15 @@
+"use strict";
+const assert=require("node:assert/strict"),create=require("../refonte/course-controller"),core=require("../refonte/clean-core");
+const c=create(),day="2026-12-02";
+c.setDay(day,{cash:0,appli:1000,commission:0,fuel:0,expense:0,invoiceHt:0});
+c.addAppReceipt({id:"uber",day,platform:"uber",amountCents:3000,from:"Rue du Test",to:"Gare Centrale"});
+c.addAppReceipt({id:"bolt",day,platform:"bolt",amountCents:1200,from:"",to:""});
+assert.deepEqual(c.appReceiptTotals(day),{uber:3000,bolt:1200,heetch:0,other:0,unallocated:1000});
+assert.equal(c.daily(day).appli,5200);assert.equal(c.daily(day).revenue,5200);
+assert.equal(c.snapshot().courses.length,0);assert.equal(c.snapshot().ledger.length,0);
+assert.throws(()=>c.addAppReceipt({id:"bolt",day,platform:"bolt",amountCents:1200,from:"",to:""}));
+assert.equal(c.daily(day).appli,5200);
+const restored=create();restored.restore(c.backup());assert.deepEqual(restored.appReceiptTotals(day),c.appReceiptTotals(day));
+restored.clearRideHistory();assert.equal(restored.daily(day).appli,0);assert.deepEqual(restored.snapshot().appReceipts,[]);
+assert.throws(()=>core.validateState({...c.snapshot(),entries:{}}));
+console.log("Appli : Uber/Bolt séparés, trajet facultatif, ancien total conservé, comptabilité unique, aucun reçu ni encaissement Pro.");

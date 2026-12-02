@@ -308,6 +308,13 @@ main:has(:is(#reservation,#direct,#free-ride,#ride,#payment,#cash,#sumup,#receip
 #fixed-rows .line strong{white-space:nowrap;font-variant-numeric:tabular-nums}
 #fixed-rows .fixed-actions{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 #fixed-form{display:grid;gap:14px}
+/* Sur les écrans fermés les plus étroits, supprimer l'espace d'une liste vide. */
+#reservation .stop-list:empty{display:none}
+@media(max-width:350px){#reservation form{gap:8px}#reservation form>button+button{margin-top:6px}}
+#apps-route>summary{min-height:48px;display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-weight:650}
+#apps-route>summary::after{content:"+"}
+#apps-route[open]>summary::after{content:"−"}
+#apps-breakdown{display:grid;gap:5px;font-size:14px}
 </style>
 </head>
 <body><main>
@@ -320,12 +327,18 @@ main:has(:is(#reservation,#direct,#free-ride,#ride,#payment,#cash,#sumup,#receip
 <h2>Accueil</h2><div class="card overview grid"><div class="balance"><span class="muted">Recette nette du jour</span><strong class="amount" id="home-receipts">0,00 €</strong></div><div class="line"><span class="muted">Espèces</span><strong id="home-cash">0,00 €</strong></div><div class="line"><span class="muted">Carte brute</span><strong id="home-card">0,00 €</strong></div></div>
 <div class="actions"><button class="primary" data-go="reservation">Réservation</button><button class="primary" data-go="direct">Direct</button><button data-go="free-ride">Immédiate</button><button type="button" data-go="apps" aria-label="Applis : saisir les recettes Uber, Bolt ou Heetch">Appli</button></div>
 </section>
-<section class="screen" id="apps" hidden><h2>Recettes des applis</h2>
+<section class="screen" id="apps" hidden><h2>Appli</h2>
 <form class="card" id="apps-entry">
 <label class="field">Date<input type="date" id="apps-day" required></label>
-<label class="field">Recette Uber, Bolt ou Heetch (€)<input id="apps-amount" inputmode="none" data-money required placeholder="0,00"></label>
-<button class="primary" type="submit">Ajouter la recette</button>
+<div class="field"><label for="apps-platform">Application</label><select id="apps-platform" required><option value="uber">Uber</option><option value="bolt">Bolt</option><option value="heetch">Heetch</option><option value="other">Autre</option></select></div>
+<details id="apps-route"><summary>Trajet (facultatif)</summary><div class="course-options">
+<div class="field"><label for="apps-from">Départ</label><input id="apps-from" name="from" maxlength="250" placeholder="Position ou adresse"></div>
+<div class="field"><label for="apps-to">Destination</label><input id="apps-to" name="to" maxlength="250"></div><button type="button" id="apps-waze">Ouvrir Waze vers la destination</button></div></details>
+<label class="field">Montant reçu (€)<input id="apps-amount" inputmode="none" data-money required placeholder="0,00"></label>
+<button class="primary" type="submit">Enregistrer la recette</button>
 <p>Total applis du jour <strong id="apps-total"></strong></p>
+<div id="apps-breakdown" class="muted"></div>
+<p class="muted">Sans encaissement ni reçu Mon Taxi : la recette est comptabilisée une seule fois.</p>
 </form></section>
 <section class="screen" id="planning" hidden>
 <div class="list-heading"><div class="planning-heading"><h2>Planning</h2><p class="planning-counts"><span>Aujourd’hui <strong id="planning-today">0</strong></span><span>Total <strong id="planning-total">0</strong></span></p></div><button type="button" id="planning-reverse" aria-label="Inverser l’ordre du planning" aria-pressed="false" title="Inverser l’ordre">⇅</button></div><div class="card" id="planning-empty"><h3>Aucune course enregistrée</h3></div><div id="course-list"></div>

@@ -1,14 +1,14 @@
-name: Mon Taxi Pro 2209 - validation signée privée
+name: Mon Taxi Pro 2214 - validation signée privée
 on:
   push:
-    branches: ['validation/mon-taxi-pro-2209']
+    branches: ['validation/mon-taxi-pro-2214']
     paths: ['.github/workflows/android-apk-validation.yml']
 permissions:
   contents: write
   actions: read
 jobs:
   android:
-    if: github.ref_name == 'validation/mon-taxi-pro-2209'
+    if: github.ref_name == 'validation/mon-taxi-pro-2214'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -27,6 +27,29 @@ jobs:
           print('Contrôles préalables : OK')
           PY
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Vérifier les règles et la migration avant compilation
+        run: |
+          git cat-file -e 2707bcd5b3642527cd712fc598d99b6e5607682c^{commit} || git fetch origin 2707bcd5b3642527cd712fc598d99b6e5607682c
+          node tests/refonte-reservation-room-contract.cjs
+          node tests/refonte-google-places-contract.cjs
+          node tests/refonte-reliability.cjs
+          node tests/refonte-upgrade-2208.cjs
+          node tests/refonte-refund.cjs
+          node tests/refonte-fixed-costs.cjs
+          node tests/refonte-app-receipts.cjs
+          node tests/pro-airport-commission.cjs
+          node driver-directory.test.cjs
+      - name: Vérifier les parcours tactiles, le Planning et le Fold avant compilation
+        run: |
+          npm install --no-save playwright
+          command -v google-chrome || npx playwright install --with-deps chromium
+          CHROME_PATH="$(command -v google-chrome || true)" node tests/refonte-directory-usability-browser.cjs
+          CHROME_PATH="$(command -v google-chrome || true)" node tests/refonte-ergonomie-audit.cjs
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -114,16 +137,16 @@ jobs:
           test -n "$expected" && test "$actual" = "$expected" || { echo "Certificat stable absent ou différent : publication bloquée"; exit 1; }
           echo "Certificat de signature identique à la référence installée : OK"
           badging=$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging app/build/outputs/apk/release/app-release.apk)
-          printf '%s\n' "$badging" | grep -F "package: name='be.montaxi.pro' versionCode='2209' versionName='Mon Taxi Pro 2209'" >/dev/null
+          printf '%s\n' "$badging" | grep -F "package: name='be.montaxi.pro' versionCode='2214' versionName='Mon Taxi Pro 2214'" >/dev/null
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/Mon-Taxi-Pro-2209.apk
-          (cd dist && sha256sum Mon-Taxi-Pro-2209.apk > Mon-Taxi-Pro-2209.sha256)
+          cp app/build/outputs/apk/release/app-release.apk dist/Mon-Taxi-Pro-2214.apk
+          (cd dist && sha256sum Mon-Taxi-Pro-2214.apk > Mon-Taxi-Pro-2214.sha256)
       - name: Vérifier le contenu réellement embarqué dans l'APK
         run: |
           python3 - <<'PY'
           import zipfile
           from pathlib import Path
-          apk=Path('dist/Mon-Taxi-Pro-2209.apk')
+          apk=Path('dist/Mon-Taxi-Pro-2214.apk')
           expected={'index.html','clean-core.js','course-controller.js','sumup-course-payment.js','course-ui.js'}
           with zipfile.ZipFile(apk) as z:
               app_sources={n.removeprefix('assets/') for n in z.namelist() if n.startswith('assets/') and n.endswith(('.html','.js','.css')) and '/' not in n.removeprefix('assets/')}
@@ -157,9 +180,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag=mon-taxi-pro-2209-validation
+          tag=mon-taxi-pro-2214-validation
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "La release existe déjà : publication arrêtée pour éviter un remplacement."
             exit 1
           fi
-          gh release create "$tag" --target "$GITHUB_SHA" --draft --prerelease --title "Mon Taxi Pro 2209 — validation sur Fold" --notes "APK de test interne signée, Google Places non encore validé sur téléphone. Ne pas publier en production. Tester à l’arrêt. Base locale conservée temporairement." dist/Mon-Taxi-Pro-2209.apk dist/Mon-Taxi-Pro-2209.sha256
+          gh release create "$tag" --target "$GITHUB_SHA" --draft --prerelease --title "Mon Taxi Pro 2214 — validation sur Fold" --notes "APK de test interne signée, Google Places non encore validé sur téléphone. Ne pas publier en production. Tester à l’arrêt. Base locale conservée temporairement." dist/Mon-Taxi-Pro-2214.apk dist/Mon-Taxi-Pro-2214.sha256

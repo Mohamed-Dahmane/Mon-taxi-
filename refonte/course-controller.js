@@ -55,6 +55,8 @@ function create(core,sumupEvent,storage){
     saveFreeCommission(row){commit(core.saveFreeCommission(state,clone(row)));},
     removeFreeCommission(id){commit(core.removeFreeCommission(state,id));},
     setDay(day,entry){commit(core.setDay(state,day,entry));},
+    addAppReceipt(row){commit(core.addAppReceipt(state,clone(row)));},
+    appReceiptTotals:day=>clone(core.appReceiptTotals(state,day)),
     setFixed(month,cents){commit(core.setFixed(state,month,cents));},
     fixedRows:month=>clone(core.fixedRows(state,month)),
     saveFixedRow(month,row){commit(core.saveFixedRow(state,month,clone(row)));},
@@ -85,7 +87,7 @@ function create(core,sumupEvent,storage){
       const entries=Object.fromEntries(Object.entries(state.entries||{}).map(([day,row])=>[
         day,{...row,cash:0,appli:0,commission:0,invoiceHt:0}
       ]));
-      commit({...state,courses:[],ledger:[],entries});
+      commit({...state,courses:[],ledger:[],entries,appReceipts:[]});
     },
     restore(raw){
       if(state.courses.some(c=>c.status==="payment_pending"||c.refundPending))throw Error("Paiement en attente : restauration interdite.");
