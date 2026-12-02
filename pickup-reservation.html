@@ -257,7 +257,7 @@ function shortDate(value){const d=new Date(value+"T12:00:00");if(Number.isNaN(d.
   $("destinationOther").value=entry.destination
   $("vehicle").value=entry.vehicleChoice==="Petite voiture"?"Voiture normale":entry.vehicleChoice
   $("vans").value=p.quantity
-  $("commissionUnit").value=String(Math.round(Number(p.commissionUnit??(entry.amount/Math.max(1,p.quantity)))))
+  $("commissionUnit").value=String(Number(p.commissionUnit??(entry.amount/Math.max(1,p.quantity))))
   $("price").value=entry.announcedPrice??""
   for(const id of ["flight","company","client","phone","passengers","luggage","driverPhone"])$(id).value=p[id]??""
   $("room").value=entry.room??""
