@@ -15,7 +15,10 @@ const storage={
   for(const c of data.state.courses){if(!c||typeof c.id!=='string'||!c.id||ids.has(c.id)||!statuses.has(c.status))throw Error("Course locale invalide : données conservées.");ids.add(c.id);}
   return data.state;
  },
- save(state){localStorage.setItem(storeKey,JSON.stringify({version:1,state}));}
+ save(state){
+  localStorage.setItem(storeKey,JSON.stringify({version:1,state}));
+  if(typeof window!=="undefined")try{window.TaxiContacts?.syncWazeCourses?.(JSON.stringify(state.courses.filter(c=>c.status!=="archived"&&!c.unpaidExplicit&&!c.cancelledAt).map(c=>c.id)));}catch(_){}
+ }
 };
 let controller,selected=null,cashDraft=null,sumupDraft=null,restoreDraft=null;
 let receiptCourse=null,receiptReturn='success',successCourse=null;const receiptVerified=new Map();
@@ -127,7 +130,7 @@ document.addEventListener("change",event=>{
  if(event.target.id==="receipt-remark") requestReceiptPreview();
 });
 function openReceipt(id,back){
- $("receipt-phone").value="";$("receipt-email").value="";$("receipt-remark").disabled=false;$("receipt-remark").value="";
+ $("receipt-phone").value="";$("receipt-email").value="";$("receipt-email").inputMode="none";$("receipt-remark").disabled=false;$("receipt-remark").value="";
  const body=receiptData(id);receiptCourse=id;receiptReturn=back;$("receipt-close-course").hidden=back!=="success";$("receipt-summary").textContent=body;
  const cash=controller.snapshot().courses.find(x=>x.id===id).payment.method==="cash";
  $("receipt-remark").hidden=!cash;document.querySelector('label[for="receipt-remark"]').hidden=!cash;
@@ -250,6 +253,60 @@ document.addEventListener("click",e=>{
  if(moneyTarget&&!moneyPad.contains(e.target))closeMoneyPad();
 });
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&moneyTarget){e.preventDefault();closeMoneyPad();}});
+// Dedicated client entry keyboard: independent of Samsung's current language.
+let receiptInput=null,receiptUpper=false,receiptSymbols=false,receiptAzerty=false;
+const receiptKeyboard=document.createElement("div");
+receiptKeyboard.className="receipt-keyboard";receiptKeyboard.setAttribute("role","group");
+function closeReceiptKeyboard(){
+ const input=receiptInput;receiptInput=null;receiptKeyboard.remove();
+ if(input&&document.activeElement===input)input.blur();
+}
+function renderReceiptKeyboard(){
+ if(!receiptInput)return;
+ const phone=receiptInput.id==="receipt-phone";
+ receiptKeyboard.dataset.mode=phone?"phone":"email";
+ receiptKeyboard.setAttribute("aria-label",phone?"Pavé téléphonique":receiptAzerty?"Clavier AZERTY":"Clavier anglais QWERTY");
+ receiptKeyboard.replaceChildren();
+ const rows=phone?[["1","2","3"],["4","5","6"],["7","8","9"],["+","0","⌫"]]:
+ receiptSymbols?[["!","#","$","%","&","'","*","+","-","/"],["=","?","^","_","`","{","|","}","~"],["@","." ,"⌫"]]:
+ (receiptAzerty?["1234567890","azertyuiop","qsdfghjklm","wxcvbn"]:["1234567890","qwertyuiop","asdfghjkl","zxcvbnm"]).map(row=>[...row].map(k=>receiptUpper?k.toUpperCase():k)).concat([["@","." ,"_","-","+", "⌫"]]);
+ function addRow(keys,controls=false){
+  const row=document.createElement("div");row.className="receipt-keyboard-row"+(controls?" receipt-keyboard-controls":"");row.style.setProperty("--keys",keys.length);
+  for(const key of keys){
+   const button=document.createElement("button");button.type="button";button.textContent=key;button.dataset.receiptKey=key;
+   if(key==="🌐")button.setAttribute("aria-label","Changer de clavier "+(receiptAzerty?"QWERTY":"AZERTY"));
+   if(key==="⌫")button.setAttribute("aria-label","Effacer le caractère précédent");
+   row.append(button);
+  }
+  receiptKeyboard.append(row);
+ }
+ for(const row of rows)addRow(row);
+ addRow(phone?["Effacer","Terminé"]:["Maj",receiptSymbols?"ABC":"Symboles","🌐"],true);
+ if(!phone)addRow(["Clavier Samsung","Terminé"],true);
+}
+function openReceiptKeyboard(input){
+ if(receiptInput!==input){receiptInput=input;receiptUpper=false;receiptSymbols=false;receiptAzerty=false;renderReceiptKeyboard();input.after(receiptKeyboard);}
+}
+receiptKeyboard.addEventListener("pointerdown",e=>{if(e.target.closest("button"))e.preventDefault();});
+receiptKeyboard.addEventListener("click",e=>{
+ const key=e.target.closest("button")?.dataset.receiptKey,el=receiptInput;if(!key||!el)return;
+ e.stopPropagation();
+ if(key==="Terminé"){closeReceiptKeyboard();return;}
+ if(key==="🌐"){receiptAzerty=!receiptAzerty;receiptSymbols=false;renderReceiptKeyboard();return;}
+ if(key==="Clavier Samsung"){closeReceiptKeyboard();el.inputMode="email";el.focus();return;}
+ if(key==="Maj"){receiptUpper=!receiptUpper;receiptSymbols=false;renderReceiptKeyboard();return;}
+ if(key==="ABC"||key==="Symboles"){receiptSymbols=!receiptSymbols;renderReceiptKeyboard();return;}
+ let start=el.selectionStart??el.value.length,end=el.selectionEnd??start;
+ if(key==="Effacer"){el.value="";start=0;}
+ else if(key==="⌫"){if(start===end)start=Math.max(0,start-1);el.setRangeText("",start,end,"end");}
+ else if(el.value.length-(end-start)+key.length<=el.maxLength){el.setRangeText(key,start,end,"end");}
+ if(key==="Effacer")el.setSelectionRange(0,0);
+ el.dispatchEvent(new Event("input",{bubbles:true}));
+});
+const isReceiptInput=el=>["receipt-phone","receipt-email"].includes(el?.id);
+document.addEventListener("focusin",e=>{if(isReceiptInput(e.target)&&e.target.inputMode==="none")openReceiptKeyboard(e.target);});
+document.addEventListener("click",e=>{if(isReceiptInput(e.target)&&e.target.inputMode==="none")openReceiptKeyboard(e.target);else if(receiptInput&&!receiptKeyboard.contains(e.target))closeReceiptKeyboard();});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&receiptInput){e.preventDefault();closeReceiptKeyboard();}});
 function readCashCents(raw){
  const normalized=String(raw).trim();
  if(!/^\d{1,9}(?:[,.]\d{1,2})?$/.test(normalized))throw Error("Montant espèces invalide : deux décimales maximum.");
@@ -477,22 +534,32 @@ window.addEventListener("taxi-sumup-diagnostic",e=>{
 });
 window.addEventListener("taxi-native-resume",recoverSumUp);
 const labels={planned:"Client à charger",loaded:"Client chargé",in_progress:"Course en cours",awaiting_payment:"Effectuée – Non encaissée",payment_pending:"Paiement en attente",archived:"Course archivée"};
+function activateCourseBubble(c){
+ if(c)window.TaxiContacts?.activateCourseBubble?.(c.id);
+}
 function launchWaze(c){
  if(!["planned","in_progress"].includes(c.status))throw Error("Navigation indisponible pour ce statut.");
  if(!window.TaxiContacts||typeof window.TaxiContacts.navigateWaze!=="function")throw Error("Waze est disponible uniquement dans l’application Android.");
+ activateCourseBubble(c);
  window.TaxiContacts.navigateWaze(c.id,c.status==="planned"?c.from:target(c));
 }
 function resumeWaze(){
+ window.TaxiContacts?.syncWazeCourses?.(JSON.stringify(controller.snapshot().courses.filter(c=>c.status!=="archived"&&!c.unpaidExplicit&&!c.cancelledAt).map(c=>c.id)));
  if(window.TaxiContacts&&typeof window.TaxiContacts.requestWazeReturn==="function")window.TaxiContacts.requestWazeReturn();
 }
 window.addEventListener("taxi-waze-result",e=>safe(()=>{
- const d=e.detail;if(!d||d.courseId!==selected||current()?.status!=="in_progress")return;
+ const d=e.detail;if(!d||!controller.snapshot().courses.some(c=>c.id===d.courseId&&!c.cancelledAt&&!c.unpaidExplicit&&c.status!=="archived"))return;
  if(d.status==="error")message(d.error||"Waze indisponible : la course reste en cours.",true);
  else if(d.status==="opened"&&d.overlay===false)message("Waze ouvert. Le bouton flottant nécessite une autorisation ; retour manuel possible.");
 }));
 window.addEventListener("taxi-return-active-course",e=>safe(()=>{
  const id=e.detail?.courseId,c=controller.snapshot().courses.find(x=>x.id===id);
- if(c?.status==="in_progress"){selected=id;show("ride");checkArrival();}
+ if(c&&!c.cancelledAt&&!c.unpaidExplicit&&c.status!=="archived"&&!(selected===id&&["ride","payment","cash","sumup"].some(screen=>!$(screen).hidden))){
+  selected=id;$('amount').value=c.paymentDraftCents?(c.paymentDraftCents/100).toFixed(2).replace(".",","):"";
+  show(c.status==="awaiting_payment"?"payment":c.status==="payment_pending"?"sumup":"ride");
+  if(c.status==="in_progress")checkArrival();
+  if(c.status==="payment_pending")recoverSumUp();
+ }
  if(id&&typeof window.TaxiContacts?.ackWazeReturn==="function")window.TaxiContacts.ackWazeReturn(id);
 }));
 let arrivalCheck=null,arrivalSequence=0;
@@ -575,7 +642,15 @@ function card(c,archived=false){
  const heading=document.createElement("div");heading.style.cssText="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start";
  h.style.overflowWrap="anywhere";more.style.cssText="min-width:48px;min-height:48px;display:grid;place-items:center;cursor:pointer";
  remove.style.cssText="color:#ffb4b4;border-color:#a64b4b;width:100%";
- heading.append(h,menu);box.append(heading,p,detail);
+ heading.append(h,menu);box.append(heading,p);
+ if(!archived&&!c.cancelledAt&&!c.unpaidExplicit&&((c.status==="planned"&&c.from)||(c.status==="in_progress"&&target(c)))){
+  const waze=document.createElement("button");waze.type="button";waze.className="planning-waze";
+  waze.textContent=c.status==="planned"?"↗ Waze · Prise en charge":"↗ Waze · Continuer";
+  waze.dataset.planningWaze=c.id;
+  waze.onclick=()=>safe(()=>{const latest=controller.snapshot().courses.find(x=>x.id===c.id);if(latest)launchWaze(latest);});
+  box.append(waze);
+ }
+ box.append(detail);
  menu.addEventListener("toggle",()=>{remove.hidden=!menu.open;heading.style.gridTemplateColumns=menu.open?"minmax(0,1fr)":"minmax(0,1fr) auto";});
  remove.style.marginTop="8px";
  if(c.startedAt||c.finishedAt){const times=document.createElement("p");times.className="muted";const format=t=>t?new Date(t).toLocaleString("fr-BE",{timeZone:"Europe/Brussels",dateStyle:"short",timeStyle:"short"}):"—";times.textContent="Début : "+format(c.startedAt)+" · Fin : "+format(c.finishedAt);box.append(times);}
@@ -783,7 +858,7 @@ function show(id){
   if(!$("reservation-time").value)$("reservation-time").value=localTime(now);
  }
  for(const list of ["planning","archives"])if(list!==id)$(list+"-reverse").setAttribute("aria-pressed","false");
- if(id!=="receipt")clearReceiptPreview();
+ if(id!=="receipt"){closeReceiptKeyboard();$("receipt-email").inputMode="none";clearReceiptPreview();}
  closeMoneyPad();
  if(!screens.some(e=>e.id===id))throw Error("Écran inconnu");
  if(['ride','payment','cash','sumup'].includes(id)){
@@ -810,7 +885,7 @@ function show(id){
    }
    $('ride-next').textContent=c.status==='in_progress'&&nextStop(c)?'Valider cet arrêt':actions[c.status]||"Accéder au paiement";$('ride-next').disabled=c.status==="payment_pending";
    $('waze-reopen').hidden=!(c.status==="planned"&&c.from||c.status==="in_progress"&&target(c));$('waze-reopen').textContent=c.status==="planned"?"Waze — lieu de prise en charge":"Ouvrir Waze";
-   $('waze-overlay').hidden=c.status!=="in_progress";$('change-destination').hidden=c.status!=="in_progress";
+   $('waze-overlay').hidden=!["planned","loaded","in_progress"].includes(c.status);$('change-destination').hidden=c.status!=="in_progress";
    document.querySelectorAll('[data-step]').forEach(e=>{if(e.dataset.step===c.status)e.setAttribute("aria-current","step");else e.removeAttribute("aria-current");});
   }else {
    $('payment-route').textContent=route(c);
@@ -885,7 +960,7 @@ document.addEventListener("submit",e=>{
    const fields=Object.fromEntries(new FormData(free)),now=new Date();
    const from=String(fields.from||"").trim().slice(0,250),to=String(fields.to||"").trim().slice(0,250);
    const id=newId();controller.startFree({id,from,to,stops:readDraftStops(free),client:String(fields.label||"").trim().slice(0,160),date:localDate(now),time:localTime(now),scheduledAt:localDate(now)+"T"+localTime(now)});
-   selected=id;$('amount').value="";clearCourseDraft(free);free.reset();show("ride");if(target(current()))launchWaze(current());
+   selected=id;activateCourseBubble(current());$('amount').value="";clearCourseDraft(free);free.reset();show("ride");if(target(current()))launchWaze(current());
  });return;}
  const form=e.target.closest("form[data-kind]");if(!form)return;e.preventDefault();
  safe(()=>{
@@ -955,8 +1030,8 @@ document.addEventListener("click",e=>{
  if(b.id==="success-home"||b.id==="receipt-close-course"){safe(()=>{renderLists();show("planning");});return;}
  if(b.id==="ride-next"){safe(()=>{
   const c=current();if(!c)throw Error("Course inconnue");
-  if(c.status==="planned"){controller.load(c.id);renderLists();show("ride");}
-  else if(c.status==="loaded"){controller.start(c.id);show("ride");launchWaze(current());}
+  if(c.status==="planned"){controller.load(c.id);activateCourseBubble(current());renderLists();show("ride");}
+  else if(c.status==="loaded"){controller.start(c.id);activateCourseBubble(current());show("ride");if(target(current()))launchWaze(current());}
   else if(c.status==="in_progress"){if(nextStop(c)){controller.completeStop(c.id,c.stopIndex||0,c.routeRevision||0);show("ride");message("Arrêt validé — prochaine étape disponible dans Waze.");}else{controller.finish(c.id);show("payment");}}
   else if(c.status==="awaiting_payment")show("payment");
   else throw Error("Action incompatible avec le statut de la course.");
@@ -1039,7 +1114,7 @@ document.addEventListener("click",e=>{
  if(b.id==="destination-cancel"){safe(()=>show($("destination-change").dataset.returnPage));return;}
  if(b.id==="destination-launch"){safe(()=>{const c=current();if(!c)throw Error("Course inconnue");if(typeof window.TaxiContacts?.navigateWaze!=="function")throw Error("Waze est disponible uniquement dans l’application Android.");const next=controller.changeDestination(c.id,$("new-destination").value);show("ride");launchWaze(next);});return;}
  if(b.id==="waze-reopen"){safe(()=>{const c=current();if(!c)throw Error("Course inconnue");launchWaze(c);});return;}
- if(b.id==="waze-overlay"){safe(()=>{if(current()?.status!=="in_progress")throw Error("Aucune course en cours.");if(typeof window.TaxiContacts?.enableWazeOverlay!=="function")throw Error("Disponible uniquement sur Android.");window.TaxiContacts.enableWazeOverlay();});return;}
+ if(b.id==="waze-overlay"){safe(()=>{if(!["planned","loaded","in_progress"].includes(current()?.status))throw Error("Aucune course en cours.");if(typeof window.TaxiContacts?.enableWazeOverlay!=="function")throw Error("Disponible uniquement sur Android.");window.TaxiContacts.enableWazeOverlay();});return;}
  if(b.id==="dispatch-call"||b.id==="dispatch-sms"){safe(()=>{
   const driver=controller.snapshot().drivers.find(d=>d.id===$("dispatch-driver").value);
   const number=(driver?.phone||"").replace(/[ ().-]/g,"");

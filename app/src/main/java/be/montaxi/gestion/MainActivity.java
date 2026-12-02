@@ -1578,7 +1578,6 @@ public class MainActivity extends Activity {
  @Override protected void onResume(){
   super.onResume();
   retryReceiptPublications();
-  if(taxiContacts!=null)taxiContacts.hideBubble();
   if(unlocked&&web!=null&&isLocalAppPage(web.getUrl()))web.evaluateJavascript("window.dispatchEvent(new Event('taxi-native-resume'))",null);
   resumed=true;
   if(unlocked)publishSumUp();

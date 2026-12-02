@@ -62,17 +62,17 @@ public final class TaxiContactsBridge {
   if(!trusted()||!validCourseId(courseId))return;
   String address=destination==null?"":destination.trim();
   if(address.isEmpty()||address.length()>250){wazeResult(courseId,"error",false,"Destination invalide.");return;}
-  hideBubble();
+  activateBubble(courseId);
   Uri uri=new Uri.Builder().scheme("https").authority("waze.com").path("/ul").appendQueryParameter("q",address).appendQueryParameter("navigate","yes").build();
   Intent intent=new Intent(Intent.ACTION_VIEW,uri);
   intent.setPackage("com.waze");
   boolean overlay=false;
   try{
-   overlay=showBubble(courseId);
+   overlay=bubble!=null&&courseId.equals(bubbleCourseId);
    activity.startActivity(intent);
    if(!overlay)android.widget.Toast.makeText(activity,"Retour manuel à Mon Taxi Pro possible. Autorise le bouton flottant pour la prochaine navigation.",android.widget.Toast.LENGTH_LONG).show();
    wazeResult(courseId,"opened",overlay,null);
-  }catch(Exception e){hideBubble();wazeResult(courseId,"error",false,"Waze indisponible. La course reste en cours.");}
+  }catch(Exception e){wazeResult(courseId,"error",bubble!=null,"Waze indisponible. La course reste en cours.");}
  });}
  @JavascriptInterface public void enableWazeOverlay(){activity.runOnUiThread(()->{
   if(!trusted())return;
@@ -86,6 +86,29 @@ public final class TaxiContactsBridge {
  });}
  @JavascriptInterface public void ackWazeReturn(String id){activity.runOnUiThread(()->{
   if(trusted()&&validCourseId(id)&&id.equals(wazeState().getString("returnCourse",null)))wazeState().edit().remove("returnCourse").commit();
+ });}
+ private void activateBubble(String id){
+  if(!validCourseId(id))return;
+  wazeState().edit().putString("activeCourse",id).apply();
+  if(bubble!=null){bubbleCourseId=id;return;}
+  showBubble(id);
+ }
+ @JavascriptInterface public void activateCourseBubble(String id){activity.runOnUiThread(()->{
+  if(trusted())activateBubble(id);
+ });}
+ @JavascriptInterface public void syncWazeCourses(String raw){activity.runOnUiThread(()->{
+  if(!trusted()||raw==null)return;
+  try{
+   JSONArray ids=new JSONArray(raw);
+   String active=wazeState().getString("activeCourse",null);
+   if(!validCourseId(active))return;
+   boolean found=false;
+   for(int i=0;i<ids.length();i++)if(active.equals(ids.optString(i))){found=true;break;}
+   if(!found){
+    wazeState().edit().remove("activeCourse").remove("returnCourse").apply();
+    hideBubble();
+   }else if(bubble==null)showBubble(active);
+  }catch(Exception ignored){}
  });}
  private boolean showBubble(String courseId){
   if(!android.provider.Settings.canDrawOverlays(activity))return false;
@@ -133,10 +156,10 @@ public final class TaxiContactsBridge {
        String returning=bubbleCourseId;
        if(!validCourseId(returning))return true;
        if(!wazeState().edit().putString("returnCourse",returning).commit())return true;
-       hideBubble();
        Intent back=new Intent(activity,MainActivity.class);
        back.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT|Intent.FLAG_ACTIVITY_SINGLE_TOP);
        activity.startActivity(back);
+       requestWazeReturn();
 
       }
       return true;
