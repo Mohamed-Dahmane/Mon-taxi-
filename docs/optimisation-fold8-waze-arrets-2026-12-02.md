@@ -33,3 +33,9 @@ Réduire au minimum les interactions pendant une course. Préserver toutes les c
 - Rubriques et menu : lignes tactiles verticales et sous-rubriques dépliables, sans cases décoratives.
 - Répertoire Samsung : import multiple, classement ancien Mon Taxi, synchronisation bidirectionnelle avec confirmation et exclusion persistante des contacts supprimés volontairement ; réimport manuel explicite autorisé.
 - QR code : chantier ultérieur, hors périmètre actuel.
+
+## Clôture sans encaissement — invariant métier validé
+- Le champ montant peut être vide, égal à zéro ou contenir un montant saisi : aucune validation de montant ne doit bloquer « Clôturer sans encaissement ».
+- La clôture ne déclenche aucun paiement, reçu ni recette comptable, même si un montant indicatif était saisi.
+- La course quitte le Planning et rejoint l'Historique.
+- Fonction déjà déclarée opérationnelle par l'utilisateur : préserver l'existant et ne tester que si une modification touche directement cette clôture.
