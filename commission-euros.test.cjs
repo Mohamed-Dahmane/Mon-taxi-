@@ -13,3 +13,6 @@ assert.deepEqual(commission.validatePerVehicle("10",3),{valid:true,amount:10,tot
 assert.deepEqual(commission.validatePerVehicle("0",3),{valid:true,amount:0,total:0});
 assert.equal(commission.validatePerVehicle("10.50",2).valid,false);
 assert.equal(commission.validatePerVehicle("10",0).valid,false);
+
+assert.equal(commission.validatePerVehicle(String(Number.MAX_SAFE_INTEGER),2).valid,false);
+assert.equal(commission.validatePerVehicle("10",1.5).valid,false);
