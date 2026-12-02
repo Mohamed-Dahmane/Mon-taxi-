@@ -9,6 +9,7 @@ assert.match(adapter,/CircularBounds\.newInstance\(new LatLng\(lat,lon\),150\)/)
 assert.match(adapter,/RankPreference\.DISTANCE/);
 assert.match(adapter,/getPlaceTypes\(\)/);
 assert.match(adapter,/findAutocompletePredictions\(request\)/);
+assert.match(adapter,/prediction\.getTypes\(\)/);
 assert.match(adapter,/compareAndSet\(false,true\)/);
 assert.doesNotMatch(adapter,/https?:\/\/|AIza[A-Za-z0-9_-]{25,}/);
 assert.match(native,/if\(googlePlaces\(\)\.configured\(\)\)\{\s*googlePlaces\(\)\.nearby[\s\S]*?return;/);
@@ -27,6 +28,12 @@ const readable=ui.slice(ui.indexOf("function isReadablePlaceLabel("),ui.indexOf(
 const labels=vm.createContext({});vm.runInContext(readable,labels);
 for(const value of ["50.85, 4.35","50,85; 4,35","50.85 4.35","",null])assert.equal(vm.runInContext("isReadablePlaceLabel("+JSON.stringify(value)+")",labels),false);
 for(const value of ["DoubleTree","Rue de la Loi 16, 1000 Bruxelles","BRU"])assert.equal(vm.runInContext("isReadablePlaceLabel("+JSON.stringify(value)+")",labels),true);
+assert.equal(vm.runInContext('placeKind(["lodging","establishment"])',labels),"Hôtel");
+assert.equal(vm.runInContext('placeKind(["embassy","establishment"])',labels),"Institution");
+assert.equal(vm.runInContext('placeKind(["store","establishment"])',labels),"Établissement / enseigne");
+assert.equal(vm.runInContext('placeKind(["street_address"])',labels),"Adresse");
+assert.match(ui,/preferred\.slice\(0,remote\.length\?7:12\)/);
+assert.match(ui,/if\(\["from","to"\]\.includes\(field\.name\)\)attachAddressSuggestions\(field\)/);
 const helpers=ui.slice(ui.indexOf("function positionDistance("),ui.indexOf("function receiveTaxiLocation("));
 const context=vm.createContext({});
 vm.runInContext(helpers,context);

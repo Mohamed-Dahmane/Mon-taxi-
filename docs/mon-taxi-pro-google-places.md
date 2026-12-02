@@ -2,6 +2,10 @@
 
 La branche de préparation utilise le SDK Android Google Places (New) 6.0.2 lorsque la clé Android est configurée. Sans clé, le fournisseur historique reste disponible uniquement pour permettre le retour arrière avant validation. Après activation, les appels de saisie et de position passent à Google; une panne Google n'entraîne pas d'appel à l'ancienne base. En absence d'établissement, le géocodeur Android fournit une rue, un numéro si disponible, et une commune. Si aucun résultat n'est exploitable, saisie manuelle sans coordonnées brutes.
 
+## Recherche unifiée départ, destination et arrêts
+
+Les champs de réservation, direct, course libre, modification de course/destination et arrêts intermédiaires utilisent la même recherche. Les hôtels du répertoire correspondant à la saisie sont proposés d'abord; les résultats Google (hôtels, institutions, enseignes, établissements et adresses) sont ensuite affichés dans l'ordre fourni par Google avec leur type et attribution, avant les lieux déjà utilisés. Le nombre de suggestions locales est limité pour ne pas masquer les cinq propositions Google. L'adresse complète reste modifiable, la recherche de rue et numéro est conservée et les coordonnées seules ne sont pas proposées.
+
 ## Configuration en vue du prochain APK (pas de compilation automatique de production)
 
 - Projet Google Cloud / Maps Platform: API Places (New) activée, facturation et quotas maîtrisés.

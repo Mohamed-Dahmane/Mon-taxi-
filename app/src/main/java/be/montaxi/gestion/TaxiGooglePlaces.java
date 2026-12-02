@@ -79,7 +79,9 @@ final class TaxiGooglePlaces {
     try{
      for(var prediction:response.getAutocompletePredictions()){
       String label=prediction.getFullText(null).toString().trim();if(!readableLabel(label))continue;
-      JSONObject item=new JSONObject();item.put("label",label);rows.put(item);
+      JSONObject item=new JSONObject();item.put("label",label);
+      // Keep the returned ranking; types are only used to identify the kind of suggestion.
+      item.put("types",new JSONArray(prediction.getTypes()));rows.put(item);
      }
      done.complete(rows,true);
     }catch(Exception e){done.complete(new JSONArray(),false);}

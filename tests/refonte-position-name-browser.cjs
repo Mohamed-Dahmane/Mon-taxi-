@@ -5,14 +5,47 @@ try{for(const width of [320,350,360,412,560,720,840,920]){
  const context=await browser.newContext({viewport:{width,height:780},hasTouch:true,isMobile:true});
  await context.route("**/*",r=>{const u=new URL(r.request().url()),file=u.pathname.slice(1)||"interface.html";if(file==="app/mercedes-foreground.webp"&&u.origin==="http://taxi.test")return r.fulfill({contentType:"image/webp",body:fs.readFileSync(file)});if(u.origin!=="http://taxi.test"||!["interface.html","clean-core.js","course-controller.js","sumup-course-payment.js","course-ui.js"].includes(file))return r.abort();return r.fulfill({contentType:file.endsWith(".js")?"application/javascript":"text/html",body:fs.readFileSync("refonte/"+file)});});
  await context.addInitScript(()=>{
-  localStorage.setItem("mon-taxi-android-refonte:v1",JSON.stringify({version:1,state:{hotels:[{id:"h-registered",name:"DoubleTree",defaultContactId:null},{id:"h-away",name:"Grand Hôtel éloigné",defaultContactId:null}],contacts:[],drivers:[],courses:[],ledger:[],entries:{},fixed:{}}}));
+  localStorage.setItem("mon-taxi-android-refonte:v1",JSON.stringify({version:1,state:{hotels:[{id:"h-registered",name:"DoubleTree",defaultContactId:null},{id:"h-away",name:"Grand Hôtel éloigné",defaultContactId:null},{id:"central-hotel",name:"Central Hôtel",defaultContactId:null}],contacts:[],drivers:[],courses:Array.from({length:15},(_,i)=>({id:"history-"+i,kind:"direct",status:"planned",from:"Central adresse ancienne "+i,to:"Autre",payment:null,driverIsMe:true,commissionCents:0})),ledger:[],entries:{},fixed:{}}}));
   window.fix={latitude:50.85,longitude:4.35,accuracy:8};
   window.nearbyResponse={elements:[]};
   window.googleSearchResponse={results:[{label:"50.85, 4.35"},{label:"Rue de la Loi 16, Bruxelles"}],ok:true};
   window.TaxiLocation={searchAddress:(token,query)=>window.dispatchEvent(new CustomEvent("taxi-address",{detail:{token,provider:"google-places",...googleSearchResponse}})),requestPosition:()=>window.dispatchEvent(new CustomEvent("taxi-location",{detail:fix})),nearby:(token)=>{const detail={token,data:nearbyResponse};if(window.deferNearby){window.lateNearby=()=>window.dispatchEvent(new CustomEvent("taxi-nearby",{detail}));}else window.dispatchEvent(new CustomEvent("taxi-nearby",{detail}));}};
  });
  const page=await context.newPage(),errors=[];page.on("pageerror",e=>errors.push(e.message));await page.goto("http://taxi.test/");
+ const placeResults=[
+  {label:"Central Palace Hotel, Bruxelles",types:["lodging","establishment"]},
+  {label:"Central Institution, Bruxelles",types:["local_government_office","establishment"]},
+  {label:"Central Enseigne, Bruxelles",types:["store","establishment"]},
+  {label:"Central Gare, Bruxelles",types:["train_station","point_of_interest"]},
+  {label:"Rue Centrale 16, Bruxelles",types:["street_address"]}
+ ];
+ await page.evaluate(results=>googleSearchResponse={results,ok:true},placeResults);
+ const assertSearch=async(field,select=false)=>{
+  await field.fill("Central");
+  const menu=field.locator('xpath=following-sibling::div[@data-address-suggestions][1]');
+  await menu.locator('[data-place-provider="google-places"]').first().waitFor();
+  const buttons=menu.locator("button");
+  assert.equal(await buttons.first().innerText(),"Central Hôtel");
+  assert.equal(await buttons.first().getAttribute("data-place-source"),"directory");
+  assert.deepEqual(await menu.locator('[data-place-provider="google-places"]').allTextContents(),placeResults.map(x=>x.label));
+  assert.deepEqual(await menu.locator('[data-place-provider="google-places"]').evaluateAll(es=>es.map(e=>e.dataset.placeKind)),["Hôtel","Institution","Établissement / enseigne","Établissement / enseigne","Adresse"]);
+  assert.equal(await menu.locator('[data-place-attribution="google-places"]').innerText(),"Google Maps");
+  assert.equal(await buttons.count(),12);
+  if(select){await menu.locator('[data-place-kind="Institution"]').click();assert.equal(await field.inputValue(),"Central Institution, Bruxelles");}
+  await field.fill("");await field.press("Escape");
+ };
+ for(const screen of ["reservation","direct"]){
+  await page.locator('[data-go='+screen+']').click();
+  const scope=page.locator("#"+screen);
+  await assertSearch(scope.locator('[name=from]'));await assertSearch(scope.locator('[name=to]'),true);
+  await scope.getByRole("button",{name:"+ Ajouter un arrêt",exact:true}).click();
+  await assertSearch(scope.locator('[data-stop-address]'));
+  await page.locator('[data-page=home]').click();
+ }
  await page.locator('[data-go=free-ride]').click();await page.locator('#free-ride-form summary').click();
+ await assertSearch(page.locator('#free-ride-form [name=from]'));
+ await assertSearch(page.locator('#free-ride-form [name=to]'),true);
+ await page.evaluate(()=>googleSearchResponse={results:[{label:"50.85, 4.35"},{label:"Rue de la Loi 16, Bruxelles",types:["street_address"]}],ok:true});
  const form=page.locator('#free-ride-form'),field=form.locator('[name=from]'),position=form.getByRole("button",{name:"Position actuelle",exact:true});
  await field.fill("Rue de la Loi");
  const googleChoice=form.locator('[data-place-provider="google-places"]');
@@ -67,6 +100,9 @@ try{for(const width of [320,350,360,412,560,720,840,920]){
  await position.click();await page.waitForFunction(()=>document.querySelector('#free-ride-form [name=from]').value==="Rue de la Loi, 1000 Bruxelles");
  await form.locator('button[type=submit]').click();assert.ok(await page.locator('#ride').isVisible());
  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem("mon-taxi-android-refonte:v1")).state.courses.at(-1));assert.equal(saved.from,"Rue de la Loi, 1000 Bruxelles");
+ await page.evaluate(results=>googleSearchResponse={results,ok:true},placeResults);
+ await page.locator("#change-destination").click();await assertSearch(page.locator("#new-destination"),true);
+ await page.locator("#destination-cancel").click();
  assert.deepEqual(errors,[]);console.log("Position actuelle : établissement, rue, échec et saisie manuelle préservée — "+width+" px");
  await context.close();
 }}finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1});
