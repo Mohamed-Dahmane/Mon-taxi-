@@ -341,13 +341,20 @@ for(const kind of ["reservation","direct"])$(kind+'-hotel').addEventListener("ch
 function localButton(label,action,kind,id){
  const b=document.createElement("button");b.type="button";b.textContent=label;b.dataset.dirAction=action;b.dataset.dirKind=kind;b.dataset.dirId=id;return b;
 }
+function driverRank(driver,contacts){
+ if([1,2,3].includes(driver.priorityClass))return driver.priorityClass;
+ const sameContact=contacts.some(contact=>(driver.nativeId&&contact.nativeId===driver.nativeId)||(driver.phone&&driver.phone===contact.phone)||driver.name.localeCompare(contact.name,"fr",{sensitivity:"base"})===0);
+ return sameContact?1:3;
+}
 function renderDirectory(){
  const s=controller.snapshot();
  selectOptions($('contact-hotel'),s.hotels,"Choisir un hôtel");
  $('pick-contact').disabled=!$('contact-hotel').value||!!contactRequest;$('pick-driver').disabled=!!contactRequest;
  for(const kind of ["hotels","contacts","drivers"]){
   const mode=$(kind+"-sort").value;
-  const items=s[kind].slice();if(mode!=="priority")items.sort((a,b)=>(mode==="az"?1:-1)*a.name.localeCompare(b.name,"fr",{sensitivity:"base"}));
+  const items=s[kind].slice();
+  if(kind==="drivers"&&mode==="level")items.sort((a,b)=>driverRank(a,s.contacts)-driverRank(b,s.contacts));
+  else if(mode!=="priority")items.sort((a,b)=>(mode==="az"?1:-1)*a.name.localeCompare(b.name,"fr",{sensitivity:"base"}));
   const root=$(kind+'-list');root.replaceChildren();
   $(kind+'-empty').hidden=items.length>0;
   for(const item of items){
@@ -371,13 +378,13 @@ function renderDirectory(){
 }
 function resetHotel(){hotelEdit=null;$('hotel-form').reset();$('hotel-form-title').textContent="Ajouter un hôtel";$('hotel-cancel').hidden=true;}
 function clearPerson(){personDraft=null;$('person-form').hidden=true;$('person-form').reset();}
-function editPerson(kind,item){$('person-form').querySelector('[data-review]')?.remove();personDraft={kind,...item};$('person-title').textContent=kind==="drivers"?"Chauffeur dans Mon Taxi Pro":"Contact de l'hôtel dans Mon Taxi Pro";$('person-name').value=item.name;$('person-phone').value=item.phone;$('person-form').hidden=false;$('person-form').scrollIntoView({block:"nearest"});}
+function editPerson(kind,item){$("driver-level-field").hidden=kind!=="drivers";$("driver-level").value=String(item.priorityClass||0);$('person-form').querySelector('[data-review]')?.remove();personDraft={kind,...item};$('person-title').textContent=kind==="drivers"?"Chauffeur dans Mon Taxi Pro":"Contact de l'hôtel dans Mon Taxi Pro";$('person-name').value=item.name;$('person-phone').value=item.phone;$('person-form').hidden=false;$('person-form').scrollIntoView({block:"nearest"});}
 function clearDelete(){deleteDraft=null;$('directory-delete').hidden=true;}
 for(const kind of ["hotels","contacts","drivers"]){
  const select=$(kind+"-sort");
  const key=storeKey+":sort:"+kind;
  const saved=localStorage.getItem(key);
- if(["priority","az","za"].includes(saved))select.value=saved;
+ if(["priority","az","za"].includes(saved)||(kind==="drivers"&&saved==="level"))select.value=saved;
  select.addEventListener("change",()=>safe(()=>{
   renderDirectory();
   localStorage.setItem(key,select.value);
@@ -393,6 +400,7 @@ $('person-form').addEventListener("input",()=>$('person-form').querySelector('[d
 $('person-form').addEventListener("submit",e=>{e.preventDefault();safe(()=>{
  if(!personDraft)throw Error("Aucun contact sélectionné.");
  const draft={...personDraft,name:$('person-name').value,phone:$('person-phone').value};
+ if(draft.kind==="drivers")draft.priorityClass=Number($("driver-level").value);
  if(draft.name!==personDraft.name||draft.phone!==personDraft.phone)delete draft.separateFrom;
  const state=controller.snapshot(),matches=window.TaxiCleanCore.directoryMatches(state,draft.kind,draft);
  if(matches.length){
