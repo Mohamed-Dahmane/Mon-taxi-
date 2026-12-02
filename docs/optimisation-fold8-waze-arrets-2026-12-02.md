@@ -39,3 +39,14 @@ Réduire au minimum les interactions pendant une course. Préserver toutes les c
 - La clôture ne déclenche aucun paiement, reçu ni recette comptable, même si un montant indicatif était saisi.
 - La course quitte le Planning et rejoint l'Historique.
 - Fonction déjà déclarée opérationnelle par l'utilisateur : préserver l'existant et ne tester que si une modification touche directement cette clôture.
+
+## Formulaire unifié Réservation / Course directe — validation du 02/12
+- Champ principal unique **Départ** : hôtel reconnu ou adresse libre. Supprimer la double saisie « Hôtel facultatif / Autre / Aucun » puis « Départ ».
+- Si le départ est un hôtel reconnu, afficher **Contact de l'hôtel** avec case à cocher facultative, non cochée par défaut. Sans coche, aucun contact requis. Avec coche, proposer le répertoire des contacts de cet hôtel et un ajout manuel.
+- Après choix du contact, proposer la commission calculée par les règles métier existantes (hôtel, contact, véhicule, heure de réservation, cas Papa/DoubleTree), modifiable conformément aux règles en vigueur.
+- Afficher directement Destination, Date, Heure, Chambre facultative, Nom facultatif, Type de véhicule Voiture/Van.
+- Regrouper Bagages et Remarques dans **Informations complémentaires**, replié par défaut. Garder Ajouter un arrêt disponible.
+- Ne jamais proposer « Position actuelle » dans Réservation ou Course directe ; réserver cette option à Course libre.
+- Adapter ensemble les validations et la persistance : aucune obligation de choisir un hôtel ni un contact, préserver la valeur hôtel structurée lorsqu'elle existe pour les commissions et contacts. Préserver Pickup et Dépose.
+- Contrôler particulièrement les validations `required` dans `pickup-reservation.html` avant tout remplacement visuel : ce formulaire impose actuellement hotel/contact.
+- Aucun changement des règles de clôture sans encaissement validées.
