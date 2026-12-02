@@ -8,7 +8,7 @@ assert.match(html, /#home>\.actions\{grid-template-columns:repeat\(2,minmax\(0,1
 assert.match(html, /#home>\.actions>button\{[^}]*min-height:60px/);
 assert.match(html, /#home>\.overview\{gap:8px;padding:12px\}/);
 assert.match(html, /@container \(max-width:320px\)/);
-assert.match(html, /data-go="accounts" data-jump="entry-appli"[^>]*>Applis<\/button>/);
+assert.match(html, /data-go="apps"[^>]*>Applis<\/button>/);
 assert.match(html, /id="entry-appli" name="appli"/);
 assert.match(ui, /const id=b\.dataset\.page\|\|b\.dataset\.go/);
 assert.match(ui, /if\(b\.dataset\.jump\)/);
