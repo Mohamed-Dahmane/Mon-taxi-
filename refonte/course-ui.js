@@ -369,6 +369,9 @@ function renderDirectory(){
    const box=document.createElement("article");box.className="card";
    const h=document.createElement("h3");h.textContent=item.name;box.append(h);
    if(kind!=="hotels"){const p=document.createElement("p");p.textContent=[item.phone,...(item.otherPhones||[])].join(" / ")+(kind==="contacts"?" · "+(s.hotels.find(h=>h.id===item.hotelId)?.name||""):"");box.append(p);}
+   if(kind==="drivers"&&item.nativeId){
+    box.append(localButton("Actualiser depuis Samsung","pull",kind,item.id),localButton("Reporter vers Samsung","push",kind,item.id));
+   }
    if(kind==="contacts"){const h=s.hotels.find(h=>h.id===item.hotelId);if(h?.defaultContactId===item.id){const p=document.createElement("p");p.textContent="Contact par défaut";box.append(p);}else box.append(localButton("Définir par défaut","default",kind,item.id));}
    if(kind!=="hotels"&&window.TaxiCleanCore.directoryMatches(s,kind,item).length){
     box.append(localButton("Vérifier les doublons","edit",kind,item.id));
@@ -483,12 +486,33 @@ window.addEventListener("taxi-contacts-result",e=>{
    showDriverBatch();return;
   }
   if($('directory').hidden||d.contacts?.length!==1)throw Error("Aucun contact sélectionné.");
+  if(request.kind==="pull"){
+   const item=controller.snapshot().drivers.find(row=>row.id===request.id);
+   const incoming=d.contacts[0];
+   if(!item||!item.nativeId||item.nativeId!==incoming.nativeId)throw Error("La fiche choisie ne correspond pas au chauffeur.");
+   if(confirm("Actualiser dans Mon Taxi Pro ?\n"+item.name+" · "+item.phone+" → "+incoming.name+" · "+incoming.phone)){
+    editPerson("drivers",{...item,name:incoming.name,phone:incoming.phone});
+   }
+   return;
+  }
   const c=d.contacts[0];editPerson(request.kind,{id:newId(),hotelId:request.hotelId,nativeId:c.nativeId,name:c.name||"",phone:c.phone||""});
  });
 });
 function directoryAction(b){
  const {dirAction:action,dirKind:kind,dirId:id}=b.dataset,s=controller.snapshot(),item=s[kind]?.find(x=>x.id===id);
  if(!item)throw Error("Élément introuvable.");
+ if(action==="pull"){
+  if(contactRequest)throw Error("Sélection déjà ouverte.");
+  if(typeof window.TaxiContacts?.pick!=="function")throw Error("Disponible sur Android.");
+  contactRequest={kind:"pull",id:item.id,requestId:newId()};
+  try{window.TaxiContacts.pick(contactRequest.requestId);}catch(error){contactRequest=null;throw error;}
+  return;
+ }
+ if(action==="push"){
+  if(typeof window.TaxiContacts?.editLinkedContact!=="function")throw Error("Disponible sur Android.");
+  if(confirm("Reporter ces valeurs dans Samsung ?\n"+item.name+" · "+item.phone+"\nVérifie les champs dans Contacts avant d’enregistrer."))window.TaxiContacts.editLinkedContact(item.nativeId,item.name,item.phone);
+  return;
+ }
  if(action==="edit"){
   if(kind==="hotels"){hotelEdit=id;$('hotel-name').value=item.name;$('hotel-form-title').textContent="Modifier l'hôtel";$('hotel-cancel').hidden=false;$('hotel-form').scrollIntoView({block:"nearest"});}
   else editPerson(kind,item);
