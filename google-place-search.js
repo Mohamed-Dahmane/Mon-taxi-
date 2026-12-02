@@ -28,6 +28,22 @@ async function autocomplete(input,sessionToken,config={}){
  if(!response||!response.ok)throw new Error("Recherche Google Places indisponible");
  return predictions(await response.json());
 }
+function debounceSearch(controller,delay=250){
+ let pending=null;
+ return {
+  suggest(input,token){
+   if(pending){clearTimeout(pending.timer);pending.resolve([]);}
+   return new Promise((resolve,reject)=>{
+    const timer=setTimeout(async()=>{
+     pending=null;
+     try{resolve(await controller.suggest(input,token));}catch(error){reject(error);}
+    },Math.max(0,delay));
+    pending={timer,resolve};
+   });
+  },
+  cancel(){if(pending){clearTimeout(pending.timer);pending.resolve([]);pending=null;}controller.cancel();}
+ };
+}
 function createController(config={}){
  let generation=0;
  return {
@@ -40,5 +56,5 @@ function createController(config={}){
  };
 }
 function selected(item){if(!item||!item.placeId||!item.label)throw new Error("Lieu non valide");return {label:item.label,placeId:item.placeId,provider:"google-places"};}
-return {normalizePrediction,predictions,request,selected,endpoint,headers,autocomplete,createController};
+return {normalizePrediction,predictions,request,selected,endpoint,headers,autocomplete,createController,debounceSearch};
 });
