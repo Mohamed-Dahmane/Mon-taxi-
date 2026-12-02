@@ -38,5 +38,30 @@
     if(course.fixedPriceEnabled&&course.fixedPrice&&!/^\d+(?:[,.]\d{1,2})?$/.test(course.fixedPrice))errors.push("Prix fixe invalide");
     return errors;
   }
-  return {normalize,validate};
+  // Mise à jour depuis Planning : ne jamais perdre l'identité, les statuts,
+  // les paiements ou les informations métier absentes du formulaire.
+  // Une modification de champs ne doit pas clôturer ni encaisser une course.
+  const editableFields=new Set([
+    "departure","hotel","contactEnabled","contact","destination","date","time",
+    "room","clientName","vehicle","fixedPriceEnabled","fixedPrice",
+    "stops","remarks","bags","phone","passengers","flight","train",
+    "commission","commissionRecipient","kind","directTiming"
+  ]);
+  function updateFromPlanning(existing={},changes={}){
+    const updated={...existing};
+    for(const [field,value] of Object.entries(changes)){
+      if(!editableFields.has(field))continue;
+      if(field==="stops"){
+        if(Array.isArray(value))updated.stops=value.map(clean).filter(Boolean);
+      }else if(field==="contactEnabled"||field==="fixedPriceEnabled"){
+        updated[field]=Boolean(value);
+      }else{
+        updated[field]=typeof value==="string"?value.trim():value;
+      }
+    }
+    if(updated.contactEnabled===false)updated.contact="";
+    if(updated.fixedPriceEnabled===false)updated.fixedPrice="";
+    return updated;
+  }
+  return {normalize,validate,updateFromPlanning};
 });
