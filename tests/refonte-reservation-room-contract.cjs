@@ -23,6 +23,7 @@ const storage={load:()=>saved,save:s=>{saved=JSON.parse(JSON.stringify(s));}};
 let app=create(storage);
 app.plan({id:"test-room-1",kind:"reservation",from:"Hôtel",to:"Aéroport",date:"2026-12-03",time:"12:00",room:"204"});
 assert.equal(app.snapshot().courses.find(c=>c.id==="test-room-1").room,"204");
+assert.throws(()=>app.editCourse("test-room-1",{room:"x".repeat(41)}),/Champ invalide/);
 app.editCourse("test-room-1",{room:"305"});
 assert.equal(app.snapshot().courses.find(c=>c.id==="test-room-1").room,"305");
 app=create(storage);
