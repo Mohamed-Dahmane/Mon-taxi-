@@ -56,6 +56,16 @@ driver("driverc","Nuit","+32470000004","car",{day:false,night:true},1);
   await p.locator("#person-name").fill("Michel");await p.locator("#person-phone").fill("+32470000005");
   await p.locator("#person-form button[type=submit]").click();
   assert.match(await p.locator("#drivers-list").innerText(),/Michel/);
+  await p.locator('[data-page="accounts"]').click();
+  await p.locator("#fixed-add").click();await p.locator("#fixed-name").fill("Assurance");await p.locator("#monthly-fixed").fill("30");
+  await p.locator("#fixed-form button[type=submit]").click();
+  assert.match(await p.locator("#fixed-month-total").innerText(),/30,00/);
+  await p.locator("#fixed-rows").getByRole("button",{name:"Modifier"}).click();
+  await p.locator("#monthly-fixed").fill("45,50");await p.locator("#fixed-form button[type=submit]").click();
+  assert.match(await p.locator("#fixed-month-total").innerText(),/45,50/);
+  p.once("dialog",d=>d.accept());await p.locator("#fixed-rows").getByRole("button",{name:"Supprimer"}).click();
+  assert.equal(await p.locator("#fixed-rows article").count(),0);
+  assert.match(await p.locator("#fixed-month-total").innerText(),/0,00/);
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   assert.deepEqual(errors,[]);console.log("Répertoire : PASS "+width+" px");await ctx.close();
  }}finally{await browser.close();}

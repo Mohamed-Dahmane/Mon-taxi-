@@ -1,0 +1,18 @@
+"use strict";
+const assert=require("node:assert/strict"),create=require("../refonte/course-controller"),core=require("../refonte/clean-core");
+const c=create(),month="2026-12",other="2027-01";
+c.setFixed(month,30000);c.setFixed(other,12000);
+assert.deepEqual(c.fixedRows(month),[{id:"legacy-fixed",label:"Frais fixes existants",amountCents:30000}]);
+c.saveFixedRow(month,{id:"legacy-fixed",label:"Assurance",amountCents:31000});
+c.saveFixedRow(month,{id:"leasing",label:"Leasing",amountCents:62000});
+assert.equal(c.monthly(month).fixed,93000);assert.equal(c.daily(month+"-01").fixed,3000);assert.equal(c.monthly(other).fixed,12000);
+c.saveFixedRow(month,{id:"leasing",label:"Leasing",amountCents:31000});
+assert.equal(c.monthly(month).fixed,62000);
+const copy=create();copy.restore(c.backup());assert.deepEqual(copy.fixedRows(month),c.fixedRows(month));
+copy.removeFixedRow(month,"leasing");assert.equal(copy.monthly(month).fixed,31000);
+copy.removeFixedRow(month,"legacy-fixed");assert.equal(copy.monthly(month).fixed,0);assert.deepEqual(copy.fixedRows(month),[]);
+assert.equal(copy.monthly(other).fixed,12000);
+assert.throws(()=>copy.saveFixedRow(month,{id:"bad",label:"",amountCents:500}));
+assert.throws(()=>copy.saveFixedRow(month,{id:"bad",label:"Assurance",amountCents:-500}));
+assert.throws(()=>core.validateState({...c.snapshot(),fixed:{[month]:100,[other]:12000}}));
+console.log("Frais fixes : ancien montant préservé, ajout, modification, suppression, mois indépendant, comptabilité et restauration OK.");

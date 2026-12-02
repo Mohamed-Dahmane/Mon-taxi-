@@ -346,7 +346,7 @@ function loadAccountFields(){
  const day=$('account-day').value||today();$('account-day').value=day;
  const state=controller.snapshot();
  for(const k of window.TaxiCleanCore.fields)$('entry-'+k).value="";
- const fixed=state.fixed?.[day.slice(0,7)]||0;$('monthly-fixed').value=fixed?(fixed/100).toFixed(2).replace(".",","):"";
+ resetFixedEditor();renderFixedRows();
  renderCashTotals();
 }
 $('account-day').value=today();
@@ -377,8 +377,32 @@ $("apps-entry").addEventListener("submit",e=>{e.preventDefault();safe(()=>{
  $("apps-amount").value="";
  closeMoneyPad();renderAppsTotal();renderCashTotals();message("Recette appli enregistrée.");
 });});
-$('fixed-entry').addEventListener("submit",e=>{e.preventDefault();safe(()=>{
- controller.setFixed($('account-day').value.slice(0,7),entryCents($('monthly-fixed').value));loadAccountFields();message("Frais fixes enregistrés.");
+let fixedEdit=null;
+function fixedMonth(){return ($('account-day').value||today()).slice(0,7);}
+function resetFixedEditor(){closeMoneyPad();fixedEdit=null;$("fixed-form").reset();$("fixed-form").hidden=true;$("fixed-add").hidden=false;}
+function editFixedRow(row=null){
+ closeMoneyPad();fixedEdit={month:fixedMonth(),id:row?.id||newId()};$("fixed-form-title").textContent=row?"Modifier le frais fixe":"Ajouter un frais fixe";
+ $("fixed-name").value=row?.label||"";$("monthly-fixed").value=row?(row.amountCents/100).toFixed(2).replace(".",","):"";
+ $("fixed-form").hidden=false;$("fixed-add").hidden=true;$("fixed-form").scrollIntoView({block:"nearest"});
+}
+function renderFixedRows(){
+ const month=fixedMonth(),rows=controller.fixedRows(month),root=$("fixed-rows");
+ $("fixed-month-label").textContent=new Date(month+"-15T12:00:00").toLocaleDateString("fr-BE",{month:"long",year:"numeric"});
+ $("fixed-month-total").textContent=euros(rows.reduce((sum,row)=>sum+row.amountCents,0));
+ $("fixed-empty").hidden=rows.length>0;root.replaceChildren();
+ for(const row of rows){
+  const article=document.createElement("article"),line=document.createElement("div"),name=document.createElement("span"),amount=document.createElement("strong"),actions=document.createElement("div");
+  line.className="line";name.textContent=row.label;amount.textContent=euros(row.amountCents);line.append(name,amount);actions.className="fixed-actions";
+  const edit=document.createElement("button"),remove=document.createElement("button");edit.type=remove.type="button";edit.textContent="Modifier";remove.textContent="Supprimer";remove.className="danger-action";
+  edit.onclick=()=>editFixedRow(row);remove.onclick=()=>safe(()=>{if(fixedMonth()!==month)throw Error("Le mois a changé.");if(!confirm("Supprimer « "+row.label+" » ("+euros(row.amountCents)+") des frais fixes de ce mois ?"))return;controller.removeFixedRow(month,row.id);resetFixedEditor();renderFixedRows();renderCashTotals();message("Frais fixe supprimé.");});
+  actions.append(edit,remove);article.append(line,actions);root.append(article);
+ }
+}
+$("fixed-add").onclick=()=>editFixedRow();$("fixed-cancel").onclick=resetFixedEditor;
+$("fixed-form").addEventListener("submit",e=>{e.preventDefault();safe(()=>{
+ if(!fixedEdit||fixedEdit.month!==fixedMonth())throw Error("Le mois a changé.");
+ controller.saveFixedRow(fixedEdit.month,{id:fixedEdit.id,label:$("fixed-name").value,amountCents:entryCents($("monthly-fixed").value)});
+ resetFixedEditor();renderFixedRows();renderCashTotals();message("Frais fixe enregistré.");
 });});
 function clearRestore(){restoreDraft=null;$('backup-review').hidden=true;}
 window.addEventListener("taxi-backup-result",e=>safe(()=>{

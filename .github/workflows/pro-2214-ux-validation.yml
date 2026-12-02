@@ -19,11 +19,12 @@ jobs:
           node tests/refonte-reliability.cjs
           node tests/refonte-upgrade-2208.cjs
           node tests/refonte-refund.cjs
+          node tests/refonte-fixed-costs.cjs
           node tests/pro-airport-commission.cjs
           node driver-directory.test.cjs
       - run: npm install --no-save playwright
       - run: command -v google-chrome || npx playwright install --with-deps chromium
-      - name: Répertoire : recherche, filtres, fiche, appels, SMS et lien hôtel
+      - name: "Répertoire : recherche, filtres, fiche, appels, SMS et lien hôtel"
         run: CHROME_PATH="$(command -v google-chrome || true)" node tests/refonte-directory-usability-browser.cjs
       - name: Audit Fold fermé des écrans principaux
         run: CHROME_PATH="$(command -v google-chrome || true)" node tests/refonte-ergonomie-audit.cjs

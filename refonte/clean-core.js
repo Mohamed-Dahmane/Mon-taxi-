@@ -97,7 +97,36 @@ function makeCore(){
  }
  function setFixed(s,month,cents){
   if(!validMonth(month)||!validAmount(cents))throw Error("Frais fixes invalides");
-  return {...s,fixed:{...(s.fixed||{}),[month]:cents}};
+  const next={...s,fixed:{...(s.fixed||{}),[month]:cents}};
+  // Compatibilité avec les sauvegardes et l'ancienne API de montant global.
+  if(s.fixedDetails&&Object.hasOwn(s.fixedDetails,month)){
+   next.fixedDetails={...s.fixedDetails};delete next.fixedDetails[month];
+  }
+  return next;
+ }
+ function fixedRows(s,month){
+  if(!validMonth(month))throw Error("Mois invalide");
+  if(Object.hasOwn(s.fixedDetails||{},month))return s.fixedDetails[month];
+  const total=s.fixed?.[month]||0;
+  return total?[{id:"legacy-fixed",label:"Frais fixes existants",amountCents:total}]:[];
+ }
+ function writeFixedRows(s,month,rows){
+  const total=rows.reduce((sum,row)=>sum+row.amountCents,0);
+  if(!validAmount(total))throw Error("Total des frais fixes invalide");
+  const fixed={...(s.fixed||{})};
+  if(total)fixed[month]=total;else delete fixed[month];
+  return {...s,fixed,fixedDetails:{...(s.fixedDetails||{}),[month]:rows}};
+ }
+ function saveFixedRow(s,month,row){
+  if(!validMonth(month)||!validId(row?.id)||typeof row.label!=="string"||!row.label.trim()||row.label.trim().length>160||!validAmount(row.amountCents)||row.amountCents===0)throw Error("Indique un intitulé et un montant positif.");
+  const current=fixedRows(s,month),next={id:row.id,label:row.label.trim(),amountCents:row.amountCents};
+  const rows=current.some(r=>r.id===row.id)?current.map(r=>r.id===row.id?next:r):[...current,next];
+  return writeFixedRows(s,month,rows);
+ }
+ function removeFixedRow(s,month,id){
+  const rows=fixedRows(s,month);
+  if(!rows.some(row=>row.id===id))throw Error("Frais fixe introuvable.");
+  return writeFixedRows(s,month,rows.filter(row=>row.id!==id));
  }
  // Contre-écriture locale, uniquement après remboursement réellement effectué.
  function recordRefund(s,id,day,amountCents,proof){
@@ -353,6 +382,12 @@ function makeCore(){
   for(const key of ["entries","fixed"])if(s[key]!==undefined&&(!s[key]||typeof s[key]!=="object"||Array.isArray(s[key])))throw Error("Comptabilité invalide");
   for(const [day,e] of Object.entries(s.entries||{}))if(!validDay(day)||!e||!fields.every(k=>validAmount(e[k])))throw Error("Journal invalide");
   for(const [month,cents] of Object.entries(s.fixed||{}))if(!validMonth(month)||!validAmount(cents))throw Error("Frais fixes invalides");
+  if(s.fixedDetails!==undefined){
+   if(!s.fixedDetails||typeof s.fixedDetails!=="object"||Array.isArray(s.fixedDetails))throw Error("Détail de frais fixes invalide");
+   for(const [month,rows] of Object.entries(s.fixedDetails)){
+    if(!validMonth(month)||!Array.isArray(rows)||rows.some(row=>!validId(row?.id)||typeof row.label!=="string"||!row.label.trim()||row.label.length>160||!validAmount(row.amountCents)||row.amountCents===0)||new Set(rows.map(row=>row.id)).size!==rows.length||rows.reduce((sum,row)=>sum+row.amountCents,0)!==(s.fixed?.[month]||0))throw Error("Détail de frais fixes incohérent");
+   }
+  }
   const trash=s.trash??[];
   if(!Array.isArray(trash))throw Error("Corbeille invalide");
   const trashIds=new Set();
@@ -377,7 +412,7 @@ function makeCore(){
   if(s.courses.some(c=>c.status==="payment_pending"||c.refundPending))throw Error("Sauvegarde contenant un paiement incertain : restauration interdite.");
   return s;
  }
- return {validPlaceId,withPlaceRefs,defaultAirportCommission,commissionMessage,doubleTreeOrder,doubleTreePot,saveFreeCommission,removeFreeCommission,directoryMatches,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,setFixed,dayTotals,monthTotals,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory};
+ return {validPlaceId,withPlaceRefs,defaultAirportCommission,commissionMessage,doubleTreeOrder,doubleTreePot,saveFreeCommission,removeFreeCommission,directoryMatches,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,setFixed,fixedRows,saveFixedRow,removeFixedRow,dayTotals,monthTotals,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory};
 }
 if(typeof module==='object'&&module.exports)module.exports=makeCore();
 else if(typeof window!=='undefined')window.TaxiCleanCore=makeCore();
