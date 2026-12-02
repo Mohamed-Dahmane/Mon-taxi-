@@ -64,6 +64,12 @@ textarea{font:inherit;color:inherit;background:#191919;border:1px solid var(--li
 button[data-go="reservation"]{background:#1756a3;border-color:#76a9ed;color:#fff}
 button[data-go="direct"]{background:#438bc9;border-color:#a9d2f4;color:#101820}
 button[data-go="free-ride"]{background:#8ed69b;border-color:#bdebc5;color:#14251a}
+/* Accueil Fold fermé : quatre accès distincts, lisibles et sans chevauchement. */
+#home>.actions{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#home>.actions>button{width:100%;min-width:0;min-height:60px;padding:12px 8px;white-space:normal;overflow-wrap:break-word;line-height:1.2;font-weight:700}
+#home>.actions>button[data-go="accounts"]{background:#304b64;border-color:#86b6db;color:#fff}
+@container (max-width:320px){#home>.actions{gap:8px}#home>.actions>button{font-size:.92rem;padding:10px 5px}}
+
 </style>
 <style>
 select{font:inherit;color:inherit;min-height:48px;width:100%;min-width:0;background:#191919;border:1px solid var(--line);border-radius:10px;padding:10px}
