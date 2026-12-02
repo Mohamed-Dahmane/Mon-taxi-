@@ -16,6 +16,7 @@ jobs:
       - run: npm install --no-save playwright
       - run: npx playwright install --with-deps chromium
       - run: node tests/refonte-google-places-contract.cjs
+      - run: node tests/refonte-overlay-contract.cjs
       - run: node tests/refonte-reliability.cjs
       - run: node tests/refonte-cash-receipt.cjs
       - run: node tests/refonte-receipt-credential.cjs
@@ -24,9 +25,13 @@ jobs:
       - run: |
           for test in tests/sumup-oauth-*.mjs; do node "$test" || exit 1; done
       - run: node tests/refonte-receipt-browser.cjs
+        if: success() || failure()
       - run: node tests/refonte-refund-browser.cjs
+        if: success() || failure()
       - run: node tests/refonte-planning-waze-browser.cjs
+        if: success() || failure()
       - run: node tests/refonte-position-name-browser.cjs
+        if: success() || failure()
   places-configuration:
     runs-on: ubuntu-24.04
     steps:

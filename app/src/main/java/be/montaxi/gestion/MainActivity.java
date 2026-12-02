@@ -1689,7 +1689,7 @@ public class MainActivity extends Activity {
    attempt.cancel();
   }
  }
- @Override protected void onDestroy(){if(taxiContacts!=null)taxiContacts.hideBubble();super.onDestroy();}
+ @Override protected void onDestroy(){if(taxiContacts!=null)taxiContacts.detachOverlay();super.onDestroy();}
  @Override public void onBackPressed(){
   if(!unlocked){super.onBackPressed();return;}
   if(web==null)return;

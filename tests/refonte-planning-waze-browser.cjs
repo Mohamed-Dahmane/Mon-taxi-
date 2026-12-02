@@ -18,6 +18,11 @@ await waze.click();
 assert.deepEqual(await page.evaluate(()=>calls),[["reservation","Départ reservation"]]);
 assert.equal(await page.locator('#planning').isVisible(),true);
 await page.locator('[data-page=home]').click();assert.equal(await page.evaluate(()=>active),"reservation");
+// Simulate a Fold configuration change and the Android resume event while the course is active.
+await page.setViewportSize({width:width<560?840:320,height:780});
+await page.evaluate(()=>window.dispatchEvent(new Event("taxi-native-resume")));
+assert.equal(await page.evaluate(()=>active),"reservation");
+await page.setViewportSize({width,height:780});
 await page.evaluate(()=>returnBubble());assert.equal(await page.locator('#ride').isVisible(),true);
 await page.locator('#ride-next').click();await page.locator('#ride-next').click();
 assert.deepEqual(await page.evaluate(()=>calls),[["reservation","Départ reservation"],["reservation","Destination reservation"]]);
