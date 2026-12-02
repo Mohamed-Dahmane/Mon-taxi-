@@ -10,7 +10,7 @@ function attach(input,options={}){
  list.setAttribute("aria-label","Suggestions de lieux");
  list.hidden=true;
  input.insertAdjacentElement("afterend",list);
- let timer=null,sequence=0;
+ let timer=null,sequence=0,selecting=false;
  const delay=Number.isFinite(options.delay)?options.delay:250;
  const clear=()=>{list.replaceChildren();list.hidden=true;};
  const refresh=async()=>{
@@ -27,7 +27,7 @@ function attach(input,options={}){
     button.textContent=place.label;
     button.addEventListener("click",()=>{
      input.value=place.label;input.dataset.googlePlaceId=place.placeId;
-     input.dispatchEvent(new Event("input",{bubbles:true}));
+     selecting=true;input.dispatchEvent(new Event("input",{bubbles:true}));selecting=false;
      options.onSelect?.(root.TaxiPlaceSearch.selected(place));
      ++sequence;clear();
     });
@@ -36,7 +36,7 @@ function attach(input,options={}){
    list.hidden=!list.childElementCount;
   }catch(error){if(current===sequence){clear();options.onError?.(error);}}
  };
- const changed=()=>{
+ const changed=()=>{if(selecting)return;
   delete input.dataset.googlePlaceId;
   ++sequence;clear();if(timer!==null)clearTimeout(timer);
   timer=setTimeout(()=>{timer=null;refresh();},delay);
