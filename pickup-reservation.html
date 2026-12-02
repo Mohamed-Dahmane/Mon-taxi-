@@ -235,7 +235,7 @@ function shortDate(value){const d=new Date(value+"T12:00:00");if(Number.isNaN(d.
   selectPickupKind("airport")
   $("calendar").classList.add("hidden")
   for (const details of document.querySelectorAll(".pickup-details")) details.open = false;
-  if(integrated)$("pickupError").hidden=true;ids.forEach(id=>{let el=$(id);if(el.tagName==="INPUT"||el.tagName==="TEXTAREA")el.value="";else el.selectedIndex=0});$("date").value=integrated?.today??new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);setTime("00:00");setArrival("");$("commission").value="10";$("passengers").value="1";$("vans").value="1";$("commissionUnit").value="10";$("reminder60").checked=true;$("reminder30").checked=true;$("hotel").selectedIndex=-1;refreshContacts();clearHotelSearch();clearContactSearch();clearDriverSearch();$("dateChoose").textContent=shortDate($("date").value);syncTimeMode();syncOther();updateWeekday();$("commissionUnit").value=String(Math.round(Number(commissionDefault())/Math.max(1,Number($("vans").value)||1)));updateCommission()}for(const id of ["vans","passengers"]){$(id).addEventListener("focus",e=>e.target.select());$(id).addEventListener("click",e=>e.target.select())}reset();["place","vehicle"].forEach(id=>$(id).addEventListener("change",()=>{if(!edit)refreshCommissionDefault()}));function loadPickup(entry){
+  if(integrated)$("pickupError").hidden=true;ids.forEach(id=>{let el=$(id);if(el.tagName==="INPUT"||el.tagName==="TEXTAREA")el.value="";else el.selectedIndex=0});$("date").value=integrated?.today??new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);setTime("00:00");setArrival("");$("commission").value="10";$("passengers").value="1";$("vans").value="1";$("commissionUnit").value="10";$("reminder60").checked=true;$("reminder30").checked=true;$("hotel").selectedIndex=-1;refreshContacts();clearHotelSearch();clearContactSearch();clearDriverSearch();$("dateChoose").textContent=shortDate($("date").value);syncTimeMode();syncOther();updateWeekday();$("commissionUnit").value=String(commissionDefault());updateCommission()}for(const id of ["vans","passengers"]){$(id).addEventListener("focus",e=>e.target.select());$(id).addEventListener("click",e=>e.target.select())}reset();["place","vehicle"].forEach(id=>$(id).addEventListener("change",()=>{if(!edit)refreshCommissionDefault()}));function loadPickup(entry){
   const p=entry.pickup
   edit=entry.id
   $("date").value=entry.scheduledDate??entry.date
@@ -306,7 +306,7 @@ function resolvedName(r,key,other){return (r[key]==="Autre"||r[key]==="Autre hô
   $("commission").value=(n*u).toFixed(2)
   $("commissionExplain").textContent=n+" × "+u.toFixed(2)+" € par "+($("vehicle").value==="Van"?"van":"véhicule")+" = "+(n*u).toFixed(2)+" € au total"
 }$("commissionUnit").addEventListener("input",updateCommission);$("vans").addEventListener("input",updateCommission);function refreshCommissionDefault(){
-  $("commissionUnit").value=String(Math.round(Number(commissionDefault())/Math.max(1,Number($("vans").value)||1)))
+  $("commissionUnit").value=String(commissionDefault())
   updateCommission()
 }
 function commissionDefault(){
@@ -316,7 +316,7 @@ function commissionDefault(){
   const isDoubleTree=hotel==="DoubleTree"||hotel==="DoubleTree by Hilton"
   const isMarriott=hotel==="Marriott Bourse"||hotel==="Marriott Hotel (Bourse)"
   const per=place.includes("CRL")?(isDoubleTree?20:25):(isDoubleTree||isMarriott||vehicle!=="Van"?10:15)
-  return (per*(Number($("vans").value)||1)).toFixed(2)
+  return per
 }
 function focusPickupField(id) {
   const field = $(id)
