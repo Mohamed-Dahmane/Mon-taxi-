@@ -445,6 +445,25 @@ $('person-form').addEventListener("submit",e=>{e.preventDefault();safe(()=>{
  controller.saveDirectory(draft.kind,draft);
  clearPerson();renderDirectory();message("Contact enregistré uniquement dans Mon Taxi Pro.");
 });});
+let driverBatch=[];
+function showDriverBatch(){
+ $("driver-batch").hidden=!driverBatch.length;
+ $("batch-count").textContent=driverBatch.map(row=>row.name+" · "+row.phone).join(" / ");
+}
+function pickDriverBatch(){
+ if(contactRequest)throw Error("Sélection déjà ouverte.");
+ if(typeof window.TaxiContacts?.pickDrivers!=="function")throw Error("Import groupé disponible sur Android.");
+ contactRequest={kind:"batch",requestId:newId()};
+ try{window.TaxiContacts.pickDrivers(contactRequest.requestId);}catch(error){contactRequest=null;throw error;}
+}
+$("pick-drivers").onclick=$("batch-more").onclick=()=>safe(pickDriverBatch);
+$("batch-cancel").onclick=()=>{driverBatch=[];showDriverBatch();};
+$("batch-save").onclick=()=>safe(()=>{
+ if(contactRequest)throw Error("Termine la sélection en cours.");
+ const result=controller.importDrivers(driverBatch);
+ driverBatch=[];showDriverBatch();renderDirectory();
+ message("Ajoutés : "+result.added+" · Doublons ignorés : "+result.duplicates+" · Fiches invalides : "+result.invalid);
+});
 function pickPerson(kind){
  if(contactRequest)throw Error("Sélection déjà ouverte.");
  if(typeof window.TaxiContacts?.pick!=="function")throw Error("Sélecteur disponible sur Samsung.");
@@ -458,6 +477,11 @@ window.addEventListener("taxi-contacts-result",e=>{
  if(!request||d?.requestId!==request.requestId)return;
  contactRequest=null;safe(()=>{
   renderDirectory();if(d.error)throw Error(d.error);
+  if(request.kind==="batch"){
+   if($("directory").hidden)return;
+   for(const c of d.contacts||[])driverBatch.push({id:newId(),name:c.name||"",nativeId:c.nativeId||"",phone:c.phone||""});
+   showDriverBatch();return;
+  }
   if($('directory').hidden||d.contacts?.length!==1)throw Error("Aucun contact sélectionné.");
   const c=d.contacts[0];editPerson(request.kind,{id:newId(),hotelId:request.hotelId,nativeId:c.nativeId,name:c.name||"",phone:c.phone||""});
  });
