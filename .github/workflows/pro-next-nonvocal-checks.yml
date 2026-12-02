@@ -1,0 +1,37 @@
+name: Mon Taxi Pro - vérification ciblée prochaine version sans vocal
+on:
+  push:
+    branches: [work/pro-next-nonvocal-20261202]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  targeted:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Vérifier syntaxe et contrats ciblés sans APK
+        run: |
+          set -euo pipefail
+          node --check refonte/course-ui.js
+          node --check refonte/course-controller.js
+          node tests/refonte-reservation-room-contract.cjs
+          node tests/refonte-google-places-contract.cjs
+      - name: Vérifier la configuration Google Places sans exposer de clé
+        env:
+          TAXI_GOOGLE_PLACES_ANDROID_KEY: ${{ secrets.TAXI_GOOGLE_PLACES_ANDROID_KEY }}
+        run: |
+          python3 - <<'PY'
+          import os,re
+          key=os.environ.get('TAXI_GOOGLE_PLACES_ANDROID_KEY','').strip()
+          if not key:
+              print('GOOGLE_PLACES_CONFIGURATION=ABSENTE')
+          elif re.fullmatch(r'AIza[A-Za-z0-9_-]{30,60}',key):
+              print('GOOGLE_PLACES_CONFIGURATION=PRESENTE_FORMAT_OK')
+          else:
+              print('GOOGLE_PLACES_CONFIGURATION=FORMAT_INVALIDE')
+          PY
