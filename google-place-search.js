@@ -20,6 +20,14 @@ function request(input,sessionToken,options={}){
 }
 function endpoint(){return "https://places.googleapis.com/v1/places:autocomplete";}
 function headers(apiKey){if(typeof apiKey!=="string"||!apiKey.trim())throw new Error("Clé Google Places absente");return {"Content-Type":"application/json","X-Goog-Api-Key":apiKey};}
+async function autocomplete(input,sessionToken,config={}){
+ const body=request(input,sessionToken,config);
+ if(!body)return [];
+ if(typeof config.fetch!=="function")throw new Error("Transport Google Places absent");
+ const response=await config.fetch(endpoint(),{method:"POST",headers:headers(config.apiKey),body:JSON.stringify(body)});
+ if(!response||!response.ok)throw new Error("Recherche Google Places indisponible");
+ return predictions(await response.json());
+}
 function selected(item){if(!item||!item.placeId||!item.label)throw new Error("Lieu non valide");return {label:item.label,placeId:item.placeId,provider:"google-places"};}
-return {normalizePrediction,predictions,request,selected,endpoint,headers};
+return {normalizePrediction,predictions,request,selected,endpoint,headers,autocomplete};
 });
