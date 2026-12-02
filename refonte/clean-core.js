@@ -235,6 +235,7 @@ function makeCore(){
   const name=cleanName(item.name);
   const next=kind==="hotels"?{id:item.id,name,defaultContactId:item.defaultContactId||null}:
    {id:item.id,name,phone:phoneKey(item.phone),nativeId:String(item.nativeId||"").slice(0,120),...(kind==="contacts"?{hotelId:item.hotelId}:{})};
+  if(kind==="drivers" && [1,2,3].includes(item.priorityClass??existing?.priorityClass))next.priorityClass=item.priorityClass??existing.priorityClass;
   if(existing?.otherPhones)next.otherPhones=existing.otherPhones.filter(n=>n!==next.phone);
   if(existing?.separateFrom&&personIdentity(existing)===personIdentity(next))next.separateFrom=existing.separateFrom;
   const matches=directoryMatches(s,kind,next);
