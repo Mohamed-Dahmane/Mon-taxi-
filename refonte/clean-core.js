@@ -81,7 +81,8 @@ function makeCore(){
  }
  function addCourse(state,course){
   if(!course?.id||state.courses.some(c=>c.id===course.id))throw Error("Identifiant de course manquant ou en double");
-  return {...state,courses:[...state.courses,{...course,status:"planned",payment:null}]};
+  const planned={...course,status:"planned",payment:null};
+  return {...state,courses:[...state.courses,course.placeRefs===undefined?planned:withPlaceRefs(planned,course.placeRefs)]};
  }
  const fields=["cash","appli","commission","fuel","expense","invoiceHt"];
  const validAmount=n=>Number.isSafeInteger(n)&&n>=0&&n<=99999999999;
@@ -295,6 +296,21 @@ function makeCore(){
   const j=i+delta;if(j<0||j>=list.length)return s;
   [list[i],list[j]]=[list[j],list[i]];return {...s,[kind]:list};
  }
+ // Persist only opaque Google Place IDs, never Google names or coordinates.
+ function validPlaceId(value){return typeof value==="string"&&/^[A-Za-z0-9_-]{1,512}$/.test(value);}
+ function withPlaceRefs(course,refs){
+  const next={...course};delete next.placeRefs;
+  if(refs==null)return next;
+  if(typeof refs!=="object"||Array.isArray(refs)||Object.keys(refs).some(k=>!["from","to","stops"].includes(k)))throw Error("Références de lieux invalides");
+  const result={};
+  for(const key of ["from","to"])if(refs[key]!=null){if(!validPlaceId(refs[key])||typeof course[key]!=="string"||!course[key].trim())throw Error("Référence de lieu invalide");result[key]=refs[key];}
+  if(refs.stops!=null){
+   if(!Array.isArray(refs.stops)||refs.stops.length!==(course.stops||[]).length||refs.stops.some(v=>v!==null&&!validPlaceId(v)))throw Error("Références des arrêts invalides");
+   if(refs.stops.some(Boolean))result.stops=refs.stops.slice();
+  }
+  if(Object.keys(result).length)next.placeRefs=result;
+  return next;
+ }
  function validateState(s){
   if(!s||typeof s!=="object"||!["hotels","contacts","drivers","courses","ledger"].every(k=>Array.isArray(s[k])))throw Error("Sauvegarde invalide");
   validateDirectory(s);
@@ -304,6 +320,7 @@ function makeCore(){
   for(const c of s.courses){
    if(!c||typeof c.id!=="string"||!c.id||ids.has(c.id)||!statuses.has(c.status))throw Error("Course invalide ou doublon");
    ids.add(c.id);
+   if(c.placeRefs!==undefined)withPlaceRefs(c,c.placeRefs);
    if(c.stops!==undefined&&(!Array.isArray(c.stops)||c.stops.some(x=>typeof x!=="string"||!x.trim()||x.length>250)))throw Error("Arrêts intermédiaires invalides");
    if(c.stopIndex!==undefined&&(!Number.isSafeInteger(c.stopIndex)||c.stopIndex<0||c.stopIndex>(c.stops||[]).length))throw Error("Progression des arrêts invalide");
    if(c.receiptIdentity!==undefined){if(c.status!=="archived"||c.payment?.method!=="cash")throw Error("Identité de reçu incompatible");validateReceiptProfile(c.receiptIdentity);}
@@ -356,7 +373,7 @@ function makeCore(){
   if(s.courses.some(c=>c.status==="payment_pending"||c.refundPending))throw Error("Sauvegarde contenant un paiement incertain : restauration interdite.");
   return s;
  }
- return {defaultAirportCommission,commissionMessage,doubleTreeOrder,doubleTreePot,saveFreeCommission,removeFreeCommission,directoryMatches,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,setFixed,dayTotals,monthTotals,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory};
+ return {validPlaceId,withPlaceRefs,defaultAirportCommission,commissionMessage,doubleTreeOrder,doubleTreePot,saveFreeCommission,removeFreeCommission,directoryMatches,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,setFixed,dayTotals,monthTotals,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory};
 }
 if(typeof module==='object'&&module.exports)module.exports=makeCore();
 else if(typeof window!=='undefined')window.TaxiCleanCore=makeCore();

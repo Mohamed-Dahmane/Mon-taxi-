@@ -10,13 +10,16 @@ function create(core,sumupEvent,storage){
   function apply(id,event){commit(core.apply(state,id,event));return clone(get(id))}
   return {
     snapshot:()=>clone(state),
-    setStops(id,stops){
+    setStops(id,stops,placeIds){
       const c=get(id);
       if(!["planned","loaded","in_progress"].includes(c.status)||c.payment||c.cancelledAt)throw Error("Modification des arrêts impossible");
       if(!Array.isArray(stops)||stops.some(x=>typeof x!=="string"||!x.trim()||x.trim().length>250))throw Error("Arrêt invalide");
       const nextStops=stops.map(x=>x.trim()),index=c.stopIndex||0;
       if(index>nextStops.length||(c.stops||[]).slice(0,index).some((x,i)=>x!==nextStops[i]))throw Error("Les arrêts déjà effectués doivent être conservés");
-      commit({...state,courses:state.courses.map(x=>x.id===id?{...x,stops:nextStops,stopIndex:index,routeRevision:(x.routeRevision||0)+1}:x)});
+      const refs=placeIds??nextStops.map((label,i)=>label===(c.stops||[])[i]?(c.placeRefs?.stops?.[i]||null):null);
+      if(!Array.isArray(refs)||refs.length!==nextStops.length||refs.slice(0,index).some((v,i)=>v!==(c.placeRefs?.stops?.[i]||null)))throw Error("Les références des arrêts effectués doivent être conservées");
+      const next=core.withPlaceRefs({...c,stops:nextStops,stopIndex:index,routeRevision:(c.routeRevision||0)+1},{...c.placeRefs,stops:refs});
+      commit({...state,courses:state.courses.map(x=>x.id===id?next:x)});
       return clone(get(id));
     },
     completeStop(id,expectedIndex,expectedRevision){
@@ -25,10 +28,10 @@ function create(core,sumupEvent,storage){
       commit({...state,courses:state.courses.map(x=>x.id===id?{...x,stopIndex:index+1}:x)});
       return clone(get(id));
     },
-    changeDestination(id,destination){
+    changeDestination(id,destination,placeId=null){
       const c=get(id),to=String(destination||"").trim();
       if(!["in_progress","awaiting_payment"].includes(c.status)||c.payment||c.unpaidExplicit||c.cancelledAt||!to||to.length>250)throw Error("Modification de destination impossible");
-      const next={...c,to,status:"in_progress",destinationHistory:[...(c.destinationHistory||[]),{to:c.to,changedAt:new Date().toISOString()}]};
+      const next=core.withPlaceRefs({...c,to,status:"in_progress",destinationHistory:[...(c.destinationHistory||[]),{to:c.to,changedAt:new Date().toISOString()}]},{...c.placeRefs,to:placeId});
       delete next.finishedAt;
       commit({...state,courses:state.courses.map(x=>x.id===id?next:x)});
       return clone(get(id));
@@ -138,7 +141,13 @@ function create(core,sumupEvent,storage){
       }
       if(c.kind!=="free"&&(!next.from||!next.to))throw Error("Départ et destination obligatoires");
       if(next.date&&next.time){if(!/^\d{4}-\d{2}-\d{2}$/.test(next.date)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(next.time)||!Number.isFinite(Date.parse(next.date+"T"+next.time)))throw Error("Date ou heure invalide");next.scheduledAt=next.date+"T"+next.time;}
-      commit({...state,courses:state.courses.map(x=>x.id===id?next:x)});return clone(get(id));
+      const refs={...c.placeRefs};
+      for(const key of ["from","to"])if(Object.prototype.hasOwnProperty.call(patch,key)){
+       if(patch.placeRefs&&Object.prototype.hasOwnProperty.call(patch.placeRefs,key))refs[key]=patch.placeRefs[key];
+       else if(next[key]!==c[key])delete refs[key];
+      }
+      const updated=core.withPlaceRefs(next,refs);
+      commit({...state,courses:state.courses.map(x=>x.id===id?updated:x)});return clone(get(id));
     },
     plan(course){commit(core.addCourse(state,clone(course)));return clone(get(course.id))},
     startFree(course){

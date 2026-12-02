@@ -9,15 +9,16 @@ try{for(const width of require("./refonte-browser-widths.cjs")){
   window.fix={latitude:50.85,longitude:4.35,accuracy:8};
   window.nearbyResponse={elements:[]};
   window.googleSearchResponse={results:[{label:"50.85, 4.35"},{label:"Rue de la Loi 16, Bruxelles"}],ok:true};
+  window.navCalls=[];window.TaxiContacts={activateCourseBubble:()=>{},navigateWaze:(id,label)=>navCalls.push({id,label}),navigateWazePlace:(id,placeId)=>navCalls.push({id,placeId})};
   window.TaxiLocation={searchAddress:(token,query)=>window.dispatchEvent(new CustomEvent("taxi-address",{detail:{token,provider:"google-places",...googleSearchResponse}})),requestPosition:()=>window.dispatchEvent(new CustomEvent("taxi-location",{detail:fix})),nearby:(token)=>{const detail={token,data:nearbyResponse};if(window.deferNearby){window.lateNearby=()=>window.dispatchEvent(new CustomEvent("taxi-nearby",{detail}));}else window.dispatchEvent(new CustomEvent("taxi-nearby",{detail}));}};
  });
- const page=await context.newPage(),errors=[];page.on("pageerror",e=>errors.push(e.message));await page.goto("http://taxi.test/");
+ const page=await context.newPage(),errors=[];page.on("pageerror",e=>errors.push(e.message));let ownLabel="Institution indiquée par le client";page.on("dialog",d=>d.type()==="prompt"?d.accept(ownLabel):d.accept());await page.goto("http://taxi.test/");
  const placeResults=[
-  {label:"Central Palace Hotel, Bruxelles",types:["lodging","establishment"]},
-  {label:"Central Institution, Bruxelles",types:["local_government_office","establishment"]},
-  {label:"Central Enseigne, Bruxelles",types:["store","establishment"]},
-  {label:"Central Gare, Bruxelles",types:["train_station","point_of_interest"]},
-  {label:"Rue Centrale 16, Bruxelles",types:["street_address"]}
+  {placeId:"hotel-google",label:"Central Palace Hotel, Bruxelles",types:["lodging","establishment"]},
+  {placeId:"institution-google",label:"Central Institution, Bruxelles",types:["local_government_office","establishment"]},
+  {placeId:"shop-google",label:"Central Enseigne, Bruxelles",types:["store","establishment"]},
+  {placeId:"station-google",label:"Central Gare, Bruxelles",types:["train_station","point_of_interest"]},
+  {placeId:"street-google",label:"Rue Centrale 16, Bruxelles",types:["street_address"]}
  ];
  await page.evaluate(results=>googleSearchResponse={results,ok:true},placeResults);
  const assertSearch=async(field,select=false)=>{
@@ -31,7 +32,7 @@ try{for(const width of require("./refonte-browser-widths.cjs")){
   assert.deepEqual(await menu.locator('[data-place-provider="google-places"]').evaluateAll(es=>es.map(e=>e.dataset.placeKind)),["Hôtel","Institution","Établissement / enseigne","Établissement / enseigne","Adresse"]);
   assert.equal(await menu.locator('[data-place-attribution="google-places"]').innerText(),"Google Maps");
   assert.equal(await buttons.count(),12);
-  if(select){await menu.locator('[data-place-kind="Institution"]').click();assert.equal(await field.inputValue(),"Central Institution, Bruxelles");}
+  if(select){await menu.locator('[data-place-kind="Institution"]').click();assert.equal(await field.inputValue(),"Institution indiquée par le client");}
   await field.fill("");await field.press("Escape");
  };
  for(const screen of ["reservation","direct"]){
@@ -45,7 +46,7 @@ try{for(const width of require("./refonte-browser-widths.cjs")){
  await page.locator('[data-go=free-ride]').click();await page.locator('#free-ride-form summary').click();
  await assertSearch(page.locator('#free-ride-form [name=from]'));
  await assertSearch(page.locator('#free-ride-form [name=to]'),true);
- await page.evaluate(()=>googleSearchResponse={results:[{label:"50.85, 4.35"},{label:"Rue de la Loi 16, Bruxelles",types:["street_address"]}],ok:true});
+ await page.evaluate(()=>googleSearchResponse={results:[{label:"50.85, 4.35"},{placeId:"street-test",label:"Rue de la Loi 16, Bruxelles",types:["street_address"]}],ok:true});
  const form=page.locator('#free-ride-form'),field=form.locator('[name=from]'),position=form.getByRole("button",{name:"Position actuelle",exact:true});
  await field.fill("Rue de la Loi");
  const googleChoice=form.locator('[data-place-provider="google-places"]');
@@ -68,14 +69,23 @@ try{for(const width of require("./refonte-browser-widths.cjs")){
  const candidates=form.getByRole("button",{name:/^Hôtel /});assert.deepEqual(await candidates.allTextContents(),["Hôtel le plus proche","Hôtel plus éloigné"]);
  await form.getByRole("button",{name:"Hôtel plus éloigné",exact:true}).click();assert.equal(await field.inputValue(),"Hôtel plus éloigné");
  await page.evaluate(()=>nearbyResponse={provider:"google-places",elements:[
-  {tags:{name:"Café juste devant"},lat:50.85001,lon:4.35},
-  {tags:{name:"DoubleTree by Hilton Brussels City"},lat:50.8504,lon:4.35},
-  {tags:{name:"Grand Hôtel éloigné"},lat:50.853,lon:4.35}
+  {placeId:"cafe-google",types:["cafe","establishment"],tags:{name:"Café juste devant"},lat:50.85001,lon:4.35},
+  {placeId:"hotel-nearby-google",types:["lodging","establishment"],tags:{name:"DoubleTree by Hilton Brussels City"},lat:50.8504,lon:4.35},
+  {placeId:"far-hotel-google",types:["lodging"],tags:{name:"Grand Hôtel éloigné"},lat:50.853,lon:4.35}
  ]});
  await position.click();await page.waitForFunction(()=>document.querySelector('#free-ride-form [name=from]').value==="DoubleTree");
  assert.equal(await form.getByRole("button",{name:"Grand Hôtel éloigné",exact:true}).count(),0);
  assert.equal(await form.getByRole("button",{name:"Café juste devant",exact:true}).isVisible(),true);
  assert.equal(await form.getByText("Google Maps",{exact:true}).isVisible(),true);
+ const registeredDraft=await page.evaluate(()=>JSON.parse(localStorage.getItem("mon-taxi-pro:draft:v1:free")));
+ assert.equal(registeredDraft.from,"DoubleTree");assert.equal(registeredDraft.placeRefs.from,"hotel-nearby-google");
+ assert.doesNotMatch(JSON.stringify(registeredDraft),/DoubleTree by Hilton Brussels City|Café juste devant|50\.85/);
+ ownLabel="Café communiqué par le client";
+ await form.getByRole("button",{name:"Café juste devant",exact:true}).click();
+ assert.equal(await field.inputValue(),"Café communiqué par le client");
+ const ownDraft=await page.evaluate(()=>JSON.parse(localStorage.getItem("mon-taxi-pro:draft:v1:free")));
+ assert.equal(ownDraft.placeRefs.from,"cafe-google");assert.doesNotMatch(JSON.stringify(ownDraft),/Café juste devant|50\.85/);
+ ownLabel="Institution indiquée par le client";
  await page.evaluate(()=>nearbyResponse={provider:"google-places",placesAvailable:false,streetProvider:"android",elements:[],street:"Rue de la Loi 16, 1000 Bruxelles",streetApproximate:true});
  await position.click();await page.waitForFunction(()=>document.querySelector('#free-ride-form [name=from]').value==="Rue de la Loi 16, 1000 Bruxelles");
  await form.getByText("Adresse à proximité détectée — modifiable.").waitFor();
@@ -103,6 +113,23 @@ try{for(const width of require("./refonte-browser-widths.cjs")){
  await page.evaluate(results=>googleSearchResponse={results,ok:true},placeResults);
  await page.locator("#change-destination").click();await assertSearch(page.locator("#new-destination"),true);
  await page.locator("#destination-cancel").click();
+ // A newly selected POI is recorded under our own label and routed via its opaque ID.
+ await page.locator("#change-destination").click();
+ const destination=page.locator("#new-destination");
+ await destination.fill("Central");
+ await destination.locator('xpath=following-sibling::div[@data-address-suggestions][1]').locator('[data-place-kind="Institution"]').click();
+ await page.locator("#destination-launch").click();
+ const routed=await page.evaluate(()=>JSON.parse(localStorage.getItem("mon-taxi-android-refonte:v1")).state.courses.at(-1));
+ assert.equal(routed.to,"Institution indiquée par le client");
+ assert.equal(routed.placeRefs.to,"institution-google");
+ assert.doesNotMatch(JSON.stringify(routed),/Central Institution, Bruxelles|50\.85/);
+ assert.deepEqual(await page.evaluate(()=>navCalls.at(-1)),{id:routed.id,placeId:"institution-google"});
+ await page.locator("#change-destination").click();
+ await destination.fill("Destination saisie personnellement");
+ await page.locator("#destination-launch").click();
+ const edited=await page.evaluate(()=>JSON.parse(localStorage.getItem("mon-taxi-android-refonte:v1")).state.courses.at(-1));
+ assert.equal(edited.placeRefs?.to,undefined);
+ assert.deepEqual(await page.evaluate(()=>navCalls.at(-1)),{id:routed.id,label:"Destination saisie personnellement"});
  assert.deepEqual(errors,[]);console.log("Position actuelle : établissement, rue, échec et saisie manuelle préservée — "+width+" px");
  await context.close();
 }}finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1});

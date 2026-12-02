@@ -6,6 +6,7 @@ import com.google.android.libraries.places.api.Places;
 import com.google.android.libraries.places.api.model.CircularBounds;
 import com.google.android.libraries.places.api.model.Place;
 import com.google.android.libraries.places.api.net.FindAutocompletePredictionsRequest;
+import com.google.android.libraries.places.api.net.FetchPlaceRequest;
 import com.google.android.libraries.places.api.net.PlacesClient;
 import com.google.android.libraries.places.api.net.SearchNearbyRequest;
 import org.json.JSONArray;
@@ -20,6 +21,8 @@ import android.os.Looper;
 /** Google Places (New): only transient lookup results; the restricted key never crosses the WebView bridge. */
 final class TaxiGooglePlaces {
  interface Result { void complete(JSONArray rows, boolean success); }
+ interface Coordinates { void complete(LatLng point); }
+ static boolean validPlaceId(String id){return id!=null&&id.matches("[A-Za-z0-9_-]{1,512}");}
  private final Context context;
  private PlacesClient client;
  TaxiGooglePlaces(Context context){this.context=context.getApplicationContext();}
@@ -46,7 +49,7 @@ final class TaxiGooglePlaces {
   try{
    SearchNearbyRequest request=SearchNearbyRequest.builder(
     CircularBounds.newInstance(new LatLng(lat,lon),150),
-    Arrays.asList(Place.Field.DISPLAY_NAME,Place.Field.LOCATION,Place.Field.TYPES))
+    Arrays.asList(Place.Field.ID,Place.Field.DISPLAY_NAME,Place.Field.LOCATION,Place.Field.TYPES))
     .setRankPreference(SearchNearbyRequest.RankPreference.DISTANCE)
     .setMaxResultCount(20)
     .build();
@@ -55,11 +58,11 @@ final class TaxiGooglePlaces {
     try{
      for(Place place:response.getPlaces()){
       LatLng point=place.getLocation();String name=place.getDisplayName();
-      if(point==null||!readableLabel(name))continue;
+      if(point==null||!readableLabel(name)||!validPlaceId(place.getId()))continue;
       List<String> types=place.getPlaceTypes();
       if(types==null||(!types.contains("establishment")&&!types.contains("point_of_interest")))continue;
       JSONObject item=new JSONObject(),tags=new JSONObject();
-      tags.put("name",name);item.put("tags",tags);item.put("lat",point.latitude);item.put("lon",point.longitude);
+      tags.put("name",name);item.put("tags",tags);item.put("placeId",place.getId());item.put("types",new JSONArray(types));item.put("lat",point.latitude);item.put("lon",point.longitude);
       rows.put(item);
      }
      done.complete(rows,true);
@@ -70,16 +73,15 @@ final class TaxiGooglePlaces {
  void autocomplete(String query,Result completion){
   Result done=bounded(completion);
   try{
-   // A prediction is accepted as editable text, without an additional Place Details lookup.
-   // No session token is opened when no paid/details completion is needed.
+   // Predictions are transient; a selected POI ID can be resolved later without storing its Google label.
    FindAutocompletePredictionsRequest request=FindAutocompletePredictionsRequest.builder()
     .setQuery(query).setRegionCode("BE").build();
    client().findAutocompletePredictions(request).addOnSuccessListener(response->{
     JSONArray rows=new JSONArray();
     try{
      for(var prediction:response.getAutocompletePredictions()){
-      String label=prediction.getFullText(null).toString().trim();if(!readableLabel(label))continue;
-      JSONObject item=new JSONObject();item.put("label",label);
+      String label=prediction.getFullText(null).toString().trim();if(!readableLabel(label)||!validPlaceId(prediction.getPlaceId()))continue;
+      JSONObject item=new JSONObject();item.put("label",label);item.put("placeId",prediction.getPlaceId());
       // Keep the returned ranking; types are only used to identify the kind of suggestion.
       item.put("types",new JSONArray(prediction.getTypes()));rows.put(item);
      }
@@ -88,4 +90,19 @@ final class TaxiGooglePlaces {
    }).addOnFailureListener(error->done.complete(new JSONArray(),false));
   }catch(Exception e){done.complete(new JSONArray(),false);}
  }
+ // Resolve only the location when navigation or arrival needs it. Never cache the coordinates.
+ void coordinates(String id,Coordinates completion){
+  AtomicBoolean delivered=new AtomicBoolean(false);
+  Handler handler=new Handler(Looper.getMainLooper());
+  Runnable timeout=()->{if(delivered.compareAndSet(false,true))completion.complete(null);};
+  handler.postDelayed(timeout,12000);
+  Coordinates done=point->{if(delivered.compareAndSet(false,true)){handler.removeCallbacks(timeout);completion.complete(point);}};
+  if(!configured()||!validPlaceId(id)){done.complete(null);return;}
+  try{
+   client().fetchPlace(FetchPlaceRequest.builder(id,Arrays.asList(Place.Field.LOCATION)).build())
+    .addOnSuccessListener(response->done.complete(response.getPlace().getLocation()))
+    .addOnFailureListener(error->done.complete(null));
+  }catch(Exception e){done.complete(null);}
+ }
+
 }

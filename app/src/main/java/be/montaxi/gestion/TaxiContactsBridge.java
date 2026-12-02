@@ -70,6 +70,8 @@ public final class TaxiContactsBridge {
   }
  });}
  private final TaxiCourseOverlay overlay;
+ private TaxiGooglePlaces places;
+ private int navigationSequence=0;
  private android.content.SharedPreferences wazeState(){return activity.getSharedPreferences("taxi_waze_refonte",Activity.MODE_PRIVATE);}
  private boolean validCourseId(String id){return id!=null&&id.matches("[a-zA-Z0-9_-]{1,80}");}
  private void dispatch(String event,JSONObject detail){
@@ -82,8 +84,26 @@ public final class TaxiContactsBridge {
   if(!trusted()||!validCourseId(courseId))return;
   String address=destination==null?"":destination.trim();
   if(address.isEmpty()||address.length()>250){wazeResult(courseId,"error",false,"Destination invalide.");return;}
+  ++navigationSequence;
   activateBubble(courseId);
-  Uri uri=new Uri.Builder().scheme("https").authority("waze.com").path("/ul").appendQueryParameter("q",address).appendQueryParameter("navigate","yes").build();
+  openWaze(courseId,new Uri.Builder().scheme("https").authority("waze.com").path("/ul").appendQueryParameter("q",address).appendQueryParameter("navigate","yes").build());
+ });}
+ @JavascriptInterface public void navigateWazePlace(String courseId,String placeId){activity.runOnUiThread(()->{
+  if(!trusted()||!validCourseId(courseId))return;
+  final int seq=++navigationSequence;
+  if(!TaxiGooglePlaces.validPlaceId(placeId)){wazeResult(courseId,"error",false,"Lieu invalide.");return;}
+  activateBubble(courseId);
+  if(places==null)places=new TaxiGooglePlaces(activity);
+  places.coordinates(placeId,point->{
+   if(!trusted()||seq!=navigationSequence||!courseId.equals(wazeState().getString("activeCourse",null)))return;
+   if(point==null){wazeResult(courseId,"error",false,"Lieu Google indisponible. Réessaie ou modifie la destination.");return;}
+   if(!activity.hasWindowFocus())return;
+   // Only allowed coordinates cross into Waze; never the Google business name.
+   String coordinates=Double.toString(point.latitude)+","+Double.toString(point.longitude);
+   openWaze(courseId,new Uri.Builder().scheme("https").authority("waze.com").path("/ul").appendQueryParameter("ll",coordinates).appendQueryParameter("navigate","yes").build());
+  });
+ });}
+ private void openWaze(String courseId,Uri uri){
   Intent intent=new Intent(Intent.ACTION_VIEW,uri);
   intent.setPackage("com.waze");
   boolean overlayVisible=false;
@@ -93,7 +113,8 @@ public final class TaxiContactsBridge {
    if(!overlayVisible)android.widget.Toast.makeText(activity,"Retour manuel à Mon Taxi Pro possible. Autorise le bouton flottant pour la prochaine navigation.",android.widget.Toast.LENGTH_LONG).show();
    wazeResult(courseId,"opened",overlayVisible,null);
   }catch(Exception e){wazeResult(courseId,"error",overlay.isShowing(courseId),"Waze indisponible. La course reste en cours.");}
- });}
+ }
+ @JavascriptInterface public void cancelWazeLookup(){activity.runOnUiThread(()->{if(trusted())++navigationSequence;});}
  @JavascriptInterface public void enableWazeOverlay(){activity.runOnUiThread(()->{
   if(!trusted())return;
   if(android.provider.Settings.canDrawOverlays(activity)){android.widget.Toast.makeText(activity,"Bouton flottant autorisé.",android.widget.Toast.LENGTH_SHORT).show();return;}
@@ -117,6 +138,7 @@ public final class TaxiContactsBridge {
  });}
  @JavascriptInterface public void syncWazeCourses(String raw){activity.runOnUiThread(()->{
   if(!trusted()||raw==null)return;
+  ++navigationSequence;
   try{
    JSONArray ids=new JSONArray(raw);
    String active=wazeState().getString("activeCourse",null);

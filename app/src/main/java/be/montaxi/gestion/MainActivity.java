@@ -1208,6 +1208,7 @@ public class MainActivity extends Activity {
     @android.webkit.JavascriptInterface public void nearby(String token,double lat,double lon){runOnUiThread(()->requestTaxiNearby(token,lat,lon));}
     @android.webkit.JavascriptInterface public void searchAddress(String token,String query){runOnUiThread(()->searchTaxiAddress(token,query));}
     @android.webkit.JavascriptInterface public void checkArrival(String token,String address){runOnUiThread(()->checkTaxiArrival(token,address));}
+    @android.webkit.JavascriptInterface public void checkArrivalPlace(String token,String id){runOnUiThread(()->checkTaxiArrivalPlace(token,id));}
    },"TaxiLocation");
    web.addJavascriptInterface(gmailBridge, "TaxiGmail");
    web.addJavascriptInterface(new TaxiRefundBridge(this,web,()->unlocked&&web!=null&&isLocalAppPage(web.getUrl())),"TaxiRefund");
@@ -1477,10 +1478,8 @@ public class MainActivity extends Activity {
     result.put("elements",rows);
     result.put("provider","google-places");
     result.put("placesAvailable",success);
-    if(rows.length()==0){
-     String street=reverseAndroidStreet(lat,lon);
-     if(street!=null){result.put("street",street);result.put("streetApproximate",true);result.put("streetProvider","android");}
-    }
+    String street=reverseAndroidStreet(lat,lon);
+    if(street!=null){result.put("street",street);result.put("streetApproximate",true);result.put("streetProvider","android");}
    }catch(Exception ignored){}
    runOnUiThread(()->{taxiNearbyRunning=false;publishTaxiNearby(token,result);});
   },"TaxiGoogleNearby").start();
@@ -1628,22 +1627,29 @@ public class MainActivity extends Activity {
     java.util.List<android.location.Address> matches=new android.location.Geocoder(this,java.util.Locale.FRANCE).getFromLocationName(address,2);
     if(matches==null||matches.size()!=1||!matches.get(0).hasLatitude()||!matches.get(0).hasLongitude())return;
     android.location.Address target=matches.get(0);
-    runOnUiThread(()->{
-     if(seq!=arrivalSequence||!taxiLocationTrusted())return;
-     try{
-      android.location.LocationManager manager=getSystemService(android.location.LocationManager.class);
-      if(!manager.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER))return;
-      android.os.CancellationSignal cancel=new android.os.CancellationSignal();
-      new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(cancel::cancel,12000);
-      manager.getCurrentLocation(android.location.LocationManager.GPS_PROVIDER,cancel,getMainExecutor(),location->{
-       if(seq!=arrivalSequence||!taxiLocationTrusted()||location==null||!location.hasAccuracy()||location.getAccuracy()>15||android.os.SystemClock.elapsedRealtimeNanos()-location.getElapsedRealtimeNanos()>15000000000L)return;
-       float[] distance=new float[1];android.location.Location.distanceBetween(location.getLatitude(),location.getLongitude(),target.getLatitude(),target.getLongitude(),distance);
-       try{org.json.JSONObject d=new org.json.JSONObject();d.put("token",token);d.put("distance",distance[0]);d.put("accuracy",location.getAccuracy());web.evaluateJavascript("window.dispatchEvent(new CustomEvent('taxi-arrival',{detail:"+d.toString()+"}))",null);}catch(Exception ignored){}
-      });
-     }catch(Exception ignored){}
-    });
+    runOnUiThread(()->checkTaxiArrivalCoordinates(token,seq,target.getLatitude(),target.getLongitude()));
    }catch(Exception ignored){}
   }).start();
+ }
+ private void checkTaxiArrivalPlace(String token,String id){
+  if(!taxiLocationTrusted()||token==null||!token.matches("[0-9]{1,16}")||!TaxiGooglePlaces.validPlaceId(id))return;
+  if(checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)!=android.content.pm.PackageManager.PERMISSION_GRANTED||android.os.Build.VERSION.SDK_INT<30)return;
+  final int seq=++arrivalSequence;
+  googlePlaces().coordinates(id,point->{if(point!=null)checkTaxiArrivalCoordinates(token,seq,point.latitude,point.longitude);});
+ }
+ private void checkTaxiArrivalCoordinates(String token,int seq,double lat,double lon){
+  if(seq!=arrivalSequence||!taxiLocationTrusted())return;
+  try{
+   android.location.LocationManager manager=getSystemService(android.location.LocationManager.class);
+   if(!manager.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER))return;
+   android.os.CancellationSignal cancel=new android.os.CancellationSignal();
+   new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(cancel::cancel,12000);
+   manager.getCurrentLocation(android.location.LocationManager.GPS_PROVIDER,cancel,getMainExecutor(),location->{
+    if(seq!=arrivalSequence||!taxiLocationTrusted()||location==null||!location.hasAccuracy()||location.getAccuracy()>15||android.os.SystemClock.elapsedRealtimeNanos()-location.getElapsedRealtimeNanos()>15000000000L)return;
+    float[] distance=new float[1];android.location.Location.distanceBetween(location.getLatitude(),location.getLongitude(),lat,lon,distance);
+    try{org.json.JSONObject d=new org.json.JSONObject();d.put("token",token);d.put("distance",distance[0]);d.put("accuracy",location.getAccuracy());web.evaluateJavascript("window.dispatchEvent(new CustomEvent('taxi-arrival',{detail:"+d.toString()+"}))",null);}catch(Exception ignored){}
+   });
+  }catch(Exception ignored){}
  }
  private int taxiLocationSequence=0;
  private boolean taxiLocationTrusted(){return unlocked&&resumed&&web!=null&&isLocalAppPage(web.getUrl());}
