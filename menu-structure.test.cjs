@@ -1,0 +1,10 @@
+const assert=require("node:assert/strict");
+const {sections}=require("./menu-structure.js");
+const directory=sections.find(s=>s.id==="directory");
+assert.ok(directory);
+assert.ok(directory.items.some(i=>i.id==="import-contacts"));
+assert.ok(directory.items.some(i=>i.id==="sync-contacts"));
+const ids=sections.flatMap(s=>s.items.map(i=>i.id));
+assert.equal(new Set(ids).size,ids.length);
+assert.ok(sections.some(s=>s.id==="history"&&s.items.some(i=>i.id==="trash")));
+console.log("Menus: import and synchronization remain separate: OK");
