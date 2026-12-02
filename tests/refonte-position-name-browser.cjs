@@ -5,6 +5,7 @@ try{for(const width of [320,350,360,412,560,720,840,920]){
  const context=await browser.newContext({viewport:{width,height:780},hasTouch:true,isMobile:true});
  await context.route("**/*",r=>{const u=new URL(r.request().url()),file=u.pathname.slice(1)||"interface.html";if(u.origin!=="http://taxi.test"||!["interface.html","clean-core.js","course-controller.js","sumup-course-payment.js","course-ui.js"].includes(file))return r.abort();return r.fulfill({contentType:file.endsWith(".js")?"application/javascript":"text/html",body:fs.readFileSync("refonte/"+file)});});
  await context.addInitScript(()=>{
+  localStorage.setItem("mon-taxi-android-refonte:v1",JSON.stringify({version:1,state:{hotels:[{id:"h-registered",name:"DoubleTree",defaultContactId:null},{id:"h-away",name:"Grand Hôtel éloigné",defaultContactId:null}],contacts:[],drivers:[],courses:[],ledger:[],entries:{},fixed:{}}}));
   window.fix={latitude:50.85,longitude:4.35,accuracy:8};
   window.nearbyResponse={elements:[]};
   window.TaxiLocation={requestPosition:()=>window.dispatchEvent(new CustomEvent("taxi-location",{detail:fix})),nearby:(token)=>{const detail={token,data:nearbyResponse};if(window.deferNearby){window.lateNearby=()=>window.dispatchEvent(new CustomEvent("taxi-nearby",{detail}));}else window.dispatchEvent(new CustomEvent("taxi-nearby",{detail}));}};
@@ -22,6 +23,18 @@ try{for(const width of [320,350,360,412,560,720,840,920]){
  assert.equal(await form.getByRole("button",{name:"Hôtel hors rayon",exact:true}).count(),0);
  const candidates=form.getByRole("button",{name:/^Hôtel /});assert.deepEqual(await candidates.allTextContents(),["Hôtel le plus proche","Hôtel plus éloigné"]);
  await form.getByRole("button",{name:"Hôtel plus éloigné",exact:true}).click();assert.equal(await field.inputValue(),"Hôtel plus éloigné");
+ await page.evaluate(()=>nearbyResponse={elements:[
+  {tags:{name:"Café juste devant"},lat:50.85001,lon:4.35},
+  {tags:{name:"DoubleTree by Hilton Brussels City"},lat:50.8504,lon:4.35},
+  {tags:{name:"Grand Hôtel éloigné"},lat:50.853,lon:4.35}
+ ]});
+ await position.click();await page.waitForFunction(()=>document.querySelector('#free-ride-form [name=from]').value==="DoubleTree");
+ assert.equal(await form.getByRole("button",{name:"Grand Hôtel éloigné",exact:true}).count(),0);
+ assert.equal(await form.getByRole("button",{name:"Café juste devant",exact:true}).isVisible(),true);
+ await page.evaluate(()=>nearbyResponse={elements:[],street:"Rue de la Loi 16, 1000 Bruxelles",streetApproximate:true});
+ await position.click();await page.waitForFunction(()=>document.querySelector('#free-ride-form [name=from]').value==="Rue de la Loi 16, 1000 Bruxelles");
+ await form.getByText("Adresse à proximité détectée — modifiable.").waitFor();
+ await field.fill("Rue de la Loi 18, 1000 Bruxelles");assert.equal(await field.inputValue(),"Rue de la Loi 18, 1000 Bruxelles");
  await page.evaluate(()=>nearbyResponse={elements:[],street:"Rue de la Loi, 1000 Bruxelles"});
  await position.click();await page.waitForFunction(()=>document.querySelector('#free-ride-form [name=from]').value==="Rue de la Loi, 1000 Bruxelles");
  await page.evaluate(()=>nearbyResponse={elements:[]});

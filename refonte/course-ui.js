@@ -1322,6 +1322,19 @@ function roadDistance(geometry,d){
  }
  return nearest;
 }
+// Only match names actually returned near this GPS fix. Never select a saved
+// hotel merely because its name is in the directory.
+function registeredPickupName(name,hotels){
+ const normalize=value=>String(value||"").normalize("NFKD").replace(/\p{M}/gu,"").toLocaleLowerCase("fr").replace(/[^\p{L}\p{N}]+/gu," ").trim();
+ const label=normalize(name);
+ if(!label)return null;
+ const matches=hotels.map(h=>({name:h.name,key:normalize(h.name)})).filter(h=>h.key&&(
+  label===h.key||(h.key.length>=6&&(" "+label+" ").includes(" "+h.key+" "))
+ ));
+ matches.sort((a,b)=>b.key.length-a.key.length);
+ if(matches.length>1&&matches[0].key.length===matches[1].key.length&&matches[0].name!==matches[1].name)return null;
+ return matches[0]?.name||null;
+}
 function receiveTaxiLocation(d,request=locationTarget){
  if(!request||request!==locationTarget)return;
  const target=request;locationTarget=null;
@@ -1351,14 +1364,15 @@ function receiveTaxiLocation(d,request=locationTarget){
  lookup().then(data=>{
   if(!current()||target.field.value!==target.original)return;
   const elements=Array.isArray(data.elements)?data.elements:[];
+  const hotels=controller.snapshot().hotels;
   const candidates=elements.filter(e=>!e.tags?.highway).map(e=>{
    const p=e.center||e;if(!Number.isFinite(p.lat)||!Number.isFinite(p.lon))return null;
-   return {name:e.tags?.name,distance:positionDistance(p.lat,p.lon,d)};
-  }).filter(e=>e&&typeof e.name==="string"&&e.name.trim()&&e.distance<=150).sort((a,b)=>a.distance-b.distance);
+   return {name:e.tags?.name,registered:registeredPickupName(e.tags?.name,hotels),distance:positionDistance(p.lat,p.lon,d)};
+  }).filter(e=>e&&typeof e.name==="string"&&e.name.trim()&&e.distance<=150).sort((a,b)=>Number(!!b.registered)-Number(!!a.registered)||a.distance-b.distance);
   const road=elements.filter(e=>e.tags?.highway&&typeof e.tags?.name==="string"&&e.tags.name.trim()).map(e=>({name:e.tags.name,distance:roadDistance(e.geometry,d)})).filter(e=>e.distance<=150).sort((a,b)=>a.distance-b.distance)[0];
   const street=typeof data.street==="string"&&data.street.trim()?data.street.trim():road?.name;
   const seen=new Set(),places=[];
-  for(const item of candidates){const name=item.name.trim(),key=name.toLocaleLowerCase();if(seen.has(key))continue;seen.add(key);places.push(name);}
+  for(const item of candidates){const name=(item.registered||item.name).trim(),key=name.toLocaleLowerCase();if(seen.has(key))continue;seen.add(key);places.push(name);}
   if(street&&!seen.has(street.toLocaleLowerCase()))places.push(street);
   if(!places.length){target.result.textContent="Aucun établissement ni rue identifiable. Saisis le départ manuellement.";return;}
   function accept(name,close=false){
@@ -1366,7 +1380,7 @@ function receiveTaxiLocation(d,request=locationTarget){
   }
   // The nearest place is preselected; alternatives remain directly selectable.
   accept(places[0]);target.result.replaceChildren();
-  const status=document.createElement("p");status.textContent=candidates.length?"Établissement le plus proche sélectionné.":"Rue détectée.";target.result.append(status);
+  const status=document.createElement("p");status.textContent=candidates[0]?.registered?"Établissement du répertoire sélectionné.":candidates.length?"Établissement le plus proche sélectionné.":data.streetApproximate?"Adresse à proximité détectée — modifiable.":"Rue ou adresse détectée — modifiable.";target.result.append(status);
   if(places.length>1){const list=document.createElement("div");list.className="actions";for(const name of places){const choice=document.createElement("button");choice.type="button";choice.textContent=name;choice.addEventListener("click",()=>accept(name,true));list.append(choice);}target.result.append(list);}
   const credit=document.createElement("small");credit.textContent="© OpenStreetMap contributors (ODbL)";target.result.append(credit);
  }).catch(()=>{if(current())target.result.textContent="Lieu ou rue indisponible. Saisis le départ manuellement.";});

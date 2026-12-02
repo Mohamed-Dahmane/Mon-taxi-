@@ -1473,7 +1473,7 @@ public class MainActivity extends Activity {
    }catch(Exception e){android.util.Log.w("TaxiNearby","Offline database unavailable",e);}
    try{
     result.put("elements",elements);
-    if(!hasNearby){String street=reverseTaxiStreet(lat,lon);if(street!=null)result.put("street",street);}
+    if(!hasNearby){String street=reverseTaxiStreet(lat,lon);if(street!=null){result.put("street",street);result.put("streetApproximate",true);}}
    }catch(Exception e){android.util.Log.w("TaxiNearby","Street fallback unavailable",e);}
    final org.json.JSONObject response=result;
    runOnUiThread(()->{taxiNearbyRunning=false;publishTaxiNearby(token,response);});
@@ -1498,7 +1498,7 @@ public class MainActivity extends Activity {
  }
  private String reverseTaxiStreet(double lat,double lon){
   // Prefer the address index already packaged in Mon Taxi Pro; no network required.
-  String best=null;double distance=150;
+  String best=null,addressLabel=null;double distance=150,addressDistance=150;
   try{
    java.io.File file=taxiStreetDatabase();
    double dy=150.0/111195.0,dx=dy/Math.max(0.001,Math.cos(Math.toRadians(lat)));
@@ -1508,12 +1508,15 @@ public class MainActivity extends Activity {
      try(android.database.Cursor cursor=db.rawQuery("SELECT label,lat,lon FROM "+table+" WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?",bounds)){
       while(cursor.moveToNext()){
        String name=cursor.getString(0);double d=taxiDistance(lat,lon,cursor.getDouble(1),cursor.getDouble(2));
-       if(name!=null&&!name.trim().isEmpty()&&d<distance){distance=d;best=name.trim();}
+       if(name==null||name.trim().isEmpty())continue;
+       if("address".equals(table)&&d<addressDistance){addressDistance=d;addressLabel=name.trim();}
+       if(d<distance){distance=d;best=name.trim();}
       }
      }
     }
    }
   }catch(Exception e){android.util.Log.w("TaxiNearby","Offline street index unavailable",e);}
+  if(addressLabel!=null&&addressDistance<=40)return addressLabel;
   if(best!=null)return best;
   // A real Android reverse-geocoded street is the last fallback, never raw coordinates.
   try{
@@ -1522,6 +1525,8 @@ public class MainActivity extends Activity {
     if(matches!=null)for(android.location.Address address:matches){
      String street=address.getThoroughfare();
      if(street==null||street.trim().isEmpty())continue;
+     String number=address.getSubThoroughfare();
+     if(number!=null&&!number.trim().isEmpty())street=street.trim()+" "+number.trim();
      String city=address.getLocality(),postcode=address.getPostalCode();
      String locality=((postcode==null?"":postcode)+" "+(city==null?"":city)).trim();
      return street.trim()+(locality.isEmpty()?"":", "+locality);
