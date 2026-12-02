@@ -315,8 +315,7 @@ function commissionDefault(){
   const vehicle=$("vehicle").value
   const isDoubleTree=hotel==="DoubleTree"||hotel==="DoubleTree by Hilton"
   const isMarriott=hotel==="Marriott Bourse"||hotel==="Marriott Hotel (Bourse)"
-  const per=place.includes("CRL")?(isDoubleTree?20:25):(isDoubleTree||isMarriott||vehicle!=="Van"?10:15)
-  return per
+  return place.includes("CRL")?(isDoubleTree?20:25):(isDoubleTree||isMarriott||vehicle!=="Van"?10:15)
 }
 function focusPickupField(id) {
   const field = $(id)
