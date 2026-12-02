@@ -1,0 +1,18 @@
+const assert=require("node:assert/strict");
+const free=require("./free-course.js");
+const initial=free.start({id:"free-1",startedAt:"12:00"});
+assert.equal(initial.status,"active");
+assert.equal(initial.destination,"");
+assert.equal(free.requestNavigation(initial).error,"Saisir une destination ou un arrêt pour Waze");
+const withDestination=free.changeDestination(initial,"Aéroport de Bruxelles");
+assert.equal(initial.destination,"");
+assert.equal(free.requestNavigation(withDestination).target,"Aéroport de Bruxelles");
+const withStop=free.addStop(withDestination,"Gare du Nord");
+assert.equal(free.requestNavigation(withStop).target,"Gare du Nord");
+const withoutStop=free.removeStop(withStop,0);
+assert.equal(free.requestNavigation(withoutStop).target,"Aéroport de Bruxelles");
+assert.equal(free.changeDestination(withoutStop,"Grand-Place").destination,"Grand-Place");
+assert.equal(free.addStop(withoutStop," ").stops.length,0);
+assert.equal(free.removeStop(withStop,4),withStop);
+assert.equal(free.changeDestination({...withStop,status:"closed"},"ailleurs").destination,withStop.destination);
+console.log("Course libre: OK");
