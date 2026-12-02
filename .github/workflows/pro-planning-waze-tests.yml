@@ -17,8 +17,34 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: node tests/refonte-google-places-contract.cjs
       - run: node tests/refonte-reliability.cjs
+      - run: node tests/refonte-cash-receipt.cjs
+      - run: node tests/refonte-receipt-credential.cjs
+      - run: node tests/refonte-refund.cjs
+      - run: node tests/refund-bank-2112.mjs
+      - run: |
+          for test in tests/sumup-oauth-*.mjs; do node "$test" || exit 1; done
+      - run: node tests/refonte-receipt-browser.cjs
+      - run: node tests/refonte-refund-browser.cjs
       - run: node tests/refonte-planning-waze-browser.cjs
       - run: node tests/refonte-position-name-browser.cjs
+  places-configuration:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Vérifier la présence de la configuration Google (sans requête)
+        env:
+          TAXI_GOOGLE_PLACES_ANDROID_KEY: ${{ secrets.TAXI_GOOGLE_PLACES_ANDROID_KEY }}
+        run: |
+          python3 - <<'PY'
+          import os, re
+          key = os.environ.get("TAXI_GOOGLE_PLACES_ANDROID_KEY", "").strip()
+          if not key:
+              print("GOOGLE_PLACES_CONFIGURATION=ABSENTE")
+          elif re.fullmatch(r"AIza[A-Za-z0-9_-]{30,60}", key):
+              print("GOOGLE_PLACES_CONFIGURATION=PRESENTE_FORMAT_OK")
+          else:
+              print("GOOGLE_PLACES_CONFIGURATION=FORMAT_INVALIDE")
+              raise SystemExit(1)
+          PY
   android-source-check:
     runs-on: ubuntu-24.04
     timeout-minutes: 25

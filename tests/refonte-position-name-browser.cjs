@@ -8,7 +8,7 @@ try{for(const width of [320,350,360,412,560,720,840,920]){
   localStorage.setItem("mon-taxi-android-refonte:v1",JSON.stringify({version:1,state:{hotels:[{id:"h-registered",name:"DoubleTree",defaultContactId:null},{id:"h-away",name:"Grand Hôtel éloigné",defaultContactId:null}],contacts:[],drivers:[],courses:[],ledger:[],entries:{},fixed:{}}}));
   window.fix={latitude:50.85,longitude:4.35,accuracy:8};
   window.nearbyResponse={elements:[]};
-  window.googleSearchResponse={results:[{label:"Rue de la Loi 16, Bruxelles"}],ok:true};
+  window.googleSearchResponse={results:[{label:"50.85, 4.35"},{label:"Rue de la Loi 16, Bruxelles"}],ok:true};
   window.TaxiLocation={searchAddress:(token,query)=>window.dispatchEvent(new CustomEvent("taxi-address",{detail:{token,provider:"google-places",...googleSearchResponse}})),requestPosition:()=>window.dispatchEvent(new CustomEvent("taxi-location",{detail:fix})),nearby:(token)=>{const detail={token,data:nearbyResponse};if(window.deferNearby){window.lateNearby=()=>window.dispatchEvent(new CustomEvent("taxi-nearby",{detail}));}else window.dispatchEvent(new CustomEvent("taxi-nearby",{detail}));}};
  });
  const page=await context.newPage(),errors=[];page.on("pageerror",e=>errors.push(e.message));await page.goto("http://taxi.test/");
@@ -16,7 +16,7 @@ try{for(const width of [320,350,360,412,560,720,840,920]){
  const form=page.locator('#free-ride-form'),field=form.locator('[name=from]'),position=form.getByRole("button",{name:"Position actuelle",exact:true});
  await field.fill("Rue de la Loi");
  const googleChoice=form.locator('[data-place-provider="google-places"]');
- await googleChoice.waitFor();assert.equal(await googleChoice.innerText(),"Rue de la Loi 16, Bruxelles");
+ await googleChoice.waitFor();assert.equal(await googleChoice.innerText(),"Rue de la Loi 16, Bruxelles");assert.equal(await googleChoice.count(),1);
  assert.equal(await form.locator('[data-place-attribution="google-places"]').innerText(),"Google Maps");
  await googleChoice.click();assert.equal(await field.inputValue(),"Rue de la Loi 16, Bruxelles");
  await page.evaluate(()=>googleSearchResponse={results:[],ok:false});
@@ -48,6 +48,13 @@ try{for(const width of [320,350,360,412,560,720,840,920]){
  await form.getByText("Adresse à proximité détectée — modifiable.").waitFor();
  assert.equal(await form.getByText("Adresse issue du service de localisation Android").isVisible(),true);
  await field.fill("Rue de la Loi 18, 1000 Bruxelles");assert.equal(await field.inputValue(),"Rue de la Loi 18, 1000 Bruxelles");
+ await page.evaluate(()=>nearbyResponse={provider:"google-places",elements:[{tags:{name:"50.85, 4.35"},lat:50.85,lon:4.35}],street:"Rue de la Loi 20, 1000 Bruxelles",streetApproximate:true});
+ await position.click();await page.waitForFunction(()=>document.querySelector('#free-ride-form [name=from]').value==="Rue de la Loi 20, 1000 Bruxelles");
+ await form.getByText("Adresse à proximité détectée — modifiable.").waitFor();
+ assert.equal(await form.getByText("Adresse issue du service de localisation Android").isVisible(),true);
+ await page.evaluate(()=>nearbyResponse={provider:"google-places",elements:[],street:"50.85, 4.35"});
+ await position.click();await form.getByText("Aucun établissement ni rue identifiable.",{exact:false}).waitFor();
+ assert.equal(await field.inputValue(),"Rue de la Loi 20, 1000 Bruxelles");
  await page.evaluate(()=>nearbyResponse={elements:[],street:"Rue de la Loi, 1000 Bruxelles"});
  await position.click();await page.waitForFunction(()=>document.querySelector('#free-ride-form [name=from]').value==="Rue de la Loi, 1000 Bruxelles");
  await page.evaluate(()=>nearbyResponse={elements:[]});

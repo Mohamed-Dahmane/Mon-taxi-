@@ -38,6 +38,9 @@ final class TaxiGooglePlaces {
   handler.postDelayed(timeout,12000);
   return (rows,success)->{if(delivered.compareAndSet(false,true)){handler.removeCallbacks(timeout);done.complete(rows,success);}};
  }
+ private static boolean readableLabel(String label){
+  return label!=null&&!label.trim().isEmpty()&&!label.trim().matches("[-+]?\\d{1,3}(?:[.,]\\d+)?\\s*[,;\\s]\\s*[-+]?\\d{1,3}(?:[.,]\\d+)?");
+ }
  void nearby(double lat,double lon,Result completion){
   Result done=bounded(completion);
   try{
@@ -52,7 +55,7 @@ final class TaxiGooglePlaces {
     try{
      for(Place place:response.getPlaces()){
       LatLng point=place.getLocation();String name=place.getDisplayName();
-      if(point==null||name==null||name.trim().isEmpty())continue;
+      if(point==null||!readableLabel(name))continue;
       List<String> types=place.getPlaceTypes();
       if(types==null||(!types.contains("establishment")&&!types.contains("point_of_interest")))continue;
       JSONObject item=new JSONObject(),tags=new JSONObject();
@@ -75,7 +78,7 @@ final class TaxiGooglePlaces {
     JSONArray rows=new JSONArray();
     try{
      for(var prediction:response.getAutocompletePredictions()){
-      String label=prediction.getFullText(null).toString().trim();if(label.isEmpty())continue;
+      String label=prediction.getFullText(null).toString().trim();if(!readableLabel(label))continue;
       JSONObject item=new JSONObject();item.put("label",label);rows.put(item);
      }
      done.complete(rows,true);

@@ -1163,6 +1163,12 @@ document.addEventListener("click",e=>{
 function words(value){
  return value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("fr").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 }
+// Provider results must contain a human-readable place, never just a GPS pair.
+function isReadablePlaceLabel(value){
+ if(typeof value!=="string"||!value.trim())return false;
+ const label=value.trim();
+ return !/^[-+]?\d{1,3}(?:[.,]\d+)?\s*[,;\s]\s*[-+]?\d{1,3}(?:[.,]\d+)?$/.test(label);
+}
 var addressSearchToken=Date.now();
 let activeAddressResponse=null;
 window.addEventListener("taxi-address",e=>activeAddressResponse?.(e));
@@ -1186,7 +1192,7 @@ function suggest(input,choices,accept,offline=false){
   let added=0;
   for(const choice of (e.detail.results||[])){
    if(menu.children.length>=12)break;
-   if(choice.label&&!seen.has(choice.label)){seen.add(choice.label);appendChoice(choice);if(google)menu.lastElementChild.dataset.placeProvider="google-places";added++;}
+   if(isReadablePlaceLabel(choice.label)&&!seen.has(choice.label)){seen.add(choice.label);appendChoice(choice);if(google)menu.lastElementChild.dataset.placeProvider="google-places";added++;}
   }
   if(google&&added){
    const credit=document.createElement("small");
@@ -1380,12 +1386,11 @@ function receiveTaxiLocation(d,request=locationTarget){
   const candidates=elements.filter(e=>!e.tags?.highway).map(e=>{
    const p=e.center||e;if(!Number.isFinite(p.lat)||!Number.isFinite(p.lon))return null;
    return {name:e.tags?.name,registered:registeredPickupName(e.tags?.name,hotels),distance:positionDistance(p.lat,p.lon,d)};
-  }).filter(e=>e&&typeof e.name==="string"&&e.name.trim()&&e.distance<=150).sort((a,b)=>Number(!!b.registered)-Number(!!a.registered)||a.distance-b.distance);
-  const road=elements.filter(e=>e.tags?.highway&&typeof e.tags?.name==="string"&&e.tags.name.trim()).map(e=>({name:e.tags.name,distance:roadDistance(e.geometry,d)})).filter(e=>e.distance<=150).sort((a,b)=>a.distance-b.distance)[0];
-  const isCoordinates=value=>typeof value==="string"&&/^[-+]?\d{1,3}(?:\.\d+)?\s*[,;]\s*[-+]?\d{1,3}(?:\.\d+)?$/.test(value.trim());
-  const street=typeof data.street==="string"&&data.street.trim()&&!isCoordinates(data.street)?data.street.trim():road?.name;
+  }).filter(e=>e&&isReadablePlaceLabel(e.name)&&e.distance<=150).sort((a,b)=>Number(!!b.registered)-Number(!!a.registered)||a.distance-b.distance);
+  const road=elements.filter(e=>e.tags?.highway&&isReadablePlaceLabel(e.tags?.name)).map(e=>({name:e.tags.name,distance:roadDistance(e.geometry,d)})).filter(e=>e.distance<=150).sort((a,b)=>a.distance-b.distance)[0];
+  const street=isReadablePlaceLabel(data.street)?data.street.trim():road?.name;
   const seen=new Set(),places=[];
-  for(const item of candidates){const name=(item.registered||item.name).trim();if(isCoordinates(name))continue;const key=name.toLocaleLowerCase();if(seen.has(key))continue;seen.add(key);places.push(name);}
+  for(const item of candidates){const name=(item.registered||item.name).trim();if(!isReadablePlaceLabel(name))continue;const key=name.toLocaleLowerCase();if(seen.has(key))continue;seen.add(key);places.push(name);}
   if(street&&!seen.has(street.toLocaleLowerCase()))places.push(street);
   if(!places.length){target.result.textContent="Aucun établissement ni rue identifiable. Saisis le départ manuellement.";return;}
   function accept(name,close=false){
