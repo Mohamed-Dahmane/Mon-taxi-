@@ -1448,7 +1448,9 @@ public class MainActivity extends Activity {
   if(taxiNearbyRunning){publishTaxiNearby(token,null);return;}
   taxiNearbyRunning=true;
   new Thread(()->{
-   org.json.JSONObject result=null;
+   org.json.JSONObject result=new org.json.JSONObject();
+   org.json.JSONArray elements=new org.json.JSONArray();
+   boolean hasNearby=false;
    try{
     java.io.File file=new java.io.File(getFilesDir(),"belgium-poi-v1.sqlite");
     if(!file.exists()){
@@ -1459,19 +1461,74 @@ public class MainActivity extends Activity {
      if(!temp.renameTo(file))throw new java.io.IOException("Database copy failed");
     }
     double dy=150.0/111195.0,dx=dy/Math.max(0.001,Math.cos(Math.toRadians(lat)));
-    org.json.JSONArray elements=new org.json.JSONArray();
     try(android.database.sqlite.SQLiteDatabase db=android.database.sqlite.SQLiteDatabase.openDatabase(file.getPath(),null,android.database.sqlite.SQLiteDatabase.OPEN_READONLY);
         android.database.Cursor cursor=db.rawQuery("SELECT name,lat,lon FROM poi WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?",new String[]{Double.toString(lat-dy),Double.toString(lat+dy),Double.toString(lon-dx),Double.toString(lon+dx)})){
      while(cursor.moveToNext()){
       org.json.JSONObject item=new org.json.JSONObject(),tags=new org.json.JSONObject();
-      tags.put("name",cursor.getString(0));item.put("tags",tags);item.put("lat",cursor.getDouble(1));item.put("lon",cursor.getDouble(2));elements.put(item);
+      String name=cursor.getString(0);double y=cursor.getDouble(1),x=cursor.getDouble(2);
+      if(name==null||name.trim().isEmpty()||taxiDistance(lat,lon,y,x)>150)continue;
+      tags.put("name",name);item.put("tags",tags);item.put("lat",y);item.put("lon",x);elements.put(item);hasNearby=true;
      }
     }
-    result=new org.json.JSONObject();result.put("elements",elements);
    }catch(Exception e){android.util.Log.w("TaxiNearby","Offline database unavailable",e);}
+   try{
+    result.put("elements",elements);
+    if(!hasNearby){String street=reverseTaxiStreet(lat,lon);if(street!=null)result.put("street",street);}
+   }catch(Exception e){android.util.Log.w("TaxiNearby","Street fallback unavailable",e);}
    final org.json.JSONObject response=result;
    runOnUiThread(()->{taxiNearbyRunning=false;publishTaxiNearby(token,response);});
   },"TaxiNearby").start();
+ }
+ private static double taxiDistance(double lat,double lon,double y,double x){
+  double a=Math.pow(Math.sin(Math.toRadians(y-lat)/2),2)+Math.cos(Math.toRadians(lat))*Math.cos(Math.toRadians(y))*Math.pow(Math.sin(Math.toRadians(x-lon)/2),2);
+  return 12742000*Math.asin(Math.sqrt(Math.min(1,Math.max(0,a))));
+ }
+ private java.io.File taxiStreetDatabase()throws java.io.IOException{
+  java.io.File file=new java.io.File(getFilesDir(),"belgium-streets-v2.sqlite");
+  synchronized(this){
+   if(!file.exists()){
+    java.io.File temp=new java.io.File(getFilesDir(),"belgium-streets-v2.tmp");
+    try(java.io.InputStream in=getAssets().open("belgium-streets.sqlite");java.io.FileOutputStream out=new java.io.FileOutputStream(temp)){
+     byte[] buf=new byte[65536];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);
+    }
+    if(!temp.renameTo(file))throw new java.io.IOException("Database copy failed");
+   }
+  }
+  return file;
+ }
+ private String reverseTaxiStreet(double lat,double lon){
+  // Prefer the address index already packaged in Mon Taxi Pro; no network required.
+  String best=null;double distance=150;
+  try{
+   java.io.File file=taxiStreetDatabase();
+   double dy=150.0/111195.0,dx=dy/Math.max(0.001,Math.cos(Math.toRadians(lat)));
+   String[] bounds={Double.toString(lat-dy),Double.toString(lat+dy),Double.toString(lon-dx),Double.toString(lon+dx)};
+   try(android.database.sqlite.SQLiteDatabase db=android.database.sqlite.SQLiteDatabase.openDatabase(file.getPath(),null,android.database.sqlite.SQLiteDatabase.OPEN_READONLY)){
+    for(String table:new String[]{"street","address"}){
+     try(android.database.Cursor cursor=db.rawQuery("SELECT label,lat,lon FROM "+table+" WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?",bounds)){
+      while(cursor.moveToNext()){
+       String name=cursor.getString(0);double d=taxiDistance(lat,lon,cursor.getDouble(1),cursor.getDouble(2));
+       if(name!=null&&!name.trim().isEmpty()&&d<distance){distance=d;best=name.trim();}
+      }
+     }
+    }
+   }
+  }catch(Exception e){android.util.Log.w("TaxiNearby","Offline street index unavailable",e);}
+  if(best!=null)return best;
+  // A real Android reverse-geocoded street is the last fallback, never raw coordinates.
+  try{
+   if(android.location.Geocoder.isPresent()){
+    java.util.List<android.location.Address> matches=new android.location.Geocoder(this,java.util.Locale.FRANCE).getFromLocation(lat,lon,3);
+    if(matches!=null)for(android.location.Address address:matches){
+     String street=address.getThoroughfare();
+     if(street==null||street.trim().isEmpty())continue;
+     String city=address.getLocality(),postcode=address.getPostalCode();
+     String locality=((postcode==null?"":postcode)+" "+(city==null?"":city)).trim();
+     return street.trim()+(locality.isEmpty()?"":", "+locality);
+    }
+   }
+  }catch(Exception e){android.util.Log.w("TaxiNearby","Reverse geocoder unavailable",e);}
+  return null;
  }
  private void publishTaxiNearby(String token,org.json.JSONObject response){
   if(!taxiLocationTrusted())return;
@@ -1482,16 +1539,7 @@ public class MainActivity extends Activity {
   new Thread(()->{
    org.json.JSONArray rows=new org.json.JSONArray();boolean ok=false;
    try{
-    java.io.File file=new java.io.File(getFilesDir(),"belgium-streets-v2.sqlite");
-    synchronized(this){
-     if(!file.exists()){
-      java.io.File temp=new java.io.File(getFilesDir(),"belgium-streets-v2.tmp");
-      try(java.io.InputStream in=getAssets().open("belgium-streets.sqlite");java.io.FileOutputStream out=new java.io.FileOutputStream(temp)){
-       byte[] buf=new byte[65536];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);
-      }
-      if(!temp.renameTo(file))throw new java.io.IOException("Database copy failed");
-     }
-    }
+    java.io.File file=taxiStreetDatabase();
     String normalized=java.text.Normalizer.normalize(query.toLowerCase(java.util.Locale.ROOT),java.text.Normalizer.Form.NFKD).replaceAll("\\p{M}","").trim().replaceAll("\\s+"," ");
     String prefix=normalized.replace("!","!!").replace("%","!%").replace("_","!_")+"%";
     try(android.database.sqlite.SQLiteDatabase db=android.database.sqlite.SQLiteDatabase.openDatabase(file.getPath(),null,android.database.sqlite.SQLiteDatabase.OPEN_READONLY);

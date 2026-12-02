@@ -17,3 +17,4 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: node tests/refonte-reliability.cjs
       - run: node tests/refonte-planning-waze-browser.cjs
+      - run: node tests/refonte-position-name-browser.cjs

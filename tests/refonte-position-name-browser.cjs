@@ -1,0 +1,39 @@
+"use strict";
+const {chromium}=require("playwright"),fs=require("node:fs"),assert=require("node:assert/strict");
+(async()=>{const browser=await chromium.launch({...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{}),args:["--no-sandbox"]});
+try{for(const width of [320,350,360,412,560,720,840,920]){
+ const context=await browser.newContext({viewport:{width,height:780},hasTouch:true,isMobile:true});
+ await context.route("**/*",r=>{const u=new URL(r.request().url()),file=u.pathname.slice(1)||"interface.html";if(u.origin!=="http://taxi.test"||!["interface.html","clean-core.js","course-controller.js","sumup-course-payment.js","course-ui.js"].includes(file))return r.abort();return r.fulfill({contentType:file.endsWith(".js")?"application/javascript":"text/html",body:fs.readFileSync("refonte/"+file)});});
+ await context.addInitScript(()=>{
+  window.fix={latitude:50.85,longitude:4.35,accuracy:8};
+  window.nearbyResponse={elements:[]};
+  window.TaxiLocation={requestPosition:()=>window.dispatchEvent(new CustomEvent("taxi-location",{detail:fix})),nearby:(token)=>{const detail={token,data:nearbyResponse};if(window.deferNearby){window.lateNearby=()=>window.dispatchEvent(new CustomEvent("taxi-nearby",{detail}));}else window.dispatchEvent(new CustomEvent("taxi-nearby",{detail}));}};
+ });
+ const page=await context.newPage(),errors=[];page.on("pageerror",e=>errors.push(e.message));await page.goto("http://taxi.test/");
+ await page.locator('[data-go=free-ride]').click();await page.locator('#free-ride-form summary').click();
+ const form=page.locator('#free-ride-form'),field=form.locator('[name=from]'),position=form.getByRole("button",{name:"Position actuelle",exact:true});
+ await page.evaluate(()=>nearbyResponse={elements:[
+  {tags:{name:"Hôtel plus éloigné"},lat:50.8507,lon:4.35},
+  {tags:{name:"Hôtel le plus proche"},lat:50.85005,lon:4.35},
+  {tags:{name:"Hôtel hors rayon"},lat:50.853,lon:4.35},
+  {tags:{name:"Hôtel le plus proche"},lat:50.85006,lon:4.35}
+ ]});
+ await position.click();await page.waitForFunction(()=>document.querySelector('#free-ride-form [name=from]').value==="Hôtel le plus proche");
+ assert.equal(await form.getByRole("button",{name:"Hôtel hors rayon",exact:true}).count(),0);
+ const candidates=form.getByRole("button",{name:/^Hôtel /});assert.deepEqual(await candidates.allTextContents(),["Hôtel le plus proche","Hôtel plus éloigné"]);
+ await form.getByRole("button",{name:"Hôtel plus éloigné",exact:true}).click();assert.equal(await field.inputValue(),"Hôtel plus éloigné");
+ await page.evaluate(()=>nearbyResponse={elements:[],street:"Rue de la Loi, 1000 Bruxelles"});
+ await position.click();await page.waitForFunction(()=>document.querySelector('#free-ride-form [name=from]').value==="Rue de la Loi, 1000 Bruxelles");
+ await page.evaluate(()=>nearbyResponse={elements:[]});
+ await position.click();await form.getByText("Aucun établissement ni rue identifiable.",{exact:false}).waitFor();assert.equal(await field.inputValue(),"Rue de la Loi, 1000 Bruxelles");
+ await page.evaluate(()=>{fix.accuracy=200;});await position.click();await form.getByText("Position trop imprécise.",{exact:false}).waitFor();assert.equal(await field.inputValue(),"Rue de la Loi, 1000 Bruxelles");
+ await page.evaluate(()=>{fix.accuracy=8;nearbyResponse={elements:[],street:"Rue tardive"};window.deferNearby=true;});
+ await position.click();await field.fill("Mon départ saisi");await page.evaluate(()=>lateNearby());await page.waitForTimeout(30);assert.equal(await field.inputValue(),"Mon départ saisi");
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("mon-taxi-pro:draft:v1:free")).from),"Mon départ saisi");
+ await page.evaluate(()=>{window.deferNearby=false;nearbyResponse={elements:[],street:"Rue de la Loi, 1000 Bruxelles"};});
+ await position.click();await page.waitForFunction(()=>document.querySelector('#free-ride-form [name=from]').value==="Rue de la Loi, 1000 Bruxelles");
+ await form.locator('button[type=submit]').click();assert.ok(await page.locator('#ride').isVisible());
+ const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem("mon-taxi-android-refonte:v1")).state.courses.at(-1));assert.equal(saved.from,"Rue de la Loi, 1000 Bruxelles");
+ assert.deepEqual(errors,[]);console.log("Position actuelle : établissement, rue, échec et saisie manuelle préservée — "+width+" px");
+ await context.close();
+}}finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1});

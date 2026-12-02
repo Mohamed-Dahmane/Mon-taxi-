@@ -1281,44 +1281,95 @@ for(const form of draftForms){
  cancel.addEventListener("click",()=>safe(()=>{if(!window.confirm("Supprimer définitivement ce brouillon ?"))return;clearCourseDraft(form);form.reset();show("home");message("Brouillon supprimé.");}));
  form.append(cancel);
 }
-// Foreground position selection; manual entry remains available.
-let locationTarget=null;
+// Foreground position selection: show a real place name, never raw GPS coordinates.
+let locationTarget=null,locationGeneration=0;
 for(const form of draftForms){
  const field=form.elements.namedItem("from");if(!field)continue;
  const button=document.createElement("button");button.type="button";button.textContent="Position actuelle";
  const result=document.createElement("div");result.setAttribute("role","status");result.hidden=true;
  field.closest(".field").after(button,result);
+ const invalidate=()=>{if(locationTarget?.form===form)locationTarget=null;result.hidden=true;++locationGeneration;};
+ field.addEventListener("input",invalidate);
+ form.addEventListener("reset",invalidate);
  button.addEventListener("click",()=>{
-  locationTarget={form,field,result};result.hidden=false;result.textContent="Recherche de la position…";
+  if(locationTarget)return;
+  const generation=++locationGeneration;
+  const request={form,field,result,generation,original:field.value};locationTarget=request;
+  result.hidden=false;result.textContent="Recherche de la position…";
   if(typeof window.TaxiLocation?.requestPosition==="function")window.TaxiLocation.requestPosition();
-  else if(navigator.geolocation)navigator.geolocation.getCurrentPosition(p=>receiveTaxiLocation({latitude:p.coords.latitude,longitude:p.coords.longitude,accuracy:p.coords.accuracy}),()=>receiveTaxiLocation({error:"Position indisponible."}),{enableHighAccuracy:true,timeout:12000,maximumAge:0});
-  else receiveTaxiLocation({error:"Localisation indisponible."});
+  else if(navigator.geolocation)navigator.geolocation.getCurrentPosition(p=>receiveTaxiLocation({latitude:p.coords.latitude,longitude:p.coords.longitude,accuracy:p.coords.accuracy},request),()=>receiveTaxiLocation({error:"Position indisponible."},request),{enableHighAccuracy:true,timeout:12000,maximumAge:0});
+  else receiveTaxiLocation({error:"Localisation indisponible."},request);
+  setTimeout(()=>{if(locationTarget===request)receiveTaxiLocation({error:"Position indisponible. Réessaie ou saisis la rue."},request);},15000);
  });
 }
-function receiveTaxiLocation(d){
- const target=locationTarget;locationTarget=null;
- if(!target||target.form.closest(".screen").hidden)return;
- if(d?.error||!Number.isFinite(d?.latitude)||!Number.isFinite(d?.longitude)){target.result.textContent=d?.error||"Position indisponible. Saisis le départ manuellement.";return;}
- const coordinates=d.latitude.toFixed(6)+", "+d.longitude.toFixed(6);
- target.result.replaceChildren();
- const use=document.createElement("button");use.type="button";use.textContent="Utiliser ma position actuelle";
- use.addEventListener("click",()=>{target.field.value=coordinates;target.field.dispatchEvent(new Event("change",{bubbles:true}));target.result.hidden=true;});
- target.result.append(use);
- const list=document.createElement("div");target.result.append(list);
- const credit=document.createElement("small");credit.textContent="© OpenStreetMap contributors (ODbL)";target.result.append(credit);
- if(!Number.isFinite(d.accuracy)||d.accuracy>150){list.textContent="Position trop imprécise pour rechercher les établissements.";return;}
- list.textContent="Recherche des établissements…";
- const query='[out:json][timeout:10];(nwr(around:150,'+d.latitude+','+d.longitude+')["name"]["tourism"];nwr(around:150,'+d.latitude+','+d.longitude+')["name"]["amenity"];nwr(around:150,'+d.latitude+','+d.longitude+')["name"]["shop"];);out center;';
- const abort=new AbortController();const timer=setTimeout(()=>abort.abort(),15000);
- (async()=>{if(typeof window!=="undefined"&&typeof window.TaxiLocation?.nearby==="function"){return await new Promise((resolve,reject)=>{const token=String(Date.now());const finish=()=>{clearTimeout(wait);window.removeEventListener("taxi-nearby",receive);};const receive=e=>{if(e.detail?.token!==token)return;finish();if(e.detail.data)resolve({ok:true,json:async()=>e.detail.data});else reject(Error("Service indisponible"));};const wait=setTimeout(()=>{finish();reject(Error("Délai dépassé"));},26000);window.addEventListener("taxi-nearby",receive);window.TaxiLocation.nearby(token,d.latitude,d.longitude);});}for(const endpoint of ["https://overpass-api.de/api/interpreter","https://overpass.private.coffee/api/interpreter"]){try{const response=await fetch(endpoint+"?"+new URLSearchParams({data:query}),{signal:AbortSignal.timeout(7000),credentials:"omit"});if(response.ok)return response;}catch(e){if(abort.signal.aborted)throw e;}}throw Error("Service indisponible");})().then(response=>{if(!response.ok)throw Error("Service indisponible");return response.json();}).then(data=>{
-  if(!list.isConnected||target.result.hidden)return;
-  const rad=Math.PI/180;
-  const candidates=(data.elements||[]).map(e=>{const p=e.center||e;if(!Number.isFinite(p.lat)||!Number.isFinite(p.lon))return null;const a=Math.sin((p.lat-d.latitude)*rad/2)**2+Math.cos(d.latitude*rad)*Math.cos(p.lat*rad)*Math.sin((p.lon-d.longitude)*rad/2)**2;return {name:e.tags?.name,distance:12742000*Math.asin(Math.sqrt(Math.min(1,a)))};}).filter(e=>e&&typeof e.name==="string"&&e.name.trim()&&e.distance<=150).sort((a,b)=>a.distance-b.distance);
-  list.replaceChildren();const seen=new Set();
-  for(const item of candidates){const key=item.name.trim().toLocaleLowerCase();if(seen.has(key))continue;seen.add(key);const choice=document.createElement("button");choice.type="button";choice.textContent=item.name;choice.addEventListener("click",()=>{target.field.value=item.name.slice(0,250);target.field.dispatchEvent(new Event("change",{bubbles:true}));target.result.hidden=true;});list.append(choice);}
-  if(!seen.size)list.textContent="Aucun établissement trouvé. Saisie manuelle disponible.";
- }).catch(()=>{list.textContent="Recherche indisponible. Saisie manuelle disponible.";}).finally(()=>clearTimeout(timer));
-
+function positionDistance(lat,lon,d){
+ const rad=Math.PI/180;
+ const a=Math.sin((lat-d.latitude)*rad/2)**2+Math.cos(d.latitude*rad)*Math.cos(lat*rad)*Math.sin((lon-d.longitude)*rad/2)**2;
+ return 12742000*Math.asin(Math.sqrt(Math.min(1,a)));
+}
+function roadDistance(geometry,d){
+ const scale=Math.cos(d.latitude*Math.PI/180),m=111195;
+ let nearest=Infinity,previous=null;
+ for(const p of geometry||[]){
+  if(!p||!Number.isFinite(p.lat)||!Number.isFinite(p.lon)){previous=null;continue;}
+  const q={x:(p.lon-d.longitude)*m*scale,y:(p.lat-d.latitude)*m};
+  nearest=Math.min(nearest,Math.hypot(q.x,q.y));
+  if(previous){const dx=q.x-previous.x,dy=q.y-previous.y,len=dx*dx+dy*dy;
+   const t=len?Math.max(0,Math.min(1,-(previous.x*dx+previous.y*dy)/len)):0;
+   nearest=Math.min(nearest,Math.hypot(previous.x+t*dx,previous.y+t*dy));
+  }
+  previous=q;
+ }
+ return nearest;
+}
+function receiveTaxiLocation(d,request=locationTarget){
+ if(!request||request!==locationTarget)return;
+ const target=request;locationTarget=null;
+ const current=()=>target.generation===locationGeneration&&!target.form.closest(".screen").hidden&&!target.result.hidden;
+ if(!current())return;
+ if(d?.error||!Number.isFinite(d?.latitude)||!Number.isFinite(d?.longitude)||Math.abs(d.latitude)>90||Math.abs(d.longitude)>180){target.result.textContent=d?.error||"Position indisponible. Saisis le départ manuellement.";return;}
+ if(!Number.isFinite(d.accuracy)||d.accuracy>150){target.result.textContent="Position trop imprécise. Réessaie ou saisis le départ manuellement.";return;}
+ target.result.textContent="Recherche du lieu de départ…";
+ const pos=d.latitude+","+d.longitude;
+ const query=`[out:json][timeout:10];(nwr(around:150,${pos})["name"]["tourism"];nwr(around:150,${pos})["name"]["amenity"];nwr(around:150,${pos})["name"]["shop"];);out center;way(around:150,${pos})["highway"]["name"];out geom;`;
+ const native=window.TaxiLocation;
+ const lookup=async()=>{
+  if(typeof native?.nearby==="function"){
+   return new Promise((resolve,reject)=>{
+    const token=String(++addressSearchToken);
+    const finish=()=>{clearTimeout(wait);window.removeEventListener("taxi-nearby",receive);};
+    const receive=e=>{if(e.detail?.token!==token)return;finish();if(e.detail.data)resolve(e.detail.data);else reject(Error("Service indisponible"));};
+    const wait=setTimeout(()=>{finish();reject(Error("Délai dépassé"));},26000);
+    window.addEventListener("taxi-nearby",receive);native.nearby(token,d.latitude,d.longitude);
+   });
+  }
+  for(const endpoint of ["https://overpass-api.de/api/interpreter","https://overpass.private.coffee/api/interpreter"]){
+   try{const response=await fetch(endpoint+"?"+new URLSearchParams({data:query}),{signal:AbortSignal.timeout(7000),credentials:"omit"});if(response.ok)return response.json();}catch(e){if(!current())throw e;}
+  }
+  throw Error("Service indisponible");
+ };
+ lookup().then(data=>{
+  if(!current()||target.field.value!==target.original)return;
+  const elements=Array.isArray(data.elements)?data.elements:[];
+  const candidates=elements.filter(e=>!e.tags?.highway).map(e=>{
+   const p=e.center||e;if(!Number.isFinite(p.lat)||!Number.isFinite(p.lon))return null;
+   return {name:e.tags?.name,distance:positionDistance(p.lat,p.lon,d)};
+  }).filter(e=>e&&typeof e.name==="string"&&e.name.trim()&&e.distance<=150).sort((a,b)=>a.distance-b.distance);
+  const road=elements.filter(e=>e.tags?.highway&&typeof e.tags?.name==="string"&&e.tags.name.trim()).map(e=>({name:e.tags.name,distance:roadDistance(e.geometry,d)})).filter(e=>e.distance<=150).sort((a,b)=>a.distance-b.distance)[0];
+  const street=typeof data.street==="string"&&data.street.trim()?data.street.trim():road?.name;
+  const seen=new Set(),places=[];
+  for(const item of candidates){const name=item.name.trim(),key=name.toLocaleLowerCase();if(seen.has(key))continue;seen.add(key);places.push(name);}
+  if(street&&!seen.has(street.toLocaleLowerCase()))places.push(street);
+  if(!places.length){target.result.textContent="Aucun établissement ni rue identifiable. Saisis le départ manuellement.";return;}
+  function accept(name,close=false){
+   target.field.value=name.slice(0,250);target.field.dispatchEvent(new Event("change",{bubbles:true}));if(close)target.result.hidden=true;
+  }
+  // The nearest place is preselected; alternatives remain directly selectable.
+  accept(places[0]);target.result.replaceChildren();
+  const status=document.createElement("p");status.textContent=candidates.length?"Établissement le plus proche sélectionné.":"Rue détectée.";target.result.append(status);
+  if(places.length>1){const list=document.createElement("div");list.className="actions";for(const name of places){const choice=document.createElement("button");choice.type="button";choice.textContent=name;choice.addEventListener("click",()=>accept(name,true));list.append(choice);}target.result.append(list);}
+  const credit=document.createElement("small");credit.textContent="© OpenStreetMap contributors (ODbL)";target.result.append(credit);
+ }).catch(()=>{if(current())target.result.textContent="Lieu ou rue indisponible. Saisis le départ manuellement.";});
 }
 window.addEventListener("taxi-location",e=>receiveTaxiLocation(e.detail));
 renderLists();
