@@ -58,7 +58,14 @@ for(const source of [oldUI,ui]){assert.match(source,/storeKey="mon-taxi-android-
 const release=fs.readFileSync(".github/workflows/android-apk.yml","utf8");
 assert.match(release,/TAXI_INSTALLED_SIGNING_CERT_SHA256/);
 assert.match(release,/test "\$actual" = "\$expected"/);
-assert.match(release,/if: github\.ref_name == 'release\/mon-taxi-pro-2208'/);
+const previousVersion=Number(oldGradle.match(/versionCode\s+(\d+)/)?.[1]);
+const nextVersion=Number(newGradle.match(/versionCode\s+(\d+)/)?.[1]);
+assert.equal(previousVersion,2208);
+assert.ok(Number.isSafeInteger(nextVersion)&&nextVersion>previousVersion,"Le code version doit permettre une mise à jour Android de 2208.");
+assert.ok(release.includes(`if: github.ref_name == 'release/mon-taxi-pro-${nextVersion}'`),"Seule la branche de release de la nouvelle version doit compiler.");
+assert.ok(release.includes(`versionCode='${nextVersion}'`),"L'APK produite doit être vérifiée avant publication.");
+assert.match(release,/workflow_dispatch:/);
+assert.match(release,/PLACES_VERIFIED/);
 console.log("2208 → branche de préparation : données, sauvegarde, historique, corbeille, répertoire, comptabilité, signature, paiement en attente et encaissement différé à 0 € validés (données fictives).");
 
 if(process.argv.includes("--browser"))(async()=>{
