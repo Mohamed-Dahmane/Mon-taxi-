@@ -1,0 +1,20 @@
+const assert=require("node:assert/strict");
+const {display,chronological}=require("./planning-view.js");
+const courses=[
+ {id:"b",kind:"direct",date:"2026-12-03",time:"16:00",vehicle:"van",departure:"DoubleTree",destination:"BRU",room:"305",clientName:"Dupont",fixedPriceEnabled:true,fixedPrice:"45,00"},
+ {id:"a",kind:"reservation",date:"2026-12-03",time:"09:00",departure:"Gare",destination:"Centre"},
+ {id:"c",kind:"free",date:"2026-12-04",time:"08:00",departure:"GPS",destination:""}
+];
+assert.deepEqual(chronological(courses).map(c=>c.id),["a","b","c"]);
+assert.deepEqual(chronological(courses,true).map(c=>c.id),["c","b","a"]);
+assert.deepEqual(courses.map(c=>c.id),["b","a","c"]);
+const view=display(courses[0],"2026-12-03");
+assert.equal(view.date,"");
+assert.equal(view.time,"16:00");
+assert.equal(view.vehicle,"Van");
+assert.equal(view.passenger,"Ch. 305 · Dupont");
+assert.equal(view.fixedPrice,"45,00");
+assert.equal(display(courses[1],"2026-12-02").date,"2026-12-03");
+assert.equal(display({room:"",clientName:"Martin"}).passenger,"Martin");
+assert.equal(display({room:"101",clientName:""}).passenger,"Ch. 101");
+console.log("Planning presentation: OK");
