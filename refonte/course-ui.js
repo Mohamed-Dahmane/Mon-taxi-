@@ -482,6 +482,12 @@ function launchWaze(c){
  if(!window.TaxiContacts||typeof window.TaxiContacts.navigateWaze!=="function")throw Error("Waze est disponible uniquement dans l’application Android.");
  window.TaxiContacts.navigateWaze(c.id,c.status==="planned"?c.from:target(c));
 }
+function continueAfterStop(course,index,revision){
+ const updated=controller.completeStop(course.id,index,revision);
+ show("ride");
+ const address=target(updated);
+ if(address&&window.confirm("Ouvrir Waze vers "+address+" ?"))launchWaze(updated);
+}
 function resumeWaze(){
  if(window.TaxiContacts&&typeof window.TaxiContacts.requestWazeReturn==="function")window.TaxiContacts.requestWazeReturn();
 }
@@ -508,7 +514,7 @@ window.addEventListener("taxi-arrival",e=>safe(()=>{
  if(!a||!c||d?.token!==a.token||c.id!==a.id||target(c)!==a.to||(c.destinationHistory||[]).length!==a.revision||(c.routeRevision||0)!==a.routeRevision||(c.stopIndex||0)!==a.index||c.status!=="in_progress"||$("ride").hidden)return;
  arrivalCheck=null;
  if(!Number.isFinite(d.distance)||d.distance<0||d.distance>30||!Number.isFinite(d.accuracy)||d.accuracy<0||d.accuracy>15)return;
- if(nextStop(c)){controller.completeStop(c.id,a.index,a.routeRevision);show("ride");message("Arrêt atteint — ouvre Waze pour la prochaine étape.");return;}
+ if(nextStop(c)){continueAfterStop(c,a.index,a.routeRevision);return;}
  controller.finish(c.id);show("payment");message("Arrivée à destination — paiement proposé.");
 }));
 window.addEventListener("taxi-native-resume",()=>{resumeWaze();checkArrival();});
@@ -1012,7 +1018,7 @@ document.addEventListener("click",e=>{
   const c=current();if(!c)throw Error("Course inconnue");
   if(c.status==="planned"){loadFromPlanning(c,()=>show("ride"));}
   else if(c.status==="loaded"){controller.start(c.id);show("ride");launchWaze(current());}
-  else if(c.status==="in_progress"){if(nextStop(c)){controller.completeStop(c.id,c.stopIndex||0,c.routeRevision||0);show("ride");message("Arrêt validé — prochaine étape disponible dans Waze.");}else{controller.finish(c.id);show("payment");}}
+  else if(c.status==="in_progress"){if(nextStop(c)){continueAfterStop(c,c.stopIndex||0,c.routeRevision||0);}else{controller.finish(c.id);show("payment");}}
   else if(c.status==="awaiting_payment")show("payment");
   else throw Error("Action incompatible avec le statut de la course.");
  });return;}
