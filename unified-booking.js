@@ -17,6 +17,7 @@
     const directTiming=input.kind==="direct"?(input.directTiming==="reserved"?"reserved":"immediate"):null;
     return {
       departure,hotel:hotelName,contactEnabled,contact,
+      driver:clean(input.driver||input.chauffeur||"Moi"),
       destination:clean(input.destination),date:clean(input.date),
       time:directTiming==="immediate"?clean(input.now||input.time):clean(input.time),
       kind:input.kind==="direct"?"direct":"reservation",directTiming,
@@ -31,6 +32,7 @@
   function validate(course){
     const errors=[];
     if(!course.departure)errors.push("Départ requis");
+    if(!clean(course.driver))errors.push("Chauffeur requis");
     if(!course.destination)errors.push("Destination requise");
     if(!course.time)errors.push("Heure requise");
     if(course.kind==="reservation"&&!course.date)errors.push("Date requise");
@@ -45,7 +47,7 @@
     "departure","hotel","contactEnabled","contact","destination","date","time",
     "room","clientName","vehicle","fixedPriceEnabled","fixedPrice",
     "stops","remarks","bags","phone","passengers","flight","train",
-    "commission","commissionRecipient","kind","directTiming"
+    "commission","commissionRecipient","kind","directTiming","driver"
   ]);
   function updateFromPlanning(existing={},changes={}){
     const updated={...existing};
@@ -59,6 +61,7 @@
         updated[field]=typeof value==="string"?value.trim():value;
       }
     }
+    if(Object.hasOwn(changes,"driver")&&!clean(updated.driver))throw new Error("Un chauffeur doit être sélectionné");
     if(updated.contactEnabled===false)updated.contact="";
     if(updated.fixedPriceEnabled===false)updated.fixedPrice="";
     return updated;
