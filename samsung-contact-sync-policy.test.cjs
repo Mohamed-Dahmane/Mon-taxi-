@@ -10,3 +10,8 @@ assert.equal(plan.requiresConfirmation,true);
 assert.equal(approvedChanges(plan).toPhone.length,0);
 assert.equal(approvedChanges(plan,true).toPhone.length,1);
 console.log("Samsung sync preview and confirmation: OK");
+
+const reverse=preview([{name:"TX Exclu",phone:"+32479999999"}],[],["tel:+32479999999"]);
+assert.equal(reverse.toPhone.length,0);
+assert.equal(approvedChanges(plan,true).conflicts.length,0);
+assert.equal(plan.conflicts.length,1);
