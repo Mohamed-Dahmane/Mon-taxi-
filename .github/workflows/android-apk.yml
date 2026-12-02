@@ -1,18 +1,38 @@
-name: Mon Taxi Pro 2208 - APK signée manuelle
+name: Mon Taxi Pro 2209 - APK signée manuelle
 on:
   workflow_dispatch:
-  push:
-    branches: [release/mon-taxi-pro-2208]
-    paths: ['.github/workflows/android-apk.yml']
+    inputs:
+      places_verified:
+        description: 'Google Places : configuration et flux Waze validés avant publication'
+        required: true
+        type: boolean
+        default: false
 permissions:
   contents: write
   actions: read
 jobs:
   android:
-    if: github.ref_name == 'release/mon-taxi-pro-2208'
+    if: github.ref_name == 'release/mon-taxi-pro-2209'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
+      - name: Contrôles bloquants avant compilation
+        env:
+          PLACES_VERIFIED: ${{ inputs.places_verified }}
+          TAXI_GOOGLE_PLACES_ANDROID_KEY: ${{ secrets.TAXI_GOOGLE_PLACES_ANDROID_KEY }}
+          EXPECTED_CERT: ${{ secrets.TAXI_INSTALLED_SIGNING_CERT_SHA256 }}
+        run: |
+          python3 - <<'PY'
+          import os, re
+          if os.environ.get('PLACES_VERIFIED') != 'true':
+              raise SystemExit('Google Places et flux Waze non validés : compilation bloquée.')
+          if not re.fullmatch(r'AIza[A-Za-z0-9_-]{30,60}', os.environ.get('TAXI_GOOGLE_PLACES_ANDROID_KEY', '').strip()):
+              raise SystemExit('Configuration Google Places absente ou invalide : compilation bloquée.')
+          cert = re.sub(r'[:\s]', '', os.environ.get('EXPECTED_CERT', ''))
+          if not re.fullmatch(r'[0-9A-Fa-f]{64}', cert):
+              raise SystemExit('Empreinte de signature installée absente ou invalide : compilation bloquée.')
+          print('Contrôles préalables : OK')
+          PY
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
         with:
@@ -42,13 +62,13 @@ jobs:
           cmp refonte/interface.html app/src/main/assets/index.html
           ! grep -rE 'taxi_management_backups|taxi_hotel_sync|github[.]io|taxi_sumup_transactions' app/src/main/assets --include='*.html' --include='*.js'
       - uses: actions/cache@v5
-        if: (github.ref_name == 'integration/lot-fonctionnel-20261130' || github.ref_name == 'release/mon-taxi-pro-2208')
+        if: (github.ref_name == 'integration/lot-fonctionnel-20261130' || github.ref_name == 'release/mon-taxi-pro-2209')
         id: poi-cache
         with:
           path: .poi-cache
           key: belgium-poi-v1-${{ hashFiles('scripts/build-belgium-poi.py') }}
       - uses: actions/download-artifact@v7
-        if: (github.ref_name == 'integration/lot-fonctionnel-20261130' || github.ref_name == 'release/mon-taxi-pro-2208') && steps.poi-cache.outputs.cache-hit != 'true'
+        if: (github.ref_name == 'integration/lot-fonctionnel-20261130' || github.ref_name == 'release/mon-taxi-pro-2209') && steps.poi-cache.outputs.cache-hit != 'true'
         continue-on-error: true
         with:
           name: belgium-poi-test-ODbL
@@ -56,7 +76,7 @@ jobs:
           github-token: ${{ github.token }}
           path: .poi-cache
       - name: Générer la base si le cache est absent
-        if: (github.ref_name == 'integration/lot-fonctionnel-20261130' || github.ref_name == 'release/mon-taxi-pro-2208') && steps.poi-cache.outputs.cache-hit != 'true'
+        if: (github.ref_name == 'integration/lot-fonctionnel-20261130' || github.ref_name == 'release/mon-taxi-pro-2209') && steps.poi-cache.outputs.cache-hit != 'true'
         run: |
           mkdir -p .poi-cache
           if test -s .poi-cache/belgium-poi.sqlite; then exit 0; fi
@@ -65,10 +85,10 @@ jobs:
           python scripts/build-belgium-poi.py
           mv belgium-poi.sqlite .poi-cache/
       - name: Embarquer la base locale
-        if: (github.ref_name == 'integration/lot-fonctionnel-20261130' || github.ref_name == 'release/mon-taxi-pro-2208')
+        if: (github.ref_name == 'integration/lot-fonctionnel-20261130' || github.ref_name == 'release/mon-taxi-pro-2209')
         run: cp .poi-cache/belgium-poi.sqlite app/src/main/assets/
       - name: Vérifier la base locale
-        if: (github.ref_name == 'integration/lot-fonctionnel-20261130' || github.ref_name == 'release/mon-taxi-pro-2208')
+        if: (github.ref_name == 'integration/lot-fonctionnel-20261130' || github.ref_name == 'release/mon-taxi-pro-2209')
         run: |
           python3 - <<'PY'
           import sqlite3
@@ -77,7 +97,7 @@ jobs:
           assert db.execute('SELECT count(*) FROM poi').fetchone()[0]>10000
           PY
       - name: Tester la recherche locale belge sans réseau
-        if: (github.ref_name == 'integration/lot-fonctionnel-20261130' || github.ref_name == 'release/mon-taxi-pro-2208')
+        if: (github.ref_name == 'integration/lot-fonctionnel-20261130' || github.ref_name == 'release/mon-taxi-pro-2209')
         run: |
           python3 - <<'PY'
           import sqlite3, math, time
@@ -107,13 +127,13 @@ jobs:
           print('Recherche locale et zone vide : OK')
           PY
       - uses: actions/cache@v5
-        if: (github.ref_name == 'integration/lot-fonctionnel-20261130' || github.ref_name == 'release/mon-taxi-pro-2208')
+        if: (github.ref_name == 'integration/lot-fonctionnel-20261130' || github.ref_name == 'release/mon-taxi-pro-2209')
         id: street-cache
         with:
           path: .street-cache
           key: belgium-streets-v2-${{ hashFiles('scripts/build-belgium-address-index.py') }}
       - name: Préparer l'index compact des rues
-        if: (github.ref_name == 'integration/lot-fonctionnel-20261130' || github.ref_name == 'release/mon-taxi-pro-2208')
+        if: (github.ref_name == 'integration/lot-fonctionnel-20261130' || github.ref_name == 'release/mon-taxi-pro-2209')
         run: |
           set -euo pipefail
           mkdir -p .street-cache
@@ -177,7 +197,7 @@ jobs:
           TAXI_SIGNING_KEY_ALIAS: ${{ secrets.TAXI_SIGNING_KEY_ALIAS }}
           TAXI_SIGNING_KEY_PASSWORD: ${{ secrets.TAXI_SIGNING_KEY_PASSWORD }}
         run: |
-          set -o pipefail
+          set -euo pipefail
           gradle --no-daemon --console=plain --stacktrace --max-workers=2 assembleRelease 2>&1 | tee android-build.log
           test -s app/build/outputs/apk/release/app-release.apk
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk > release-certificate.txt
@@ -185,15 +205,17 @@ jobs:
           expected=$(printf '%s' "$EXPECTED_CERT" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')
           test -n "$expected" && test "$actual" = "$expected" || { echo "Certificat stable absent ou différent : publication bloquée"; exit 1; }
           echo "Certificat de signature identique à la référence installée : OK"
+          badging=$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging app/build/outputs/apk/release/app-release.apk)
+          printf '%s\n' "$badging" | grep -F "package: name='be.montaxi.pro' versionCode='2209' versionName='Mon Taxi Pro 2209'" >/dev/null
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/Mon-Taxi-Pro-2208.apk
-          (cd dist && sha256sum Mon-Taxi-Pro-2208.apk > Mon-Taxi-Pro-2208.sha256)
+          cp app/build/outputs/apk/release/app-release.apk dist/Mon-Taxi-Pro-2209.apk
+          (cd dist && sha256sum Mon-Taxi-Pro-2209.apk > Mon-Taxi-Pro-2209.sha256)
       - name: Vérifier le contenu réellement embarqué dans l'APK
         run: |
           python3 - <<'PY'
           import zipfile
           from pathlib import Path
-          apk=Path('dist/Mon-Taxi-Pro-2208.apk')
+          apk=Path('dist/Mon-Taxi-Pro-2209.apk')
           expected={'index.html','clean-core.js','course-controller.js','sumup-course-payment.js','course-ui.js'}
           with zipfile.ZipFile(apk) as z:
               app_sources={n.removeprefix('assets/') for n in z.namelist() if n.startswith('assets/') and n.endswith(('.html','.js','.css')) and '/' not in n.removeprefix('assets/')}
@@ -224,7 +246,7 @@ jobs:
           retention-days: 7
       - uses: actions/upload-artifact@v6
         with:
-          name: Mon-Taxi-Pro-2208-signe
+          name: Mon-Taxi-Pro-2209-signe
           path: dist/
           if-no-files-found: error
       - name: Publier le fichier APK direct dans une release GitHub
@@ -232,9 +254,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag=mon-taxi-pro-2208
+          tag=mon-taxi-pro-2209
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "La release existe déjà : publication arrêtée pour éviter un remplacement."
             exit 1
           fi
-          gh release create "$tag" --target "$GITHUB_SHA" --title "Mon Taxi Pro 2208" --notes "APK Android signée et empreinte SHA-256." dist/Mon-Taxi-Pro-2208.apk dist/Mon-Taxi-Pro-2208.sha256
+          gh release create "$tag" --target "$GITHUB_SHA" --title "Mon Taxi Pro 2209" --notes "APK Android signée et empreinte SHA-256." dist/Mon-Taxi-Pro-2209.apk dist/Mon-Taxi-Pro-2209.sha256

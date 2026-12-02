@@ -17,3 +17,7 @@ Les champs de réservation, direct, course libre, modification de course/destina
 - Waze reste le navigateur; la saisie d'adresse et le répertoire restent séparés des règles de commissions et d'encaissement.
 
 Le contrôle GitHub de cette branche n'assemble aucune APK; il exécute les tests JavaScript et la compilation des sources Java Android uniquement, sans signature ni publication. Le test avec un vrai compte Google et une clé valide est toujours nécessaire.
+
+## Préparation de Mon Taxi Pro 2209
+
+La version 2209 conserve le package `be.montaxi.pro` et exige la signature de la version installée. La compilation de publication est manuelle, uniquement sur `release/mon-taxi-pro-2209`, et ne démarre pas tant que la configuration Places et la validation du flux de navigation ne sont pas confirmées. Elle vérifie également le code version, le nom de package et le certificat de l’APK avant de publier. La branche 2208 installée n’est pas modifiée.
