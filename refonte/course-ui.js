@@ -1094,7 +1094,7 @@ function show(id){
    editor.replaceChildren();editor.hidden=!["planned","loaded","in_progress"].includes(c.status)||!!c.cancelledAt;
    if(!editor.hidden){
     const heading=document.createElement("h3");heading.textContent="Arrêts intermédiaires";editor.append(heading);
-    const list=document.createElement("div");editor.append(list);
+    const list=document.createElement("div");list.className="stop-list";editor.append(list);
     const addRow=(value="",done=false,placeId=null)=>{
      const row=document.createElement("div"),input=document.createElement("input"),remove=document.createElement("button");
      row.className="field";input.type="text";input.maxLength=250;input.placeholder="Adresse de l’arrêt";input.setAttribute("aria-label","Adresse de l’arrêt");input.value=value;input.readOnly=done;
@@ -1564,7 +1564,7 @@ function saveCourseDraft(form){
 function clearCourseDraft(form){localStorage.removeItem(draftKey(form));}
 function readDraftStops(form){return [...form.querySelectorAll("[data-stop-address]")].map(x=>x.value.trim()).filter(Boolean);}
 for(const form of draftForms){
- const list=document.createElement("div"),add=document.createElement("button");
+ const list=document.createElement("div"),add=document.createElement("button");list.className="stop-list";
  add.type="button";add.textContent="+ Ajouter un arrêt";
  const addRow=(value="")=>{const row=document.createElement("div"),input=document.createElement("input"),remove=document.createElement("button");row.className="field";input.type="text";input.maxLength=250;input.dataset.stopAddress="true";input.placeholder="Adresse de l’arrêt";input.setAttribute("aria-label","Adresse de l’arrêt");input.value=value;remove.type="button";remove.textContent="Supprimer cet arrêt";remove.onclick=()=>{row.remove();safe(()=>saveCourseDraft(form));};row.append(input,remove);list.append(row);attachAddressSuggestions(input);};
  const destination=form.elements.namedItem("to");(destination?.closest(".field")||destination||form.firstElementChild).before(list,add);

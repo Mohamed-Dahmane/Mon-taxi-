@@ -23,6 +23,12 @@ jobs:
           node tests/refonte-reservation-room-contract.cjs
           node tests/refonte-google-places-contract.cjs
           echo 'TARGETED_CONTRACTS=PASSED'
+      - name: Installer le navigateur de test
+        run: |
+          npm install --no-save playwright
+          command -v google-chrome || npx playwright install --with-deps chromium
+      - name: Vérifier l’espacement des actions sur les 8 formats
+        run: CHROME_PATH="$(command -v google-chrome || true)" node tests/refonte-action-spacing-browser.cjs
       - name: Vérifier la configuration Google Places sans exposer de clé
         env:
           TAXI_GOOGLE_PLACES_ANDROID_KEY: ${{ secrets.TAXI_GOOGLE_PLACES_ANDROID_KEY }}

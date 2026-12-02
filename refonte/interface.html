@@ -145,6 +145,30 @@ button{padding:7px 10px;font-size:.94rem;line-height:1.25}
 main:has(:is(#reservation,#direct):not([hidden]))>.notice,:is(#reservation,#direct) .actions:empty{display:none}
 #driver-batch:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 #driver-batch>button{width:100%;min-height:48px}
+/* Règle tactile globale : les actions ont leur propre ligne et 14 px d'espace.
+   La navigation compacte et les touches des claviers gardent leur disposition. */
+:root{--taxi-action-gap:14px}
+.card,.actions,.pay,.menu-group,.nav,#home>.actions,#receipt-profile .grid,
+#payment .card,#cash .card,#sumup .card,#success .card,
+#course-list details[open],#archive-list details[open],
+#course-list details[open]>form:not([hidden]),#archive-list details[open]>form:not([hidden]){
+ gap:var(--taxi-action-gap);
+}
+.grid:has(>button),.pay,#home>.actions,#main-menu .grid:has(>button){
+ grid-template-columns:minmax(0,1fr);gap:var(--taxi-action-gap);
+}
+#receipt-share-options:not([hidden]),[data-review]:not([hidden]){
+ display:grid;grid-template-columns:minmax(0,1fr);gap:var(--taxi-action-gap);
+}
+:is(.card,.actions,.pay,.menu-group,.grid,#receipt-share-options,[data-review],details[open],#free-ride-form)>button:not([hidden]){
+ width:100%;min-height:48px;
+}
+.field:has(>button),.course-options,.stop-list{gap:var(--taxi-action-gap)}
+.stop-list{display:grid}
+.stop-list:empty{display:none}
+.money-pad{gap:var(--taxi-action-gap)}
+.receipt-keyboard .receipt-keyboard-controls{gap:var(--taxi-action-gap)}
+
 </style>
 </head>
 <body><main>
