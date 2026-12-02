@@ -8,6 +8,9 @@ on:
       - 'planning-view.test.cjs'
       - 'free-course.js'
       - 'free-course.test.cjs'
+      - 'samsung-contact-import-policy.js'
+      - 'samsung-contact-import-policy.test.cjs'
+      - 'menu-structure.js'
       - '.github/workflows/unified-booking-tests.yml'
   workflow_dispatch:
 jobs:
@@ -26,5 +29,8 @@ jobs:
           node --check planning-view.test.cjs
           node --check free-course.js
           node --check free-course.test.cjs
+          node --check samsung-contact-import-policy.js
+          node --check samsung-contact-import-policy.test.cjs
+          node --check menu-structure.js
       - name: Exécuter les tests du bloc 1 et du Planning
         run: node --test unified-booking.test.cjs planning-view.test.cjs free-course.test.cjs
