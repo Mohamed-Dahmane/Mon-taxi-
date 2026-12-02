@@ -1235,6 +1235,10 @@ public class MainActivity extends Activity {
     @android.webkit.JavascriptInterface public void searchAddress(String token,String query){runOnUiThread(()->searchTaxiAddress(token,query));}
     @android.webkit.JavascriptInterface public void checkArrival(String token,String address){runOnUiThread(()->checkTaxiArrival(token,address));}
     @android.webkit.JavascriptInterface public void checkArrivalPlace(String token,String id){runOnUiThread(()->checkTaxiArrivalPlace(token,id));}
+    @android.webkit.JavascriptInterface public void watchFinalArrival(String key,String address,String place){runOnUiThread(()->{if(taxiLocationTrusted())TaxiArrivalService.watch(MainActivity.this,key,address,place);});}
+    @android.webkit.JavascriptInterface public void syncFinalArrival(String keys){runOnUiThread(()->{if(taxiLocationTrusted())TaxiArrivalService.sync(MainActivity.this,keys);});}
+    @android.webkit.JavascriptInterface public void requestFinalArrival(){runOnUiThread(()->{if(taxiLocationTrusted()){org.json.JSONObject found=TaxiArrivalService.pending();if(found!=null)web.evaluateJavascript("window.dispatchEvent(new CustomEvent('taxi-final-arrival',{detail:"+found.toString()+"}))",null);}});}
+    @android.webkit.JavascriptInterface public void ackFinalArrival(String key){runOnUiThread(()->{if(taxiLocationTrusted())TaxiArrivalService.acknowledge(MainActivity.this,key);});}
    },"TaxiLocation");
    web.addJavascriptInterface(gmailBridge, "TaxiGmail");
    web.addJavascriptInterface(new TaxiRefundBridge(this,web,()->unlocked&&web!=null&&isLocalAppPage(web.getUrl())),"TaxiRefund");
@@ -1729,9 +1733,9 @@ public class MainActivity extends Activity {
  }
  @Override protected void onResume(){
   super.onResume();
+  resumed=true;
   retryReceiptPublications(false);
   if(unlocked&&web!=null&&isLocalAppPage(web.getUrl()))web.evaluateJavascript("window.dispatchEvent(new Event('taxi-native-resume'))",null);
-  resumed=true;
   if(unlocked)publishSumUp();
   if(unlocked)prepareIdleSumUpReader();
   else scheduleFingerprint();

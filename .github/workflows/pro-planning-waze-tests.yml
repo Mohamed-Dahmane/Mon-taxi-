@@ -1,7 +1,7 @@
 name: Mon Taxi Pro - navigation et saisie client
 on:
   push:
-    branches: [fix/pro-planning-waze-20261202, work/pro-2208-fold-planning]
+    branches: [fix/pro-planning-waze-20261202, work/pro-2208-fold-planning, work/pro-2210-final-arrival]
   workflow_dispatch:
     inputs:
       full_width_matrix:
@@ -100,6 +100,7 @@ jobs:
         if: success() || failure()
       - run: node tests/refonte-refund-browser.cjs
         if: success() || failure()
+      - run: node tests/refonte-final-arrival-browser.cjs
       - run: node tests/refonte-planning-waze-browser.cjs
         if: success() || failure()
       - run: node tests/refonte-position-name-browser.cjs

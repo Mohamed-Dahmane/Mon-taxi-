@@ -13,10 +13,14 @@ function markReceiptClosure(id,hold){
  if(hold)pending.add(id);else pending.delete(id);
  localStorage.setItem(closureKey,JSON.stringify([...pending]));
 }
+function finalArrivalKey(c){
+ if(!c||c.status!=="in_progress"||c.cancelledAt||c.unpaidExplicit||!c.to||(c.stopIndex||0)<(c.stops||[]).length)return null;
+ return JSON.stringify([c.id,(c.destinationHistory||[]).length,c.routeRevision||0,c.stopIndex||0,c.to,c.placeRefs?.to||null]);
+}
 function syncCourseBubble(state){
  const pending=pendingReceiptClosures();
  const ids=state.courses.filter(c=>!c.unpaidExplicit&&!c.cancelledAt&&(c.status!=="archived"||pending.has(c.id)&&c.payment)).map(c=>c.id);
- if(typeof window!=="undefined")try{window.TaxiContacts?.syncWazeCourses?.(JSON.stringify(ids));}catch(_){}
+ if(typeof window!=="undefined")try{window.TaxiContacts?.syncWazeCourses?.(JSON.stringify(ids));window.TaxiLocation?.syncFinalArrival?.(JSON.stringify(state.courses.map(finalArrivalKey).filter(Boolean)));}catch(_){}
 }
 const statuses=new Set(['planned','loaded','in_progress','awaiting_payment','payment_pending','archived']);
 const storage={
@@ -696,10 +700,30 @@ window.addEventListener("taxi-return-active-course",e=>safe(()=>{
  }
  if(id&&typeof window.TaxiContacts?.ackWazeReturn==="function")window.TaxiContacts.ackWazeReturn(id);
 }));
+function watchFinalArrival(c){
+ const key=finalArrivalKey(c);
+ if(key)window.TaxiLocation?.watchFinalArrival?.(key,c.to,c.placeRefs?.to||"");
+}
+function pollFinalArrival(){
+ if(!document.hidden)window.TaxiLocation?.requestFinalArrival?.();
+}
+window.addEventListener("taxi-final-arrival",e=>safe(()=>{
+ const d=e.detail;
+ if(typeof d?.key!=="string"||!d.key)return;
+ const c=controller.snapshot().courses.find(x=>finalArrivalKey(x)===d.key);
+ if(!c||!Number.isFinite(d.distance)||d.distance<0||d.distance>30||!Number.isFinite(d.accuracy)||d.accuracy<0||d.accuracy>15){if(d?.key)window.TaxiLocation?.ackFinalArrival?.(d.key);return;}
+ if((selected!==c.id&&["payment","cash","sumup"].some(id=>!$(id).hidden))||!$("receipt").hidden)return;
+ selected=c.id;
+ $('amount').value=c.paymentDraftCents?(c.paymentDraftCents/100).toFixed(2).replace(".",","):"";
+ controller.finish(c.id);show("payment");window.TaxiLocation?.ackFinalArrival?.(d.key);
+ message("Arrivée à destination — paiement proposé.");
+}));
+setInterval(pollFinalArrival,1500);
 let arrivalCheck=null,arrivalSequence=0;
 function checkArrival(){
  const c=current();
  if(!c||c.status!=="in_progress"||!target(c)||$("ride").hidden||typeof window.TaxiLocation?.checkArrival!=="function")return;
+ if(finalArrivalKey(c)&&typeof window.TaxiLocation?.watchFinalArrival==="function"){watchFinalArrival(c);pollFinalArrival();return;}
  const token=String(Date.now())+String(++arrivalSequence%1000).padStart(3,"0");
  arrivalCheck={token,id:c.id,to:target(c),placeId:targetPlaceRef(c),revision:(c.destinationHistory||[]).length,routeRevision:c.routeRevision||0,index:c.stopIndex||0};
  if(arrivalCheck.placeId){
@@ -715,7 +739,7 @@ window.addEventListener("taxi-arrival",e=>safe(()=>{
  if(nextStop(c)){continueAfterStop(c,a.index,a.routeRevision);return;}
  controller.finish(c.id);show("payment");message("Arrivée à destination — paiement proposé.");
 }));
-window.addEventListener("taxi-native-resume",()=>{resumeWaze();checkArrival();});
+window.addEventListener("taxi-native-resume",()=>{resumeWaze();pollFinalArrival();checkArrival();});
 const actions={planned:"Charger",loaded:"Démarrer la course",in_progress:"Terminer la course"};
 const refundMessages=new Map();
 window.addEventListener("taxi-refund-result",e=>safe(()=>{
@@ -1113,6 +1137,7 @@ function show(id){
   else {backTrail.push(previous);if(backTrail.length>80)backTrail.shift();}
  }
  screens.forEach(e=>e.hidden=e.id!==id);
+ if(id==="ride")watchFinalArrival(current());
  document.querySelectorAll('[data-page]').forEach(e=>{if(e.dataset.page===id)e.setAttribute('aria-current','page');else e.removeAttribute('aria-current')});
  window.scrollTo(0,0);
 }
