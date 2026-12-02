@@ -18,6 +18,8 @@ function request(input,sessionToken,options={}){
  if(options.locationBias)body.locationBias=options.locationBias;
  return body;
 }
+function endpoint(){return "https://places.googleapis.com/v1/places:autocomplete";}
+function headers(apiKey){if(typeof apiKey!=="string"||!apiKey.trim())throw new Error("Clé Google Places absente");return {"Content-Type":"application/json","X-Goog-Api-Key":apiKey};}
 function selected(item){if(!item||!item.placeId||!item.label)throw new Error("Lieu non valide");return {label:item.label,placeId:item.placeId,provider:"google-places"};}
-return {normalizePrediction,predictions,request,selected};
+return {normalizePrediction,predictions,request,selected,endpoint,headers};
 });
