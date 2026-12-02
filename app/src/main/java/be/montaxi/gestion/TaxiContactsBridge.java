@@ -234,6 +234,9 @@ public final class TaxiContactsBridge {
     intent=new Intent(Intent.ACTION_SENDTO,Uri.parse("smsto:"+number));
     if(mark>=0&&raw.substring(mark+1).startsWith("body="))intent.putExtra("sms_body",Uri.decode(raw.substring(mark+6)));
    }else if("https".equals(scheme)&&"waze.com".equalsIgnoreCase(uri.getHost())&&"/ul".equals(uri.getPath())){
+    // Restore the taxi overlay whenever Waze opens, without repeating setup prompts.
+    // Android still requires the user to grant overlay permission at least once.
+    if(android.os.Build.VERSION.SDK_INT<23||android.provider.Settings.canDrawOverlays(activity))showBubble();
     intent=new Intent(Intent.ACTION_VIEW,uri);
     try{intent.setPackage("com.waze");activity.startActivity(intent);return;}
     catch(ActivityNotFoundException ignored){intent.setPackage(null);}
