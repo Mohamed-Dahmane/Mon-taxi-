@@ -1442,8 +1442,12 @@ function suggest(input,choices,accept,addressSearch=false){
    credit.textContent="Google Maps";credit.translate=false;credit.className="muted";credit.dataset.placeAttribution="google-places";menu.append(credit);
   }
   for(const choice of local)put(choice);
-  if(google&&!e.detail.ok&&!count){
-   const notice=document.createElement("small");notice.textContent="Google Places indisponible — saisie manuelle possible.";notice.className="muted";menu.append(notice);
+  if(!count){
+   const notice=document.createElement("small");
+   notice.setAttribute("role","status");notice.className="muted";
+   if(!e.detail.ok)notice.textContent=google?"Google Places indisponible — saisie manuelle possible.":"Recherche d’adresse indisponible — saisie manuelle possible.";
+   else notice.textContent=google?"Aucun résultat Google Maps pour cette recherche.":"Aucun résultat dans la recherche de secours. Tu peux saisir l’adresse.";
+   menu.append(notice);
   }
  }
  function display(){
