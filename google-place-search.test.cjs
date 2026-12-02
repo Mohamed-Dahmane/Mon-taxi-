@@ -11,3 +11,12 @@ console.log("Google Places mapping: OK");
 assert.equal(places.endpoint(),"https://places.googleapis.com/v1/places:autocomplete");
 assert.equal(places.headers("test-key")["X-Goog-Api-Key"],"test-key");
 assert.throws(()=>places.headers(""),/absente/);
+
+(async()=>{
+ let called=0;
+ const suggestions=await places.autocomplete("Grand Place","session-1",{apiKey:"example",regionCode:"BE",fetch:async(url,init)=>{called++;assert.equal(url,places.endpoint());assert.equal(init.method,"POST");assert.equal(JSON.parse(init.body).input,"Grand Place");return {ok:true,json:async()=>({suggestions:[{placePrediction:{placeId:"x",text:{text:"Grand Place, Bruxelles"}}}]})};}});
+ assert.equal(called,1);
+ assert.equal(suggestions[0].label,"Grand Place, Bruxelles");
+ assert.deepEqual(await places.autocomplete("Gr","session-1",{fetch:()=>{throw Error("Unexpected request")}}),[]);
+ await assert.rejects(places.autocomplete("Bruxelles","session-1",{apiKey:"example",fetch:async()=>({ok:false})}),/indisponible/);
+})().catch(error=>{console.error(error);process.exitCode=1;});
