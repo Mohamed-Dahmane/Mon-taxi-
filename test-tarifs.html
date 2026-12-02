@@ -26,7 +26,17 @@ if(realId){
   const stopCard=$('extraStopsCard'),stopEditor=$('extraStopEditor'),stopAddress=$('extraStopAddress'),stopList=$('extraStopList');
   stopCard.classList.remove('hidden');
   const openRoute=(address)=>{const url='https://waze.com/ul?q='+encodeURIComponent(address==='BRU'||address==='Airport BRU'?'Brussels Airport, Belgique':address)+'&navigate=yes';const bridge=window.parent.TaxiContacts;if(bridge?.open)bridge.open(url);else window.open(url,'_blank')};
-  const renderStops=()=>{stopList.textContent=extraStops.length?'Arrêts ajoutés : '+extraStops.join(' → ')+' → Destination finale : '+course.destination:'Destination finale : '+course.destination};
+  const renderStops=()=>{
+   stopList.replaceChildren();
+   const title=document.createElement('div');title.textContent='Destination finale : '+(course.destination||'à préciser');stopList.appendChild(title);
+   extraStops.forEach((address,index)=>{
+    const line=document.createElement('div');line.style.cssText='display:flex;align-items:center;gap:8px;justify-content:space-between;margin-top:6px';
+    const name=document.createElement('span');name.textContent=(index+1)+'. '+address;
+    const remove=document.createElement('button');remove.type='button';remove.textContent='Supprimer';remove.setAttribute('aria-label','Supprimer l’arrêt '+address);
+    remove.onclick=()=>{const updated=extraStops.filter((_,i)=>i!==index);try{localStorage.setItem(stopKey,JSON.stringify(updated));extraStops=updated;renderStops()}catch(_){stopList.append('Impossible de sauvegarder la suppression.')}};
+    line.append(name,remove);stopList.appendChild(line);
+   });
+  };
   renderStops();
   $('addExtraStop').onclick=()=>{stopEditor.classList.remove('hidden');stopAddress.focus()};
   $('confirmExtraStop').onclick=()=>{
