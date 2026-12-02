@@ -11,9 +11,12 @@ assert.equal(ordinary.hotel,"");
 assert.equal(ordinary.contactEnabled,false);
 assert.equal(ordinary.contact,"");
 assert.equal(ordinary.time,"05:00");
-const booking=normalize({kind:"reservation",departure:"The Standard",contactEnabled:false,room:"",clientName:"Martin",fixedPriceEnabled:true,fixedPrice:"45,00",destination:"BRU",time:"14:30"},hotels);
+const booking=normalize({kind:"reservation",departure:"The Standard",contactEnabled:false,room:"",clientName:"Martin",fixedPriceEnabled:true,fixedPrice:"45,00",destination:"BRU",date:"2026-12-03",time:"14:30"},hotels);
 assert.equal(booking.contact,"");
 assert.equal(booking.fixedPrice,"45,00");
 assert.deepEqual(validate(booking),[]);
 assert.ok(validate(normalize({departure:""})).includes("Départ requis"));
 console.log("Shared booking model: OK");
+
+assert.ok(validate(normalize({kind:"reservation",departure:"The Standard",destination:"BRU",time:"14:30"},hotels)).includes("Date requise"));
+assert.ok(validate(normalize({kind:"reservation",departure:"The Standard",destination:"BRU",date:"2026-12-03",time:"14:30",fixedPriceEnabled:true,fixedPrice:"abc"},hotels)).includes("Prix fixe invalide"));
