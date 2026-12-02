@@ -756,7 +756,7 @@ function card(c,archived=false){
  const categoryColors={reservation:["#193d68","#76a9ed"],direct:["#244963","#438bc9"],free:["#254b36","#8ed69b"]};
  const categoryColor=Object.prototype.hasOwnProperty.call(categoryColors,c.kind)?categoryColors[c.kind]:null;
  if(categoryColor){box.dataset.courseKind=c.kind;box.style.backgroundColor=categoryColor[0];box.style.borderColor=categoryColor[1];box.style.borderInlineStartWidth="5px";}
- const h=document.createElement("h3");h.textContent=c.client||(c.kind==="free"?"Course libre":"Course sans nom");
+ const h=document.createElement("h3");h.textContent=(c.client||(c.kind==="free"?"Course libre":"Course sans nom"))+(c.room?" · Chambre "+c.room:"");
  const p=document.createElement("p");p.textContent=route(c);
  const detail=document.createElement("p");detail.className="muted";detail.textContent=[c.kind==="reservation"?"Réservation":c.kind==="free"?"Course libre":"Course directe",c.direction==="pickup"?"Pick-up":"Dépose",c.date,c.time,c.cancelledAt?"Annulée":labels[c.status]].filter(Boolean).join(" · ");
  const menu=document.createElement("details"),more=document.createElement("summary");
@@ -779,7 +779,7 @@ function card(c,archived=false){
  if(!c.refundPending&&["planned","loaded","in_progress","awaiting_payment","archived"].includes(c.status)){
   const edit=document.createElement("button");edit.type="button";edit.textContent="Modifier";
   const panel=document.createElement("form");panel.hidden=true;
-  for(const [key,label,type] of [["client","Client","text"],["phone","Téléphone","tel"],["from","Départ","text"],["to","Destination","text"],["date","Date","date"],["time","Heure","time"]]){
+  for(const [key,label,type] of [["client","Client","text"],["room","Chambre","text"],["phone","Téléphone","tel"],["from","Départ","text"],["to","Destination","text"],["date","Date","date"],["time","Heure","time"]]){
    const wrapper=document.createElement("label");wrapper.className="field";wrapper.textContent=label;
    const input=document.createElement("input");input.name=key;input.type=type;input.defaultValue=c[key]||"";input.value=input.defaultValue;input.maxLength=250;
    if(c.kind!=="free"&&["from","to"].includes(key))input.required=true;
