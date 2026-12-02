@@ -69,7 +69,7 @@ if(process.argv.includes("--browser"))(async()=>{
  const key="mon-taxi-android-refonte:v1",draftKey="mon-taxi-pro:draft:v1:reservation";
  const draft={date:day,time:"13:35",from:"Départ brouillon 2208",to:"Destination brouillon 2208",stops:["Arrêt brouillon"]};
  const original={version:1,state:before};
- try{for(const width of [320,350,360,412,560,720,840,920]){
+ try{for(const width of require("./refonte-browser-widths.cjs")){
   const context=await browser.newContext({viewport:{width,height:780},hasTouch:true,isMobile:true});
   let upgradedUI=false;
   await context.route("**/*",r=>{

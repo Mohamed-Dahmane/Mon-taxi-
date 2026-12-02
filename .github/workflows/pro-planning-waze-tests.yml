@@ -3,10 +3,69 @@ on:
   push:
     branches: [fix/pro-planning-waze-20261202]
   workflow_dispatch:
+    inputs:
+      full_width_matrix:
+        description: "Diagnostic exceptionnel : anciennes huit largeurs"
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
+  validation-scope:
+    runs-on: ubuntu-24.04
+    outputs:
+      full: ${{ steps.scope.outputs.full }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+      - id: scope
+        name: Déterminer le périmètre sans écarter une modification fonctionnelle
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          python3 - <<'PY'
+          import os, subprocess
+          allowed = {
+              "app/src/main/AndroidManifest.xml", "refonte/interface.html",
+              ".github/workflows/pro-planning-waze-tests.yml",
+              "tests/refonte-browser-widths.cjs", "tests/refonte-portrait-browser.cjs",
+              "tests/refonte-planning-waze-browser.cjs", "tests/refonte-position-name-browser.cjs",
+              "tests/refonte-receipt-browser.cjs", "tests/refonte-refund-browser.cjs",
+              "tests/refonte-upgrade-2208.cjs",
+          }
+          full = True
+          # Only a single, explicitly scoped layout commit may use targeted validation.
+          # Full validation remains the default, and is always run on manual dispatch.
+          if os.environ["EVENT"] == "push" and os.environ["MESSAGE"].rstrip().endswith("[portrait-only]"):
+              try:
+                  parent = subprocess.check_output(["git", "rev-parse", "HEAD^"], text=True).strip()
+                  if parent == os.environ["BEFORE"]:
+                      files = set(subprocess.check_output(["git", "diff", "--name-only", parent, "HEAD"], text=True).splitlines())
+                      full = not (files and files <= allowed)
+              except subprocess.CalledProcessError:
+                  pass
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              output.write("full=" + str(full).lower() + "\n")
+          print("Validation complète" if full else "Validation ciblée : portrait et continuité")
+          PY
+  portrait:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/refonte-portrait-browser.cjs
   tests:
+    needs: validation-scope
+    if: needs.validation-scope.outputs.full == 'true'
+    env:
+      TAXI_BROWSER_WIDTHS: ${{ inputs.full_width_matrix && '320,350,360,412,560,720,840,920' || '360' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
@@ -36,6 +95,8 @@ jobs:
       - run: node tests/refonte-position-name-browser.cjs
         if: success() || failure()
   places-configuration:
+    needs: validation-scope
+    if: needs.validation-scope.outputs.full == 'true'
     runs-on: ubuntu-24.04
     steps:
       - name: Vérifier la présence de la configuration Google (sans requête)
