@@ -1,0 +1,22 @@
+name: Validation formulaires et Planning (sans APK)
+on:
+  push:
+    paths:
+      - 'unified-booking.js'
+      - 'unified-booking.test.cjs'
+      - '.github/workflows/unified-booking-tests.yml'
+  workflow_dispatch:
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Vérifier la syntaxe
+        run: |
+          node --check unified-booking.js
+          node --check unified-booking.test.cjs
+      - name: Exécuter les tests du bloc 1 et du Planning
+        run: node --test unified-booking.test.cjs
