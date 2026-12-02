@@ -12,8 +12,15 @@ function format(value){
  const result=parse(value);
  return result.valid?result.amount.toLocaleString("fr-BE",{minimumFractionDigits:2,maximumFractionDigits:2})+" €":null;
 }
+function validatePerVehicle(value,quantity){
+ const parsed=parse(value);
+ if(!parsed.valid)return parsed;
+ const count=Number(quantity);
+ if(!Number.isSafeInteger(count)||count<1)return {valid:false,error:"Nombre de véhicules invalide"};
+ return {valid:true,amount:parsed.amount,total:parsed.amount*count};
+}
 function shouldShow(context={}){
  return Boolean(context.commissionApplicable);
 }
-return {parse,format,shouldShow};
+return {parse,format,shouldShow,validatePerVehicle};
 });
