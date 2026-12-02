@@ -12,6 +12,8 @@ on:
       - 'samsung-contact-import-policy.test.cjs'
       - 'menu-structure.js'
       - 'menu-structure.test.cjs'
+      - 'google-place-search.js'
+      - 'google-place-search.test.cjs'
       - 'samsung-contact-sync-policy.js'
       - 'samsung-contact-sync-policy.test.cjs'
       - '.github/workflows/unified-booking-tests.yml'
@@ -33,9 +35,11 @@ jobs:
           node --check free-course.js
           node --check free-course.test.cjs
           node --check samsung-contact-import-policy.js
-          node --check samsung-contact-import-policy.test.cjs samsung-contact-sync-policy.test.cjs menu-structure.test.cjs
+          node --check samsung-contact-import-policy.test.cjs samsung-contact-sync-policy.test.cjs menu-structure.test.cjs google-place-search.test.cjs
           node --check menu-structure.js
           node --check menu-structure.test.cjs
+          node --check google-place-search.js
+          node --check google-place-search.test.cjs
           node --check samsung-contact-sync-policy.js
           node --check samsung-contact-sync-policy.test.cjs
       - name: Exécuter les tests du bloc 1 et du Planning
