@@ -33,4 +33,4 @@ jobs:
           node --check samsung-contact-import-policy.test.cjs
           node --check menu-structure.js
       - name: Exécuter les tests du bloc 1 et du Planning
-        run: node --test unified-booking.test.cjs planning-view.test.cjs free-course.test.cjs
+        run: node --test unified-booking.test.cjs planning-view.test.cjs free-course.test.cjs samsung-contact-import-policy.test.cjs
