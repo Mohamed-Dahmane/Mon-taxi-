@@ -34,6 +34,18 @@ function create(core,sumupEvent,storage){
       return clone(get(id));
     },
     setReceiptProfile(p){commit(core.setReceiptProfile(state,clone(p)));},
+    importDrivers(items){
+      let next=state,added=0,duplicates=0,invalid=0;
+      for(const item of items){
+        if(core.directoryMatches(next,"drivers",item).length){duplicates++;continue;}
+        try{
+          const candidate=core.saveDirectory(next,"drivers",item);
+          core.validateState(candidate);next=candidate;added++;
+        }catch(error){invalid++;}
+      }
+      if(added)commit(next);
+      return {added,duplicates,invalid};
+    },
     saveDirectory(kind,item,decision){commit(core.saveDirectory(state,kind,clone(item),decision));},
     removeDirectory(kind,id){commit(core.removeDirectory(state,kind,id));},
     moveDirectory(kind,id,delta){commit(core.moveDirectory(state,kind,id,delta));},
