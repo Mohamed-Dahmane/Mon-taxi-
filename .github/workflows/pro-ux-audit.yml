@@ -1,0 +1,20 @@
+name: Mon Taxi Pro 2213 - audit pragmatique Fold
+on:
+  push:
+    branches: ['audit/ux-pro-2213-20261202']
+    paths: ['.github/workflows/pro-ux-audit.yml']
+permissions:
+  contents: read
+jobs:
+  ux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright
+      - run: command -v google-chrome || npx playwright install --with-deps chromium
+      - name: Mesurer les parcours et les éléments visibles sans défilement
+        run: CHROME_PATH="$(command -v google-chrome || true)" node tests/refonte-ergonomie-audit.cjs
