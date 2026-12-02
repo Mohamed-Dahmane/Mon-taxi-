@@ -48,9 +48,9 @@ final class GmailTestBridge {
             EditText link = new EditText(activity);
             link.setSingleLine();
             link.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-            AlertDialog.Builder dialog = new AlertDialog.Builder(activity).setTitle("Tester Gmail")
+            AlertDialog.Builder dialog = new AlertDialog.Builder(activity).setTitle("Connexion Gmail")
                 .setMessage((login ? "Dans le dernier mail de connexion Maral, fais un appui long sur Se connecter, copie le lien et colle-le ici.\n\n" : "")
-                    + "Envoyer le test vers " + RECIPIENT + " ?");
+                    + "Envoyer un e-mail de vérification à " + RECIPIENT + " ?");
             if (login) {
                 dialog.setView(link);
                 dialog.setNeutralButton("Nouveau lien", (d, which) -> requestLink());
@@ -84,7 +84,7 @@ final class GmailTestBridge {
         String type = uri.getQueryParameter("type");
         String hash = uri.getQueryParameter("token");
         if (!("magiclink".equals(type) || "email".equals(type)) || hash == null || hash.length() > 512 || hash.isEmpty())
-            throw new UserError("Utilise le dernier mail de connexion demandé depuis Tester Gmail.");
+            throw new UserError("Utilise le dernier mail de connexion demandé depuis Connexion Gmail.");
         JSONObject session = post("/auth/v1/verify", new JSONObject().put("type", "email").put("token_hash", hash), null);
         if (!ACCOUNT.equalsIgnoreCase(session.getJSONObject("user").optString("email")))
             throw new UserError("Demande un lien pour le compte Maral.");
@@ -96,7 +96,7 @@ final class GmailTestBridge {
         if (to == null || to.length()>254 || !to.matches("^[^\\s@<>,;]+@[^\\s@<>,;]+\\.[^\\s@<>,;]+$") || pdf == null || pdf.length<5 || pdf.length>5250000 || pdf[0]!='%' || pdf[1]!='P' || pdf[2]!='D' || pdf[3]!='F' || pdf[4]!='-') {
             finishReceipt("Adresse ou PDF invalide."); return;
         }
-        if (!prefs.contains("session")) { finishReceipt("Connecte-toi d’abord dans Tester Gmail."); return; }
+        if (!prefs.contains("session")) { finishReceipt("Connecte-toi d’abord dans Connexion Gmail."); return; }
         busy=true;
         new Thread(() -> {
             try {
@@ -124,7 +124,7 @@ final class GmailTestBridge {
         }
     }
     private void finishReceipt(String status) { finish("Envoi du reçu",status); }
-    private void finish(String status) { finish("Tester Gmail",status); }
+    private void finish(String status) { finish("Connexion Gmail",status); }
     private void finish(String title,String status) {
         activity.runOnUiThread(() -> {
             busy = false;
@@ -148,7 +148,7 @@ final class GmailTestBridge {
             if (code < 200 || code >= 300) {
                 if (token == null && (code == 400 || code == 401 || code == 403)) {
                     prefs.edit().remove("session").commit();
-                    throw new UserError("Connexion refusée. Demande un nouveau lien dans Tester Gmail.");
+                    throw new UserError("Connexion refusée. Demande un nouveau lien dans Connexion Gmail.");
                 }
                 throw new UserError("Le service a répondu avec le code " + code + ".");
             }
@@ -184,7 +184,7 @@ final class GmailTestBridge {
             return new String(cipher.doFinal(Base64.decode(parts[1], Base64.NO_WRAP)), StandardCharsets.UTF_8);
         } catch (Exception e) {
             prefs.edit().remove("session").commit();
-            throw new UserError("Rouvre Tester Gmail pour te reconnecter.");
+            throw new UserError("Rouvre Connexion Gmail pour te reconnecter.");
         }
     }
     private static final class UserError extends Exception {

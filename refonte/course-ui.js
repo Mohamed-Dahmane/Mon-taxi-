@@ -661,12 +661,13 @@ window.addEventListener("taxi-sumup-diagnostic",e=>{
 window.addEventListener("taxi-native-resume",recoverSumUp);
 const labels={planned:"Client à charger",loaded:"Client chargé",in_progress:"Course en cours",awaiting_payment:"Effectuée – Non encaissée",payment_pending:"Paiement en attente",archived:"Course archivée"};
 function activateCourseBubble(c){
- if(c)window.TaxiContacts?.activateCourseBubble?.(c.id);
+ if(c){window.TaxiContacts?.activateCourseBubble?.(c.id);const key=finalArrivalKey(c);window.TaxiLocation?.syncFinalArrival?.(JSON.stringify(key?[key]:[]));}
 }
 function launchWaze(c){
  if(!["planned","in_progress"].includes(c.status))throw Error("Navigation indisponible pour ce statut.");
  if(!window.TaxiContacts||typeof window.TaxiContacts.navigateWaze!=="function")throw Error("Waze est disponible uniquement dans l’application Android.");
  activateCourseBubble(c);
+ watchFinalArrival(c);
  const placeId=targetPlaceRef(c);
  if(placeId){
   if(typeof window.TaxiContacts.navigateWazePlace!=="function")throw Error("Navigation Google indisponible. La course reste enregistrée.");
@@ -723,7 +724,7 @@ let arrivalCheck=null,arrivalSequence=0;
 function checkArrival(){
  const c=current();
  if(!c||c.status!=="in_progress"||!target(c)||$("ride").hidden||typeof window.TaxiLocation?.checkArrival!=="function")return;
- if(finalArrivalKey(c)&&typeof window.TaxiLocation?.watchFinalArrival==="function"){watchFinalArrival(c);pollFinalArrival();return;}
+ if(typeof window.TaxiLocation?.watchFinalArrival==="function"&&finalArrivalKey(c)){watchFinalArrival(c);pollFinalArrival();return;}
  const token=String(Date.now())+String(++arrivalSequence%1000).padStart(3,"0");
  arrivalCheck={token,id:c.id,to:target(c),placeId:targetPlaceRef(c),revision:(c.destinationHistory||[]).length,routeRevision:c.routeRevision||0,index:c.stopIndex||0};
  if(arrivalCheck.placeId){
