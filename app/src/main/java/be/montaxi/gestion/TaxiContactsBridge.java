@@ -31,19 +31,30 @@ public final class TaxiContactsBridge {
  private JSONObject contact(Cursor cursor)throws Exception{
   JSONObject c=new JSONObject();c.put("nativeId",cursor.getString(0));c.put("name",cursor.getString(1));c.put("phone",cursor.getString(2));return c;
  }
- @JavascriptInterface public void pick(String requestId){activity.runOnUiThread(()->{
+ @JavascriptInterface public void pickDrivers(String requestId){pickContacts(requestId,true);}
+ @JavascriptInterface public void pick(String requestId){pickContacts(requestId,false);}
+ private void pickContacts(String requestId,boolean multiple){activity.runOnUiThread(()->{
   if(!trusted()||requestId==null||!requestId.matches("[a-zA-Z0-9_-]{1,80}")||pendingContactRequest!=null)return;
   pendingContactRequest=requestId;
-  try{Intent intent=new Intent(Intent.ACTION_PICK,ContactsContract.CommonDataKinds.Phone.CONTENT_URI);activity.startActivityForResult(intent,CONTACT_PICK);}
+  try{Intent intent=new Intent(Intent.ACTION_PICK,ContactsContract.CommonDataKinds.Phone.CONTENT_URI);if(multiple)intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);activity.startActivityForResult(intent,CONTACT_PICK);}
   catch(Exception e){result("chosen",null,"Le sélecteur de contacts n’est pas disponible.");}
  });}
  void picked(int code,Intent data){
   if(pendingContactRequest==null)return;
-  if(code!=Activity.RESULT_OK||data==null||data.getData()==null){result("chosen",null,"Import annulé.");return;}
+  if(code!=Activity.RESULT_OK||data==null||(data.getData()==null&&data.getClipData()==null)){result("chosen",null,"Import annulé.");return;}
   if(!trusted())return;
-  Uri uri=data.getData();if(!"content".equals(uri.getScheme())||!ContactsContract.AUTHORITY.equals(uri.getAuthority())){result("chosen",null,"Contact invalide.");return;}
-  try(Cursor c=activity.getContentResolver().query(uri,new String[]{ContactsContract.CommonDataKinds.Phone.CONTACT_ID,ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,ContactsContract.CommonDataKinds.Phone.NUMBER},null,null,null)){
-   JSONArray contacts=new JSONArray();if(c!=null&&c.moveToFirst())contacts.put(contact(c));result("chosen",contacts,null);
+  try{
+   java.util.LinkedHashSet<Uri> uris=new java.util.LinkedHashSet<>();
+   if(data.getClipData()!=null)for(int n=0;n<data.getClipData().getItemCount();n++)uris.add(data.getClipData().getItemAt(n).getUri());
+   if(data.getData()!=null)uris.add(data.getData());
+   JSONArray contacts=new JSONArray();
+   for(Uri uri:uris){
+    if(uri==null||!"content".equals(uri.getScheme())||!ContactsContract.AUTHORITY.equals(uri.getAuthority()))throw new IllegalArgumentException();
+    try(Cursor cursor=activity.getContentResolver().query(uri,new String[]{ContactsContract.CommonDataKinds.Phone.CONTACT_ID,ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,ContactsContract.CommonDataKinds.Phone.NUMBER},null,null,null)){
+     if(cursor!=null&&cursor.moveToFirst())contacts.put(contact(cursor));
+    }
+   }
+   result("chosen",contacts,null);
   }catch(Exception e){result("chosen",null,"Ce contact n’a pas pu être importé.");}
  }
  private android.view.WindowManager bubbleManager;
