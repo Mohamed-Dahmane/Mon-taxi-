@@ -1520,12 +1520,7 @@ public class MainActivity extends Activity {
   }
   requestLocalNearby(token,lat,lon);
  }
- private void requestLocalNearby(String token,double lat,double lon){
-  new Thread(()->{
-   org.json.JSONObject result=new org.json.JSONObject();
-   org.json.JSONArray elements=new org.json.JSONArray();
-   boolean hasNearby=false;
-   try{
+ private synchronized java.io.File taxiPoiDatabase() throws java.io.IOException {
     java.io.File file=new java.io.File(getFilesDir(),"belgium-poi-v1.sqlite");
     if(!file.exists()){
      java.io.File temp=new java.io.File(getFilesDir(),"belgium-poi-v1.tmp");
@@ -1534,6 +1529,15 @@ public class MainActivity extends Activity {
      }
      if(!temp.renameTo(file))throw new java.io.IOException("Database copy failed");
     }
+    return file;
+ }
+ private void requestLocalNearby(String token,double lat,double lon){
+  new Thread(()->{
+   org.json.JSONObject result=new org.json.JSONObject();
+   org.json.JSONArray elements=new org.json.JSONArray();
+   boolean hasNearby=false;
+   try{
+    java.io.File file=taxiPoiDatabase();
     double dy=150.0/111195.0,dx=dy/Math.max(0.001,Math.cos(Math.toRadians(lat)));
     try(android.database.sqlite.SQLiteDatabase db=android.database.sqlite.SQLiteDatabase.openDatabase(file.getPath(),null,android.database.sqlite.SQLiteDatabase.OPEN_READONLY);
         android.database.Cursor cursor=db.rawQuery("SELECT name,lat,lon FROM poi WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?",new String[]{Double.toString(lat-dy),Double.toString(lat+dy),Double.toString(lon-dx),Double.toString(lon+dx)})){
@@ -1619,7 +1623,7 @@ public class MainActivity extends Activity {
  private void searchTaxiAddress(String token,String query){
   if(!taxiLocationTrusted()||token==null||!token.matches("[0-9]{1,16}")||query==null||query.trim().length()<3||query.length()>250)return;
   if(googlePlaces().configured()){
-   googlePlaces().autocomplete(query.trim(),(rows,ok)->{if(ok)publishTaxiAddress(token,rows,true,"google-places");else searchLocalTaxiAddress(token,query);});
+   googlePlaces().autocomplete(query.trim(),(rows,ok)->{if(ok&&rows.length()>0)publishTaxiAddress(token,rows,true,"google-places");else searchLocalTaxiAddress(token,query);});
    return;
   }
   searchLocalTaxiAddress(token,query);
@@ -1627,6 +1631,12 @@ public class MainActivity extends Activity {
  private void searchLocalTaxiAddress(String token,String query){
   new Thread(()->{
    org.json.JSONArray rows=new org.json.JSONArray();boolean ok=false;
+   String literal=query.trim().replace("!","!!").replace("%","!%").replace("_","!_");
+   try(android.database.sqlite.SQLiteDatabase places=android.database.sqlite.SQLiteDatabase.openDatabase(taxiPoiDatabase().getPath(),null,android.database.sqlite.SQLiteDatabase.OPEN_READONLY);
+       android.database.Cursor matches=places.rawQuery("SELECT DISTINCT name FROM poi WHERE name LIKE ? ESCAPE '!' OR name LIKE ? ESCAPE '!' ORDER BY name COLLATE NOCASE LIMIT 6",new String[]{literal+"%","% "+literal+"%"})){
+    while(matches.moveToNext())rows.put(new org.json.JSONObject().put("label",matches.getString(0)));
+    ok=true;
+   }catch(Exception e){android.util.Log.w("TaxiAddress","Offline establishment search unavailable",e);}
    try{
     java.io.File file=taxiStreetDatabase();
     String normalized=java.text.Normalizer.normalize(query.toLowerCase(java.util.Locale.ROOT),java.text.Normalizer.Form.NFKD).replaceAll("\\p{M}","").trim().replaceAll("\\s+"," ");
