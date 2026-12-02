@@ -88,6 +88,12 @@ function create(core,sumupEvent,storage){
         if(typeof patch[key]!=="string"||patch[key].length>250)throw Error("Champ invalide");
         next[key]=patch[key].trim();
       }
+      if(Object.prototype.hasOwnProperty.call(patch,"driverId") && patch.driverId!==(c.driverId||"")){
+        if(c.status!=="planned")throw Error("La course a déjà commencé.");
+        const driver=state.drivers.find(item=>item.id===patch.driverId);
+        if(patch.driverId&&!driver)throw Error("Chauffeur introuvable.");
+        Object.assign(next,{driverId:driver?.id||null,driverName:driver?.name||"Moi",driverPhone:driver?.phone||"",driverIsMe:!driver});
+      }
       if(Object.prototype.hasOwnProperty.call(patch,"commissionEuros")){
         const value=String(patch.commissionEuros).trim();
         if(value&&!/^\d{1,9}$/.test(value))throw Error("Commission : euros entiers uniquement");
