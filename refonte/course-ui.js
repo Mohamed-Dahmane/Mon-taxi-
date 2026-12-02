@@ -1106,6 +1106,9 @@ function show(id){
    $('ride-next').textContent=c.status==='in_progress'&&nextStop(c)?'Valider cet arrêt':actions[c.status]||"Accéder au paiement";$('ride-next').disabled=c.status==="payment_pending";
    $('waze-reopen').hidden=!(c.status==="planned"&&c.from||c.status==="in_progress"&&target(c));$('waze-reopen').textContent=c.status==="planned"?"Waze — lieu de prise en charge":"Ouvrir Waze";
    $('waze-overlay').hidden=!["planned","loaded","in_progress"].includes(c.status);$('change-destination').hidden=c.status!=="in_progress";
+   const addDestination=c.status==="in_progress"&&!c.to;
+   $('change-destination').textContent=addDestination?"Ajouter une destination":"Modifier la destination";
+   if(addDestination)$('ride-next').before($('change-destination'));else $('waze-reopen').after($('change-destination'));
    document.querySelectorAll('[data-step]').forEach(e=>{if(e.dataset.step===c.status)e.setAttribute("aria-current","step");else e.removeAttribute("aria-current");});
   }else {
    $('payment-route').textContent=route(c);
@@ -1338,7 +1341,7 @@ document.addEventListener("click",e=>{
    playConfirmedPayment();showPaymentSuccess(result);openReceipt(result.id,"success");
   }finally{b.disabled=false;}
  });return;}
- if(b.id==="change-destination"||b.id==="continue-course"){safe(()=>{const c=current();if(!c||!["in_progress","awaiting_payment"].includes(c.status)||c.unpaidExplicit)throw Error("Course non disponible");$("new-destination").value="";setFieldPlaceRef($("new-destination"),null);$("destination-change").dataset.returnPage=b.id==="continue-course"?"payment":"ride";show("destination-change");});return;}
+ if(b.id==="change-destination"||b.id==="continue-course"){safe(()=>{const c=current();if(!c||!["in_progress","awaiting_payment"].includes(c.status)||c.unpaidExplicit)throw Error("Course non disponible");$("new-destination").value="";setFieldPlaceRef($("new-destination"),null);$("destination-change").dataset.returnPage=b.id==="continue-course"?"payment":"ride";$("destination-change-title").textContent=!c.to?"Ajouter une destination":b.id==="continue-course"?"Nouvelle destination":"Modifier la destination";$("new-destination-label").textContent=c.to?"Nouvelle adresse":"Adresse de destination";show("destination-change");});return;}
  if(b.id==="destination-cancel"){safe(()=>show($("destination-change").dataset.returnPage));return;}
  if(b.id==="destination-launch"){safe(()=>{const c=current();if(!c)throw Error("Course inconnue");if(typeof window.TaxiContacts?.navigateWaze!=="function")throw Error("Waze est disponible uniquement dans l’application Android.");const next=controller.changeDestination(c.id,$("new-destination").value,fieldPlaceRef($("new-destination")));show("ride");launchWaze(next);});return;}
  if(b.id==="waze-reopen"){safe(()=>{const c=current();if(!c)throw Error("Course inconnue");launchWaze(c);});return;}
@@ -1555,7 +1558,7 @@ for(const form of draftForms){
  const list=document.createElement("div"),add=document.createElement("button");
  add.type="button";add.textContent="+ Ajouter un arrêt";
  const addRow=(value="")=>{const row=document.createElement("div"),input=document.createElement("input"),remove=document.createElement("button");row.className="field";input.type="text";input.maxLength=250;input.dataset.stopAddress="true";input.placeholder="Adresse de l’arrêt";input.setAttribute("aria-label","Adresse de l’arrêt");input.value=value;remove.type="button";remove.textContent="Supprimer cet arrêt";remove.onclick=()=>{row.remove();safe(()=>saveCourseDraft(form));};row.append(input,remove);list.append(row);attachAddressSuggestions(input);};
- const destination=form.elements.namedItem("to");(destination?.closest(".field")||destination||form.firstElementChild).before(list,add);
+ const destination=form.elements.namedItem("to");const stopsAnchor=form.id==="free-ride-form"?form.elements.namedItem("label")?.closest(".field"):destination?.closest(".field");(stopsAnchor||destination||form.firstElementChild).before(list,add);
  add.onclick=()=>addRow();form.addEventListener("reset",()=>list.replaceChildren());
  const raw=localStorage.getItem(draftKey(form));
  if(raw){try{const values=JSON.parse(raw);if(form.dataset.kind&&values.commissionMode===undefined){values.commissionMode="manual";if(typeof values.commission==="string"&&/^\d+[,.]00$/.test(values.commission))values.commission=values.commission.split(/[,.]/)[0];}if(Array.isArray(values.stops))values.stops.filter(x=>typeof x==="string").forEach(addRow);for(const [name,value] of Object.entries(values)){
