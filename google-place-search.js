@@ -28,6 +28,17 @@ async function autocomplete(input,sessionToken,config={}){
  if(!response||!response.ok)throw new Error("Recherche Google Places indisponible");
  return predictions(await response.json());
 }
+function createController(config={}){
+ let generation=0;
+ return {
+  async suggest(input,sessionToken){
+   const current=++generation;
+   const results=await autocomplete(input,sessionToken,config);
+   return current===generation?results:[];
+  },
+  cancel(){generation++;}
+ };
+}
 function selected(item){if(!item||!item.placeId||!item.label)throw new Error("Lieu non valide");return {label:item.label,placeId:item.placeId,provider:"google-places"};}
-return {normalizePrediction,predictions,request,selected,endpoint,headers,autocomplete};
+return {normalizePrediction,predictions,request,selected,endpoint,headers,autocomplete,createController};
 });
