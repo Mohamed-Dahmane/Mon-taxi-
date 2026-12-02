@@ -14,6 +14,7 @@
     return {
       id:course.id,date:date&&date!==today?date:"",
       time,type,vehicle:course.vehicle==="van"?"Van":"Voiture",
+      driver:str(course.driver||course.chauffeur||"Moi"),
       departure:str(course.departure||course.origin||course.hotel),
       destination:str(course.destination),
       passenger:[room?"Ch. "+room:"",name].filter(Boolean).join(" · "),
@@ -21,6 +22,16 @@
       phone:str(course.phone),remarks:str(course.remarks),
       hasStops:Array.isArray(course.stops)&&course.stops.length>0
     };
+  }
+  function pickupNavigationUrl(course={}){
+    const pickup=str(course.departure||course.origin||course.hotel);
+    if(!pickup)return null;
+    return "https://waze.com/ul?q="+encodeURIComponent(pickup)+"&navigate=yes";
+  }
+  function reassignDriver(course={},driver){
+    const selected=str(driver);
+    if(!selected)throw new Error("Un chauffeur doit être sélectionné");
+    return {...course,driver:selected};
   }
   function dateKey(value){
     const raw=str(value);
@@ -44,5 +55,5 @@
       list(courses){return chronological(courses,descending);}
     };
   }
-  return {display,chronological,createPlanningOrder};
+  return {display,chronological,createPlanningOrder,pickupNavigationUrl,reassignDriver};
 });
