@@ -14,6 +14,11 @@ on:
       - 'menu-structure.test.cjs'
       - 'google-place-search.js'
       - 'google-place-search.test.cjs'
+      - 'local-places.js'
+      - 'local-places.test.cjs'
+      - 'commission-euros.js'
+      - 'commission-euros.test.cjs'
+      - 'google-places-input.js'
       - 'samsung-contact-sync-policy.js'
       - 'samsung-contact-sync-policy.test.cjs'
       - '.github/workflows/unified-booking-tests.yml'
@@ -35,12 +40,17 @@ jobs:
           node --check free-course.js
           node --check free-course.test.cjs
           node --check samsung-contact-import-policy.js
-          node --check samsung-contact-import-policy.test.cjs samsung-contact-sync-policy.test.cjs menu-structure.test.cjs google-place-search.test.cjs
+          node --check samsung-contact-import-policy.test.cjs
           node --check menu-structure.js
           node --check menu-structure.test.cjs
           node --check google-place-search.js
           node --check google-place-search.test.cjs
           node --check samsung-contact-sync-policy.js
           node --check samsung-contact-sync-policy.test.cjs
+          node --check local-places.js
+          node --check local-places.test.cjs
+          node --check commission-euros.js
+          node --check commission-euros.test.cjs
+          node --check google-places-input.js
       - name: Exécuter les tests du bloc 1 et du Planning
-        run: node --test unified-booking.test.cjs planning-view.test.cjs free-course.test.cjs samsung-contact-import-policy.test.cjs samsung-contact-sync-policy.test.cjs menu-structure.test.cjs
+        run: node --test unified-booking.test.cjs planning-view.test.cjs free-course.test.cjs samsung-contact-import-policy.test.cjs samsung-contact-sync-policy.test.cjs menu-structure.test.cjs google-place-search.test.cjs local-places.test.cjs commission-euros.test.cjs
