@@ -1222,7 +1222,27 @@ public class MainActivity extends Activity {
   if(web.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)web.getParent()).removeView(web);
   web.setVisibility(covered?View.INVISIBLE:View.VISIBLE);
   web.setAlpha(covered?0f:1f);
-  content.addView(web,0,new FrameLayout.LayoutParams(-1,-1));
+  FrameLayout.LayoutParams phoneLayout=new FrameLayout.LayoutParams(-1,-1,Gravity.CENTER_HORIZONTAL);
+  content.addView(web,0,phoneLayout);
+  final WebView taxiView=web;
+  content.addOnLayoutChangeListener((container,left,top,right,bottom,ol,ot,or,ob)->{
+   if(taxiView.getParent()!=container)return;
+   int available=right-left-container.getPaddingLeft()-container.getPaddingRight();
+   if(available<=0)return;
+   float density=getResources().getDisplayMetrics().density;
+   int widthDp=Math.round(available/density);
+   android.content.SharedPreferences layout=getSharedPreferences("taxi_phone_layout",MODE_PRIVATE);
+   int width=FrameLayout.LayoutParams.MATCH_PARENT;
+   if(widthDp<600){
+    if(layout.getInt("phone_width_dp",0)!=widthDp)layout.edit().putInt("phone_width_dp",widthDp).apply();
+   }else{
+    width=Math.min(available,Math.round(layout.getInt("phone_width_dp",360)*density));
+   }
+   if(phoneLayout.width!=width){
+    phoneLayout.width=width;
+    taxiView.post(()->{if(taxiView.getParent()==container)taxiView.setLayoutParams(phoneLayout);});
+   }
+  });
   web.onResume();
  }
  private Runnable showStartupPhoto(FrameLayout content){
