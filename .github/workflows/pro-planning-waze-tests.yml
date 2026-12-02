@@ -139,6 +139,33 @@ jobs:
       - uses: android-actions/setup-android@v4
         with:
           packages: 'platform-tools platforms;android-37.0 build-tools;36.0.0'
+      - name: Vérifier le certificat de l'APK stable 2208 (sans compiler)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_CERT: ${{ secrets.TAXI_INSTALLED_SIGNING_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/taxi-stable
+          gh release download mon-taxi-pro-2208 --repo "$GITHUB_REPOSITORY" --pattern Mon-Taxi-Pro-2208.apk --pattern Mon-Taxi-Pro-2208.sha256 --dir /tmp/taxi-stable
+          (cd /tmp/taxi-stable && sha256sum -c Mon-Taxi-Pro-2208.sha256)
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs /tmp/taxi-stable/Mon-Taxi-Pro-2208.apk > /tmp/taxi-stable/cert.txt
+          python3 - <<'PY'
+          import os,re,pathlib
+          cert=pathlib.Path('/tmp/taxi-stable/cert.txt').read_text()
+          sha1=re.search(r'Signer #1 certificate SHA-1 digest: ([0-9a-fA-F]+)',cert)
+          sha256=re.search(r'Signer #1 certificate SHA-256 digest: ([0-9a-fA-F]+)',cert)
+          assert sha1 and sha1.group(1).lower()=='962b128423d6bdf65f45f05f0aa0f5311c591012'
+          assert sha256 and sha256.group(1).lower()=='51194b5c8e43bfeb8abb1f8c6ecd8ea4234e2921dafe04735f2cdf341806c2e1'
+          expected=re.sub(r'[:\s]','',os.environ.get('EXPECTED_CERT','')).lower()
+          assert expected==sha256.group(1).lower(), 'Référence de signature GitHub absente ou différente'
+          print('CERTIFICAT_STABLE_2208=SHA1_SHA256_OK')
+          PY
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging /tmp/taxi-stable/Mon-Taxi-Pro-2208.apk | grep -F "package: name='be.montaxi.pro' versionCode='2208'"
+      - name: Tester le plafond Google Places sans réseau ni clé
+        run: |
+          mkdir -p /tmp/places-budget-classes
+          javac -d /tmp/places-budget-classes app/src/main/java/be/montaxi/gestion/TaxiPlacesBudget.java tests/TaxiPlacesBudgetContract.java
+          java -cp /tmp/places-budget-classes be.montaxi.gestion.TaxiPlacesBudgetContract
       - name: Vérifier les sources Android sans créer une APK
         run: |
           set -euo pipefail

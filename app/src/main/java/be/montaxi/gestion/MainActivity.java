@@ -1496,8 +1496,8 @@ public class MainActivity extends Activity {
   return taxiGooglePlaces;
  }
  private void publishGoogleNearby(String token,double lat,double lon,org.json.JSONArray rows,boolean success){
-  // A Google failure is not silently replaced by the old POI database.
-  // On empty/error, only the Android system reverse geocoder supplies an editable street.
+  // Successful Google results are never mixed with the historical POI database.
+  // The caller selects a separate local search if Google is unavailable.
   new Thread(()->{
    org.json.JSONObject result=new org.json.JSONObject();
    try{
@@ -1515,9 +1515,12 @@ public class MainActivity extends Activity {
   if(taxiNearbyRunning){publishTaxiNearby(token,null);return;}
   taxiNearbyRunning=true;
   if(googlePlaces().configured()){
-   googlePlaces().nearby(lat,lon,(rows,ok)->publishGoogleNearby(token,lat,lon,rows,ok));
+   googlePlaces().nearby(lat,lon,(rows,ok)->{if(ok)publishGoogleNearby(token,lat,lon,rows,true);else requestLocalNearby(token,lat,lon);});
    return;
   }
+  requestLocalNearby(token,lat,lon);
+ }
+ private void requestLocalNearby(String token,double lat,double lon){
   new Thread(()->{
    org.json.JSONObject result=new org.json.JSONObject();
    org.json.JSONArray elements=new org.json.JSONArray();
@@ -1616,9 +1619,12 @@ public class MainActivity extends Activity {
  private void searchTaxiAddress(String token,String query){
   if(!taxiLocationTrusted()||token==null||!token.matches("[0-9]{1,16}")||query==null||query.trim().length()<3||query.length()>250)return;
   if(googlePlaces().configured()){
-   googlePlaces().autocomplete(query.trim(),(rows,ok)->publishTaxiAddress(token,rows,ok,"google-places"));
+   googlePlaces().autocomplete(query.trim(),(rows,ok)->{if(ok)publishTaxiAddress(token,rows,true,"google-places");else searchLocalTaxiAddress(token,query);});
    return;
   }
+  searchLocalTaxiAddress(token,query);
+ }
+ private void searchLocalTaxiAddress(String token,String query){
   new Thread(()->{
    org.json.JSONArray rows=new org.json.JSONArray();boolean ok=false;
    try{

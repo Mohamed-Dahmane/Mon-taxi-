@@ -18,6 +18,10 @@ assert.match(native,/if\(googlePlaces\(\)\.configured\(\)\)\{\s*googlePlaces\(\)
 assert.match(native,/if\(googlePlaces\(\)\.configured\(\)\)\{\s*googlePlaces\(\)\.autocomplete[\s\S]*?return;/);
 const fallback=native.slice(native.indexOf("private void publishGoogleNearby"),native.indexOf("private void requestTaxiNearby"));
 assert.match(fallback,/reverseAndroidStreet/);assert.doesNotMatch(fallback,/reverseTaxiStreet|taxiStreetDatabase|belgium-poi/);
+assert.match(native,/else requestLocalNearby\(token,lat,lon\)/);
+assert.match(native,/else searchLocalTaxiAddress\(token,query\)/);
+for(const method of ["searchNearby","findAutocompletePredictions","fetchPlace"]){const call=adapter.indexOf("client()."+method+"("),guard=adapter.lastIndexOf("reserveRequest()",call);assert.ok(guard>0&&call-guard<160,method+" must reserve before dispatch");}
+assert.match(adapter,/\.putInt\("count",count\)\.commit\(\)/);
 assert.match(native,/getSubThoroughfare\(\)/);
 assert.match(ui,/if\(key==="from"\|\|key==="to"\)\{attachAddressSuggestions\(input\)/);
 assert.match(ui,/Google Maps/);

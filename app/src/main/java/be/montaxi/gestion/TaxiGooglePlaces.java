@@ -25,6 +25,23 @@ final class TaxiGooglePlaces {
  static boolean validPlaceId(String id){return id!=null&&id.matches("[A-Za-z0-9_-]{1,512}");}
  private final Context context;
  private PlacesClient client;
+ private boolean blockedNoticeShown;
+ private boolean reserveRequest(){
+  android.content.SharedPreferences prefs=context.getSharedPreferences("taxi_places_budget_v1",Context.MODE_PRIVATE);
+  TaxiPlacesBudget.Decision d=TaxiPlacesBudget.reserve(new TaxiPlacesBudget.Store(){
+   public String month(){return prefs.getString("month",null);}
+   public int count(){return prefs.getInt("count",0);}
+   public boolean save(String month,int count){return prefs.edit().putString("month",month).putInt("count",count).commit();}
+  },java.time.YearMonth.now(java.time.ZoneOffset.UTC));
+  if(d==TaxiPlacesBudget.Decision.WARN)notifyBudget("Google Places : 800 requêtes sur 1 000 utilisées ce mois-ci.");
+  if(d==TaxiPlacesBudget.Decision.LAST)notifyBudget("Google Places : plafond mensuel de 1 000 atteint. Recherche de secours disponible.");
+  if(d==TaxiPlacesBudget.Decision.BLOCK||d==TaxiPlacesBudget.Decision.STORAGE_ERROR){
+   if(!blockedNoticeShown){blockedNoticeShown=true;notifyBudget(d==TaxiPlacesBudget.Decision.BLOCK?"Google Places suspendu : limite mensuelle ou date à vérifier.":"Google Places suspendu : compteur indisponible.");}
+   return false;
+  }
+  blockedNoticeShown=false;return true;
+ }
+ private void notifyBudget(String message){new Handler(Looper.getMainLooper()).post(()->android.widget.Toast.makeText(context,message,android.widget.Toast.LENGTH_LONG).show());}
  TaxiGooglePlaces(Context context){this.context=context.getApplicationContext();}
  boolean configured(){return !BuildConfig.PLACES_API_KEY.isEmpty();}
  private PlacesClient client(){
@@ -53,6 +70,7 @@ final class TaxiGooglePlaces {
     .setRankPreference(SearchNearbyRequest.RankPreference.DISTANCE)
     .setMaxResultCount(20)
     .build();
+   if(!configured()||!reserveRequest()){done.complete(new JSONArray(),false);return;}
    client().searchNearby(request).addOnSuccessListener(response->{
     JSONArray rows=new JSONArray();
     try{
@@ -76,6 +94,7 @@ final class TaxiGooglePlaces {
    // Predictions are transient; a selected POI ID can be resolved later without storing its Google label.
    FindAutocompletePredictionsRequest request=FindAutocompletePredictionsRequest.builder()
     .setQuery(query).setRegionCode("BE").build();
+   if(!configured()||!reserveRequest()){done.complete(new JSONArray(),false);return;}
    client().findAutocompletePredictions(request).addOnSuccessListener(response->{
     JSONArray rows=new JSONArray();
     try{
@@ -99,6 +118,7 @@ final class TaxiGooglePlaces {
   Coordinates done=point->{if(delivered.compareAndSet(false,true)){handler.removeCallbacks(timeout);completion.complete(point);}};
   if(!configured()||!validPlaceId(id)){done.complete(null);return;}
   try{
+   if(!reserveRequest()){done.complete(null);return;}
    client().fetchPlace(FetchPlaceRequest.builder(id,Arrays.asList(Place.Field.LOCATION)).build())
     .addOnSuccessListener(response->done.complete(response.getPlace().getLocation()))
     .addOnFailureListener(error->done.complete(null));
