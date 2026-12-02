@@ -710,6 +710,9 @@ function renderLists(){
   return Number.isFinite(date)&&localDate(new Date(date)).slice(0,7)===archiveMonth.value;
  });
  if($("planning-reverse").getAttribute("aria-pressed")==="true")active.reverse();
+ // Le tri stable conserve l'ordre choisi à l'intérieur de chaque groupe.
+ const directPriority=c=>c.kind==="direct"||(!c.kind&&!c.time&&!/T\d{2}:\d{2}/.test(c.scheduledAt||""));
+ active.sort((a,b)=>Number(directPriority(b))-Number(directPriority(a)));
  if($("archives-reverse").getAttribute("aria-pressed")==="true")filteredArchived.reverse();
  $('course-list').replaceChildren(...active.map(c=>card(c)));
  $('archive-list').replaceChildren(...filteredArchived.map(c=>card(c,true)));
