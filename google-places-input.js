@@ -43,7 +43,7 @@ function attach(input,options={}){
   timer=setTimeout(()=>{timer=null;refresh();},delay);
  };
  input.addEventListener("input",changed);
- return {destroy(){++sequence;if(timer!==null)clearTimeout(timer);input.removeEventListener("input",changed);list.remove();}};
+ return {refresh, destroy(){++sequence;if(timer!==null)clearTimeout(timer);input.removeEventListener("input",changed);list.remove();}};
 }
 root.TaxiPlacesInput={attach};
 })(typeof window!=="undefined"?window:globalThis);
