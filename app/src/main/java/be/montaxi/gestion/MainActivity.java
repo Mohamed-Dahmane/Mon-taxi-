@@ -496,18 +496,33 @@ public class MainActivity extends Activity {
   field.setSingleLine(true);field.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
   field.setHint("Code de publication");
   AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Publication sécurisée des reçus")
-   .setMessage("Configuration unique. Utilise le code dédié à la publication, pas celui de SumUp.")
-   .setView(field).setNegativeButton("Plus tard",null).setPositiveButton("Enregistrer",null).create();
+   .setMessage("Code dédié aux reçus (64 caractères). Ce n’est ni une clé Google, ni une clé API Supabase, ni un code SumUp. Il sera vérifié avant enregistrement.")
+   .setView(field).setNegativeButton("Plus tard",null).setPositiveButton("Vérifier et enregistrer",null).create();
   dialog.setOnDismissListener(d->{publicationPromptOpen=false;field.setText("");});
   dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
    String value=field.getText().toString().trim();
    if(!TaxiReceiptPublisher.valid(value)){field.setError("Code de 64 caractères hexadécimaux requis");return;}
-   try{new TaxiReceiptPublishCredentials(this).save(value);dialog.dismiss();retryReceiptPublications();Toast.makeText(this,"Code de publication enregistré.",Toast.LENGTH_SHORT).show();}
-   catch(Exception ex){field.setError("Stockage sécurisé indisponible");}
+   field.setEnabled(false);v.setEnabled(false);
+   dialog.getButton(AlertDialog.BUTTON_POSITIVE).setText("Vérification…");
+   new Thread(()->{
+    TaxiReceiptPublisher.CredentialStatus status;
+    try{status=TaxiReceiptPublisher.checkCredential(value);}catch(Exception ex){status=TaxiReceiptPublisher.CredentialStatus.UNAVAILABLE;}
+    final TaxiReceiptPublisher.CredentialStatus result=status;
+    runOnUiThread(()->{
+     if(isFinishing()||isDestroyed()||!dialog.isShowing()||!receiptTrusted())return;
+     field.setEnabled(true);v.setEnabled(true);
+     dialog.getButton(AlertDialog.BUTTON_POSITIVE).setText("Vérifier et enregistrer");
+     if(result==TaxiReceiptPublisher.CredentialStatus.REJECTED){field.setError("Code non reconnu par le serveur. L’ancien code n’a pas été modifié.");return;}
+     if(result!=TaxiReceiptPublisher.CredentialStatus.ACCEPTED){field.setError("Vérification indisponible. Réessaie avec une connexion Internet. L’ancien code est conservé.");return;}
+     try{new TaxiReceiptPublishCredentials(this).save(value);dialog.dismiss();retryReceiptPublications();Toast.makeText(this,"Code de publication vérifié et enregistré.",Toast.LENGTH_SHORT).show();}
+     catch(Exception ex){field.setError("Stockage sécurisé indisponible");}
+    });
+   },"TaxiReceiptCredentialCheck").start();
   }));
   dialog.show();
  }
  private final java.util.concurrent.atomic.AtomicBoolean receiptRetryRunning=new java.util.concurrent.atomic.AtomicBoolean(false);
+ private final java.util.concurrent.atomic.AtomicBoolean receiptRetryRequested=new java.util.concurrent.atomic.AtomicBoolean(false);
  private final Object receiptPublicationLock=new Object();
  private void publishReceiptOnce(String credential,String id,byte[] png,java.io.File marker)throws Exception{
   synchronized(receiptPublicationLock){
@@ -516,14 +531,18 @@ public class MainActivity extends Activity {
    if(!marker.createNewFile()&&!marker.isFile())throw new IOException("Publication marker unavailable");
   }
  }
- private void retryReceiptPublications(){
-  if(!receiptRetryRunning.compareAndSet(false,true))return;
+ private void retryReceiptPublications(){retryReceiptPublications(true);}
+ private void retryReceiptPublications(boolean userRequested){
+  if(!receiptRetryRunning.compareAndSet(false,true)){if(userRequested){receiptRetryRequested.set(true);if(!receiptRetryRunning.get()&&receiptRetryRequested.getAndSet(false))retryReceiptPublications(true);}return;}
   new Thread(()->{
    try{
-    String credential=new TaxiReceiptPublishCredentials(this).load();
-    if(!TaxiReceiptPublisher.valid(credential)){runOnUiThread(()->configureReceiptPublication());return;}
     java.io.File dir=new java.io.File(getFilesDir(),"confirmed-receipts");
     java.io.File[] files=dir.listFiles();if(files==null)return;
+    boolean pending=false;
+    for(java.io.File png:files)if(png.isFile()&&png.getName().endsWith(".png")&&png.length()<=6000000&&!new java.io.File(dir,png.getName()+".published").isFile()&&new java.io.File(dir,png.getName()+".link").length()==64){pending=true;break;}
+    if(!pending)return;
+    String credential=loadPublicationCredential();
+    if(!TaxiReceiptPublisher.valid(credential)){if(userRequested)runOnUiThread(()->configureReceiptPublication());return;}
     for(java.io.File png:files){
      if(!png.getName().endsWith(".png")||!png.isFile()||png.length()>6000000)continue;
      java.io.File marker=new java.io.File(dir,png.getName()+".published");
@@ -542,19 +561,26 @@ public class MainActivity extends Activity {
         }
        }catch(Exception ignored){}
       });
+     }catch(TaxiReceiptPublisher.AuthenticationException ex){
+      if(userRequested)runOnUiThread(()->{if(receiptTrusted())Toast.makeText(this,"Code de publication refusé. Vérifie le code ; les reçus sont conservés.",Toast.LENGTH_LONG).show();configureReceiptPublication();});
+      return;
      }catch(Exception ex){android.util.Log.w("TaxiReceiptPublish","Pending receipt publication failed: "+ex.getClass().getSimpleName());continue;}
     }
-   }catch(Exception ignored){}finally{receiptRetryRunning.set(false);}
+   }catch(Exception ignored){}finally{receiptRetryRunning.set(false);if(receiptRetryRequested.getAndSet(false))retryReceiptPublications(true);}
   },"TaxiReceiptRetry").start();
+ }
+ private String loadPublicationCredential(){
+  try{return new TaxiReceiptPublishCredentials(this).load();}catch(Exception ex){return "";}
  }
  private void publishConfirmedReceipt(String id,byte[] png,java.io.File target,String token,String raw,boolean card){
   new Thread(()->{
    try{
-    String credential=new TaxiReceiptPublishCredentials(this).load();
+    String credential=loadPublicationCredential();
     if(!TaxiReceiptPublisher.valid(credential)){runOnUiThread(()->configureReceiptPublication());return;}
     publishReceiptOnce(credential,id,png,new java.io.File(target.getParentFile(),target.getName()+".published"));
     runOnUiThread(()->{if(receiptTrusted()&&token.equals(sharePreviewToken)&&raw.equals(sharePreviewRaw)&&card==sharePreviewCard){sharePreviewPng=png;receiptPreviewEvent(token,android.util.Base64.encodeToString(png,android.util.Base64.NO_WRAP),null);}});
-   }catch(Exception ex){runOnUiThread(()->Toast.makeText(this,"Reçu conservé localement. Publication indisponible.",Toast.LENGTH_LONG).show());}
+   }catch(TaxiReceiptPublisher.AuthenticationException ex){runOnUiThread(()->{if(receiptTrusted())Toast.makeText(this,"Code de publication refusé. Le reçu est conservé localement.",Toast.LENGTH_LONG).show();configureReceiptPublication();});}
+   catch(Exception ex){runOnUiThread(()->Toast.makeText(this,"Reçu conservé localement. Publication indisponible.",Toast.LENGTH_LONG).show());}
   },"TaxiReceiptPublish").start();
 
  }
@@ -1697,7 +1723,7 @@ public class MainActivity extends Activity {
  }
  @Override protected void onResume(){
   super.onResume();
-  retryReceiptPublications();
+  retryReceiptPublications(false);
   if(unlocked&&web!=null&&isLocalAppPage(web.getUrl()))web.evaluateJavascript("window.dispatchEvent(new Event('taxi-native-resume'))",null);
   resumed=true;
   if(unlocked)publishSumUp();
