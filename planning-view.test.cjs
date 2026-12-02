@@ -18,3 +18,12 @@ assert.equal(display(courses[1],"2026-12-02").date,"2026-12-03");
 assert.equal(display({room:"",clientName:"Martin"}).passenger,"Martin");
 assert.equal(display({room:"101",clientName:""}).passenger,"Ch. 101");
 console.log("Planning presentation: OK");
+
+const order=planning.createPlanningOrder();
+const dates=[{date:"03/12/2026",time:"08:00"},{date:"02/12/2026",time:"15:00"},{date:"02/12/2026",time:"09:00"}];
+assert.deepEqual(order.list(dates).map(c=>c.time),["09:00","15:00","08:00"]);
+order.toggle();
+assert.deepEqual(order.list(dates).map(c=>c.time),["08:00","15:00","09:00"]);
+order.enter();
+assert.equal(order.descending,false);
+assert.deepEqual(order.list(dates).map(c=>c.time),["09:00","15:00","08:00"]);
