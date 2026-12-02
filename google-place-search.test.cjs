@@ -20,3 +20,14 @@ assert.throws(()=>places.headers(""),/absente/);
  assert.deepEqual(await places.autocomplete("Gr","session-1",{fetch:()=>{throw Error("Unexpected request")}}),[]);
  await assert.rejects(places.autocomplete("Bruxelles","session-1",{apiKey:"example",fetch:async()=>({ok:false})}),/indisponible/);
 })().catch(error=>{console.error(error);process.exitCode=1;});
+
+(async()=>{
+ let release;
+ const first=new Promise(resolve=>{release=resolve;});
+ const controller=places.createController({apiKey:"example",fetch:async(url,init)=>JSON.parse(init.body).input==="Brussels" ? first : {ok:true,json:async()=>({suggestions:[{placePrediction:{placeId:"new",text:{text:"Brussels Airport"}}}]})}});
+ const old=controller.suggest("Brussels","token");
+ const newer=await controller.suggest("Brussels Airport","token");
+ release({ok:true,json:async()=>({suggestions:[{placePrediction:{placeId:"old",text:{text:"Brussels"}}}]})});
+ assert.equal(newer[0].placeId,"new");
+ assert.deepEqual(await old,[]);
+})().catch(error=>{console.error(error);process.exitCode=1;});
