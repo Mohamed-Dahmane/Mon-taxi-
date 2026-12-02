@@ -431,6 +431,18 @@ function refreshCourseContacts(kind,applyDefault=false){
   selectOptions(sel,contacts,"Aucun",applyDefault?contacts[0]?.id||"":sel.value);
  }else selectOptions(sel,contacts,"Aucun",applyDefault?hotel?.defaultContactId||"":sel.value);
 }
+function linkReservationHotel(){
+ const form=$("reservation-from").form;
+ const {direction,from,to,hotelId}=form.elements;
+ const place=direction.value==="pickup"?to.value:from.value;
+ const key=words(place).join(" ");
+ const hotels=controller.snapshot().hotels.filter(h=>key&&words(h.name).join(" ")===key);
+ const id=hotels.length===1?hotels[0].id:"";
+ if(hotelId.value!==id){
+  hotelId.value=id;
+  hotelId.dispatchEvent(new Event("change",{bubbles:true}));
+ }
+}
 function refreshCourseDirectory(){
  const s=controller.snapshot();
  for(const kind of ["reservation","direct"]){
@@ -1122,6 +1134,7 @@ function show(id){
  if(id==="planning"||id==="archives")renderLists();
  if(id==="directory")renderDirectory();
  if(id==="reservation"||id==="direct")refreshCourseDirectory();
+ if(id==="reservation")linkReservationHotel();
  if(id==="home")renderCashTotals();
  if(id==="accounts"){loadAccountFields();loadReceiptProfile();}else clearRestore();
  if(!navigatingBack&&previous&&previous!==id){
@@ -1481,7 +1494,7 @@ function suggest(input,choices,accept,addressSearch=false){
  input.parentElement.addEventListener("focusout",e=>{if(!input.parentElement.contains(e.relatedTarget))close();});
  input.form?.addEventListener("reset",close);
 }
-for(const select of document.querySelectorAll("select[name=hotelId],select[name=contactId],select[name=driverId],#contact-hotel")){
+for(const select of document.querySelectorAll("select[name=hotelId]:not([hidden]),select[name=contactId],select[name=driverId],#contact-hotel")){
  const search=document.createElement("input");
  search.type="search";search.placeholder="Rechercher : "+select.labels[0].textContent;
  search.setAttribute("aria-label",search.placeholder);
@@ -1493,6 +1506,11 @@ for(const select of document.querySelectorAll("select[name=hotelId],select[name=
 }
 for(const form of document.querySelectorAll("form[data-kind]")){
  const {hotelId,direction,from,to}=form.elements;
+ if(form.dataset.kind==="reservation"){
+  for(const field of [from,to])field.addEventListener("input",linkReservationHotel);
+  direction.addEventListener("change",linkReservationHotel);
+  continue;
+ }
  let automatic=null;
  function defaultHotel(){
   if(automatic&&automatic.field.value===automatic.value){automatic.field.value="";setFieldPlaceRef(automatic.field,null);}
