@@ -188,3 +188,5 @@ jobs:
             exit 1
           fi
           gh release create "$tag" --target "$GITHUB_SHA" --draft --prerelease --title "Mon Taxi Pro 2214 — validation sur Fold" --notes "APK de test interne signée, Google Places non encore validé sur téléphone. Ne pas publier en production. Tester à l’arrêt. Base locale conservée temporairement." dist/Mon-Taxi-Pro-2214.apk dist/Mon-Taxi-Pro-2214.sha256
+
+# Validation de l'accès Enregistrer à 320 px, sans réduction des cibles tactiles.

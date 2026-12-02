@@ -1669,10 +1669,12 @@ for(const form of draftForms){
  const list=document.createElement("div"),add=document.createElement("button");list.className="stop-list";
  add.type="button";add.textContent="+ Ajouter un arrêt";
  const addRow=(value="")=>{const row=document.createElement("div"),input=document.createElement("input"),remove=document.createElement("button");row.className="field";input.type="text";input.maxLength=250;input.dataset.stopAddress="true";input.placeholder="Adresse de l’arrêt";input.setAttribute("aria-label","Adresse de l’arrêt");input.value=value;remove.type="button";remove.className="danger-action";remove.textContent="Supprimer cet arrêt";remove.onclick=()=>{row.remove();safe(()=>saveCourseDraft(form));};row.append(input,remove);list.append(row);attachAddressSuggestions(input);};
- const destination=form.elements.namedItem("to");(destination?.closest(".field")||destination||form.firstElementChild).after(list,add);
+ const destination=form.elements.namedItem("to");
+ if(form.dataset.kind==="reservation")form.querySelector(".course-options").prepend(list,add);
+ else (destination?.closest(".field")||destination||form.firstElementChild).after(list,add);
  add.onclick=()=>addRow();form.addEventListener("reset",()=>list.replaceChildren());
  const raw=localStorage.getItem(draftKey(form));
- if(raw){try{const values=JSON.parse(raw);if(form.dataset.kind&&values.commissionMode===undefined){values.commissionMode="manual";if(typeof values.commission==="string"&&/^\d+[,.]00$/.test(values.commission))values.commission=values.commission.split(/[,.]/)[0];}if(Array.isArray(values.stops))values.stops.filter(x=>typeof x==="string").forEach(addRow);for(const [name,value] of Object.entries(values)){
+ if(raw){try{const values=JSON.parse(raw);if(form.dataset.kind&&values.commissionMode===undefined){values.commissionMode="manual";if(typeof values.commission==="string"&&/^\d+[,.]00$/.test(values.commission))values.commission=values.commission.split(/[,.]/)[0];}if(Array.isArray(values.stops)){values.stops.filter(x=>typeof x==="string").forEach(addRow);if(form.dataset.kind==="reservation"&&list.children.length)form.querySelector("details").open=true;}for(const [name,value] of Object.entries(values)){
  const field=form.elements.namedItem(name);
  if(field&&typeof value==="string"){field.value=value;if(name==="hotelId")field.dispatchEvent(new Event("change",{bubbles:true}));}
  }restoreFormPlaceRefs(form,values.placeRefs);}catch(e){message("Brouillon non récupéré : "+e.message,true);}}
