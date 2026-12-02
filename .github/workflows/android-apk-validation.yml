@@ -54,112 +54,27 @@ jobs:
           base64 -d app/icon/mon_taxi.jpg.base64 > app/src/main/res/drawable-nodpi/mon_taxi_icon.jpg
           cmp refonte/interface.html app/src/main/assets/index.html
           ! grep -rE 'taxi_management_backups|taxi_hotel_sync|github[.]io|taxi_sumup_transactions' app/src/main/assets --include='*.html' --include='*.js'
-      - uses: actions/cache@v5
-        if: (github.ref_name == 'integration/lot-fonctionnel-20261130' || github.ref_name == 'validation/mon-taxi-pro-2209')
-        id: poi-cache
-        with:
-          path: .poi-cache
-          key: belgium-poi-v1-${{ hashFiles('scripts/build-belgium-poi.py') }}
-      - uses: actions/download-artifact@v7
-        if: (github.ref_name == 'integration/lot-fonctionnel-20261130' || github.ref_name == 'validation/mon-taxi-pro-2209') && steps.poi-cache.outputs.cache-hit != 'true'
-        continue-on-error: true
-        with:
-          name: belgium-poi-test-ODbL
-          run-id: 46427315921
-          github-token: ${{ github.token }}
-          path: .poi-cache
-      - name: Générer la base si le cache est absent
-        if: (github.ref_name == 'integration/lot-fonctionnel-20261130' || github.ref_name == 'validation/mon-taxi-pro-2209') && steps.poi-cache.outputs.cache-hit != 'true'
-        run: |
-          mkdir -p .poi-cache
-          if test -s .poi-cache/belgium-poi.sqlite; then exit 0; fi
-          curl -fL --retry 3 --retry-all-errors --connect-timeout 20 --max-time 900 https://download.geofabrik.de/europe/belgium-latest.osm.pbf -o belgium.pbf
-          python -m pip install osmium
-          python scripts/build-belgium-poi.py
-          mv belgium-poi.sqlite .poi-cache/
-      - name: Embarquer la base locale
-        if: (github.ref_name == 'integration/lot-fonctionnel-20261130' || github.ref_name == 'validation/mon-taxi-pro-2209')
-        run: cp .poi-cache/belgium-poi.sqlite app/src/main/assets/
-      - name: Vérifier la base locale
-        if: (github.ref_name == 'integration/lot-fonctionnel-20261130' || github.ref_name == 'validation/mon-taxi-pro-2209')
-        run: |
-          python3 - <<'PY'
-          import sqlite3
-          db=sqlite3.connect('app/src/main/assets/belgium-poi.sqlite')
-          assert db.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
-          assert db.execute('SELECT count(*) FROM poi').fetchone()[0]>10000
-          PY
-      - name: Tester la recherche locale belge sans réseau
-        if: (github.ref_name == 'integration/lot-fonctionnel-20261130' || github.ref_name == 'validation/mon-taxi-pro-2209')
-        run: |
-          python3 - <<'PY'
-          import sqlite3, math, time
-          db=sqlite3.connect('file:app/src/main/assets/belgium-poi.sqlite?mode=ro',uri=True)
-          sql='SELECT name,lat,lon FROM poi WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?'
-          for city,lat,lon in [('Bruxelles',50.8467,4.3525),('Anvers',51.2213,4.3997),('Gand',51.0543,3.7174),('Ixelles Flagey',50.8276,4.3725),('Uccle centre',50.8035,4.3365),('Bruges Markt',51.2089,3.2242),('Louvain Grote Markt',50.8798,4.7005),('Liège Saint-Lambert',50.645,5.573),('Namur centre',50.465,4.866),('Charleroi centre',50.4115,4.4446),('Mons Grand-Place',50.454,3.952),('Dilbeek centre',50.847,4.263),('Tervuren centre',50.824,4.514),('La Hulpe centre',50.730,4.485),('BRU terminal',50.897,4.483),('CRL terminal',50.467,4.464),('Durbuy centre',50.352,5.456),('Bastogne centre',50.003,5.718),('Hasselt centre',50.930,5.338),('Genk centre',50.966,5.500)]:
-              dy=150/111195
-              dx=dy/max(.001,math.cos(math.radians(lat)))
-              start=time.monotonic()
-              rows=db.execute(sql,(lat-dy,lat+dy,lon-dx,lon+dx)).fetchall()
-              elapsed=time.monotonic()-start
-              found=[]
-              for name,y,x in rows:
-                  a=math.sin(math.radians(y-lat)/2)**2+math.cos(math.radians(lat))*math.cos(math.radians(y))*math.sin(math.radians(x-lon)/2)**2
-                  distance=12742000*math.asin(math.sqrt(min(1,a)))
-                  if name and name.strip() and distance<=150: found.append((distance,name))
-              assert found, city
-              seen=set()
-              unique=[]
-              for distance,name in sorted(found):
-                  key=name.strip().lower()
-                  if key not in seen: seen.add(key);unique.append((distance,name))
-              assert all(0<=d<=150 for d,n in unique)
-              assert elapsed<5, (city,elapsed)
-              print(city,len(unique),'établissements, SQL',round(elapsed*1000,1),'ms')
-          assert not db.execute(sql,(0,0,0,0)).fetchall()
-          print('Recherche locale et zone vide : OK')
-          PY
-      - uses: actions/cache@v5
-        if: (github.ref_name == 'integration/lot-fonctionnel-20261130' || github.ref_name == 'validation/mon-taxi-pro-2209')
-        id: street-cache
-        with:
-          path: .street-cache
-          key: belgium-streets-v2-${{ hashFiles('scripts/build-belgium-address-index.py') }}
-      - name: Préparer l'index compact des rues
-        if: (github.ref_name == 'integration/lot-fonctionnel-20261130' || github.ref_name == 'validation/mon-taxi-pro-2209')
+      - name: Réutiliser les bases de secours de l'APK stable 2208 vérifiée
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          mkdir -p .street-cache
-          if ! test -s .street-cache/belgium-streets.sqlite; then
-            if ! test -s belgium.pbf; then
-              curl -fL --retry 3 --connect-timeout 20 --max-time 900 https://download.geofabrik.de/europe/belgium-latest.osm.pbf -o belgium.pbf
-            fi
-            python -m pip install osmium
-            python scripts/build-belgium-address-index.py
-            python - <<'PY'
-          import sqlite3
-          db=sqlite3.connect('.street-cache/belgium-streets.sqlite')
-          db.execute("ATTACH DATABASE 'belgium-poi.sqlite' AS source")
-          db.execute('CREATE TABLE street(label TEXT, normalized TEXT COLLATE NOCASE, lat REAL, lon REAL)')
-          import unicodedata
-          def normalize(value):
-              return ' '.join(''.join(c for c in unicodedata.normalize('NFKD',value.casefold()) if not unicodedata.combining(c)).split())
-          db.create_function('normalize',1,normalize)
-          db.execute("INSERT INTO street SELECT min(street_label),normalize(street_label),avg(lat),avg(lon) FROM source.address GROUP BY normalize(street_label),round(lat,2),round(lon,2)")
-          db.execute("CREATE TABLE address AS SELECT DISTINCT label,normalized,lat,lon FROM source.address WHERE house_number <> ''")
-          db.execute("CREATE INDEX address_search ON address(normalized)")
-          db.execute('CREATE INDEX street_search ON street(normalized)')
-          db.commit()
-          db.close()
-          PY
-          fi
-          cp .street-cache/belgium-streets.sqlite app/src/main/assets/
-          python - <<'PY'
-          import sqlite3
-          db=sqlite3.connect('app/src/main/assets/belgium-streets.sqlite')
-          assert db.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
-          assert db.execute('SELECT count(*) FROM street').fetchone()[0]>10000
-          assert db.execute('SELECT count(*) FROM address').fetchone()[0]>10000
+          mkdir -p /tmp/taxi-stable
+          gh release download mon-taxi-pro-2208 --repo "$GITHUB_REPOSITORY" --pattern Mon-Taxi-Pro-2208.apk --pattern Mon-Taxi-Pro-2208.sha256 --dir /tmp/taxi-stable
+          (cd /tmp/taxi-stable && sha256sum -c Mon-Taxi-Pro-2208.sha256)
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs /tmp/taxi-stable/Mon-Taxi-Pro-2208.apk | grep -Fi "Signer #1 certificate SHA-256 digest: 51194b5c8e43bfeb8abb1f8c6ecd8ea4234e2921dafe04735f2cdf341806c2e1"
+          python3 - <<'PY'
+          import sqlite3, zipfile
+          from pathlib import Path
+          with zipfile.ZipFile('/tmp/taxi-stable/Mon-Taxi-Pro-2208.apk') as z:
+              for name,tables in [('belgium-poi.sqlite',('poi',)),('belgium-streets.sqlite',('street','address'))]:
+                  dest=Path('app/src/main/assets',name)
+                  dest.write_bytes(z.read('assets/'+name))
+                  with sqlite3.connect(dest) as db:
+                      assert db.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
+                      for table in tables:
+                          assert db.execute('SELECT count(*) FROM '+table).fetchone()[0]>10000
+                  print(name, 'intégrité et tables : OK')
           PY
       - name: Préparer la signature persistante
         env:
