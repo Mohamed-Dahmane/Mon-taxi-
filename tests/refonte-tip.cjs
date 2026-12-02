@@ -1,0 +1,16 @@
+"use strict";
+const assert=require("node:assert/strict"),create=require("../refonte/course-controller"),core=require("../refonte/clean-core");
+const c=create(),day=core.paymentDay(new Date().toISOString());
+const ready=id=>{c.plan({id,kind:"free",from:"Départ",to:"Destination",date:day,time:"12:00"});c.load(id);c.start(id);c.finish(id);};
+ready("cash");assert.throws(()=>c.cash("cash",3600,3600));
+c.cash("cash",3600,600);
+assert.equal(c.daily(day).tips,600);assert.equal(c.daily(day).courseFareGross,3000);assert.equal(c.daily(day).paidCourseGross,3600);
+ready("card");c.savePaymentDraft("card",3450,false,450);assert.throws(()=>c.beginSumUp("card",3500,"bad"));
+c.beginSumUp("card",3450,"tip-attempt");assert.equal(c.daily(day).tips,600);
+c.receiveSumUp("card",{attemptId:"tip-attempt",status:"success",transactionCode:"TIP_TX",amountCents:3450,currency:"EUR"});
+assert.equal(c.daily(day).tips,1050);assert.equal(c.daily(day).courseFareGross,6000);assert.equal(c.daily(day).paidCourseGross,7050);
+assert.equal(c.daily(day).fee,Math.round(3450*169/10000));
+ready("unpaid");c.savePaymentDraft("unpaid",3600,true,600);assert.equal(c.daily(day).tips,1050);
+const copy=create();copy.restore(c.backup());assert.equal(copy.daily(day).tips,1050);
+ready("new");c.cash("new",3000);assert.equal(c.daily(day).tips,1050);
+console.log("TIP : espèces/carte, total exact, arrondi, frais SumUp, non encaissé, réinitialisation et sauvegarde OK.");

@@ -34,7 +34,7 @@ const storage={
   syncCourseBubble(state);
  }
 };
-let controller,selected=null,cashDraft=null,sumupDraft=null,restoreDraft=null;
+let controller,selected=null,cashDraft=null,sumupDraft=null,restoreDraft=null,tipDraft=null;
 let receiptCourse=null,receiptReturn='success',successCourse=null;const receiptVerified=new Map();
 let hotelEdit=null,personDraft=null,contactRequest=null,deleteDraft=null;
 function message(value="",error=false){$('status').textContent=value;$('status').dataset.error=String(error);}
@@ -92,22 +92,22 @@ pad.addEventListener("pointerup",endStroke);pad.addEventListener("pointercancel"
 function loadReceiptProfile(){const p=controller.snapshot().receiptProfile;$("receipt-driver").value=p?.driverNumber||"";$("signature-enabled").checked=!!p?.enabled;signatureStrokes=p?.strokes||[];signaturePng=p?.signaturePng||"";activeStroke=null;drawSignature(pad,signatureStrokes,signaturePng);}
 function cashReceipt(id){
  const c=controller.snapshot().courses.find(x=>x.id===id),p=c?.payment;if(c?.status!=="archived"||p?.method!=="cash")throw Error("Aucun paiement espèces confirmé.");
- const ident=c.receiptIdentity;return {remark:$("receipt-remark").value.trim(),reference:p.reference,paidAt:p.paidAt,amountCents:p.amountCents,route:[c.from,c.to].filter(Boolean).join(" → "),vehicle:c.vehicle==="van"?"Van":"",driverNumber:ident?.driverNumber||"",strokes:ident?.enabled?ident.strokes:[],signaturePng:ident?.enabled?ident.signaturePng||"":"",refundCents:c.refund?.amountCents||0};
+ const ident=c.receiptIdentity;return {remark:$("receipt-remark").value.trim(),reference:p.reference,paidAt:p.paidAt,amountCents:p.amountCents,route:[c.from,c.to].filter(Boolean).join(" → "),vehicle:c.vehicle==="van"?"Van":"",driverNumber:ident?.driverNumber||"",strokes:ident?.enabled?ident.strokes:[],signaturePng:ident?.enabled?ident.signaturePng||"":"",refundCents:c.refund?.amountCents||0,tipIncluded:(c.tipCents||0)>0};
 }
 function cardReceipt(id){
  const c=controller.snapshot().courses.find(x=>x.id===id),p=c?.payment;
  if(c?.status!=="archived"||p?.method!=="sumup"||!p.reference||!Number.isSafeInteger(p.amountCents)||p.amountCents<=0)throw Error("Aucun paiement carte confirmé.");
  const v=receiptVerified.get(p.reference),verified=v?.reference===p.reference&&v.amountCents===p.amountCents&&v.currency==="EUR"&&Number.isFinite(Date.parse(v.timestamp));
- return {remark:"",reference:p.reference,paidAt:verified?v.timestamp:p.paidAt,amountCents:p.amountCents,from:c.from||"",to:c.to||"",vehicle:c.vehicle==="van"?"Van":"",verified:!!verified,business:verified?v.business||"":"",vat:verified?v.vat||"":"",number:verified?v.number||"":"",refundCents:c.refund?.amountCents||0};
+ return {remark:"",reference:p.reference,paidAt:verified?v.timestamp:p.paidAt,amountCents:p.amountCents,from:c.from||"",to:c.to||"",vehicle:c.vehicle==="van"?"Van":"",verified:!!verified,business:verified?v.business||"":"",vat:verified?v.vat||"":"",number:verified?v.number||"":"",refundCents:c.refund?.amountCents||0,tipIncluded:(c.tipCents||0)>0};
 }
 function receiptData(id){
  const c=controller.snapshot().courses.find(x=>x.id===id),p=c?.payment;
  if(c?.status!=="archived"||!p?.reference||!Number.isSafeInteger(p.amountCents))throw Error("Aucun paiement confirmé.");
- if(p.method==="cash"){const r=cashReceipt(id);return "TAXIMO TRANSPORT\nReçu espèces / Cash receipt\n"+euros(r.amountCents)+" — Payé / Paid\n"+new Date(r.paidAt).toLocaleString("fr-BE",{timeZone:"Europe/Brussels"})+"\nTransport taxi / Taxi service"+(r.route?"\n"+r.route:"")+(r.vehicle?"\n"+r.vehicle:"")+"\nRéférence / Reference : "+r.reference+(r.driverNumber?"\nN° chauffeur / Driver ID : "+r.driverNumber:"")+(r.refundCents?"\nRemboursement / Refund : "+euros(r.refundCents):"");}
+ if(p.method==="cash"){const r=cashReceipt(id);return "TAXIMO TRANSPORT\nReçu espèces / Cash receipt\n"+euros(r.amountCents)+" — Payé / Paid\n"+new Date(r.paidAt).toLocaleString("fr-BE",{timeZone:"Europe/Brussels"})+"\nTransport taxi / Taxi service"+(r.route?"\n"+r.route:"")+(r.vehicle?"\n"+r.vehicle:"")+"\nRéférence / Reference : "+r.reference+(r.driverNumber?"\nN° chauffeur / Driver ID : "+r.driverNumber:"")+(r.tipIncluded?"\nTip included":"")+(r.refundCents?"\nRemboursement / Refund : "+euros(r.refundCents):"");}
  if(p.method!=="sumup")throw Error("Paiement inconnu.");
  const v=receiptVerified.get(p.reference);
  const details=v&&v.amountCents===p.amountCents?"\nDonnées vérifiées via l’API SumUp"+(v.business?"\nCommerçant : "+v.business:"")+(v.vat?"\nTVA : "+v.vat:"")+(v.number?"\nN° de reçu : "+v.number:""):"\nJustificatif local, données officielles non consultées.";
- return "Mon Taxi Pro — Justificatif de paiement\nMontant initial payé : "+euros(p.amountCents)+"\nDate : "+new Date(v?.timestamp||p.paidAt).toLocaleString("fr-BE",{timeZone:"Europe/Brussels"})+"\nRéférence SumUp : "+p.reference+details+(c.refund?"\nRemboursement enregistré : "+euros(c.refund.amountCents):"")+"\nDocument Mon Taxi Pro, distinct du reçu émis par SumUp.";
+ return "Mon Taxi Pro — Justificatif de paiement\nMontant initial payé : "+euros(p.amountCents)+"\nDate : "+new Date(v?.timestamp||p.paidAt).toLocaleString("fr-BE",{timeZone:"Europe/Brussels"})+"\nRéférence SumUp : "+p.reference+details+(c.tipCents>0?"\nTip included":"")+(c.refund?"\nRemboursement enregistré : "+euros(c.refund.amountCents):"")+"\nDocument Mon Taxi Pro, distinct du reçu émis par SumUp.";
 }
 let previewSequence=0,previewReady=false,previewConfirmed=false;
 function clearReceiptPreview(){
@@ -152,6 +152,7 @@ document.addEventListener("change",event=>{
  if(event.target.id==="receipt-remark") requestReceiptPreview();
 });
 function openReceipt(id,back){
+ tipDraft=null;
  $("receipt-phone").value="";$("receipt-email").value="";$("receipt-email").inputMode="none";$("receipt-remark").disabled=false;$("receipt-remark").value="";
  const body=receiptData(id);receiptCourse=id;receiptReturn=back;$("receipt-close-course").hidden=back!=="success";$("receipt-summary").textContent=body;
  const cash=controller.snapshot().courses.find(x=>x.id===id).payment.method==="cash";
@@ -330,6 +331,25 @@ function entryCents(raw){
  const [whole,fraction=""]=value.replace(",",".").split(".");
  return Number(whole)*100+Number(fraction.padEnd(2,"0"));
 }
+function closeTipPanel(){ $("tip-options").hidden=true;$("tip-toggle").setAttribute("aria-expanded","false");}
+function tipBase(){
+ const c=current();if(c?.status!=="awaiting_payment"||$("payment").hidden)throw Error("Course non disponible.");
+ const total=readCashCents($("amount").value);
+ if(tipDraft?.id!==c.id)tipDraft={id:c.id,base:total};
+ return tipDraft;
+}
+function tipFor(total){const c=current();return tipDraft?.id===c?.id&&total>tipDraft.base?total-tipDraft.base:0;}
+function setTipTotal(total){closeMoneyPad();$("amount").value=(total/100).toFixed(2).replace(".",",");closeTipPanel();}
+$("tip-toggle").addEventListener("click",()=>safe(()=>{
+ if(!$("tip-options").hidden){closeTipPanel();return;}
+ tipBase();closeMoneyPad();$("tip-options").hidden=false;$("tip-toggle").setAttribute("aria-expanded","true");
+}));
+document.querySelectorAll("[data-tip]").forEach(b=>b.addEventListener("click",()=>safe(()=>{
+ const draft=tipBase(),total=draft.base+Math.round(draft.base*Number(b.dataset.tip)/100);
+ if(total>9999900)throw Error("Montant terminal trop élevé.");setTipTotal(total);
+})));
+$("tip-none").onclick=()=>safe(()=>{const draft=tipBase();setTipTotal(draft.base);tipDraft=null;});
+$("tip-manual").onclick=()=>safe(()=>{tipBase();closeTipPanel();$("amount").focus();});
 function renderCashTotals(){
  const daily=controller.daily(today());
  $('home-cash').textContent=euros(daily.cash);
@@ -337,7 +357,7 @@ function renderCashTotals(){
  $('home-receipts').textContent=euros(daily.revenue);
  const day=$('account-day').value||today();
  const row=controller.daily(day),month=controller.monthly(day.slice(0,7));
- for(const [id,key] of Object.entries({cash:"cash",commission:"commission",cashReal:"cashReal",card:"cardGross",fee:"fee",cardNet:"cardNet",appli:"appli",invoiceTtc:"invoiceTtc",revenue:"revenue",fuel:"fuel",expense:"expense",fixed:"fixed",result:"result"}))$('accounts-'+id).textContent=euros(row[key]);
+ for(const [id,key] of Object.entries({cash:"cash",fareGross:"courseFareGross",tips:"tips",paidCourseGross:"paidCourseGross",commission:"commission",cashReal:"cashReal",card:"cardGross",fee:"fee",cardNet:"cardNet",appli:"appli",invoiceTtc:"invoiceTtc",revenue:"revenue",fuel:"fuel",expense:"expense",fixed:"fixed",result:"result"}))$('accounts-'+id).textContent=euros(row[key]);
  $('month-label').textContent="Bilan "+day.slice(0,7);
  for(const id of ["revenue","costs","result","average"])$('month-'+id).textContent=euros(month[id]);
  $('month-workedDays').textContent=String(month.workedDays);
@@ -1187,7 +1207,11 @@ function show(id){
    $('waze-overlay').hidden=!["planned","loaded","in_progress"].includes(c.status);$('change-destination').hidden=c.status!=="in_progress";
    document.querySelectorAll('[data-step]').forEach(e=>{if(e.dataset.step===c.status)e.setAttribute("aria-current","step");else e.removeAttribute("aria-current");});
   }else {
-   $('payment-route').textContent=route(c);if(id==='payment'&&!$('amount').value&&c.fixedPriceCents>0)$('amount').value=(c.fixedPriceCents/100).toFixed(2).replace('.',',');
+   $('payment-route').textContent=route(c);if(id==='payment'){
+    if(!$('amount').value&&c.fixedPriceCents>0)$('amount').value=(c.fixedPriceCents/100).toFixed(2).replace('.',',');
+    if(tipDraft?.id!==c.id){tipDraft=c.tipCents>0&&c.paymentDraftCents>c.tipCents?{id:c.id,base:c.paymentDraftCents-c.tipCents}:null;}
+    closeTipPanel();
+   }
    if(id==="cash"){
     if(!cashDraft||cashDraft.id!==c.id)throw Error("Montant espèces à confirmer.");
     $('cash-route').textContent=route(c);$('cash-confirm-amount').textContent=euros(cashDraft.cents);
@@ -1280,7 +1304,7 @@ document.addEventListener("submit",e=>{
 });
 document.addEventListener("click",e=>{
  const b=e.target.closest("button");if(!b||b.disabled)return;
- if(b.dataset.course){safe(()=>{selected=b.dataset.course;const c=current();if(!c)throw Error("Course inconnue");$('amount').value=c.paymentDraftCents?(c.paymentDraftCents/100).toFixed(2).replace(".",","):"";show(c.status==="awaiting_payment"?"payment":c.status==="payment_pending"?"sumup":"ride");if(c.status==="payment_pending")recoverSumUp();});return;}
+ if(b.dataset.course){safe(()=>{tipDraft=null;selected=b.dataset.course;const c=current();if(!c)throw Error("Course inconnue");$('amount').value=c.paymentDraftCents?(c.paymentDraftCents/100).toFixed(2).replace(".",","):"";show(c.status==="awaiting_payment"?"payment":c.status==="payment_pending"?"sumup":"ride");if(c.status==="payment_pending")recoverSumUp();});return;}
  if(b.id==="receipt-profile-import"){safe(()=>{if(typeof window.TaxiReceipt?.importProfile!=="function")throw Error("Import disponible sur Android.");window.TaxiReceipt.importProfile();});return;}
  if(b.id==="receipt-profile-save"){safe(()=>{controller.setReceiptProfile({driverNumber:$("receipt-driver").value.trim(),enabled:$("signature-enabled").checked,strokes:signatureStrokes.filter(s=>s.length>=2),...(signaturePng?{signaturePng}:{})});loadReceiptProfile();message("Préférences de reçu enregistrées.");});return;}
  if(b.id==="signature-clear"){signaturePng="";signatureStrokes=[];activeStroke=null;$("signature-enabled").checked=false;drawSignature(pad,[]);return;}
@@ -1373,7 +1397,7 @@ document.addEventListener("click",e=>{
   const c=current();if(c?.status!=="awaiting_payment"||$('payment').hidden)throw Error("La course doit être terminée avant le paiement.");
   const cents=readCashCents($('amount').value);
   if(cents<100||cents>9999900)throw Error("Montant terminal : de 1 à 99 999 euros.");
-  controller.savePaymentDraft(c.id,cents);
+  controller.savePaymentDraft(c.id,cents,false,tipFor(cents));
   sumupDraft={id:c.id,cents};$("sumup-local-receipt").checked=true;show("sumup");
  });return;}
  if(b.id==="sumup-confirm"){safe(()=>{
@@ -1393,7 +1417,7 @@ document.addEventListener("click",e=>{
  if(b.id==="finish-unpaid"){safe(()=>{
   const c=current();if(c?.status!=="awaiting_payment"||$('payment').hidden)throw Error("La course doit être terminée.");
   const raw=$('amount').value.trim();
-  controller.savePaymentDraft(c.id,raw===""||/^0+(?:[,.]0{1,2})?$/.test(raw)?0:readCashCents(raw),true);
+  const cents=raw===""||/^0+(?:[,.]0{1,2})?$/.test(raw)?0:readCashCents(raw);controller.savePaymentDraft(c.id,cents,true,tipFor(cents));
   selected=null;cashDraft=null;sumupDraft=null;$('amount').value="";
   renderLists();show("planning");message("Course effectuée — non encaissée.");
  });return;}
@@ -1403,7 +1427,7 @@ document.addEventListener("click",e=>{
   b.disabled=true;
   try{
    markReceiptClosure(c.id,true);
-   const result=controller.cash(c.id,cents);
+   const result=controller.cash(c.id,cents,tipFor(cents));
    cashDraft=null;selected=null;$('amount').value="";
    playConfirmedPayment();showPaymentSuccess(result);openReceipt(result.id,"success");
   }finally{b.disabled=false;}
@@ -1421,7 +1445,7 @@ document.addEventListener("click",e=>{
  });return;}
  if(b.id==="change-destination"||b.id==="continue-course"){safe(()=>{const c=current();if(!c||!["in_progress","awaiting_payment"].includes(c.status)||c.unpaidExplicit)throw Error("Course non disponible");$("new-destination").value="";setFieldPlaceRef($("new-destination"),null);$("destination-change").dataset.returnPage=b.id==="continue-course"?"payment":"ride";show("destination-change");});return;}
  if(b.id==="destination-cancel"){safe(()=>show($("destination-change").dataset.returnPage));return;}
- if(b.id==="destination-launch"){safe(()=>{const c=current();if(!c)throw Error("Course inconnue");if(typeof window.TaxiContacts?.navigateWaze!=="function")throw Error("Waze est disponible uniquement dans l’application Android.");const next=controller.changeDestination(c.id,$("new-destination").value,fieldPlaceRef($("new-destination")));show("ride");launchWaze(next);});return;}
+ if(b.id==="destination-launch"){safe(()=>{const c=current();if(!c)throw Error("Course inconnue");if(typeof window.TaxiContacts?.navigateWaze!=="function")throw Error("Waze est disponible uniquement dans l’application Android.");const next=controller.changeDestination(c.id,$("new-destination").value,fieldPlaceRef($("new-destination")));tipDraft=null;if(c.tipCents>0)$("amount").value=next.paymentDraftCents?(next.paymentDraftCents/100).toFixed(2).replace(".",","):"";show("ride");launchWaze(next);});return;}
  if(b.id==="waze-reopen"){safe(()=>{const c=current();if(!c)throw Error("Course inconnue");launchWaze(c);});return;}
  if(b.id==="waze-overlay"){safe(()=>{if(!["planned","loaded","in_progress"].includes(current()?.status))throw Error("Aucune course en cours.");if(typeof window.TaxiContacts?.enableWazeOverlay!=="function")throw Error("Disponible uniquement sur Android.");window.TaxiContacts.enableWazeOverlay();});return;}
  if(b.id==="dispatch-call"||b.id==="dispatch-sms"){safe(()=>{

@@ -30,6 +30,7 @@ final class TaxiCashReceiptPdf {
    p.setColor(GOLD);c.drawRect(30,193,330,194,p);float y=219;
    text(c,p,"Transport taxi / Taxi service",30,y,13,NAVY,true,Paint.Align.LEFT);y+=22;
    if(!route.isEmpty())y=wrapped(c,p,route,y,12);if(!vehicle.isEmpty())y=wrapped(c,p,"Véhicule / Vehicle : "+vehicle,y,12);
+   if(r.optBoolean("tipIncluded",false))y=wrapped(c,p,"Tip included",y,10);
    if(!remark.isEmpty()){y+=8;text(c,p,"Remarque / Note",30,y,12,NAVY,true,Paint.Align.LEFT);y=wrapped(c,p,remark,y+19,12);}
    y+=10;p.setColor(0xffdddddd);c.drawRect(30,y,330,y+1,p);y+=22;
    y=wrapped(c,p,"Référence / Reference : "+ref,y,10);

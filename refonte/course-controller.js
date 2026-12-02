@@ -33,6 +33,7 @@ function create(core,sumupEvent,storage){
       if(!["in_progress","awaiting_payment"].includes(c.status)||c.payment||c.unpaidExplicit||c.cancelledAt||!to||to.length>250)throw Error("Modification de destination impossible");
       const next=core.withPlaceRefs({...c,to,status:"in_progress",destinationHistory:[...(c.destinationHistory||[]),{to:c.to,changedAt:new Date().toISOString()}]},{...c.placeRefs,to:placeId});
       delete next.finishedAt;
+      if(next.tipCents>0){if(next.paymentDraftCents>next.tipCents)next.paymentDraftCents-=next.tipCents;delete next.tipCents;}
       commit({...state,courses:state.courses.map(x=>x.id===id?next:x)});
       return clone(get(id));
     },
@@ -175,8 +176,8 @@ function create(core,sumupEvent,storage){
     prepareRefund(id,amountCents){commit(core.prepareRefund(state,id,amountCents));return clone(get(id))},
     confirmRefund(id,result){commit(core.confirmRefund(state,id,result));return clone(get(id))},
     refund(id,day,amountCents){commit(core.recordRefund(state,id,day,amountCents));return clone(get(id))},
-    cash(id,cents){commit(core.recordCash(state,id,cents));return clone(get(id))},
-    savePaymentDraft(id,cents,explicit=false){commit(core.savePaymentDraft(state,id,cents,explicit));return clone(get(id));},
+    cash(id,cents,tipCents=0){commit(core.recordCash(state,id,cents,tipCents));return clone(get(id))},
+    savePaymentDraft(id,cents,explicit=false,tipCents=0){commit(core.savePaymentDraft(state,id,cents,explicit,tipCents));return clone(get(id));},
     beginSumUp(id,cents,attemptId){
       if(!Number.isSafeInteger(cents)||cents<=0)throw Error("Montant terminal invalide");
       return apply(id,{type:"beginPayment",method:"sumup",amountCents:cents,attemptId});

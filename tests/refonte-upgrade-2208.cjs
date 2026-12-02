@@ -27,8 +27,13 @@ plan("planned");plan("loaded");c.load("loaded");
 plan("active");c.load("active");c.start("active");c.setStops("active",["Arrêt fictif"]);
 plan("trash");c.removeCourse("trash");
 const backup=c.backup(),beforeBackup=json(c.snapshot());
+// Les trois nouvelles colonnes TIP ne changent aucune colonne comptable antérieure.
+function assertLegacyAccounting(actual,prior){
+ const {paidCourseGross,tips,courseFareGross,...legacy}=actual;
+ assert.deepEqual(legacy,prior);assert.equal(tips,0);assert.equal(courseFareGross,paidCourseGross);
+}
 const restored=create();restored.restore(backup);assert.deepEqual(restored.snapshot(),beforeBackup);
-assert.deepEqual(restored.daily(day),json(c.daily(day)));assert.deepEqual(restored.monthly(month),json(c.monthly(month)));
+assertLegacyAccounting(restored.daily(day),json(c.daily(day)));assertLegacyAccounting(restored.monthly(month),json(c.monthly(month)));
 ready("pending");c.beginSumUp("pending",3000,"test-pending");
 const before=json(c.snapshot()),daily=json(c.daily(day)),monthly=json(c.monthly(month));
 let disk=json(oldDisk),writes=0;
@@ -36,7 +41,7 @@ const storage={load:()=>json(disk),save:s=>{disk=json(s);writes++;}};
 let upgraded=create(storage);
 assert.deepEqual(upgraded.snapshot(),before);
 assert.equal(writes,0,"L'ouverture de la nouvelle version ne doit rien réécrire.");
-assert.deepEqual(upgraded.daily(day),daily);assert.deepEqual(upgraded.monthly(month),monthly);
+assertLegacyAccounting(upgraded.daily(day),daily);assertLegacyAccounting(upgraded.monthly(month),monthly);
 assert.throws(()=>upgraded.cash("pending",3000));assert.equal(writes,0);
 upgraded.receiveSumUp("pending",{attemptId:"test-pending",status:"success",transactionCode:"TEST-PENDING-TX",amountCents:3000,currency:"EUR"});
 upgraded=create(storage);assert.equal(upgraded.snapshot().ledger.filter(p=>p.courseId==="pending").length,1);

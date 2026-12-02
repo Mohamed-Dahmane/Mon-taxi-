@@ -42,6 +42,8 @@ jobs:
           node tests/refonte-refund.cjs
           node tests/refonte-fixed-costs.cjs
           node tests/refonte-app-receipts.cjs
+          node tests/refonte-tip.cjs
+          node tests/refonte-cash-receipt.cjs
           node tests/pro-airport-commission.cjs
           node driver-directory.test.cjs
       - name: Vérifier les parcours tactiles, le Planning et le Fold avant compilation

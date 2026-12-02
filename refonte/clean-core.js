@@ -12,6 +12,7 @@ function makeCore(){
   if(event.type==="finish")c.finishedAt=new Date().toISOString();
   if(event.type==="beginPayment"){
    if(event.method!=="sumup"||!Number.isSafeInteger(event.amountCents)||event.amountCents<=0||!event.attemptId)throw Error("Paiement invalide");
+   if((c.tipCents||0)>0&&c.paymentDraftCents!==event.amountCents)throw Error("Montant avec pourboire modifié.");
    c.paymentDraftCents=event.amountCents;
    c.payment={method:event.method,amountCents:event.amountCents,attemptId:event.attemptId};
   }
@@ -56,7 +57,8 @@ function makeCore(){
   return {driverNumber:p.driverNumber.trim(),enabled:p.enabled,strokes:p.strokes.map(s=>s.map(pt=>pt.slice())),...(png?{signaturePng:png}:{})};
  }
  function setReceiptProfile(s,p){return {...s,receiptProfile:validateReceiptProfile(p)};}
- function recordCash(state,id,amountCents){
+ function recordCash(state,id,amountCents,tipCents=0){
+  if(!Number.isSafeInteger(tipCents)||tipCents<0||tipCents>=amountCents)throw Error("Pourboire invalide");
   if(!Number.isSafeInteger(amountCents)||amountCents<=0)throw Error("Montant espèces invalide");
   const index=state.courses.findIndex(c=>c.id===id);
   if(index<0||state.courses[index].status!=="awaiting_payment")throw Error("Course non disponible pour le paiement en espèces");
@@ -66,17 +68,18 @@ function makeCore(){
   const courses=state.courses.slice();
   const profile=state.receiptProfile;
   const receiptIdentity=profile?validateReceiptProfile(profile):null;
-  courses[index]={...courses[index],status:"archived",payment,...(receiptIdentity?{receiptIdentity}: {})};
+  courses[index]={...courses[index],status:"archived",payment,tipCents,...(receiptIdentity?{receiptIdentity}: {})};
   // A course closed provisionally at zero can later be collected from History.
   // The old zero draft no longer describes the paid course.
   if(courses[index].paymentDraftCents===0)delete courses[index].paymentDraftCents;
   return {...state,courses,ledger:[...state.ledger,{courseId:id,...payment}]};
  }
- function savePaymentDraft(state,id,cents,explicit=false){
+ function savePaymentDraft(state,id,cents,explicit=false,tipCents=0){
+  if(!Number.isSafeInteger(tipCents)||tipCents<0||(tipCents>0&&tipCents>=cents))throw Error("Pourboire invalide");
   if(!Number.isSafeInteger(cents)||cents>(9999900)||cents<0||(cents<100&&!(explicit===true&&cents===0)))throw Error("Montant terminal invalide");
   const index=state.courses.findIndex(c=>c.id===id);
   if(index<0||state.courses[index].status!=="awaiting_payment")throw Error("Course non disponible pour la saisie du montant");
-  const courses=state.courses.slice();courses[index]={...courses[index],paymentDraftCents:cents,unpaidExplicit:explicit===true};
+  const courses=state.courses.slice();courses[index]={...courses[index],paymentDraftCents:cents,tipCents,unpaidExplicit:explicit===true};
   return {...state,courses};
  }
  function addCourse(state,course){
@@ -205,7 +208,7 @@ function makeCore(){
  function dayTotals(s,day){
   if(!validDay(day))throw Error("Jour invalide");
   const e={...blank(),...(s.entries?.[day]||{})};
-  let cardGross=0,fee=0,cash=e.cash,hotelCommission=0;
+  let cardGross=0,fee=0,cash=e.cash,hotelCommission=0,paidCourseGross=0,tips=0;
   const byId=new Map(s.courses.map(c=>[c.id,c]));
   for(const p of s.ledger){
    const c=byId.get(p.courseId);
@@ -215,6 +218,7 @@ function makeCore(){
    const executionTime=c?.finishedAt||c?.startedAt||(c?.date&&validDay(c.date)?c.date+"T"+(c.time&&/^([01]\d|2[0-3]):[0-5]\d$/.test(c.time)?c.time:"12:00")+":00":null);
    const accountingDay=executionTime&&Number.isFinite(Date.parse(executionTime))?paymentDay(executionTime):paymentDay(p.paidAt);
    if(accountingDay!==day)continue;
+   paidCourseGross+=p.amountCents;tips+=c?.tipCents||0;
    if(p.method==="cash")cash+=p.amountCents;
    else if(p.method==="sumup"){cardGross+=p.amountCents;fee+=Math.round(p.amountCents*169/10000);}
 
@@ -233,7 +237,7 @@ function makeCore(){
   const [y,m,d]=day.split("-").map(Number);
   const days=new Date(Date.UTC(y,m,0)).getUTCDate(),monthlyFixed=s.fixed?.[day.slice(0,7)]||0;
   const fixed=Math.floor(monthlyFixed/days)+(d<=monthlyFixed%days?1:0);
-  return {cash,commission,hotelCommission,freeCommission,freeCommissionPaid,cashReal,cardGross,fee,cardNet,appli:e.appli,invoiceHt:e.invoiceHt,invoiceTtc,revenue,fuel:e.fuel,expense:e.expense,fixed,costs:e.fuel+fixed,result:revenue-e.fuel-fixed,worked:revenue>0};
+  return {paidCourseGross,tips,courseFareGross:paidCourseGross-tips,cash,commission,hotelCommission,freeCommission,freeCommissionPaid,cashReal,cardGross,fee,cardNet,appli:e.appli,invoiceHt:e.invoiceHt,invoiceTtc,revenue,fuel:e.fuel,expense:e.expense,fixed,costs:e.fuel+fixed,result:revenue-e.fuel-fixed,worked:revenue>0};
  }
  function monthTotals(s,month){
   if(!validMonth(month))throw Error("Mois invalide");
@@ -372,6 +376,7 @@ function makeCore(){
    if(c.stopIndex!==undefined&&(!Number.isSafeInteger(c.stopIndex)||c.stopIndex<0||c.stopIndex>(c.stops||[]).length))throw Error("Progression des arrêts invalide");
    if(c.receiptIdentity!==undefined){if(c.status!=="archived"||c.payment?.method!=="cash")throw Error("Identité de reçu incompatible");validateReceiptProfile(c.receiptIdentity);}
    if(c.commissionCents!==undefined&&!validAmount(c.commissionCents))throw Error("Commission invalide");
+   if(c.tipCents!==undefined&&(!validAmount(c.tipCents)||(c.tipCents>0&&(!["awaiting_payment","payment_pending","archived"].includes(c.status)||c.tipCents>=(c.payment?.amountCents??c.paymentDraftCents??0)))))throw Error("Pourboire incohérent");
    if(c.paymentDraftCents!==undefined&&(!validAmount(c.paymentDraftCents)||(c.paymentDraftCents===0&&!(c.status==="awaiting_payment"&&c.unpaidExplicit===true))))throw Error("Montant à payer invalide");
    if(c.status==="payment_pending"&&(!c.payment||c.payment.method!=="sumup"||!validAmount(c.payment.amountCents)||c.payment.amountCents<=0||typeof c.payment.attemptId!=="string"||!c.payment.attemptId))throw Error("Tentative en attente invalide");
   }

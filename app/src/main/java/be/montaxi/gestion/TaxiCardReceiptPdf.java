@@ -34,6 +34,7 @@ final class TaxiCardReceiptPdf {
   if(!from.isEmpty())wrap(rows,p,"Départ / From : "+from);
   if(!to.isEmpty())wrap(rows,p,"Destination / To : "+to);
   if(!vehicle.isEmpty())wrap(rows,p,"Véhicule / Vehicle : "+vehicle);
+  if(r.optBoolean("tipIncluded",false))wrap(rows,p,"Tip included");
   wrap(rows,p,"Référence SumUp / Reference : "+ref);
   boolean verified=r.optBoolean("verified",false);
   if(verified){
