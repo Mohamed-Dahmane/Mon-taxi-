@@ -18,17 +18,18 @@ function attach(input,options={}){
   clear();
   if(query.length<3)return;
   try{
-   const matches=await options.search(query);
+   const local=typeof options.localSearch==="function"?options.localSearch(query):[];
+   const matches=Array.isArray(local)&&local.length&&options.preferLocal!==false?local:await options.search(query);
    if(current!==sequence||!Array.isArray(matches))return;
    for(const place of matches){
-    if(!place?.label||!place?.placeId)continue;
+    if(!(place?.label||place?.alias)||!place?.placeId)continue;
     const button=doc.createElement("button");
     button.type="button";button.setAttribute("role","option");
-    button.textContent=place.label;
+    button.textContent=place.label||place.alias;
     button.addEventListener("click",()=>{
-     input.value=place.label;input.dataset.googlePlaceId=place.placeId;
+     input.value=place.label||place.alias;input.dataset.googlePlaceId=place.placeId;
      selecting=true;input.dispatchEvent(new Event("input",{bubbles:true}));selecting=false;
-     options.onSelect?.(root.TaxiPlaceSearch.selected(place));
+     options.onSelect?.(place.source==="local"?{label:place.alias,placeId:place.placeId,provider:"local"}:root.TaxiPlaceSearch.selected(place));
      ++sequence;clear();
     });
     list.append(button);
