@@ -18,6 +18,9 @@ jobs:
       - run: node tests/refonte-google-places-contract.cjs
       - run: node tests/refonte-overlay-contract.cjs
       - run: node tests/refonte-reliability.cjs
+      - name: Récupérer la référence exacte de Mon Taxi Pro 2208
+        run: git fetch --no-tags --depth=1 origin 2707bcd5b3642527cd712fc598d99b6e5607682c
+      - run: node tests/refonte-upgrade-2208.cjs --browser
       - run: node tests/refonte-cash-receipt.cjs
       - run: node tests/refonte-receipt-credential.cjs
       - run: node tests/refonte-refund.cjs

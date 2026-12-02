@@ -67,6 +67,9 @@ function makeCore(){
   const profile=state.receiptProfile;
   const receiptIdentity=profile?validateReceiptProfile(profile):null;
   courses[index]={...courses[index],status:"archived",payment,...(receiptIdentity?{receiptIdentity}: {})};
+  // A course closed provisionally at zero can later be collected from History.
+  // The old zero draft no longer describes the paid course.
+  if(courses[index].paymentDraftCents===0)delete courses[index].paymentDraftCents;
   return {...state,courses,ledger:[...state.ledger,{courseId:id,...payment}]};
  }
  function savePaymentDraft(state,id,cents,explicit=false){
