@@ -103,6 +103,15 @@ function create(core,sumupEvent,storage){
         if(typeof patch[key]!=="string"||patch[key].length>(key==="room"?40:250))throw Error("Champ invalide");
         next[key]=patch[key].trim();
       }
+      if(Object.prototype.hasOwnProperty.call(patch,"notes")){
+        if(typeof patch.notes!=="string"||patch.notes.length>500)throw Error("Remarque invalide");
+        next.notes=patch.notes.trim();
+      }
+      if(Object.prototype.hasOwnProperty.call(patch,"fixedPriceCents")){
+        if(!Number.isSafeInteger(patch.fixedPriceCents)||patch.fixedPriceCents<0||patch.fixedPriceCents>99999999999)throw Error("Prix fixe invalide");
+        next.fixedPriceCents=patch.fixedPriceCents;
+      }
+      if(c.kind==="direct"&&Object.prototype.hasOwnProperty.call(patch,"time")&&patch.time!==c.time)next.directScheduled=!!patch.time;
       if(Object.prototype.hasOwnProperty.call(patch,"driverId") && patch.driverId!==(c.driverId||"")){
         if(c.status!=="planned")throw Error("La course a déjà commencé.");
         const driver=state.drivers.find(item=>item.id===patch.driverId);

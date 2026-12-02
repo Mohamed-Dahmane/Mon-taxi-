@@ -1,0 +1,49 @@
+"use strict";
+const fs=require("node:fs"),assert=require("node:assert/strict");
+const {chromium}=require("playwright");
+const create=require("../refonte/course-controller");
+const c=create();
+c.saveDirectory("hotels",{id:"hotel",name:"The Standard"});
+c.plan({id:"audit",kind:"reservation",client:"M. Dupont",room:"204",phone:"+32470000000",from:"The Standard",to:"Aéroport de Bruxelles",date:"2026-12-02",time:"21:30",direction:"dropoff",vehicle:"van",driverIsMe:true,hotelId:"hotel",hotelName:"The Standard",commissionCents:1500});
+const widths=[320,360,412];
+(async()=>{
+ const browser=await chromium.launch({...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{}),args:["--no-sandbox"]});
+ try{
+ for(const width of widths){
+  const context=await browser.newContext({viewport:{width,height:780},isMobile:true,hasTouch:true});
+  await context.route("**/*",r=>{
+   const u=new URL(r.request().url()),f=u.pathname.slice(1)||"interface.html";
+   if(u.origin!=="http://taxi.test"||!["interface.html","clean-core.js","course-controller.js","course-ui.js","sumup-course-payment.js"].includes(f))return r.abort();
+   return r.fulfill({contentType:f.endsWith(".js")?"application/javascript":"text/html",body:fs.readFileSync("refonte/"+f)});
+  });
+  await context.addInitScript(state=>{localStorage.setItem("mon-taxi-android-refonte:v1",JSON.stringify({version:1,state}));},c.snapshot());
+  const p=await context.newPage(),errors=[];p.on("pageerror",e=>errors.push(e.message));await p.goto("http://taxi.test/");
+  async function metric(screen,selectors=[]){
+   let r=await p.evaluate(({screen,selectors})=>{
+    const root=document.querySelector("#"+screen);
+    const isVisible=e=>e&&!!e.getClientRects().length&&getComputedStyle(e).visibility!=="hidden";
+    const rect=e=>{if(!isVisible(e))return null;const r=e.getBoundingClientRect();return {top:Math.round(r.top),bottom:Math.round(r.bottom),height:Math.round(r.height),width:Math.round(r.width),aboveFold:r.bottom<=innerHeight}};
+    return {screen,width:innerWidth,height:innerHeight,root:rect(root),bodyHeight:document.documentElement.scrollHeight,horizontalOverflow:document.documentElement.scrollWidth>innerWidth,visibleButtons:[...root.querySelectorAll("button")].filter(isVisible).length,firstViewportButtons:[...root.querySelectorAll("button")].filter(e=>isVisible(e)&&rect(e).aboveFold).map(e=>e.innerText.trim()),smallButtons:[...root.querySelectorAll("button")].filter(e=>isVisible(e)&&rect(e).height<47.5).map(e=>e.innerText.trim()),sections:Object.fromEntries(selectors.map(s=>[s,rect(document.querySelector(s))])),theme:getComputedStyle(document.documentElement).colorScheme};
+   },{screen,selectors}); console.log("AUDIT "+JSON.stringify(r));return r;
+  }
+  const home=()=>p.locator('[data-page="home"]').click();
+  await metric("home",["header","main>.notice",".nav","#home>.overview","#home [data-go=reservation]","#home [data-go=direct]","#home [data-go=free-ride]","#home [data-go=apps]"]);
+  for(const [id,fields] of [
+   ["reservation",["#reservation-from","#reservation-to","#reservation-room","#reservation-client","#reservation-date","#reservation-time","#reservation-vehicle","#reservation form button[type=submit]"]],
+   ["direct",["#direct-from","#direct-to","#direct-vehicle","#direct form button[type=submit]"]],
+   ["free-ride",["#free-ride-form [name=from]","#free-ride-form [name=to]","#free-ride-form button[type=submit]"]],
+   ["apps",["#apps-amount","#apps-entry button[type=submit]"]]
+  ]){await home();await p.locator('#home [data-go="'+id+'"]').click();await metric(id,fields);if(id==="direct")console.log("DIRECT_START_REQUIRED "+await p.locator("#direct-from").getAttribute("required"));}
+  await p.locator('[data-page=planning]').click();await metric("planning",["#course-list article","#course-list article h3","#course-list article .planning-waze","#course-list article summary"]);
+  console.log("PLANNING_CARD "+(await p.locator("#course-list article").first().innerText()).replaceAll("\n"," | "));
+  await p.locator('[data-page=directory]').click();await metric("directory",["#hotel-form","#hotels-list","#pick-driver","#pick-drivers","#add-contact"]);
+  await p.locator('[data-page=accounts]').click();await metric("accounts",["#daily-entry","#fixed-entry","#receipt-profile","#backup-export"]);
+  await p.locator("#menu-toggle").click();console.log("MENU "+(await p.locator("#main-menu").innerText()).replaceAll("\n"," | "));await p.locator("#main-menu [data-go=settings]").click();await metric("settings",["#settings .card:first-of-type"]);
+  await home();await p.locator('#home [data-go=free-ride]').click();await p.locator('#free-ride-form button[type=submit]').click();await metric("ride",["#ride-next","#ride-stops-editor","#waze-reopen"]);await p.locator("#ride-next").click();await metric("payment",["#amount","#pay-cash","#pay-sumup","#finish-unpaid","#continue-course"]);
+  await p.locator("#amount").click();console.log("KEYPAD "+JSON.stringify(await p.evaluate(()=>{const pad=document.querySelector(".money-pad"),r=pad.getBoundingClientRect();return {top:Math.round(r.top),bottom:Math.round(r.bottom),visible:!pad.hidden,viewport:innerHeight,keys:[...pad.querySelectorAll("button")].map(x=>x.innerText)}})));
+  await p.evaluate(()=>{for(const e of document.querySelectorAll(".screen"))e.hidden=e.id!=="receipt";document.querySelector("#receipt-share-options").hidden=false});
+  await metric("receipt",["#receipt-confirm-preview","#receipt-share-options","#receipt-phone","#receipt-email","#receipt-back"]);
+  assert.deepEqual(errors,[]);await context.close();
+ }
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

@@ -1,0 +1,29 @@
+name: Mon Taxi Pro - validation ergonomie et répertoire
+on:
+  push:
+    branches: ['work/pro-2214-ergonomie-20261202']
+permissions:
+  contents: read
+jobs:
+  ux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node tests/refonte-reservation-room-contract.cjs
+          node tests/refonte-google-places-contract.cjs
+          node tests/refonte-reliability.cjs
+          node tests/refonte-upgrade-2208.cjs
+          node tests/refonte-refund.cjs
+          node tests/pro-airport-commission.cjs
+          node driver-directory.test.cjs
+      - run: npm install --no-save playwright
+      - run: command -v google-chrome || npx playwright install --with-deps chromium
+      - name: Répertoire : recherche, filtres, fiche, appels, SMS et lien hôtel
+        run: CHROME_PATH="$(command -v google-chrome || true)" node tests/refonte-directory-usability-browser.cjs
+      - name: Audit Fold fermé des écrans principaux
+        run: CHROME_PATH="$(command -v google-chrome || true)" node tests/refonte-ergonomie-audit.cjs

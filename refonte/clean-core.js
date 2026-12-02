@@ -321,6 +321,9 @@ function makeCore(){
    if(!c||typeof c.id!=="string"||!c.id||ids.has(c.id)||!statuses.has(c.status))throw Error("Course invalide ou doublon");
    ids.add(c.id);
    if(c.room!==undefined&&(typeof c.room!=="string"||c.room.length>40))throw Error("Numéro de chambre invalide");
+   if(c.notes!==undefined&&(typeof c.notes!=="string"||c.notes.length>500))throw Error("Remarque invalide");
+   if(c.fixedPriceCents!==undefined&&!validAmount(c.fixedPriceCents))throw Error("Prix fixe invalide");
+   if(c.directScheduled!==undefined&&typeof c.directScheduled!=="boolean")throw Error("Horaire direct invalide");
    if(c.placeRefs!==undefined)withPlaceRefs(c,c.placeRefs);
    if(c.stops!==undefined&&(!Array.isArray(c.stops)||c.stops.some(x=>typeof x!=="string"||!x.trim()||x.length>250)))throw Error("Arrêts intermédiaires invalides");
    if(c.stopIndex!==undefined&&(!Number.isSafeInteger(c.stopIndex)||c.stopIndex<0||c.stopIndex>(c.stops||[]).length))throw Error("Progression des arrêts invalide");
