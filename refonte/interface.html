@@ -153,16 +153,18 @@ button{padding:7px 10px;font-size:.94rem;line-height:1.25}
 <section class="screen" id="reservation" hidden><h2>Réservation</h2>
 <form class="card" data-kind="reservation">
 <div class="field"><label for="reservation-direction">Type de course</label><select id="reservation-direction" name="direction"><option value="dropoff">Dépose</option><option value="pickup">Pick-up</option></select></div>
-<div class="field"><label for="reservation-hotel">Hôtel (facultatif)</label><select id="reservation-hotel" name="hotelId"><option value="">Autre / aucun</option></select></div>
-<div class="field"><label for="reservation-contact">Contact de l'hôtel</label><select id="reservation-contact" name="contactId"><option value="">Aucun</option></select></div>
-<div class="field"><label for="reservation-driver">Chauffeur</label><select id="reservation-driver" name="driverId"><option value="">Moi</option></select></div>
-<div class="field"><label for="reservation-vehicle">Véhicule demandé</label><select id="reservation-vehicle" name="vehicle"><option value="car">Voiture</option><option value="van">Van</option></select></div><div class="field"><label for="reservation-commission">Commission annoncée (€ entiers)</label><input id="reservation-commission" name="commission" inputmode="numeric" pattern="[0-9]{0,9}" placeholder="Aucune"><input name="commissionMode" type="hidden" value="auto"><button type="button" id="reservation-commission-default" hidden>Reprendre la commission par défaut</button></div>
-<div class="field"><label for="reservation-client">Nom du client</label><input id="reservation-client" name="client" autocomplete="off" maxlength="160"></div>
-<div class="field"><label for="reservation-room">Chambre (facultatif)</label><input id="reservation-room" name="room" type="text" autocomplete="off" maxlength="40" placeholder="Ex. 204"></div>
-<div class="field"><label for="reservation-phone">Téléphone</label><input id="reservation-phone" name="phone" type="tel" autocomplete="off" maxlength="40"></div>
 <div class="field"><label for="reservation-from">Départ</label><input id="reservation-from" name="from" required maxlength="250"></div>
 <div class="field"><label for="reservation-to">Destination</label><input id="reservation-to" name="to" required maxlength="250"></div>
-<div class="field"><label for="reservation-date">Date</label><input id="reservation-date" type="date" name="date" required></div><div class="field"><label for="reservation-time">Heure</label><input id="reservation-time" type="time" name="time" required></div>
+<div class="field"><label for="reservation-room">Chambre (facultatif)</label><input id="reservation-room" name="room" type="text" autocomplete="off" maxlength="40" placeholder="Ex. 204"></div>
+<div class="field"><label for="reservation-client">Nom du client</label><input id="reservation-client" name="client" autocomplete="off" maxlength="160"></div>
+<div class="field"><label for="reservation-date">Date</label><input id="reservation-date" type="date" name="date" required></div>
+<div class="field"><label for="reservation-time">Heure</label><input id="reservation-time" type="time" name="time" required></div>
+<div class="field"><label for="reservation-hotel">Hôtel (facultatif)</label><select id="reservation-hotel" name="hotelId"><option value="">Autre / aucun</option></select></div>
+<div class="field"><label for="reservation-contact">Contact de l'hôtel</label><select id="reservation-contact" name="contactId"><option value="">Aucun</option></select></div>
+<div class="field"><label for="reservation-phone">Téléphone</label><input id="reservation-phone" name="phone" type="tel" autocomplete="off" maxlength="40"></div>
+<div class="field"><label for="reservation-vehicle">Véhicule demandé</label><select id="reservation-vehicle" name="vehicle"><option value="car">Voiture</option><option value="van">Van</option></select></div>
+<div class="field"><label for="reservation-driver">Chauffeur</label><select id="reservation-driver" name="driverId"><option value="">Moi</option></select></div>
+<div class="field"><label for="reservation-commission">Commission annoncée (€ entiers)</label><input id="reservation-commission" name="commission" inputmode="numeric" pattern="[0-9]{0,9}" placeholder="Aucune"><input name="commissionMode" type="hidden" value="auto"><button type="button" id="reservation-commission-default" hidden>Reprendre la commission par défaut</button></div>
 <button class="primary" type="submit">Enregistrer</button>
 </form></section>
 <section class="screen" id="direct" hidden><h2>Course directe</h2>
