@@ -19,7 +19,7 @@ assert.equal(display({room:"",clientName:"Martin"}).passenger,"Martin");
 assert.equal(display({room:"101",clientName:""}).passenger,"Ch. 101");
 console.log("Planning presentation: OK");
 
-const order=planning.createPlanningOrder();
+const order=require("./planning-view.js").createPlanningOrder();
 const dates=[{date:"03/12/2026",time:"08:00"},{date:"02/12/2026",time:"15:00"},{date:"02/12/2026",time:"09:00"}];
 assert.deepEqual(order.list(dates).map(c=>c.time),["09:00","15:00","08:00"]);
 order.toggle();
