@@ -1,0 +1,14 @@
+const assert=require("node:assert/strict");
+const places=require("./local-places.js");
+let rows=[];
+rows=places.upsert(rows,{placeId:"abc",alias:"IZ",favorite:true},100);
+rows=places.upsert(rows,{placeId:"xyz",alias:"Ixelles"},200);
+rows=places.upsert(rows,{placeId:"abc",alias:"IZ"},300);
+assert.equal(rows.length,2);
+assert.equal(rows[0].uses,2);
+assert.equal(rows[0].favorite,true);
+assert.equal(places.search(rows,"iz")[0].placeId,"abc");
+assert.equal(places.search(rows,"IX")[0].placeId,"xyz");
+assert.deepEqual(places.search(rows,"inconnu"),[]);
+assert.throws(()=>places.record({placeId:"abc"}));
+console.log("Local places ranking: OK");
