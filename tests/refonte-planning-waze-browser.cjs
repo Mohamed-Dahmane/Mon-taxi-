@@ -9,6 +9,10 @@ const context=await browser.newContext({viewport:{width,height:780},hasTouch:tru
 await context.route("**/*",r=>{const u=new URL(r.request().url()),file=u.pathname.slice(1)||"interface.html";if(u.origin!=="http://taxi.test"||!["interface.html","clean-core.js","course-controller.js","sumup-course-payment.js","course-ui.js"].includes(file))return r.abort();return r.fulfill({contentType:file.endsWith(".js")?"application/javascript":"text/html",body:fs.readFileSync("refonte/"+file)});});
 await context.addInitScript(state=>{localStorage.setItem("mon-taxi-android-refonte:v1",JSON.stringify({version:1,state}));window.calls=[];window.active=null;window.TaxiContacts={activateCourseBubble:id=>{active=id;},navigateWaze:(id,address)=>calls.push([id,address]),syncWazeCourses:raw=>{if(active&&!JSON.parse(raw).includes(active))active=null;},ackWazeReturn:()=>{}};window.TaxiReceipt={previewPdf:(token)=>window.dispatchEvent(new CustomEvent("taxi-receipt-preview",{detail:{token,png:"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aVJkAAAAASUVORK5CYII="}})),confirmPng:(token)=>window.dispatchEvent(new CustomEvent("taxi-receipt-confirmation",{detail:{token,saved:true}}))};window.returnBubble=()=>window.dispatchEvent(new CustomEvent("taxi-return-active-course",{detail:{courseId:active}}));},c.snapshot());
 const page=await context.newPage(),errors=[];page.on("pageerror",e=>errors.push(e.message));await page.goto("http://taxi.test/");
+const headerLogo=page.locator("#taxi-header-logo");
+await headerLogo.waitFor();assert.equal(await headerLogo.evaluate(e=>e.complete&&e.naturalWidth>0&&e.naturalHeight>0),true);
+assert.equal(await headerLogo.evaluate(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.width===36&&r.height===36}),true);
+assert.ok(await page.locator("#taxi-header-clock").innerText());
 await page.locator('[data-page=planning]').click();
 const waze=page.locator('[data-planning-waze=reservation]');await waze.waitFor();
 assert.equal(await page.locator('[data-planning-waze=direct]').isVisible(),true);
