@@ -17,4 +17,11 @@ assert.match(bridge,/if\(!found\)\{\s*wazeState\(\)\.edit\(\)\.remove\("activeCo
 assert.match(main,/onDestroy\(\)\{if\(taxiContacts!=null\)taxiContacts\.detachOverlay\(\)/);
 assert.doesNotMatch(main,/onDestroy\(\)[^\n]*hideBubble/);
 assert.match(overlay,/detach\(TaxiContactsBridge owner\)\{if\(bridge\.get\(\)==owner\)bridge\.clear\(\);\}/);
+const html=fs.readFileSync("refonte/interface.html","utf8");
+assert.match(main,/getAssets\(\)\.open\("app\/mercedes-foreground\.webp"\)/);
+assert.match(overlay,/getAssets\(\)\.open\("app\/mercedes-foreground\.webp"\)/);
+assert.match(overlay,/view\.setImageBitmap\(bitmap\)/);
+assert.match(html,/<img id="taxi-header-logo"[^>]+src="app\/mercedes-foreground\.webp"/);
+assert.match(html,/<button id="taxi-confirmation-sounds" type="button" aria-pressed="true"/);
+assert.doesNotMatch(overlay,/setText\("🚕"\)/);
 console.log("Overlay : cycle d’activité indépendant, redimensionnement Fold, retrait sur clôture, retour sécurisé — contrat source OK.");

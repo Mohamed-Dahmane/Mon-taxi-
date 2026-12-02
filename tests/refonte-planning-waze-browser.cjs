@@ -6,13 +6,22 @@ for(const [id,kind] of [["reservation","reservation"],["direct","direct"]])c.pla
 (async()=>{const browser=await chromium.launch({...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{}),args:["--no-sandbox"]});
 try{for(const width of [320,350,360,412,560,720,840,920]){
 const context=await browser.newContext({viewport:{width,height:780},hasTouch:true,isMobile:true});
-await context.route("**/*",r=>{const u=new URL(r.request().url()),file=u.pathname.slice(1)||"interface.html";if(u.origin!=="http://taxi.test"||!["interface.html","clean-core.js","course-controller.js","sumup-course-payment.js","course-ui.js"].includes(file))return r.abort();return r.fulfill({contentType:file.endsWith(".js")?"application/javascript":"text/html",body:fs.readFileSync("refonte/"+file)});});
-await context.addInitScript(state=>{localStorage.setItem("mon-taxi-android-refonte:v1",JSON.stringify({version:1,state}));window.calls=[];window.active=null;window.TaxiContacts={activateCourseBubble:id=>{active=id;},navigateWaze:(id,address)=>calls.push([id,address]),syncWazeCourses:raw=>{if(active&&!JSON.parse(raw).includes(active))active=null;},ackWazeReturn:()=>{}};window.TaxiReceipt={previewPdf:(token)=>window.dispatchEvent(new CustomEvent("taxi-receipt-preview",{detail:{token,png:"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aVJkAAAAASUVORK5CYII="}})),confirmPng:(token)=>window.dispatchEvent(new CustomEvent("taxi-receipt-confirmation",{detail:{token,saved:true}}))};window.returnBubble=()=>window.dispatchEvent(new CustomEvent("taxi-return-active-course",{detail:{courseId:active}}));},c.snapshot());
+await context.route("**/*",r=>{const u=new URL(r.request().url()),file=u.pathname.slice(1)||"interface.html";if(file==="app/mercedes-foreground.webp"&&u.origin==="http://taxi.test")return r.fulfill({contentType:"image/webp",body:fs.readFileSync(file)});if(u.origin!=="http://taxi.test"||!["interface.html","clean-core.js","course-controller.js","sumup-course-payment.js","course-ui.js"].includes(file))return r.abort();return r.fulfill({contentType:file.endsWith(".js")?"application/javascript":"text/html",body:fs.readFileSync("refonte/"+file)});});
+await context.addInitScript(state=>{localStorage.setItem("mon-taxi-android-refonte:v1",JSON.stringify({version:1,state}));window.calls=[];window.active=null;window.soundCalls=0;window.TaxiPaymentSound={play:()=>soundCalls++};window.TaxiContacts={activateCourseBubble:id=>{active=id;},navigateWaze:(id,address)=>calls.push([id,address]),syncWazeCourses:raw=>{if(active&&!JSON.parse(raw).includes(active))active=null;},ackWazeReturn:()=>{}};window.TaxiReceipt={previewPdf:(token)=>window.dispatchEvent(new CustomEvent("taxi-receipt-preview",{detail:{token,png:"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aVJkAAAAASUVORK5CYII="}})),confirmPng:(token)=>window.dispatchEvent(new CustomEvent("taxi-receipt-confirmation",{detail:{token,saved:true}}))};window.returnBubble=()=>window.dispatchEvent(new CustomEvent("taxi-return-active-course",{detail:{courseId:active}}));},c.snapshot());
 const page=await context.newPage(),errors=[];page.on("pageerror",e=>errors.push(e.message));await page.goto("http://taxi.test/");
 const headerLogo=page.locator("#taxi-header-logo");
 await headerLogo.waitFor();assert.equal(await headerLogo.evaluate(e=>e.complete&&e.naturalWidth>0&&e.naturalHeight>0),true);
 assert.equal(await headerLogo.evaluate(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.width===36&&r.height===36}),true);
 assert.ok(await page.locator("#taxi-header-clock").innerText());
+assert.equal(await headerLogo.getAttribute("src"),"app/mercedes-foreground.webp");
+const sound=page.locator("#taxi-confirmation-sounds"),slash=sound.locator(".taxi-bell-slash");
+assert.equal(await sound.getAttribute("aria-pressed"),"true");assert.equal(await slash.isVisible(),false);
+assert.ok(await page.evaluate(()=>{const logo=document.querySelector("#taxi-header-logo").getBoundingClientRect(),bell=document.querySelector("#taxi-confirmation-sounds").getBoundingClientRect(),clock=document.querySelector("#taxi-header-clock").getBoundingClientRect(),menu=document.querySelector("#menu-toggle").getBoundingClientRect();return logo.bottom<=clock.top&&bell.right<=clock.left&&bell.width>=48&&bell.height>=48&&clock.right<=innerWidth&&menu.right<=innerWidth;}));
+await sound.click();assert.equal(await sound.getAttribute("aria-pressed"),"false");assert.equal(await slash.isVisible(),true);
+assert.equal(await page.evaluate(()=>localStorage.getItem("taxiQuietSounds")),"off");
+await page.reload();assert.equal(await sound.getAttribute("aria-pressed"),"false");assert.equal(await slash.isVisible(),true);
+await sound.click();assert.equal(await sound.getAttribute("aria-pressed"),"true");assert.equal(await slash.isVisible(),false);
+assert.equal(await page.evaluate(()=>localStorage.getItem("taxiQuietSounds")),"on");
 await page.locator('[data-page=planning]').click();
 const waze=page.locator('[data-planning-waze=reservation]');await waze.waitFor();
 assert.equal(await page.locator('[data-planning-waze=direct]').isVisible(),true);
@@ -35,7 +44,7 @@ await page.locator('#amount').fill('25,00');await page.locator('#finish-unpaid')
 assert.equal(await page.locator('[data-planning-waze=reservation]').count(),0);
 await page.locator('[data-planning-waze=direct]').click();await page.evaluate(()=>returnBubble());
 await page.locator('#ride-next').click();await page.locator('#ride-next').click();await page.locator('#ride-next').click();
-await page.locator('#amount').fill('30,00');await page.locator('#pay-cash').click();
+await page.locator('#amount').fill('30,00');await page.locator('#pay-cash').click();assert.equal(await page.evaluate(()=>soundCalls),1);
 await page.locator('#receipt-confirm-preview').click();
 assert.equal(await page.evaluate(()=>active),"direct");
 await page.locator('#receipt-email').click();
@@ -63,6 +72,11 @@ await page.locator('#ride-next').click();assert.equal(await page.locator('#payme
 await page.locator('#amount').fill('0,00');await page.locator('#finish-unpaid').click();assert.equal(await page.evaluate(()=>active),null);
 const freeState=await page.evaluate(id=>JSON.parse(localStorage.getItem("mon-taxi-android-refonte:v1")).state.courses.find(c=>c.id===id),freeId);
 assert.equal(freeState.unpaidExplicit,true);assert.equal(freeState.paymentDraftCents,0);
+// The same payment success must remain silent with the bell crossed.
+await sound.click();assert.equal(await sound.getAttribute("aria-pressed"),"false");
+await page.locator('[data-page=home]').click();await page.locator('[data-go=free-ride]').click();await page.locator('#free-ride-form button[type=submit]').click();
+await page.locator('#ride-next').click();await page.locator('#amount').fill('12,00');await page.locator('#pay-cash').click();assert.equal(await page.evaluate(()=>soundCalls),1);
+await page.locator('#receipt-close-course').click();assert.equal(await page.evaluate(()=>active),null);
 assert.deepEqual(errors,[]);console.log("Planning Waze et cycle du bouton flottant simulé : "+width+" px");
 await context.close();
 }}finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1});

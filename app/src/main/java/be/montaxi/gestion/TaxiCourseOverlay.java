@@ -4,7 +4,8 @@ import android.content.ComponentCallbacks;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
-import android.graphics.Color;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.drawable.GradientDrawable;
@@ -15,7 +16,8 @@ import android.view.Display;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.WindowManager;
-import android.widget.TextView;
+import android.widget.ImageView;
+import java.io.InputStream;
 import java.lang.ref.WeakReference;
 
 /** Process-owned overlay: not attached to an Activity or WebView lifecycle. Main thread only. */
@@ -28,7 +30,7 @@ final class TaxiCourseOverlay {
  private final Context app;
  private Context windowContext;
  private WindowManager manager;
- private TextView view;
+ private ImageView view;
  private WindowManager.LayoutParams params;
  private String courseId;
  private WeakReference<TaxiContactsBridge> bridge=new WeakReference<>(null);
@@ -66,8 +68,19 @@ final class TaxiCourseOverlay {
    windowContext=Build.VERSION.SDK_INT>=30?displayContext.createWindowContext(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,null):displayContext;
    manager=windowContext.getSystemService(WindowManager.class);
    courseId=id;
-   view=new TextView(windowContext);view.setText("🚕");view.setContentDescription("Retour à la course Mon Taxi Pro");view.setTextSize(25f);view.setGravity(Gravity.CENTER);view.setTextColor(Color.WHITE);
-   GradientDrawable background=new GradientDrawable();background.setColor(0xff173b70);background.setCornerRadius(dp(58));background.setStroke(dp(2),0xffe7f1ff);view.setBackground(background);
+   view=new ImageView(windowContext);
+   view.setContentDescription("Retour à la course Mon Taxi Pro");
+   view.setScaleType(ImageView.ScaleType.FIT_CENTER);
+   view.setPadding(dp(3),dp(3),dp(3),dp(3));
+   // Use the exact same foreground photo as the startup animation, sampled only for the small display.
+   try(InputStream photo=app.getAssets().open("app/mercedes-foreground.webp")){
+    BitmapFactory.Options options=new BitmapFactory.Options();
+    options.inSampleSize=4;
+    Bitmap bitmap=BitmapFactory.decodeStream(photo,null,options);
+    if(bitmap!=null)view.setImageBitmap(bitmap);
+    else view.setImageResource(android.R.drawable.ic_menu_directions);
+   }catch(Exception e){view.setImageResource(android.R.drawable.ic_menu_directions);}
+   GradientDrawable background=new GradientDrawable();background.setColor(0xff101319);background.setCornerRadius(dp(58));background.setStroke(dp(2),0xffe7f1ff);view.setBackground(background);
    params=new WindowManager.LayoutParams(dp(58),dp(58),WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,PixelFormat.TRANSLUCENT);
    params.gravity=Gravity.TOP|Gravity.LEFT;params.x=dp(12);params.y=dp(190);fit(false);
    view.setOnClickListener(v->returnToCourse());

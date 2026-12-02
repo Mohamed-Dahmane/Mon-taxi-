@@ -47,9 +47,16 @@ const route=c=>[c.from,...(c.stops||[]),c.to].filter(x=>typeof x==="string"&&x.t
 const soundPreference=$("taxi-confirmation-sounds");
 $("enable-reminders").addEventListener("click",()=>{if(typeof window.TaxiReminder?.enable==="function"){window.TaxiReminder.enable();}else{message("Les rappels Android sont disponibles dans l’application installée.");}});
 if(soundPreference){
- soundPreference.checked=localStorage.getItem("taxiQuietSounds")!=="off";
- soundPreference.addEventListener("change",()=>{
-  localStorage.setItem("taxiQuietSounds",soundPreference.checked?"on":"off");
+ const renderSound=()=>{
+  const enabled=localStorage.getItem("taxiQuietSounds")!=="off";
+  soundPreference.setAttribute("aria-pressed",String(enabled));
+  soundPreference.setAttribute("aria-label",enabled?"Son de confirmation activé":"Son de confirmation désactivé");
+  soundPreference.title=enabled?"Désactiver le son de confirmation":"Activer le son de confirmation";
+ };
+ renderSound();
+ soundPreference.addEventListener("click",()=>{
+  localStorage.setItem("taxiQuietSounds",localStorage.getItem("taxiQuietSounds")==="off"?"on":"off");
+  renderSound();
  });
 }
 function playConfirmedPayment(){
