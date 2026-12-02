@@ -22,12 +22,27 @@
       hasStops:Array.isArray(course.stops)&&course.stops.length>0
     };
   }
+  function dateKey(value){
+    const raw=str(value);
+    const french=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(raw);
+    if(french)return french[3]+"-"+french[2]+"-"+french[1];
+    return raw;
+  }
   function chronological(courses=[],descending=false){
     return [...courses].sort((a,b)=>{
-      const key=c=>[str(c.date),str(c.time||c.pickupTime)].join("T");
+      const key=c=>[dateKey(c.date),str(c.time||c.pickupTime)].join("T");
       const comparison=key(a).localeCompare(key(b));
       return descending?-comparison:comparison;
     });
   }
-  return {display,chronological};
+  function createPlanningOrder(){
+    let descending=false;
+    return {
+      get descending(){return descending;},
+      toggle(){descending=!descending;return descending;},
+      enter(){descending=false;return descending;},
+      list(courses){return chronological(courses,descending);}
+    };
+  }
+  return {display,chronological,createPlanningOrder};
 });
