@@ -9,7 +9,7 @@ final class TaxiReceiptPublisher {
  static boolean valid(String value){return value!=null&&value.matches("[a-f0-9]{64}");}
  static String link(String id){
   if(!valid(id))throw new IllegalArgumentException("Receipt identifier");
-  return BASE+"taxi-receipt-view-v1?id="+id;
+  return BASE+"taxi-receipt-view-v1?id="+id+"#Receipt-Taximo";
  }
  static void publish(String credential,String id,byte[] png)throws IOException{
   if(!valid(credential)||!valid(id)||png==null||png.length<33||png.length>6000000)throw new IOException("Invalid publication request");
