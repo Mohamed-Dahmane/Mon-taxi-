@@ -76,7 +76,7 @@ button{padding:7px 10px;font-size:.94rem;line-height:1.25}
 .receipt-keyboard button{min-width:0;min-height:48px;padding:4px 0;font-size:1rem}
 .receipt-keyboard[data-mode="phone"] button{font-size:1.4rem}
 .receipt-keyboard .receipt-keyboard-controls button{font-size:.9rem}
-.receipt-keyboard .receipt-keyboard-controls{grid-template-columns:repeat(3,minmax(0,1fr))}
+.receipt-keyboard .receipt-keyboard-controls{grid-template-columns:repeat(var(--keys),minmax(0,1fr))}
  /* Closed course actions must not occupy or overlap the primary action. */
 #course-list details:not([open]) > :not(summary),#archive-list details:not([open]) > :not(summary){display:none!important}
 #course-list details[open],#archive-list details[open]{display:grid;gap:10px;min-width:0}

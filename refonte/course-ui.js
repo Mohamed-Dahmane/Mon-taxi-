@@ -4,6 +4,20 @@
 const $=id=>document.getElementById(id);
 const screens=[...document.querySelectorAll('.screen')];
 const storeKey="mon-taxi-android-refonte:v1";
+const closureKey=storeKey+":receipt-closure";
+function pendingReceiptClosures(){
+ try{return new Set(JSON.parse(localStorage.getItem(closureKey)||"[]"));}catch(_){return new Set();}
+}
+function markReceiptClosure(id,hold){
+ const pending=pendingReceiptClosures();
+ if(hold)pending.add(id);else pending.delete(id);
+ localStorage.setItem(closureKey,JSON.stringify([...pending]));
+}
+function syncCourseBubble(state){
+ const pending=pendingReceiptClosures();
+ const ids=state.courses.filter(c=>!c.unpaidExplicit&&!c.cancelledAt&&(c.status!=="archived"||pending.has(c.id)&&c.payment)).map(c=>c.id);
+ if(typeof window!=="undefined")try{window.TaxiContacts?.syncWazeCourses?.(JSON.stringify(ids));}catch(_){}
+}
 const statuses=new Set(['planned','loaded','in_progress','awaiting_payment','payment_pending','archived']);
 const storage={
  load(){
@@ -17,7 +31,7 @@ const storage={
  },
  save(state){
   localStorage.setItem(storeKey,JSON.stringify({version:1,state}));
-  if(typeof window!=="undefined")try{window.TaxiContacts?.syncWazeCourses?.(JSON.stringify(state.courses.filter(c=>c.status!=="archived"&&!c.unpaidExplicit&&!c.cancelledAt).map(c=>c.id)));}catch(_){}
+  syncCourseBubble(state);
  }
 };
 let controller,selected=null,cashDraft=null,sumupDraft=null,restoreDraft=null;
@@ -305,7 +319,14 @@ receiptKeyboard.addEventListener("click",e=>{
 });
 const isReceiptInput=el=>["receipt-phone","receipt-email"].includes(el?.id);
 document.addEventListener("focusin",e=>{if(isReceiptInput(e.target)&&e.target.inputMode==="none")openReceiptKeyboard(e.target);});
-document.addEventListener("click",e=>{if(isReceiptInput(e.target)&&e.target.inputMode==="none")openReceiptKeyboard(e.target);else if(receiptInput&&!receiptKeyboard.contains(e.target))closeReceiptKeyboard();});
+let receiptPointerInput=null;
+document.addEventListener("pointerdown",e=>{receiptPointerInput=isReceiptInput(e.target)?e.target:null;});
+document.addEventListener("click",e=>{
+ const input=receiptPointerInput;receiptPointerInput=null;
+ if(input&&input.inputMode==="none"){openReceiptKeyboard(input);if(document.activeElement!==input)input.focus({preventScroll:true});return;}
+ if(isReceiptInput(e.target)&&e.target.inputMode==="none")openReceiptKeyboard(e.target);
+ else if(receiptInput&&!receiptKeyboard.contains(e.target))closeReceiptKeyboard();
+});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&receiptInput){e.preventDefault();closeReceiptKeyboard();}});
 function readCashCents(raw){
  const normalized=String(raw).trim();
@@ -511,7 +532,9 @@ window.addEventListener("mon-taxi-sumup-result",e=>{
   if(c.status==="archived"&&c.payment?.attemptId===d.attemptId&&c.payment?.reference===d.transactionCode){ackSumUp(d.attemptId);return;}
   if(c.lastPaymentAttempt?.attemptId===d.attemptId&&c.lastPaymentAttempt.status===d.status){ackSumUp(d.attemptId);return;}
   if(c.status!=="payment_pending"||c.payment?.attemptId!==d.attemptId)return;
+  markReceiptClosure(c.id,true);
   const result=controller.receiveSumUp(c.id,d);
+  if(result.status!=="archived")markReceiptClosure(c.id,false);
   if(result.status==="archived"){
    ackSumUp(d.attemptId);
    playConfirmedPayment();
@@ -544,7 +567,7 @@ function launchWaze(c){
  window.TaxiContacts.navigateWaze(c.id,c.status==="planned"?c.from:target(c));
 }
 function resumeWaze(){
- window.TaxiContacts?.syncWazeCourses?.(JSON.stringify(controller.snapshot().courses.filter(c=>c.status!=="archived"&&!c.unpaidExplicit&&!c.cancelledAt).map(c=>c.id)));
+ syncCourseBubble(controller.snapshot());
  if(window.TaxiContacts&&typeof window.TaxiContacts.requestWazeReturn==="function")window.TaxiContacts.requestWazeReturn();
 }
 window.addEventListener("taxi-waze-result",e=>safe(()=>{
@@ -554,7 +577,9 @@ window.addEventListener("taxi-waze-result",e=>safe(()=>{
 }));
 window.addEventListener("taxi-return-active-course",e=>safe(()=>{
  const id=e.detail?.courseId,c=controller.snapshot().courses.find(x=>x.id===id);
- if(c&&!c.cancelledAt&&!c.unpaidExplicit&&c.status!=="archived"&&!(selected===id&&["ride","payment","cash","sumup"].some(screen=>!$(screen).hidden))){
+ if(c?.status==="archived"&&c.payment&&pendingReceiptClosures().has(id)){
+  if($("receipt").hidden||receiptCourse!==id){showPaymentSuccess(c);openReceipt(id,"success");}
+ }else if(c&&!c.cancelledAt&&!c.unpaidExplicit&&c.status!=="archived"&&!(selected===id&&["ride","payment","cash","sumup"].some(screen=>!$(screen).hidden))){
   selected=id;$('amount').value=c.paymentDraftCents?(c.paymentDraftCents/100).toFixed(2).replace(".",","):"";
   show(c.status==="awaiting_payment"?"payment":c.status==="payment_pending"?"sumup":"ride");
   if(c.status==="in_progress")checkArrival();
@@ -1027,7 +1052,11 @@ document.addEventListener("click",e=>{
   window.TaxiReceipt.emailPdf(String(previewSequence),JSON.stringify(cash?cashReceipt(receiptCourse):cardReceipt(receiptCourse)),!cash,to);
  });return;}
  if(b.dataset.receiptChannel){message("Envoi sécurisé non encore disponible.",true);return;}
- if(b.id==="success-home"||b.id==="receipt-close-course"){safe(()=>{renderLists();show("planning");});return;}
+ if(b.id==="success-home"||b.id==="receipt-close-course"){safe(()=>{
+  const id=b.id==="receipt-close-course"?receiptCourse:successCourse;
+  if(id){markReceiptClosure(id,false);syncCourseBubble(controller.snapshot());}
+  renderLists();show("planning");
+ });return;}
  if(b.id==="ride-next"){safe(()=>{
   const c=current();if(!c)throw Error("Course inconnue");
   if(c.status==="planned"){controller.load(c.id);activateCourseBubble(current());renderLists();show("ride");}
@@ -1095,6 +1124,7 @@ document.addEventListener("click",e=>{
   const cents=readCashCents($('amount').value);
   b.disabled=true;
   try{
+   markReceiptClosure(c.id,true);
    const result=controller.cash(c.id,cents);
    cashDraft=null;selected=null;$('amount').value="";
    playConfirmedPayment();showPaymentSuccess(result);openReceipt(result.id,"success");
@@ -1105,6 +1135,7 @@ document.addEventListener("click",e=>{
   if($('cash').hidden||!draft||c?.id!==draft.id||c.status!=="awaiting_payment")throw Error("Aucun paiement espèces à confirmer.");
   b.disabled=true;
   try{
+   markReceiptClosure(draft.id,true);
    const result=controller.cash(draft.id,draft.cents);
    cashDraft=null;selected=null;$('amount').value="";
    playConfirmedPayment();showPaymentSuccess(result);openReceipt(result.id,"success");
