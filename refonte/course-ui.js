@@ -562,11 +562,15 @@ function card(c,archived=false){
    if(c.kind!=="free"&&["from","to"].includes(key))input.required=true;
    wrapper.append(input);panel.append(wrapper);
   }
-  if(c.kind!=="free"){const wrapper=document.createElement("label");wrapper.className="field";wrapper.textContent="Commission (€ entiers)";const input=document.createElement("input");input.name="commissionEuros";input.type="text";input.inputMode="numeric";input.pattern="[0-9]{0,9}";input.value=c.commissionCents?String(c.commissionCents/100):"";input.defaultValue=input.value;wrapper.append(input);panel.append(wrapper);}
+  {const wrapper=document.createElement("label");wrapper.className="field";wrapper.textContent="Commission (€ entiers)";const input=document.createElement("input");input.name="commissionEuros";input.type="text";input.inputMode="numeric";input.pattern="[0-9]{0,9}";input.value=c.commissionCents?String(c.commissionCents/100):"";input.defaultValue=input.value;wrapper.append(input);panel.append(wrapper);}
   if(c.hotelId){const wrapper=document.createElement("label");wrapper.className="field";wrapper.textContent="Bénéficiaire de la commission";const sel=document.createElement("select");sel.name="commissionContactId";selectOptions(sel,controller.snapshot().contacts.filter(x=>x.hotelId===c.hotelId),"Sans bénéficiaire",c.contactId||"");wrapper.append(sel);panel.append(wrapper);}
   const save=document.createElement("button");save.type="submit";save.textContent="Enregistrer les modifications";
   const cancel=document.createElement("button");cancel.type="button";cancel.textContent="Annuler les modifications";
-  panel.append(save,cancel);menu.append(edit,panel);
+  const commission=document.createElement("button");
+  commission.type="button";
+  commission.textContent=c.commissionCents?"Modifier la commission · "+euros(c.commissionCents):"Ajouter une commission";
+  commission.onclick=()=>{panel.hidden=false;edit.hidden=true;panel.elements.commissionEuros.focus();};
+  panel.append(save,cancel);menu.append(edit,commission,panel);
   edit.addEventListener("click",()=>{panel.hidden=false;edit.hidden=true;});
   cancel.addEventListener("click",()=>{panel.reset();panel.hidden=true;edit.hidden=false;});
   panel.addEventListener("submit",e=>{e.preventDefault();safe(()=>{if(!panel.reportValidity())return;controller.editCourse(c.id,Object.fromEntries(new FormData(panel)));renderLists();renderCashTotals();message("Course modifiée.");});});
@@ -716,13 +720,13 @@ function renderCommissions(){
  const month=$("commission-month").value;
  const groups=new Map();let monthly=0,total=0;
  for(const c of controller.snapshot().courses){
-  if(!c.hotelName||!c.commissionCents||!(c.finishedAt||c.status==="archived"))continue;
+  if(!c.commissionCents||!(c.finishedAt||c.status==="archived"))continue;
   total+=c.commissionCents;
   const day=c.finishedAt?window.TaxiCleanCore.paymentDay(c.finishedAt):c.date;
   if(!day||day.slice(0,7)!==month)continue;
   monthly+=c.commissionCents;
   const pot=window.TaxiCleanCore.doubleTreePot(c);
-  const label=pot?c.hotelName+" · Pot "+pot:[c.hotelName,...(/double\s*tree|standard/i.test(c.hotelName)?[c.contactName||"Sans contact"]:[])].join(" · ");
+  const label=pot?c.hotelName+" · Pot "+pot:[(c.hotelName||"Sans hôtel"),...(/double\s*tree|standard/i.test(c.hotelName)?[c.contactName||"Sans contact"]:[])].join(" · ");
   groups.set(label,(groups.get(label)||0)+c.commissionCents);
  }
  const free=controller.snapshot().freeCommissions||[];
