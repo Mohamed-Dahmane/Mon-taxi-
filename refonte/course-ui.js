@@ -610,6 +610,13 @@ function requestBankRefund(c,amount,mode){
  window.TaxiRefund.request(updated.id,updated.payment.reference,updated.payment.attemptId,updated.payment.amountCents,amount,mode);
  refundMessages.set(c.id,"Vérification SumUp en cours…");renderLists();
 }
+function commissionWhatsAppPhone(value){
+ let phone=String(value||"").replace(/[\s().-]/g,"");
+ if(phone.startsWith("00"))phone="+"+phone.slice(2);
+ else if(/^0[1-9][0-9]{7,8}$/.test(phone))phone="+32"+phone.slice(1);
+ if(!/^\+[1-9][0-9]{6,14}$/.test(phone))throw Error("Vérifie le numéro du contact de l’hôtel.");
+ return phone.slice(1);
+}
 function loadFromPlanning(c,afterLoad){
  const loaded=controller.load(c.id);
  renderLists();
@@ -617,12 +624,9 @@ function loadFromPlanning(c,afterLoad){
  const draft=window.TaxiCleanCore.commissionMessage(loaded);
  if(draft?.channel!=="whatsapp")return;
  const contact=controller.snapshot().contacts.find(item=>item.id===loaded.contactId&&item.hotelId===loaded.hotelId);
- let phone=String(contact?.phone||"").replace(/[\s().-]/g,"");
- if(phone.startsWith("00"))phone="+"+phone.slice(2);
- else if(/^0[1-9][0-9]{7,8}$/.test(phone))phone="+32"+phone.slice(1);
- if(!/^\+[1-9][0-9]{6,14}$/.test(phone))throw Error("Course chargée. Vérifie le numéro du contact de l’hôtel.");
+ const phone=commissionWhatsAppPhone(contact?.phone);
  if(typeof window.TaxiContacts?.open!=="function")throw Error("Course chargée. L’ouverture de WhatsApp nécessite Android.");
- window.TaxiContacts.open("https://wa.me/"+phone.slice(1)+"?text="+encodeURIComponent(draft.text));
+ window.TaxiContacts.open("https://wa.me/"+phone+"?text="+encodeURIComponent(draft.text));
 }
 function card(c,archived=false){
  const box=document.createElement("article");box.className="card";
@@ -702,7 +706,7 @@ function card(c,archived=false){
     const phone=String(contact?.phone||"").replace(/[^+0-9]/g,"");
     if(!/^\+?[0-9]{3,20}$/.test(phone))throw Error("Numéro du bénéficiaire indisponible.");
     if(typeof window.TaxiContacts?.open!=="function")throw Error("Envoi disponible sur Android.");
-    window.TaxiContacts.open(item.channel==="whatsapp"?"https://wa.me/"+phone.replace(/^\+/,"")+"?text="+encodeURIComponent(item.text):"sms:"+phone+"?body="+encodeURIComponent(item.text));
+    window.TaxiContacts.open(item.channel==="whatsapp"?"https://wa.me/"+commissionWhatsAppPhone(contact?.phone)+"?text="+encodeURIComponent(item.text):"sms:"+phone+"?body="+encodeURIComponent(item.text));
    });
    const mark=document.createElement("button");mark.type="button";mark.textContent="Confirmer l’envoi effectué";
    mark.onclick=()=>safe(()=>{if(confirm("Confirmer que le message a bien été envoyé ?")){controller.markCommissionMessage(c.id,item.key);renderLists();}});

@@ -178,6 +178,17 @@ public final class TaxiContactsBridge {
   if(!trusted()||url==null)return;
   try{Uri uri=Uri.parse(url);String scheme=uri.getScheme();Intent intent;
    if("tel".equals(scheme)&&uri.getSchemeSpecificPart().matches("\\+?[0-9]{3,20}"))intent=new Intent(Intent.ACTION_DIAL,uri);
+   else if("https".equals(scheme)&&"wa.me".equals(uri.getEncodedAuthority())
+       &&uri.getPath()!=null&&uri.getPath().matches("/[1-9][0-9]{6,14}")
+       &&uri.getFragment()==null&&uri.getQueryParameterNames().equals(java.util.Collections.singleton("text"))
+       &&uri.getQueryParameters("text").size()==1){
+    String text=uri.getQueryParameter("text");
+    if(text==null||text.isEmpty()||text.length()>2000)return;
+    Uri target=new Uri.Builder().scheme("https").authority("wa.me").appendPath(uri.getPath().substring(1)).appendQueryParameter("text",text).build();
+    intent=new Intent(Intent.ACTION_VIEW,target).setPackage("com.whatsapp");
+    try{activity.startActivity(intent);return;}
+    catch(android.content.ActivityNotFoundException unavailable){intent.setPackage("com.whatsapp.w4b");}
+   }
    else if("sms".equals(scheme)){
     String raw=url.substring(4);int mark=raw.indexOf('?');String number=mark<0?raw:raw.substring(0,mark);
     if(!number.matches("\\+?[0-9]{3,20}"))return;
