@@ -6,16 +6,16 @@ function preview(appContacts=[],phoneContacts=[],excluded=[]){
  const blocked=new Set(excluded),app=new Map(appContacts.map(c=>[key(c),c])),phone=new Map(phoneContacts.map(c=>[key(c),c]));
  const toApp=[],toPhone=[],conflicts=[];
  for(const [id,c] of phone)if(!app.has(id)&&!blocked.has(id))toApp.push(c);
- for(const [id,c] of app)if(!phone.has(id))toPhone.push(c);
+ for(const [id,c] of app)if(!phone.has(id)&&!blocked.has(id))toPhone.push(c);
  for(const [id,c] of app)if(phone.has(id)){
   const other=phone.get(id);
-  if(String(c.name??"").trim()!==String(other.name??"").trim())conflicts.push({id,app:c,samsung:other});
+  if(!blocked.has(id)&&String(c.name??"").trim()!==String(other.name??"").trim())conflicts.push({id,app:c,samsung:other});
  }
  return {toApp,toPhone,conflicts,requiresConfirmation:true};
 }
 function approvedChanges(plan,approved=false){
  if(!approved) return {toApp:[],toPhone:[],conflicts:[],approved:false};
- return {...plan,approved:true};
+ return {...plan,conflicts:[],approved:true}; // Les conflits restent à résoudre individuellement.
 }
 return {preview,approvedChanges};
 });
