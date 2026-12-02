@@ -4,7 +4,7 @@
 const sections=[
  {id:"courses",label:"Courses",items:[{id:"reservation",label:"Réservation"},{id:"direct",label:"Course directe"},{id:"free",label:"Course libre"}]},
  {id:"planning",label:"Planning",items:[{id:"today",label:"Aujourd’hui"},{id:"upcoming",label:"À venir"}]},
- {id:"directory",label:"Répertoire",items:[{id:"drivers",label:"Chauffeurs"},{id:"hotels",label:"Hôtels et contacts"}]},
+ {id:"directory",label:"Répertoire",items:[{id:"drivers",label:"Chauffeurs"},{id:"hotels",label:"Hôtels et contacts"},{id:"import-contacts",label:"Importer depuis Samsung"},{id:"sync-contacts",label:"Synchroniser avec Samsung"}]},
  {id:"history",label:"Historique",items:[{id:"archive",label:"Courses terminées"},{id:"trash",label:"Corbeille"}]},
  {id:"settings",label:"Paramètres",items:[{id:"backup",label:"Sauvegarde et restauration"}]}
 ];
