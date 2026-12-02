@@ -17,7 +17,9 @@ function validatePerVehicle(value,quantity){
  if(!parsed.valid)return parsed;
  const count=Number(quantity);
  if(!Number.isSafeInteger(count)||count<1)return {valid:false,error:"Nombre de véhicules invalide"};
- return {valid:true,amount:parsed.amount,total:parsed.amount*count};
+ const total=parsed.amount*count;
+ if(!Number.isSafeInteger(total))return {valid:false,error:"Commission totale trop élevée"};
+ return {valid:true,amount:parsed.amount,total};
 }
 function shouldShow(context={}){
  return Boolean(context.commissionApplicable);
