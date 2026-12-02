@@ -100,7 +100,7 @@ function create(core,sumupEvent,storage){
       const allowed=["client","room","phone","from","to","date","time"];
       const next={...c};
       for(const key of allowed)if(Object.prototype.hasOwnProperty.call(patch,key)){
-        if(typeof patch[key]!=="string"||patch[key].length>250)throw Error("Champ invalide");
+        if(typeof patch[key]!=="string"||patch[key].length>(key==="room"?40:250))throw Error("Champ invalide");
         next[key]=patch[key].trim();
       }
       if(Object.prototype.hasOwnProperty.call(patch,"driverId") && patch.driverId!==(c.driverId||"")){
