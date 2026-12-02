@@ -2,7 +2,7 @@ name: Mon Taxi Pro - contrôles ciblés avant compilation
 on:
   push:
     branches: [work/pro-2208-fold-planning]
-    paths: ['refonte/**', 'app/src/main/java/be/montaxi/gestion/TaxiContactsBridge.java', 'app/src/main/java/be/montaxi/gestion/TaxiReceiptPublisher.java', 'tests/pro-2208-changes-browser.cjs', 'tests/ReceiptQrContract.java', '.github/workflows/pro-2208-targeted-checks.yml']
+    paths: ['refonte/**', 'app/src/main/java/be/montaxi/gestion/TaxiContactsBridge.java', 'app/src/main/java/be/montaxi/gestion/TaxiReceiptPublisher.java', 'tests/pro-2208-changes-browser.cjs', 'tests/pro-airport-commission.cjs', 'tests/ReceiptQrContract.java', '.github/workflows/pro-2208-targeted-checks.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,6 +17,7 @@ jobs:
           node-version: '22'
       - run: npm install --no-save playwright
       - run: command -v google-chrome || npx playwright install --with-deps chromium
+      - run: node tests/pro-airport-commission.cjs
       - run: node tests/pro-2208-changes-browser.cjs
   qr:
     runs-on: ubuntu-24.04
