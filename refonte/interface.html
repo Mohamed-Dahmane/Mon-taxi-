@@ -66,6 +66,14 @@ button[data-go="direct"]{background:#438bc9;border-color:#a9d2f4;color:#101820}
 button[data-go="free-ride"]{background:#8ed69b;border-color:#bdebc5;color:#14251a}
 /* Accueil Fold fermé : quatre accès distincts, lisibles et sans chevauchement. */
 #home>.actions{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#home{gap:10px}
+#home>.overview{gap:8px;padding:12px}
+#home>.overview .balance{grid-column:1/-1}
+#home>.overview .amount{font-size:clamp(1.3rem,5cqw,1.65rem)}
+#home>.overview .line{font-size:.92rem}
+#home>h2{font-size:1.12rem}
+#home>.actions>button:focus-visible{outline:3px solid #f5f5f5;outline-offset:2px}
+
 #home>.actions>button{width:100%;min-width:0;min-height:60px;padding:12px 8px;white-space:normal;overflow-wrap:break-word;line-height:1.2;font-weight:700}
 #home>.actions>button[data-go="accounts"]{background:#304b64;border-color:#86b6db;color:#fff}
 @container (max-width:320px){#home>.actions{gap:8px}#home>.actions>button{font-size:.92rem;padding:10px 5px}}
