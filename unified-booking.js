@@ -33,8 +33,9 @@
     if(!course.departure)errors.push("Départ requis");
     if(!course.destination)errors.push("Destination requise");
     if(!course.time)errors.push("Heure requise");
+    if(course.kind==="reservation"&&!course.date)errors.push("Date requise");
     if(course.contactEnabled&&!course.contact)errors.push("Choisir un contact ou décocher Contact de l’hôtel");
-    if(course.fixedPriceEnabled&&course.fixedPrice&&!/^\\d+(?:[,.]\\d{1,2})?$/.test(course.fixedPrice))errors.push("Prix fixe invalide");
+    if(course.fixedPriceEnabled&&course.fixedPrice&&!/^\d+(?:[,.]\d{1,2})?$/.test(course.fixedPrice))errors.push("Prix fixe invalide");
     return errors;
   }
   return {normalize,validate};
