@@ -294,7 +294,18 @@ function saveIntegrated(r){
     message.scrollIntoView({block:"nearest"})
   }
 }
-function resolvedName(r,key,other){return (r[key]==="Autre"||r[key]==="Autre hôtel / entité")?(r[other]||r[key]):r[key]}function destinationName(r){return r.destination==="other"?(r.destinationOther||"Autre destination"):resolvedName(r,"hotel","otherHotel")}function updateCommission(){let n=Math.max(1,Number($("vans").value)||1),u=Number($("commissionUnit").value)||0;$("commission").value=(n*u).toFixed(2);$("commissionExplain").textContent=n+" × "+u.toFixed(2)+" € par "+($("vehicle").value==="Van"?"van":"véhicule")+" = "+(n*u).toFixed(2)+" € au total"}$("commissionUnit").addEventListener("input",updateCommission);$("vans").addEventListener("input",updateCommission);function refreshCommissionDefault(){
+function resolvedName(r,key,other){return (r[key]==="Autre"||r[key]==="Autre hôtel / entité")?(r[other]||r[key]):r[key]}function destinationName(r){return r.destination==="other"?(r.destinationOther||"Autre destination"):resolvedName(r,"hotel","otherHotel")}function updateCommission(){
+  const raw=$("commissionUnit").value.trim()
+  const n=Number($("vans").value)
+  const u=Number(raw)
+  if(!/^\d+$/.test(raw)||!Number.isSafeInteger(u)||!Number.isSafeInteger(n)||n<1||!Number.isSafeInteger(u*n)){
+    $("commission").value=""
+    $("commissionExplain").textContent="Saisir une commission entière en euros et un nombre de véhicules valide."
+    return
+  }
+  $("commission").value=(n*u).toFixed(2)
+  $("commissionExplain").textContent=n+" × "+u.toFixed(2)+" € par "+($("vehicle").value==="Van"?"van":"véhicule")+" = "+(n*u).toFixed(2)+" € au total"
+}$("commissionUnit").addEventListener("input",updateCommission);$("vans").addEventListener("input",updateCommission);function refreshCommissionDefault(){
   $("commissionUnit").value=String(Math.round(Number(commissionDefault())/Math.max(1,Number($("vans").value)||1)))
   updateCommission()
 }
