@@ -19,8 +19,10 @@ jobs:
           set -euo pipefail
           node --check refonte/course-ui.js
           node --check refonte/course-controller.js
+          node --check refonte/clean-core.js
           node tests/refonte-reservation-room-contract.cjs
           node tests/refonte-google-places-contract.cjs
+          echo 'TARGETED_CONTRACTS=PASSED'
       - name: Vérifier la configuration Google Places sans exposer de clé
         env:
           TAXI_GOOGLE_PLACES_ANDROID_KEY: ${{ secrets.TAXI_GOOGLE_PLACES_ANDROID_KEY }}
