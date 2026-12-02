@@ -39,4 +39,4 @@ jobs:
           node --check samsung-contact-sync-policy.js
           node --check samsung-contact-sync-policy.test.cjs
       - name: Exécuter les tests du bloc 1 et du Planning
-        run: node --test unified-booking.test.cjs planning-view.test.cjs free-course.test.cjs samsung-contact-import-policy.test.cjs
+        run: node --test unified-booking.test.cjs planning-view.test.cjs free-course.test.cjs samsung-contact-import-policy.test.cjs samsung-contact-sync-policy.test.cjs menu-structure.test.cjs
