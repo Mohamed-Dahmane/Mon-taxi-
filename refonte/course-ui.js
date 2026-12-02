@@ -672,7 +672,24 @@ function card(c,archived=false){
   const load=document.createElement("button");load.type="button";load.textContent="Chargé";
   load.onclick=()=>safe(()=>loadFromPlanning(c));box.append(load);
  }
- if(!archived||c.status==="awaiting_payment"){const b=document.createElement("button");b.type="button";b.className="primary";b.dataset.course=c.id;b.textContent=c.status==="awaiting_payment"||c.status==="payment_pending"?"Ouvrir le paiement":"Ouvrir la course";box.append(b);}
+ if(!archived||c.status==="awaiting_payment"){
+  const payment=c.status==="awaiting_payment"||c.status==="payment_pending";
+  const open=document.createElement("button");
+  open.type="button";open.dataset.course=c.id;
+  if(payment){
+   open.className="primary";open.textContent="Ouvrir le paiement";box.append(open);
+  }else{
+   open.textContent=h.textContent;
+   open.setAttribute("aria-label","Ouvrir la course · "+h.textContent+" · "+p.textContent);
+   open.style.cssText="font:inherit;color:inherit;text-align:inherit;background:transparent;border:0;padding:0;cursor:pointer";
+   h.replaceChildren(open);
+  }
+  box.style.cursor="pointer";
+  box.addEventListener("click",event=>{
+   if(event.defaultPrevented||event.target.closest("button,a,details,form,input,select,textarea,label,[role='button']"))return;
+   open.click();
+  });
+ }
  return box;
 }
 for(const id of ["planning-reverse","archives-reverse"]){
