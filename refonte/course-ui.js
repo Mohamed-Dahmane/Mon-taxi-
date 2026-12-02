@@ -925,7 +925,7 @@ function renderLists(){
    if(c.kind!=="reservation"||c.status!=="planned"||c.driverIsMe!==true)continue;
    const pickup=Date.parse(c.scheduledAt||(c.date+"T"+c.time));
    if(!Number.isFinite(pickup)||pickup<=now)continue;
-   for(const minutes of [60,30])reminders.push({id:c.id+":"+minutes,pickup,at:pickup-minutes*60000,time:c.time||"",date:c.date||"",hotel:c.from||c.hotelName||"",destination:c.to||"",hotelName:c.hotelName||"",client:c.client||"",phone:c.phone||"",driver:c.driverName||"Moi",contact:c.contactName||"",vehicle:c.vehicleType||c.vehicle||"",note:c.note||c.notes||""});
+   for(const minutes of [60,30])reminders.push({id:c.id+":"+minutes,pickup,at:pickup-minutes*60000,time:c.time||"",date:c.date||"",hotel:c.from||c.hotelName||"",destination:c.to||"",hotelName:c.hotelName||"",client:c.client||"",room:c.room||"",phone:c.phone||"",driver:c.driverName||"Moi",contact:c.contactName||"",vehicle:c.vehicleType||c.vehicle||"",note:c.note||c.notes||""});
   }
   try{window.TaxiReminder.schedule(JSON.stringify(reminders));}catch(e){console.warn("Rappels Android indisponibles",e);}
  }
