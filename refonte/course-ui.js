@@ -669,6 +669,10 @@ function card(c,archived=false){
  }
  if(archived&&c.status==="awaiting_payment"&&Number.isSafeInteger(c.paymentDraftCents)){const due=document.createElement("p");due.textContent="À encaisser : "+euros(c.paymentDraftCents);box.append(due);}
  if(!archived&&c.status==="planned"){
+  if(c.from?.trim()){
+   const pickup=document.createElement("button");pickup.type="button";pickup.textContent="Waze vers le départ";
+   pickup.onclick=()=>safe(()=>launchWaze(c));box.append(pickup);
+  }
   const load=document.createElement("button");load.type="button";load.textContent="Chargé";
   load.onclick=()=>safe(()=>loadFromPlanning(c));box.append(load);
  }
