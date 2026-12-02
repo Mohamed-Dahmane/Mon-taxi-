@@ -1180,14 +1180,26 @@ for(const form of document.querySelectorAll("form[data-kind]")){
 }
 for(const field of document.querySelectorAll("input[name=from],input[name=to],input[name=client],input[name=label]")){
  field.addEventListener("focus",()=>field.select());
- suggest(field,()=>{
-  const state=controller.snapshot(),places=["from","to"].includes(field.name);
-  const values=places?[...state.hotels.map(h=>h.name),...state.courses.flatMap(c=>[c.from,c.to])]:state.courses.map(c=>c.client);
-  return Array.from(new Set(values.filter(Boolean)),label=>({label}));
- },choice=>{field.value=choice.label;field.dispatchEvent(new Event("input",{bubbles:true}));field.dispatchEvent(new Event("change",{bubbles:true}));},["from","to"].includes(field.name));
+ if(["from","to"].includes(field.name)){
+  attachAddressSuggestions(field);
+ }else{
+  suggest(field,()=>{
+   const clients=controller.snapshot().courses.map(c=>c.client).filter(Boolean);
+   return Array.from(new Set(clients),label=>({label}));
+  },choice=>applySuggestion(field,choice));
+ }
+}
+function applySuggestion(field,choice){
+ field.value=choice.label;
+ field.dispatchEvent(new Event("input",{bubbles:true}));
+ field.dispatchEvent(new Event("change",{bubbles:true}));
 }
 function attachAddressSuggestions(field){
- suggest(field,()=>{const state=controller.snapshot();return Array.from(new Set([...state.hotels.map(h=>h.name),...state.courses.flatMap(c=>[c.from,c.to,...(c.stops||[])])].filter(Boolean)),label=>({label}));},choice=>{field.value=choice.label;field.dispatchEvent(new Event("input",{bubbles:true}));field.dispatchEvent(new Event("change",{bubbles:true}));},true);
+ suggest(field,()=>{
+  const state=controller.snapshot();
+  const addresses=[...state.hotels.map(h=>h.name),...state.courses.flatMap(c=>[c.from,c.to,...(c.stops||[])])];
+  return Array.from(new Set(addresses.filter(Boolean)),label=>({label}));
+ },choice=>applySuggestion(field,choice),true);
 }
 attachAddressSuggestions($("new-destination"));
 const reservationTime=$("reservation-time");
