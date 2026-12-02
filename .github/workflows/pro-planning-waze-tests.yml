@@ -15,6 +15,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       full: ${{ steps.scope.outputs.full }}
+      qr_only: ${{ steps.scope.outputs.qr_only }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -37,21 +38,30 @@ jobs:
               "tests/refonte-upgrade-2208.cjs",
           }
           full = True
-          # Only a single, explicitly scoped layout commit may use targeted validation.
+          qr_only = False
+          # Only a single, explicitly scoped commit may use targeted validation.
           # Full validation remains the default, and is always run on manual dispatch.
-          if os.environ["EVENT"] == "push" and os.environ["MESSAGE"].rstrip().endswith("[portrait-only]"):
+          message = os.environ["MESSAGE"].rstrip()
+          if os.environ["EVENT"] == "push" and message.endswith(("[portrait-only]","[qr-ci-only]")):
               try:
                   parent = subprocess.check_output(["git", "rev-parse", "HEAD^"], text=True).strip()
                   if parent == os.environ["BEFORE"]:
                       files = set(subprocess.check_output(["git", "diff", "--name-only", parent, "HEAD"], text=True).splitlines())
-                      full = not (files and files <= allowed)
+                      if message.endswith("[portrait-only]"):
+                          full = not (files and files <= allowed)
+                      elif files and files <= {".github/workflows/pro-planning-waze-tests.yml", ".github/workflows/pro-2208-targeted-checks.yml"}:
+                          qr_only = True
+                          full = False
               except subprocess.CalledProcessError:
                   pass
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
               output.write("full=" + str(full).lower() + "\n")
-          print("Validation complète" if full else "Validation ciblée : portrait et continuité")
+              output.write("qr_only=" + str(qr_only).lower() + "\n")
+          print("Validation complète" if full else "Validation ciblée : QR et sources Android" if qr_only else "Validation ciblée : portrait et continuité")
           PY
   portrait:
+    needs: validation-scope
+    if: needs.validation-scope.outputs.qr_only != 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
@@ -131,5 +141,15 @@ jobs:
           packages: 'platform-tools platforms;android-37.0 build-tools;36.0.0'
       - name: Vérifier les sources Android sans créer une APK
         run: |
+          set -euo pipefail
           gradle --no-daemon --console=plain --max-workers=2 :app:compileDebugJavaWithJavac
           test ! -d app/build/outputs/apk
+      - name: Vérifier les QR avec la dépendance ZXing réellement utilisée par Android
+        run: |
+          set -euo pipefail
+          cache="${GRADLE_USER_HOME:-$HOME/.gradle}/caches/modules-2/files-2.1/com.google.zxing/core/3.5.3"
+          jar=$(find "$cache" -type f -name core-3.5.3.jar -print -quit)
+          test -s "$jar"
+          mkdir -p /tmp/receipt-qr-classes
+          javac -cp "$jar" -d /tmp/receipt-qr-classes app/src/main/java/be/montaxi/gestion/TaxiReceiptPublisher.java tests/ReceiptQrContract.java
+          java -cp "/tmp/receipt-qr-classes:$jar" be.montaxi.gestion.ReceiptQrContract
