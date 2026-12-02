@@ -25,7 +25,7 @@ assert.equal(await page.locator('#ride').isVisible(),true);
 await page.locator('#ride-next').click(); // validation manuelle de l'arrêt
 assert.equal(await page.evaluate(()=>watches.length),1);
 const oldKey=await page.evaluate(()=>watches[0].key);
-await fire(oldKey,31,8);assert.equal(await page.locator('#ride').isVisible(),true);
+await fire(oldKey,16,8);assert.equal(await page.locator('#ride').isVisible(),true);
 await fire(oldKey,15,16);assert.equal(await page.locator('#ride').isVisible(),true);
 await fire("obsolete");assert.equal(await page.locator('#ride').isVisible(),true);
 await page.locator('[data-page=home]').click(); 

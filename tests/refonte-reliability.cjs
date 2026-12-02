@@ -204,18 +204,18 @@ console.log("Destination modifiée et reprise sans double encaissement OK.");
  vm.createContext(ctx);vm.runInContext(source.slice(helpersStart,helpersEnd)+source.slice(continueStart,continueEnd)+source.slice(start,end),ctx);
  const check=()=>vm.runInContext("checkArrival()",ctx);
  const emit=(distance,accuracy=10,t=token)=>events["taxi-arrival"]({detail:{token:t,distance,accuracy}});
- check();emit(31);assert.equal(finished,0);
- check();emit(29,16);assert.equal(finished,0);
- check();emit(29,10,"stale");assert.equal(finished,0);
- c.to="CRL";emit(29);assert.equal(finished,0);
- check();emit(30);assert.equal(finished,1);assert.equal(page,"payment");
- emit(29);assert.equal(finished,1);
+ check();emit(16);assert.equal(finished,0);
+ check();emit(14,16);assert.equal(finished,0);
+ check();emit(14,10,"stale");assert.equal(finished,0);
+ c.to="CRL";emit(14);assert.equal(finished,0);
+ check();emit(15);assert.equal(finished,1);assert.equal(page,"payment");
+ emit(14);assert.equal(finished,1);
  c={id:"free-gps",to:"",stops:["A","B"],stopIndex:0,status:"in_progress"};page="ride";
  check();const oldToken=token;emit(29);assert.equal(c.stopIndex,1);assert.equal(finished,1);assert.equal(page,"ride");
  check();emit(29,10,oldToken);assert.equal(c.stopIndex,1);
  emit(29);assert.equal(c.stopIndex,2);assert.equal(finished,1);assert.equal(page,"ride");
 }
-console.log("GPS : seuil 30 m, précision, destination modifiée et événement répété OK.");
+console.log("GPS : seuil final 15 m, arrêts intermédiaires 30 m, précision, destination modifiée et événement répété OK.");
 
  // Reminder scheduling must be read-only and preserve both distinct alarm identifiers.
 {

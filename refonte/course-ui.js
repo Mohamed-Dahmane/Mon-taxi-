@@ -712,7 +712,7 @@ window.addEventListener("taxi-final-arrival",e=>safe(()=>{
  const d=e.detail;
  if(typeof d?.key!=="string"||!d.key)return;
  const c=controller.snapshot().courses.find(x=>finalArrivalKey(x)===d.key);
- if(!c||!Number.isFinite(d.distance)||d.distance<0||d.distance>30||!Number.isFinite(d.accuracy)||d.accuracy<0||d.accuracy>15){if(d?.key)window.TaxiLocation?.ackFinalArrival?.(d.key);return;}
+ if(!c||!Number.isFinite(d.distance)||d.distance<0||d.distance>15||!Number.isFinite(d.accuracy)||d.accuracy<0||d.accuracy>15){if(d?.key)window.TaxiLocation?.ackFinalArrival?.(d.key);return;}
  if((selected!==c.id&&["payment","cash","sumup"].some(id=>!$(id).hidden))||!$("receipt").hidden)return;
  selected=c.id;
  $('amount').value=c.paymentDraftCents?(c.paymentDraftCents/100).toFixed(2).replace(".",","):"";
@@ -736,7 +736,7 @@ window.addEventListener("taxi-arrival",e=>safe(()=>{
  const d=e.detail,c=current(),a=arrivalCheck;
  if(!a||!c||d?.token!==a.token||c.id!==a.id||target(c)!==a.to||targetPlaceRef(c)!==a.placeId||(c.destinationHistory||[]).length!==a.revision||(c.routeRevision||0)!==a.routeRevision||(c.stopIndex||0)!==a.index||c.status!=="in_progress"||$("ride").hidden)return;
  arrivalCheck=null;
- if(!Number.isFinite(d.distance)||d.distance<0||d.distance>30||!Number.isFinite(d.accuracy)||d.accuracy<0||d.accuracy>15)return;
+ if(!Number.isFinite(d.distance)||d.distance<0||d.distance>(nextStop(c)?30:15)||!Number.isFinite(d.accuracy)||d.accuracy<0||d.accuracy>15)return;
  if(nextStop(c)){continueAfterStop(c,a.index,a.routeRevision);return;}
  controller.finish(c.id);show("payment");message("Arrivée à destination — paiement proposé.");
 }));

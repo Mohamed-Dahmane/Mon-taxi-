@@ -89,7 +89,7 @@ public final class TaxiArrivalService extends Service {
      long age=SystemClock.elapsedRealtimeNanos()-location.getElapsedRealtimeNanos();
      if(age<0||age>15000000000L||location.hasSpeed()&&location.getSpeed()>3f)return;
      float[] distance=new float[1];Location.distanceBetween(location.getLatitude(),location.getLongitude(),latitude,longitude,distance);
-     if(!Float.isFinite(distance[0])||distance[0]<0||distance[0]>30)return;
+     if(!Float.isFinite(distance[0])||distance[0]<0||distance[0]>15)return;
      try{
       JSONObject found=new JSONObject();found.put("key",expected);found.put("distance",distance[0]);found.put("accuracy",location.getAccuracy());
       result=found;stopped=true;
