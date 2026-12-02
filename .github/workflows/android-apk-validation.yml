@@ -1,0 +1,250 @@
+name: Mon Taxi Pro 2209 - validation signée privée
+on:
+  push:
+    branches: ['validation/mon-taxi-pro-2209']
+    paths: ['.github/workflows/android-apk-validation.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  android:
+    if: github.ref_name == 'validation/mon-taxi-pro-2209'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Contrôles bloquants avant compilation
+        env:
+          TAXI_GOOGLE_PLACES_ANDROID_KEY: ${{ secrets.TAXI_GOOGLE_PLACES_ANDROID_KEY }}
+          EXPECTED_CERT: ${{ secrets.TAXI_INSTALLED_SIGNING_CERT_SHA256 }}
+        run: |
+          python3 - <<'PY'
+          import os, re
+          if not re.fullmatch(r'AIza[A-Za-z0-9_-]{30,60}', os.environ.get('TAXI_GOOGLE_PLACES_ANDROID_KEY', '').strip()):
+              raise SystemExit('Configuration Google Places absente ou invalide : compilation bloquée.')
+          cert = re.sub(r'[:\s]', '', os.environ.get('EXPECTED_CERT', ''))
+          if not re.fullmatch(r'[0-9A-Fa-f]{64}', cert):
+              raise SystemExit('Empreinte de signature installée absente ou invalide : compilation bloquée.')
+          print('Contrôles préalables : OK')
+          PY
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '9.6.0'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-37.0 build-tools;36.0.0'
+      - name: Vérifier les ressources sources
+        run: |
+          set -euo pipefail
+          for f in refonte/interface.html refonte/clean-core.js refonte/course-controller.js refonte/sumup-course-payment.js refonte/course-ui.js app/mercedes-foreground.webp app/mercedes-studio.webp app/icon/mon_taxi.jpg.base64; do
+            test -s "$f"
+          done
+      - name: Préparer exclusivement les ressources Android de refonte
+        run: |
+          set -euo pipefail
+          rm -rf app/src/main/assets
+          mkdir -p app/src/main/assets/app app/src/main/res/drawable-nodpi
+          cp refonte/interface.html app/src/main/assets/index.html
+          cp refonte/clean-core.js refonte/course-controller.js refonte/sumup-course-payment.js refonte/course-ui.js app/src/main/assets/
+          cp app/mercedes-foreground.webp app/mercedes-studio.webp app/src/main/assets/app/
+          base64 -d app/icon/mon_taxi.jpg.base64 > app/src/main/res/drawable-nodpi/mon_taxi_icon.jpg
+          cmp refonte/interface.html app/src/main/assets/index.html
+          ! grep -rE 'taxi_management_backups|taxi_hotel_sync|github[.]io|taxi_sumup_transactions' app/src/main/assets --include='*.html' --include='*.js'
+      - uses: actions/cache@v5
+        if: (github.ref_name == 'integration/lot-fonctionnel-20261130' || github.ref_name == 'validation/mon-taxi-pro-2209')
+        id: poi-cache
+        with:
+          path: .poi-cache
+          key: belgium-poi-v1-${{ hashFiles('scripts/build-belgium-poi.py') }}
+      - uses: actions/download-artifact@v7
+        if: (github.ref_name == 'integration/lot-fonctionnel-20261130' || github.ref_name == 'validation/mon-taxi-pro-2209') && steps.poi-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        with:
+          name: belgium-poi-test-ODbL
+          run-id: 46427315921
+          github-token: ${{ github.token }}
+          path: .poi-cache
+      - name: Générer la base si le cache est absent
+        if: (github.ref_name == 'integration/lot-fonctionnel-20261130' || github.ref_name == 'validation/mon-taxi-pro-2209') && steps.poi-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p .poi-cache
+          if test -s .poi-cache/belgium-poi.sqlite; then exit 0; fi
+          curl -fL --retry 3 --retry-all-errors --connect-timeout 20 --max-time 900 https://download.geofabrik.de/europe/belgium-latest.osm.pbf -o belgium.pbf
+          python -m pip install osmium
+          python scripts/build-belgium-poi.py
+          mv belgium-poi.sqlite .poi-cache/
+      - name: Embarquer la base locale
+        if: (github.ref_name == 'integration/lot-fonctionnel-20261130' || github.ref_name == 'validation/mon-taxi-pro-2209')
+        run: cp .poi-cache/belgium-poi.sqlite app/src/main/assets/
+      - name: Vérifier la base locale
+        if: (github.ref_name == 'integration/lot-fonctionnel-20261130' || github.ref_name == 'validation/mon-taxi-pro-2209')
+        run: |
+          python3 - <<'PY'
+          import sqlite3
+          db=sqlite3.connect('app/src/main/assets/belgium-poi.sqlite')
+          assert db.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
+          assert db.execute('SELECT count(*) FROM poi').fetchone()[0]>10000
+          PY
+      - name: Tester la recherche locale belge sans réseau
+        if: (github.ref_name == 'integration/lot-fonctionnel-20261130' || github.ref_name == 'validation/mon-taxi-pro-2209')
+        run: |
+          python3 - <<'PY'
+          import sqlite3, math, time
+          db=sqlite3.connect('file:app/src/main/assets/belgium-poi.sqlite?mode=ro',uri=True)
+          sql='SELECT name,lat,lon FROM poi WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?'
+          for city,lat,lon in [('Bruxelles',50.8467,4.3525),('Anvers',51.2213,4.3997),('Gand',51.0543,3.7174),('Ixelles Flagey',50.8276,4.3725),('Uccle centre',50.8035,4.3365),('Bruges Markt',51.2089,3.2242),('Louvain Grote Markt',50.8798,4.7005),('Liège Saint-Lambert',50.645,5.573),('Namur centre',50.465,4.866),('Charleroi centre',50.4115,4.4446),('Mons Grand-Place',50.454,3.952),('Dilbeek centre',50.847,4.263),('Tervuren centre',50.824,4.514),('La Hulpe centre',50.730,4.485),('BRU terminal',50.897,4.483),('CRL terminal',50.467,4.464),('Durbuy centre',50.352,5.456),('Bastogne centre',50.003,5.718),('Hasselt centre',50.930,5.338),('Genk centre',50.966,5.500)]:
+              dy=150/111195
+              dx=dy/max(.001,math.cos(math.radians(lat)))
+              start=time.monotonic()
+              rows=db.execute(sql,(lat-dy,lat+dy,lon-dx,lon+dx)).fetchall()
+              elapsed=time.monotonic()-start
+              found=[]
+              for name,y,x in rows:
+                  a=math.sin(math.radians(y-lat)/2)**2+math.cos(math.radians(lat))*math.cos(math.radians(y))*math.sin(math.radians(x-lon)/2)**2
+                  distance=12742000*math.asin(math.sqrt(min(1,a)))
+                  if name and name.strip() and distance<=150: found.append((distance,name))
+              assert found, city
+              seen=set()
+              unique=[]
+              for distance,name in sorted(found):
+                  key=name.strip().lower()
+                  if key not in seen: seen.add(key);unique.append((distance,name))
+              assert all(0<=d<=150 for d,n in unique)
+              assert elapsed<5, (city,elapsed)
+              print(city,len(unique),'établissements, SQL',round(elapsed*1000,1),'ms')
+          assert not db.execute(sql,(0,0,0,0)).fetchall()
+          print('Recherche locale et zone vide : OK')
+          PY
+      - uses: actions/cache@v5
+        if: (github.ref_name == 'integration/lot-fonctionnel-20261130' || github.ref_name == 'validation/mon-taxi-pro-2209')
+        id: street-cache
+        with:
+          path: .street-cache
+          key: belgium-streets-v2-${{ hashFiles('scripts/build-belgium-address-index.py') }}
+      - name: Préparer l'index compact des rues
+        if: (github.ref_name == 'integration/lot-fonctionnel-20261130' || github.ref_name == 'validation/mon-taxi-pro-2209')
+        run: |
+          set -euo pipefail
+          mkdir -p .street-cache
+          if ! test -s .street-cache/belgium-streets.sqlite; then
+            if ! test -s belgium.pbf; then
+              curl -fL --retry 3 --connect-timeout 20 --max-time 900 https://download.geofabrik.de/europe/belgium-latest.osm.pbf -o belgium.pbf
+            fi
+            python -m pip install osmium
+            python scripts/build-belgium-address-index.py
+            python - <<'PY'
+          import sqlite3
+          db=sqlite3.connect('.street-cache/belgium-streets.sqlite')
+          db.execute("ATTACH DATABASE 'belgium-poi.sqlite' AS source")
+          db.execute('CREATE TABLE street(label TEXT, normalized TEXT COLLATE NOCASE, lat REAL, lon REAL)')
+          import unicodedata
+          def normalize(value):
+              return ' '.join(''.join(c for c in unicodedata.normalize('NFKD',value.casefold()) if not unicodedata.combining(c)).split())
+          db.create_function('normalize',1,normalize)
+          db.execute("INSERT INTO street SELECT min(street_label),normalize(street_label),avg(lat),avg(lon) FROM source.address GROUP BY normalize(street_label),round(lat,2),round(lon,2)")
+          db.execute("CREATE TABLE address AS SELECT DISTINCT label,normalized,lat,lon FROM source.address WHERE house_number <> ''")
+          db.execute("CREATE INDEX address_search ON address(normalized)")
+          db.execute('CREATE INDEX street_search ON street(normalized)')
+          db.commit()
+          db.close()
+          PY
+          fi
+          cp .street-cache/belgium-streets.sqlite app/src/main/assets/
+          python - <<'PY'
+          import sqlite3
+          db=sqlite3.connect('app/src/main/assets/belgium-streets.sqlite')
+          assert db.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
+          assert db.execute('SELECT count(*) FROM street').fetchone()[0]>10000
+          assert db.execute('SELECT count(*) FROM address').fetchone()[0]>10000
+          PY
+      - name: Préparer la signature persistante
+        env:
+          TAXI_KEYSTORE_B64: ${{ secrets.TAXI_KEYSTORE_B64 }}
+          TAXI_SIGNING_STORE_PASSWORD: ${{ secrets.TAXI_SIGNING_STORE_PASSWORD }}
+          TAXI_SIGNING_KEY_ALIAS: ${{ secrets.TAXI_SIGNING_KEY_ALIAS }}
+          TAXI_SIGNING_KEY_PASSWORD: ${{ secrets.TAXI_SIGNING_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          for name in TAXI_KEYSTORE_B64 TAXI_SIGNING_STORE_PASSWORD TAXI_SIGNING_KEY_ALIAS TAXI_SIGNING_KEY_PASSWORD; do
+            test -n "${!name}" || { echo "Secret manquant : $name"; exit 1; }
+          done
+          python3 - <<'PY'
+          import base64, os, re
+          from pathlib import Path
+          value=re.sub(r"^(?:export\s+)?TAXI_KEYSTORE_B64\s*=\s*", "", os.environ["TAXI_KEYSTORE_B64"].strip()).strip("'\"")
+          value=re.sub(r"\s+", "", value.replace("\\r","").replace("\\n",""))
+          data=base64.b64decode(value+"="*(-len(value)%4),altchars=b"-_",validate=True)
+          Path(os.environ["RUNNER_TEMP"],"taxi-release.jks").write_bytes(data)
+          PY
+          echo "TAXI_SIGNING_STORE_FILE=$RUNNER_TEMP/taxi-release.jks" >> "$GITHUB_ENV"
+      - name: Compiler la Release signée
+        env:
+          EXPECTED_CERT: ${{ secrets.TAXI_INSTALLED_SIGNING_CERT_SHA256 }}
+          TAXI_GOOGLE_PLACES_ANDROID_KEY: ${{ secrets.TAXI_GOOGLE_PLACES_ANDROID_KEY }}
+          TAXI_SIGNING_STORE_PASSWORD: ${{ secrets.TAXI_SIGNING_STORE_PASSWORD }}
+          TAXI_SIGNING_KEY_ALIAS: ${{ secrets.TAXI_SIGNING_KEY_ALIAS }}
+          TAXI_SIGNING_KEY_PASSWORD: ${{ secrets.TAXI_SIGNING_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          gradle --no-daemon --console=plain --stacktrace --max-workers=2 assembleRelease 2>&1 | tee android-build.log
+          test -s app/build/outputs/apk/release/app-release.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk > release-certificate.txt
+          actual=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' release-certificate.txt | tr '[:upper:]' '[:lower:]')
+          expected=$(printf '%s' "$EXPECTED_CERT" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')
+          test -n "$expected" && test "$actual" = "$expected" || { echo "Certificat stable absent ou différent : publication bloquée"; exit 1; }
+          echo "Certificat de signature identique à la référence installée : OK"
+          badging=$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging app/build/outputs/apk/release/app-release.apk)
+          printf '%s\n' "$badging" | grep -F "package: name='be.montaxi.pro' versionCode='2209' versionName='Mon Taxi Pro 2209'" >/dev/null
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk dist/Mon-Taxi-Pro-2209.apk
+          (cd dist && sha256sum Mon-Taxi-Pro-2209.apk > Mon-Taxi-Pro-2209.sha256)
+      - name: Vérifier le contenu réellement embarqué dans l'APK
+        run: |
+          python3 - <<'PY'
+          import zipfile
+          from pathlib import Path
+          apk=Path('dist/Mon-Taxi-Pro-2209.apk')
+          expected={'index.html','clean-core.js','course-controller.js','sumup-course-payment.js','course-ui.js'}
+          with zipfile.ZipFile(apk) as z:
+              app_sources={n.removeprefix('assets/') for n in z.namelist() if n.startswith('assets/') and n.endswith(('.html','.js','.css')) and '/' not in n.removeprefix('assets/')}
+              assert app_sources==expected, f'Sources embarquées inattendues: {app_sources}'
+              for n in sorted(expected):
+                  original='interface.html' if n=='index.html' else n
+                  data=z.read('assets/'+n)
+                  assert data==Path('refonte',original).read_bytes(), n
+                  for forbidden in (b'taxi_management_backups',b'taxi_hotel_sync',b'taxi_sumup_transactions',b'github.io'):
+                      assert forbidden not in data,(n,forbidden)
+              for n in ('assets/app/mercedes-foreground.webp','assets/app/mercedes-studio.webp'):
+                  assert z.read(n)==Path(n.removeprefix('assets/')).read_bytes(), n
+              assert Path('app/src/main/assets/belgium-poi.sqlite').is_file()
+              assert Path('app/src/main/assets/belgium-streets.sqlite').is_file()
+              if Path('app/src/main/assets/belgium-poi.sqlite').exists():
+                  assert z.read('assets/belgium-poi.sqlite')==Path('app/src/main/assets/belgium-poi.sqlite').read_bytes()
+              if Path('app/src/main/assets/belgium-streets.sqlite').exists():
+                  assert z.read('assets/belgium-streets.sqlite')==Path('app/src/main/assets/belgium-streets.sqlite').read_bytes()
+              assert z.testzip() is None
+              print('APK : seules les sources Android de refonte sont embarquées, aucun ancien flux partagé.')
+          PY
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: journal-compilation-technique
+          path: android-build.log
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Préparer le fichier APK direct dans un brouillon privé de release GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=mon-taxi-pro-2209-validation
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "La release existe déjà : publication arrêtée pour éviter un remplacement."
+            exit 1
+          fi
+          gh release create "$tag" --target "$GITHUB_SHA" --draft --prerelease --title "Mon Taxi Pro 2209 — validation sur Fold" --notes "APK de test interne signée, Google Places non encore validé sur téléphone. Ne pas publier en production. Tester à l’arrêt. Base locale conservée temporairement." dist/Mon-Taxi-Pro-2209.apk dist/Mon-Taxi-Pro-2209.sha256
