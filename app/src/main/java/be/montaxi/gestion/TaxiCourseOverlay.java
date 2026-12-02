@@ -33,6 +33,18 @@ final class TaxiCourseOverlay {
  private ImageView view;
  private WindowManager.LayoutParams params;
  private String courseId;
+ private boolean foreground=true;
+ private Integer lastX,lastY;
+ void setForeground(boolean value){
+  foreground=value;
+  if(value){hide();return;}
+  String active=app.getSharedPreferences("taxi_waze_refonte",Context.MODE_PRIVATE).getString("activeCourse",null);
+  if(active!=null&&active.matches("[a-zA-Z0-9_-]{1,80}"))show(active);
+  else hide();
+ }
+ boolean canShow(String id){
+  return id!=null&&id.equals(app.getSharedPreferences("taxi_waze_refonte",Context.MODE_PRIVATE).getString("activeCourse",null))&&Settings.canDrawOverlays(app);
+ }
  private WeakReference<TaxiContactsBridge> bridge=new WeakReference<>(null);
  private final ComponentCallbacks configuration=new ComponentCallbacks(){
   @Override public void onConfigurationChanged(Configuration config){if(view!=null)view.post(()->fit(true));}
@@ -59,7 +71,7 @@ final class TaxiCourseOverlay {
   }catch(Exception ignored){}
  }
  void show(String id){
-  if(!Settings.canDrawOverlays(app)){hide();return;}
+  if(foreground||!canShow(id)){hide();return;}
   if(view!=null){courseId=id;fit(true);return;}
   try{
    Display display=app.getSystemService(DisplayManager.class).getDisplay(Display.DEFAULT_DISPLAY);
@@ -82,7 +94,7 @@ final class TaxiCourseOverlay {
    }catch(Exception e){view.setImageResource(android.R.drawable.ic_menu_directions);}
    GradientDrawable background=new GradientDrawable();background.setColor(0xff101319);background.setCornerRadius(dp(58));background.setStroke(dp(2),0xffe7f1ff);view.setBackground(background);
    params=new WindowManager.LayoutParams(dp(58),dp(58),WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,PixelFormat.TRANSLUCENT);
-   params.gravity=Gravity.TOP|Gravity.LEFT;params.x=dp(12);params.y=dp(190);fit(false);
+   params.gravity=Gravity.TOP|Gravity.LEFT;params.x=lastX==null?dp(12):lastX;params.y=lastY==null?dp(190):lastY;fit(false);
    view.setOnClickListener(v->returnToCourse());
    view.setOnTouchListener(new android.view.View.OnTouchListener(){
     float startX,startY;int initialX,initialY;boolean moved;
@@ -113,10 +125,11 @@ final class TaxiCourseOverlay {
   try{
    Intent back=new Intent(app,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_REORDER_TO_FRONT|Intent.FLAG_ACTIVITY_SINGLE_TOP);
    app.startActivity(back);
-   TaxiContactsBridge owner=bridge.get();if(owner!=null)owner.requestWazeReturn();
+   // The resumed Activity consumes the request after its WebView is ready.
   }catch(Exception ignored){/* Manual return also consumes the saved request. */}
  }
  void hide(){
+  if(params!=null){lastX=params.x;lastY=params.y;}
   if(windowContext!=null)try{windowContext.unregisterComponentCallbacks(configuration);}catch(Exception ignored){}
   if(view!=null&&manager!=null)try{manager.removeView(view);}catch(Exception ignored){}
   view=null;params=null;courseId=null;manager=null;windowContext=null;

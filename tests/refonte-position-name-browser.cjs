@@ -8,7 +8,7 @@ try{for(const width of require("./refonte-browser-widths.cjs")){
   localStorage.setItem("mon-taxi-android-refonte:v1",JSON.stringify({version:1,state:{hotels:[{id:"h-registered",name:"DoubleTree",defaultContactId:null},{id:"h-away",name:"Grand Hôtel éloigné",defaultContactId:null},{id:"central-hotel",name:"Central Hôtel",defaultContactId:null}],contacts:[],drivers:[],courses:Array.from({length:15},(_,i)=>({id:"history-"+i,kind:"direct",status:"planned",from:"Central adresse ancienne "+i,to:"Autre",payment:null,driverIsMe:true,commissionCents:0})),ledger:[],entries:{},fixed:{}}}));
   window.fix={latitude:50.85,longitude:4.35,accuracy:8};
   window.nearbyResponse={elements:[]};
-  window.googleSearchResponse={results:[{label:"50.85, 4.35"},{label:"Rue de la Loi 16, Bruxelles"}],ok:true};
+  window.googleSearchResponse={results:[{label:"50.85, 4.35"},{label:"Rue de la Loi 16, 1000 Bruxelles"}],ok:true};
   window.navCalls=[];window.TaxiContacts={activateCourseBubble:()=>{},navigateWaze:(id,label)=>navCalls.push({id,label}),navigateWazePlace:(id,placeId)=>navCalls.push({id,placeId})};
   window.TaxiLocation={searchAddress:(token,query)=>window.dispatchEvent(new CustomEvent("taxi-address",{detail:{token,provider:"google-places",...googleSearchResponse}})),requestPosition:()=>window.dispatchEvent(new CustomEvent("taxi-location",{detail:fix})),nearby:(token)=>{const detail={token,data:nearbyResponse};if(window.deferNearby){window.lateNearby=()=>window.dispatchEvent(new CustomEvent("taxi-nearby",{detail}));}else window.dispatchEvent(new CustomEvent("taxi-nearby",{detail}));}};
  });
@@ -18,7 +18,7 @@ try{for(const width of require("./refonte-browser-widths.cjs")){
   {placeId:"institution-google",label:"Central Institution, Bruxelles",types:["local_government_office","establishment"]},
   {placeId:"shop-google",label:"Central Enseigne, Bruxelles",types:["store","establishment"]},
   {placeId:"station-google",label:"Central Gare, Bruxelles",types:["train_station","point_of_interest"]},
-  {placeId:"street-google",label:"Rue Centrale 16, Bruxelles",types:["street_address"]}
+  {placeId:"street-google",label:"Rue Centrale 16, 1000 Bruxelles",types:["street_address"]}
  ];
  await page.evaluate(results=>googleSearchResponse={results,ok:true},placeResults);
  const assertSearch=async(field,select=false)=>{
@@ -32,7 +32,9 @@ try{for(const width of require("./refonte-browser-widths.cjs")){
   assert.deepEqual(await menu.locator('[data-place-provider="google-places"]').evaluateAll(es=>es.map(e=>e.dataset.placeKind)),["Hôtel","Institution","Établissement / enseigne","Établissement / enseigne","Adresse"]);
   assert.equal(await menu.locator('[data-place-attribution="google-places"]').innerText(),"Google Maps");
   assert.equal(await buttons.count(),12);
-  if(select){await menu.locator('[data-place-kind="Institution"]').click();assert.equal(await field.inputValue(),"Institution indiquée par le client");}
+  await menu.locator('[data-place-kind="Adresse"]').click();
+  assert.equal(await field.inputValue(),"Rue Centrale 16, 1000 Bruxelles");
+  if(select){await field.fill("Central");await menu.locator('[data-place-kind="Institution"]').click();assert.equal(await field.inputValue(),"Institution indiquée par le client");}
   await field.fill("");await field.press("Escape");
  };
  for(const screen of ["reservation","direct"]){
@@ -46,13 +48,14 @@ try{for(const width of require("./refonte-browser-widths.cjs")){
  await page.locator('[data-go=free-ride]').click();await page.locator('#free-ride-form summary').click();
  await assertSearch(page.locator('#free-ride-form [name=from]'));
  await assertSearch(page.locator('#free-ride-form [name=to]'),true);
- await page.evaluate(()=>googleSearchResponse={results:[{label:"50.85, 4.35"},{placeId:"street-test",label:"Rue de la Loi 16, Bruxelles",types:["street_address"]}],ok:true});
+ await page.evaluate(()=>googleSearchResponse={results:[{label:"50.85, 4.35"},{placeId:"street-test",label:"Rue de la Loi 16, 1000 Bruxelles",types:["premise"]}],ok:true});
  const form=page.locator('#free-ride-form'),field=form.locator('[name=from]'),position=form.getByRole("button",{name:"Position actuelle",exact:true});
  await field.fill("Rue de la Loi");
  const googleChoice=form.locator('[data-place-provider="google-places"]');
- await googleChoice.waitFor();assert.equal(await googleChoice.innerText(),"Rue de la Loi 16, Bruxelles");assert.equal(await googleChoice.count(),1);
+ await googleChoice.waitFor();assert.equal(await googleChoice.innerText(),"Rue de la Loi 16, 1000 Bruxelles");assert.equal(await googleChoice.count(),1);
  assert.equal(await form.locator('[data-place-attribution="google-places"]').innerText(),"Google Maps");
- await googleChoice.click();assert.equal(await field.inputValue(),"Rue de la Loi 16, Bruxelles");
+ await googleChoice.click();assert.equal(await field.inputValue(),"Rue de la Loi 16, 1000 Bruxelles");
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("mon-taxi-pro:draft:v1:free")).from),"Rue de la Loi 16, 1000 Bruxelles");
  await page.evaluate(()=>googleSearchResponse={results:[],ok:false});
  await field.fill("Adresse inconnue");
  await form.getByText("Google Places indisponible — saisie manuelle possible.").waitFor();

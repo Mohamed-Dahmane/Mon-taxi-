@@ -108,11 +108,12 @@ public final class TaxiContactsBridge {
   intent.setPackage("com.waze");
   boolean overlayVisible=false;
   try{
-   overlayVisible=overlay.isShowing(courseId);
+   // The bubble is deliberately hidden while our Activity is visible.
+   overlayVisible=overlay.canShow(courseId);
    activity.startActivity(intent);
    if(!overlayVisible)android.widget.Toast.makeText(activity,"Retour manuel à Mon Taxi Pro possible. Autorise le bouton flottant pour la prochaine navigation.",android.widget.Toast.LENGTH_LONG).show();
    wazeResult(courseId,"opened",overlayVisible,null);
-  }catch(Exception e){wazeResult(courseId,"error",overlay.isShowing(courseId),"Waze indisponible. La course reste en cours.");}
+  }catch(Exception e){wazeResult(courseId,"error",overlay.canShow(courseId),"Waze indisponible. La course reste en cours.");}
  }
  @JavascriptInterface public void cancelWazeLookup(){activity.runOnUiThread(()->{if(trusted())++navigationSequence;});}
  @JavascriptInterface public void enableWazeOverlay(){activity.runOnUiThread(()->{

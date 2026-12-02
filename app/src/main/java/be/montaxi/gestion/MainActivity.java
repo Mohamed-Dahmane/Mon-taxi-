@@ -1727,6 +1727,10 @@ public class MainActivity extends Activity {
    enableExactTaxiReminders();
   }
  }
+ @Override protected void onStart(){
+  super.onStart();
+  TaxiCourseOverlay.get(this).setForeground(true);
+ }
  @Override protected void onPause(){
   super.onPause();
   resumed=false;
@@ -1742,6 +1746,7 @@ public class MainActivity extends Activity {
  }
  @Override protected void onStop(){
   super.onStop();
+  if(!isChangingConfigurations())TaxiCourseOverlay.get(this).setForeground(false);
   // Une courte sortie de l'application ne ferme plus la session.
   if(!unlocked&&biometric!=null&&!credentialPrompt){
    CancellationSignal attempt=biometric;

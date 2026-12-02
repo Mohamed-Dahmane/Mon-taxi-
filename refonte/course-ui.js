@@ -693,7 +693,7 @@ window.addEventListener("taxi-return-active-course",e=>safe(()=>{
  const id=e.detail?.courseId,c=controller.snapshot().courses.find(x=>x.id===id);
  if(c?.status==="archived"&&c.payment&&pendingReceiptClosures().has(id)){
   if($("receipt").hidden||receiptCourse!==id){showPaymentSuccess(c);openReceipt(id,"success");}
- }else if(c&&!c.cancelledAt&&!c.unpaidExplicit&&c.status!=="archived"&&!(selected===id&&["ride","payment","cash","sumup"].some(screen=>!$(screen).hidden))){
+ }else if(c&&!c.cancelledAt&&!c.unpaidExplicit&&c.status!=="archived"&&!(selected===id&&["ride","payment","cash","sumup","destination-change"].some(screen=>!$(screen).hidden))){
   selected=id;$('amount').value=c.paymentDraftCents?(c.paymentDraftCents/100).toFixed(2).replace(".",","):"";
   show(c.status==="awaiting_payment"?"payment":c.status==="payment_pending"?"sumup":"ride");
   if(c.status==="in_progress")checkArrival();
@@ -1380,8 +1380,9 @@ function restoreFormPlaceRefs(form,refs){
  [...form.querySelectorAll("[data-stop-address]")].filter(field=>field.value.trim()).forEach((field,i)=>setFieldPlaceRef(field,refs.stops?.[i]));
 }
 function assignAddress(field,label,id=null,notifyInput=true){
- const value=String(label||"").trim().slice(0,250);
+ const value=String(label||"").trim();
  if(!isReadablePlaceLabel(value))return false;
+ if(value.length>250){message("Adresse ou libellé trop long : 250 caractères maximum. Réduis-le sans supprimer les informations nécessaires.",true);return false;}
  field.value=value;
  if(notifyInput)field.dispatchEvent(new Event("input",{bubbles:true}));
  setFieldPlaceRef(field,id);
@@ -1391,8 +1392,9 @@ function acceptGoogleChoice(field,choice,nearby=false){
  if(!validPlaceRef(choice.placeId))return false;
  const own=registeredGooglePickupName(choice.label,choice.types,controller.snapshot().hotels);
  if(own)return assignAddress(field,own,choice.placeId,!nearby);
- // The limited street-autocomplete exception is transaction-specific.
- if(!nearby&&choice.types?.includes("street_address")&&window.confirm("Cette adresse complète est-elle bien celle donnée par ton client ou que tu connais ?")){
+ // An independently known street address is confirmed for this transaction only.
+ // Never substitute the partially typed query for the full selected address.
+ if(!nearby&&placeKind(choice.types)==="Adresse"&&window.confirm("Cette adresse est-elle bien celle donnée par ton client ou que tu connais ?\n\n"+choice.label)){
   return assignAddress(field,choice.label,choice.placeId);
  }
  const label=window.prompt("Libellé de la course : saisis le nom ou l'adresse que tu connais indépendamment de Google. Pour un aéroport, précise BRU ou CRL. Le lieu choisi sera utilisé pour Waze.",nearby?"":field.value);
