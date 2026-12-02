@@ -1578,6 +1578,7 @@ for(const form of draftForms){
 // Foreground position selection: show a real place name, never raw GPS coordinates.
 let locationTarget=null,locationGeneration=0;
 for(const form of draftForms){
+ if(form.dataset.kind==="reservation")continue;
  const field=form.elements.namedItem("from");if(!field)continue;
  const button=document.createElement("button");button.type="button";button.textContent="Position actuelle";
  const result=document.createElement("div");result.setAttribute("role","status");result.hidden=true;
