@@ -320,6 +320,7 @@ function makeCore(){
   for(const c of s.courses){
    if(!c||typeof c.id!=="string"||!c.id||ids.has(c.id)||!statuses.has(c.status))throw Error("Course invalide ou doublon");
    ids.add(c.id);
+   if(c.room!==undefined&&(typeof c.room!=="string"||c.room.length>40))throw Error("Numéro de chambre invalide");
    if(c.placeRefs!==undefined)withPlaceRefs(c,c.placeRefs);
    if(c.stops!==undefined&&(!Array.isArray(c.stops)||c.stops.some(x=>typeof x!=="string"||!x.trim()||x.length>250)))throw Error("Arrêts intermédiaires invalides");
    if(c.stopIndex!==undefined&&(!Number.isSafeInteger(c.stopIndex)||c.stopIndex<0||c.stopIndex>(c.stops||[]).length))throw Error("Progression des arrêts invalide");
