@@ -81,6 +81,15 @@ function create(core,sumupEvent,storage){
       commit({...state,courses:state.courses.map(x=>x.id===id?{...x,status:"awaiting_payment",unpaidExplicit:true,cancelledAt:new Date().toISOString(),commissionCents:c.status==="planned"?0:c.commissionCents}:x)});
       return clone(get(id));
     },
+    removeExternallyPaidPendingCourse(id,reference){
+      const course=get(id);
+      if(course.status!=="payment_pending"||course.refundPending)throw Error("Suppression exceptionnelle indisponible.");
+      if(typeof reference!=="string"||!/^T[A-Za-z0-9]{6,32}$/.test(reference.trim()))throw Error("Référence du paiement SumUp requise.");
+      const at=new Date().toISOString();
+      const evidence={kind:"external_sumup_user_attested",reference:reference.trim(),amountCents:course.payment?.amountCents||0,attestedAt:at,notApiVerified:true,noRefundRequested:true};
+      const preserved={...course,externalPaymentDeletionEvidence:evidence};
+      commit({...state,trash:[...(state.trash||[]),{course:preserved,ledger:state.ledger.filter(row=>row.courseId===id),deletedAt:at,deletionReason:"external_payment_attested",externalPaymentEvidence:evidence}],courses:state.courses.filter(c=>c.id!==id),ledger:state.ledger.filter(row=>row.courseId!==id)});
+    },
     removeCourse(id){
       const course=get(id);
       if(course.status==="payment_pending"||course.refundPending)throw Error("Attends la confirmation du paiement ou du remboursement.");
