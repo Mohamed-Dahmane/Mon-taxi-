@@ -102,7 +102,8 @@ function create(core,sumupEvent,storage){
     },
     editCourse(id,patch){
       const c=get(id);
-      if(c.refundPending||!["planned","loaded","in_progress","awaiting_payment","archived"].includes(c.status))throw Error("Paiement ou remboursement en attente : modification interdite.");
+      if(c.refundPending||!["planned","loaded","in_progress","awaiting_payment","payment_pending","archived"].includes(c.status))throw Error("Paiement ou remboursement en attente : modification interdite.");
+      if(c.status==="payment_pending"&&Object.keys(patch).some(key=>!["client","room","phone","from","to","date","time","notes","placeRefs"].includes(key)))throw Error("Paiement en attente : seuls les renseignements de la course sont modifiables.");
       const allowed=["client","room","phone","from","to","date","time"];
       const next={...c};
       for(const key of allowed)if(Object.prototype.hasOwnProperty.call(patch,key)){
