@@ -883,7 +883,7 @@ async function checkBookingRoom(frame,id){
  await referrerPhone.getByRole('button',{name:'Annuler'}).click();
  await earlyPapa.click();
  assert.equal(await earlyRow.getByRole('button',{name:'Charger',exact:true}).count(),0);
- assert.equal(await earlyRow.getByRole('button',{name:'Chargé',exact:true}).isVisible(),true);
+ assert.equal(await earlyRow.getByRole('button',{name:'Démarrer la course',exact:true}).isVisible(),true);
  const doubleTreeDirect=papaVariants.find(course=>course.bookingMode==='Direct');
  const doubleTreeDirectRow=frame.locator('[data-entry-id="'+doubleTreeDirect.id+'"]');
  const externalCount=await integrated.evaluate(()=>externalActions.length);
