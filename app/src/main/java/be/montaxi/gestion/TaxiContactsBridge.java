@@ -88,6 +88,11 @@ public final class TaxiContactsBridge {
   activateBubble(courseId);
   openWaze(courseId,new Uri.Builder().scheme("https").authority("waze.com").path("/ul").appendQueryParameter("q",address).appendQueryParameter("navigate","yes").build());
  });}
+ @JavascriptInterface public void navigateWazeBru(String courseId){activity.runOnUiThread(()->{
+  if(!trusted()||!validCourseId(courseId))return;
+  ++navigationSequence;activateBubble(courseId);
+  openWaze(courseId,Uri.parse(TaxiBrusselsAirport.WAZE_URL));
+ });}
  @JavascriptInterface public void navigateWazePlace(String courseId,String placeId){activity.runOnUiThread(()->{
   if(!trusted()||!validCourseId(courseId))return;
   final int seq=++navigationSequence;
@@ -128,6 +133,10 @@ public final class TaxiContactsBridge {
   if(address.isEmpty()||address.length()>250){appWazeResult("Destination invalide.");return;}
   ++navigationSequence;
   openAppWaze(new Uri.Builder().scheme("https").authority("waze.com").path("/ul").appendQueryParameter("q",address).appendQueryParameter("navigate","yes").build());
+ });}
+ @JavascriptInterface public void navigateAppWazeBru(){activity.runOnUiThread(()->{
+  if(!trusted())return;
+  ++navigationSequence;openAppWaze(Uri.parse(TaxiBrusselsAirport.WAZE_URL));
  });}
  @JavascriptInterface public void navigateAppWazePlace(String placeId){activity.runOnUiThread(()->{
   if(!trusted()||!TaxiGooglePlaces.validPlaceId(placeId))return;

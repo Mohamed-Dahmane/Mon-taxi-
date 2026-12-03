@@ -1,14 +1,14 @@
-name: Mon Taxi Pro 2216 - validation signée privée
+name: Mon Taxi Pro 2217 - validation signée privée
 on:
   push:
-    branches: ['validation/mon-taxi-pro-2216']
+    branches: ['validation/mon-taxi-pro-2217']
     paths: ['.github/workflows/android-apk-validation.yml']
 permissions:
   contents: write
   actions: read
 jobs:
   android:
-    if: github.ref_name == 'validation/mon-taxi-pro-2216'
+    if: github.ref_name == 'validation/mon-taxi-pro-2217'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -141,16 +141,16 @@ jobs:
           test -n "$expected" && test "$actual" = "$expected" || { echo "Certificat stable absent ou différent : publication bloquée"; exit 1; }
           echo "Certificat de signature identique à la référence installée : OK"
           badging=$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging app/build/outputs/apk/release/app-release.apk)
-          printf '%s\n' "$badging" | grep -F "package: name='be.montaxi.pro' versionCode='2216' versionName='Mon Taxi Pro 2216'" >/dev/null
+          printf '%s\n' "$badging" | grep -F "package: name='be.montaxi.pro' versionCode='2217' versionName='Mon Taxi Pro 2217'" >/dev/null
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/Mon-Taxi-Pro-2216.apk
-          (cd dist && sha256sum Mon-Taxi-Pro-2216.apk > Mon-Taxi-Pro-2216.sha256)
+          cp app/build/outputs/apk/release/app-release.apk dist/Mon-Taxi-Pro-2217.apk
+          (cd dist && sha256sum Mon-Taxi-Pro-2217.apk > Mon-Taxi-Pro-2217.sha256)
       - name: Vérifier le contenu réellement embarqué dans l'APK
         run: |
           python3 - <<'PY'
           import zipfile
           from pathlib import Path
-          apk=Path('dist/Mon-Taxi-Pro-2216.apk')
+          apk=Path('dist/Mon-Taxi-Pro-2217.apk')
           expected={'index.html','clean-core.js','course-controller.js','sumup-course-payment.js','course-ui.js'}
           with zipfile.ZipFile(apk) as z:
               app_sources={n.removeprefix('assets/') for n in z.namelist() if n.startswith('assets/') and n.endswith(('.html','.js','.css')) and '/' not in n.removeprefix('assets/')}
@@ -184,13 +184,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag=mon-taxi-pro-2216-validation
+          tag=mon-taxi-pro-2217-validation
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "La release existe déjà : publication arrêtée pour éviter un remplacement."
             exit 1
           fi
-          gh release create "$tag" --target "$GITHUB_SHA" --draft --prerelease --title "Mon Taxi Pro 2216 — validation sur Fold" --notes "APK de test interne signée, Google Places non encore validé sur téléphone. Ne pas publier en production. Tester à l’arrêt. Base locale conservée temporairement." dist/Mon-Taxi-Pro-2216.apk dist/Mon-Taxi-Pro-2216.sha256
+          gh release create "$tag" --target "$GITHUB_SHA" --draft --prerelease --title "Mon Taxi Pro 2217 — validation sur Fold" --notes "APK de test interne signée, Google Places non encore validé sur téléphone. Ne pas publier en production. Tester à l’arrêt. Base locale conservée temporairement." dist/Mon-Taxi-Pro-2217.apk dist/Mon-Taxi-Pro-2217.sha256
 
 # Validation de l'accès Enregistrer à 320 px, sans réduction des cibles tactiles.
 
-# Validation de la branche de release 2216.
+# Validation de la branche de release 2217.

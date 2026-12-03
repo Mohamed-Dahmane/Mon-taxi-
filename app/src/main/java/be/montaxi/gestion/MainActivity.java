@@ -1265,6 +1265,7 @@ public class MainActivity extends Activity {
     @android.webkit.JavascriptInterface public void searchAddress(String token,String query){runOnUiThread(()->searchTaxiAddress(token,query));}
     @android.webkit.JavascriptInterface public void checkArrival(String token,String address){runOnUiThread(()->checkTaxiArrival(token,address));}
     @android.webkit.JavascriptInterface public void checkArrivalPlace(String token,String id){runOnUiThread(()->checkTaxiArrivalPlace(token,id));}
+    @android.webkit.JavascriptInterface public void checkArrivalBru(String token){runOnUiThread(()->checkTaxiArrivalBru(token));}
    },"TaxiLocation");
    web.addJavascriptInterface(gmailBridge, "TaxiGmail");
    web.addJavascriptInterface(new TaxiRefundBridge(this,web,()->unlocked&&web!=null&&isLocalAppPage(web.getUrl())),"TaxiRefund");
@@ -1690,10 +1691,22 @@ public class MainActivity extends Activity {
   }catch(Exception ignored){}
  }
  private int arrivalSequence=0;
+ private android.location.LocationListener arrivalListener;
+ private void stopTaxiArrivalListener(){
+  android.location.LocationListener listener=arrivalListener;arrivalListener=null;
+  if(listener!=null)try{getSystemService(android.location.LocationManager.class).removeUpdates(listener);}catch(Exception ignored){}
+ }
+ private void checkTaxiArrivalBru(String token){
+  if(!taxiLocationTrusted()||token==null||!token.matches("[0-9]{1,16}"))return;
+  if(checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)!=android.content.pm.PackageManager.PERMISSION_GRANTED||android.os.Build.VERSION.SDK_INT<30)return;
+  final int seq=++arrivalSequence;stopTaxiArrivalListener();
+  checkTaxiArrivalCoordinates(token,seq,TaxiBrusselsAirport.LATITUDE,TaxiBrusselsAirport.LONGITUDE);
+ }
+
  private void checkTaxiArrival(String token,String address){
   if(!taxiLocationTrusted()||token==null||!token.matches("[0-9]{1,16}")||address==null||address.trim().isEmpty()||address.length()>250)return;
   if(checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)!=android.content.pm.PackageManager.PERMISSION_GRANTED||android.os.Build.VERSION.SDK_INT<30)return;
-  final int seq=++arrivalSequence;
+  final int seq=++arrivalSequence;stopTaxiArrivalListener();
   new Thread(()->{
    try{
     java.util.List<android.location.Address> matches=new android.location.Geocoder(this,java.util.Locale.FRANCE).getFromLocationName(address,2);
@@ -1706,7 +1719,7 @@ public class MainActivity extends Activity {
  private void checkTaxiArrivalPlace(String token,String id){
   if(!taxiLocationTrusted()||token==null||!token.matches("[0-9]{1,16}")||!TaxiGooglePlaces.validPlaceId(id))return;
   if(checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)!=android.content.pm.PackageManager.PERMISSION_GRANTED||android.os.Build.VERSION.SDK_INT<30)return;
-  final int seq=++arrivalSequence;
+  final int seq=++arrivalSequence;stopTaxiArrivalListener();
   googlePlaces().coordinates(id,point->{if(point!=null)checkTaxiArrivalCoordinates(token,seq,point.latitude,point.longitude);});
  }
  private void checkTaxiArrivalCoordinates(String token,int seq,double lat,double lon){
@@ -1714,14 +1727,25 @@ public class MainActivity extends Activity {
   try{
    android.location.LocationManager manager=getSystemService(android.location.LocationManager.class);
    if(!manager.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER))return;
-   android.os.CancellationSignal cancel=new android.os.CancellationSignal();
-   new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(cancel::cancel,12000);
-   manager.getCurrentLocation(android.location.LocationManager.GPS_PROVIDER,cancel,getMainExecutor(),location->{
-    if(seq!=arrivalSequence||!taxiLocationTrusted()||location==null||!location.hasAccuracy()||location.getAccuracy()>15||android.os.SystemClock.elapsedRealtimeNanos()-location.getElapsedRealtimeNanos()>15000000000L)return;
-    float[] distance=new float[1];android.location.Location.distanceBetween(location.getLatitude(),location.getLongitude(),lat,lon,distance);
-    try{org.json.JSONObject d=new org.json.JSONObject();d.put("token",token);d.put("distance",distance[0]);d.put("accuracy",location.getAccuracy());web.evaluateJavascript("window.dispatchEvent(new CustomEvent('taxi-arrival',{detail:"+d.toString()+"}))",null);}catch(Exception ignored){}
-   });
-  }catch(Exception ignored){}
+   stopTaxiArrivalListener();
+   android.location.LocationListener listener=new android.location.LocationListener(){
+    @Override public void onLocationChanged(android.location.Location location){
+     if(seq!=arrivalSequence||!taxiLocationTrusted()){if(arrivalListener==this)stopTaxiArrivalListener();return;}
+     if(location==null||!location.hasAccuracy()||!location.hasSpeed())return;
+     long now=android.os.SystemClock.elapsedRealtimeNanos(),fix=location.getElapsedRealtimeNanos();
+     if(now<fix||now-fix>5000000000L)return;
+     float[] distance=new float[1];android.location.Location.distanceBetween(location.getLatitude(),location.getLongitude(),lat,lon,distance);
+     try{
+      org.json.JSONObject d=new org.json.JSONObject();d.put("token",token);d.put("distance",distance[0]);d.put("accuracy",location.getAccuracy());
+      d.put("speed",location.getSpeed());d.put("fixTime",fix/1000000L);d.put("latitude",location.getLatitude());d.put("longitude",location.getLongitude());
+      web.evaluateJavascript("window.dispatchEvent(new CustomEvent('taxi-arrival',{detail:"+d.toString()+"}))",null);
+     }catch(Exception ignored){}
+    }
+   };
+   arrivalListener=listener;
+   manager.requestLocationUpdates(android.location.LocationManager.GPS_PROVIDER,2000L,0f,listener,android.os.Looper.getMainLooper());
+   new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{if(arrivalListener==listener)stopTaxiArrivalListener();},12000);
+  }catch(Exception ignored){stopTaxiArrivalListener();}
  }
  private int taxiLocationSequence=0;
  private boolean taxiLocationTrusted(){return unlocked&&resumed&&web!=null&&isLocalAppPage(web.getUrl());}
@@ -1766,6 +1790,7 @@ public class MainActivity extends Activity {
  @Override protected void onPause(){
   super.onPause();
   resumed=false;
+  ++arrivalSequence;stopTaxiArrivalListener();
  }
  @Override protected void onResume(){
   super.onResume();
@@ -1787,7 +1812,7 @@ public class MainActivity extends Activity {
    attempt.cancel();
   }
  }
- @Override protected void onDestroy(){if(taxiContacts!=null)taxiContacts.detachOverlay();super.onDestroy();}
+ @Override protected void onDestroy(){++arrivalSequence;stopTaxiArrivalListener();if(taxiContacts!=null)taxiContacts.detachOverlay();super.onDestroy();}
  @Override public void onBackPressed(){
   if(!unlocked){super.onBackPressed();return;}
   if(web==null)return;

@@ -44,6 +44,14 @@ const current=()=>controller.snapshot().courses.find(c=>c.id===selected);
 const nextStop=c=>(c.stops||[])[c.stopIndex||0];
 const target=c=>nextStop(c)||c.to;
 const targetPlaceRef=c=>c.status==="planned"?c.placeRefs?.from:nextStop(c)?c.placeRefs?.stops?.[c.stopIndex||0]:c.placeRefs?.to;
+// Le point BRU vient du lien Waze personnel vérifié (hu151tctde).
+// Un hôtel, une rue ou Charleroi ne sont jamais assimilés à l'aéroport.
+function isBrusselsAirport(label){
+ const normalized=String(label||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim().replace(/[–—-]/g," ").replace(/\s+/g," ");
+ if(normalized==="https://waze.com/ul/hu151tctde"||normalized==="bru"||normalized==="zaventem"||normalized==="brussels airport"||normalized==="bruxelles national")return true;
+ return /^(?:brussels airport|aeroport (?:de )?(?:bruxelles(?: national)?|zaventem)|(?:brussels|bruxelles|zaventem) (?:airport|aeroport|luchthaven)|luchthaven (?:brussel|zaventem))(?:\s*(?:\(bru\)|,? bru|,? zaventem|,? belgique|,? belgium|,? belgie))*$/.test(normalized);
+}
+
 const route=c=>[c.from,...(c.stops||[]),c.to].filter(x=>typeof x==="string"&&x.trim()).join(" → ")||"Course libre";
 const soundPreference=$("taxi-confirmation-sounds");
 $("enable-reminders").addEventListener("click",()=>{if(typeof window.TaxiReminder?.enable==="function"){window.TaxiReminder.enable();}else{message("Les rappels Android sont disponibles dans l’application installée.");}});
@@ -422,7 +430,8 @@ $("apps-entry").addEventListener("submit",e=>{e.preventDefault();safe(()=>{
 $("apps-waze").onclick=()=>safe(()=>{
  const field=$("apps-to"),destination=field.value.trim(),placeId=fieldPlaceRef(field);
  if(!destination)throw Error("Indique la destination.");
- if(placeId){if(typeof window.TaxiContacts?.navigateAppWazePlace!=="function")throw Error("Navigation indisponible sur cet appareil.");window.TaxiContacts.navigateAppWazePlace(placeId);}
+ if(isBrusselsAirport(destination)){if(typeof window.TaxiContacts?.navigateAppWazeBru!=="function")throw Error("Navigation BRU indisponible sur cet appareil.");window.TaxiContacts.navigateAppWazeBru();}
+ else if(placeId){if(typeof window.TaxiContacts?.navigateAppWazePlace!=="function")throw Error("Navigation indisponible sur cet appareil.");window.TaxiContacts.navigateAppWazePlace(placeId);}
  else{if(typeof window.TaxiContacts?.navigateAppWaze!=="function")throw Error("Navigation disponible sur Android.");window.TaxiContacts.navigateAppWaze(destination);}
 });
 window.addEventListener("taxi-app-waze-result",e=>{if(!$("apps").hidden)message(e.detail?.error||"Waze ouvert. Retour à l’application par la navigation Android.",!!e.detail?.error);});
@@ -872,11 +881,14 @@ function launchWaze(c){
  if(!["planned","in_progress"].includes(c.status))throw Error("Navigation indisponible pour ce statut.");
  if(!window.TaxiContacts||typeof window.TaxiContacts.navigateWaze!=="function")throw Error("Waze est disponible uniquement dans l’application Android.");
  activateCourseBubble(c);
- const placeId=targetPlaceRef(c);
- if(placeId){
+ const placeId=targetPlaceRef(c),address=c.status==="planned"?c.from:target(c);
+ if(isBrusselsAirport(address)){
+  if(typeof window.TaxiContacts.navigateWazeBru!=="function")throw Error("Navigation BRU indisponible sur cet appareil.");
+  window.TaxiContacts.navigateWazeBru(c.id);
+ }else if(placeId){
   if(typeof window.TaxiContacts.navigateWazePlace!=="function")throw Error("Navigation Google indisponible. La course reste enregistrée.");
   window.TaxiContacts.navigateWazePlace(c.id,placeId);
- }else window.TaxiContacts.navigateWaze(c.id,c.status==="planned"?c.from:target(c));
+ }else window.TaxiContacts.navigateWaze(c.id,address);
 }
 function continueAfterStop(course,index,revision){
  const updated=controller.completeStop(course.id,index,revision);
@@ -906,26 +918,51 @@ window.addEventListener("taxi-return-active-course",e=>safe(()=>{
  if(id&&typeof window.TaxiContacts?.ackWazeReturn==="function")window.TaxiContacts.ackWazeReturn(id);
 }));
 let arrivalCheck=null,arrivalSequence=0;
+function sameArrivalTarget(c,a){
+ return !!c&&!!a&&c.id===a.id&&target(c)===a.to&&targetPlaceRef(c)===a.placeId&&(c.destinationHistory||[]).length===a.revision&&(c.routeRevision||0)===a.routeRevision&&(c.stopIndex||0)===a.index&&c.status==="in_progress"&&!$("ride").hidden;
+}
 function checkArrival(){
  const c=current();
- if(!c||c.status!=="in_progress"||!target(c)||$("ride").hidden||typeof window.TaxiLocation?.checkArrival!=="function")return;
- const token=String(Date.now())+String(++arrivalSequence%1000).padStart(3,"0");
- arrivalCheck={token,id:c.id,to:target(c),placeId:targetPlaceRef(c),revision:(c.destinationHistory||[]).length,routeRevision:c.routeRevision||0,index:c.stopIndex||0};
- if(arrivalCheck.placeId){
+ if(!c||c.status!=="in_progress"||!target(c)||$("ride").hidden||typeof window.TaxiLocation?.checkArrival!=="function"){arrivalCheck=null;return;}
+ const now=Date.now();
+ if(sameArrivalTarget(c,arrivalCheck)&&now-arrivalCheck.started<15000)return;
+ const token=String(now)+String(++arrivalSequence%1000).padStart(3,"0");
+ arrivalCheck={token,id:c.id,to:target(c),placeId:targetPlaceRef(c),revision:(c.destinationHistory||[]).length,routeRevision:c.routeRevision||0,index:c.stopIndex||0,started:now,first:null};
+ if(isBrusselsAirport(arrivalCheck.to)){
+  if(typeof window.TaxiLocation.checkArrivalBru==="function")window.TaxiLocation.checkArrivalBru(token);
+  else arrivalCheck=null;
+ }else if(arrivalCheck.placeId){
   if(typeof window.TaxiLocation.checkArrivalPlace==="function")window.TaxiLocation.checkArrivalPlace(token,arrivalCheck.placeId);
   else arrivalCheck=null;
  }else window.TaxiLocation.checkArrival(token,target(c));
 }
-window.addEventListener("taxi-arrival",e=>safe(()=>{
+function arrivalSampleValid(d){
+ return [d.distance,d.accuracy,d.speed,d.fixTime,d.latitude,d.longitude].every(Number.isFinite)&&
+ d.distance>=0&&d.accuracy>0&&d.accuracy<=15&&d.distance<=Math.min(15,Math.max(10,d.accuracy))&&
+ d.speed>=0&&d.speed<5/3.6&&d.fixTime>0&&Math.abs(d.latitude)<=90&&Math.abs(d.longitude)<=180;
+}
+function arrivalSampleSeparation(a,b){
+ const rad=Math.PI/180,latDiff=(b.latitude-a.latitude)*rad,lonDiff=(b.longitude-a.longitude)*rad;
+ const h=Math.sin(latDiff/2)**2+Math.cos(a.latitude*rad)*Math.cos(b.latitude*rad)*Math.sin(lonDiff/2)**2;
+ return 12742000*Math.asin(Math.sqrt(Math.min(1,Math.max(0,h))));
+}
+window.addEventListener("taxi-arrival",e=>{
  const d=e.detail,c=current(),a=arrivalCheck;
- if(!a||!c||d?.token!==a.token||c.id!==a.id||target(c)!==a.to||targetPlaceRef(c)!==a.placeId||(c.destinationHistory||[]).length!==a.revision||(c.routeRevision||0)!==a.routeRevision||(c.stopIndex||0)!==a.index||c.status!=="in_progress"||$("ride").hidden)return;
+ if(!a||d?.token!==a.token||!sameArrivalTarget(c,a))return;
+ if(!arrivalSampleValid(d)){a.first=null;return;}
+ const first=a.first;
+ if(!first){a.first=d;return;}
+ const elapsed=d.fixTime-first.fixTime;
+ if(elapsed<2000)return; // Deux véritables relevés GPS, jamais le même relevé répété.
+ if(elapsed>10000||arrivalSampleSeparation(first,d)>Math.max(10,first.accuracy,d.accuracy)){a.first=d;return;}
  arrivalCheck=null;
- if(!Number.isFinite(d.distance)||d.distance<0||d.distance>30||!Number.isFinite(d.accuracy)||d.accuracy<0||d.accuracy>15)return;
- if(nextStop(c)){continueAfterStop(c,a.index,a.routeRevision);return;}
- controller.finish(c.id);show("payment");message("Arrivée à destination — paiement proposé.");
-}));
-window.addEventListener("taxi-native-resume",()=>{resumeWaze();checkArrival();});
+ safe(()=>{if(nextStop(c)){continueAfterStop(c,a.index,a.routeRevision);return;}
+ controller.finish(c.id);show("payment");message("Arrivée à destination — paiement proposé.");});
+});
+window.addEventListener("taxi-native-resume",()=>{arrivalCheck=null;resumeWaze();checkArrival();});
 const actions={planned:"Charger",loaded:"Démarrer la course",in_progress:"Terminer la course"};
+setInterval(()=>{if(!document.hidden&&!$("ride").hidden){try{checkArrival();}catch(_){/* Le bouton manuel reste disponible. */}}},15000);
+
 const refundMessages=new Map();
 window.addEventListener("taxi-refund-result",e=>safe(()=>{
  const d=e.detail,c=controller.snapshot().courses.find(x=>x.id===d?.courseId);
