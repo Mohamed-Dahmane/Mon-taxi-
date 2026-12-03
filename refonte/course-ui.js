@@ -1602,7 +1602,7 @@ document.addEventListener("click",e=>{
  });return;}
  const id=b.dataset.page||b.dataset.go;if(id)safe(()=>{
   show(id);
-  if(id==="directory"&&["hotels-sort","contacts-sort","drivers-sort"].includes(b.dataset.jump)){openDirectoryTab(b.dataset.jump.split("-")[0]);window.scrollTo(0,0);}else if(b.dataset.jump){const target=$(b.dataset.jump);const panel=target.closest(".card")||target;panel.scrollIntoView({block:"start"});}
+  if(id==="directory"&&["hotels-sort","contacts-sort","drivers-sort"].includes(b.dataset.jump)){openDirectoryTab(b.dataset.jump.split("-")[0]);window.scrollTo(0,0);}else if(b.dataset.jump){const target=$(b.dataset.jump);const panel=b.dataset.jump==="entry-expense"?(target.closest(".field")||target):(target.closest(".card")||target);panel.scrollIntoView({block:"start"});}
  });
 });
 // The saved label belongs to the driver/transaction; Google POI names never enter persistent data.
