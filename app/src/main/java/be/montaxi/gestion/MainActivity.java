@@ -112,7 +112,7 @@ public class MainActivity extends Activity {
     // Surface the actual durable native record to the web layer instead of leaving
     // a different local attempt invisible. Never clear or retry a payment here.
     publishSumUp();
-    lookupMessage(courseId,attempt,"Journal natif associé à une autre tentative : retour natif transmis pour rapprochement. Aucun paiement relancé.");
+    lookupMessage(courseId,attempt,"Journal natif différent : course "+p.optString("courseId")+" ; tentative "+p.optString("attemptId")+" ; étape "+p.optString("stage")+" ; statut "+p.optString("status")+". Aucun paiement relancé. Vérifier la course correspondante avant toute résolution.");
     showSumUpMessage("Tentative différente : journal natif transmis. Aucun nouveau paiement.");
     return;
    }
