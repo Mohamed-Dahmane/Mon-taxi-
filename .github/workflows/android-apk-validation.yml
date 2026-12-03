@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['fix/pro-2220-sumup-link-settings']
-    paths: ['.github/workflows/android-apk-validation.yml', '.github/workflows/android-apk.yml', 'app/build.gradle']
+    paths: ['.github/workflows/android-apk-validation.yml', '.github/workflows/android-apk.yml', 'app/build.gradle', 'tests/refonte-upgrade-2208.cjs']
 permissions:
   contents: write
   actions: read
