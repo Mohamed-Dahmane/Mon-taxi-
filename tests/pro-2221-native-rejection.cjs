@@ -16,4 +16,24 @@ assert.doesNotMatch(rejectedHandler,/associateSumUp|beginSumUp|checkoutWithLocal
 assert.match(rejectedHandler,/controller\.receiveSumUp/);
 assert.equal(sumup({status:'payment_pending',payment:{method:'sumup',attemptId:'A',amountCents:7000}},{attemptId:'A',status:'cancelled'}).type,'paymentFailed');
 assert.throws(()=>sumup({status:'payment_pending',payment:{method:'sumup',attemptId:'A',amountCents:7000}},{attemptId:'B',status:'success',transactionCode:'T',amountCents:7000,currency:'EUR'}),/non associé/);
+// Real controller state transitions: rejected pre-checkout is NOT a paid ride.
+const controller=require('../refonte/course-controller')();
+for(const id of ['new-refused','other-pending','independent-external']){
+ controller.plan({id,kind:'direct',from:'The Dominican',to:'BRU',driverIsMe:true,commissionCents:0});
+ controller.load(id);controller.start(id);controller.finish(id);
+}
+controller.beginSumUp('new-refused',7000,'new-attempt');
+assert.equal(controller.snapshot().courses.find(c=>c.id==='new-refused').status,'payment_pending');
+assert.throws(()=>controller.receiveSumUp('new-refused',{attemptId:'old-native-attempt',status:'cancelled'}),/non associé/);
+assert.equal(controller.snapshot().courses.find(c=>c.id==='new-refused').status,'payment_pending');
+controller.receiveSumUp('new-refused',{attemptId:'new-attempt',status:'cancelled'});
+assert.equal(controller.snapshot().courses.find(c=>c.id==='new-refused').status,'awaiting_payment');
+assert.equal(controller.snapshot().courses.find(c=>c.id==='new-refused').lastPaymentAttempt.attemptId,'new-attempt');
+assert.equal(controller.snapshot().ledger.length,0);
+controller.beginSumUp('other-pending',100,'other-attempt');
+assert.throws(()=>controller.beginSumUp('new-refused',7000,'another-attempt'),/attente/);
+assert.equal(controller.snapshot().courses.find(c=>c.id==='other-pending').status,'payment_pending');
+assert.equal(controller.snapshot().ledger.length,0);
+// An external payment on a different device is not evidence that the SDK attempt succeeded.
+assert.equal(controller.snapshot().courses.find(c=>c.id==='independent-external').status,'awaiting_payment');
 console.log('Contrats refus natif et anti-double encaissement : OK');
