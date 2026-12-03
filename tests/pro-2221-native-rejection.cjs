@@ -36,4 +36,13 @@ assert.equal(controller.snapshot().courses.find(c=>c.id==='other-pending').statu
 assert.equal(controller.snapshot().ledger.length,0);
 // An external payment on a different device is not evidence that the SDK attempt succeeded.
 assert.equal(controller.snapshot().courses.find(c=>c.id==='independent-external').status,'awaiting_payment');
+
+assert.match(native,/private void resolvePreCheckoutSumUp\(String nativeAttempt\)/);
+assert.match(native,/last_precheckout_recovery/);
+assert.match(native,/activeSumUpAttempt!=null\|\|current==null/);
+assert.match(native,/resolvePreCheckout\(String nativeAttemptId\)/);
+assert.match(ui,/sumup-release-precheckout/);
+assert.match(ui,/taxi-sumup-precheckout-released/);
+assert.match(ui,/\["setup","login","reconnecting","reader"\]/);
+assert.doesNotMatch(native.slice(native.indexOf("private void resolvePreCheckoutSumUp("),native.indexOf("private void beginSumUpPayment(")),/SumUpAPI\.checkout\(/);
 console.log('Contrats refus natif et anti-double encaissement : OK');
