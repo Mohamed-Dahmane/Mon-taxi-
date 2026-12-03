@@ -1141,6 +1141,8 @@ function card(c,archived=false){
   yes.onclick=()=>safe(()=>{deleteRide();});no.onclick=()=>{reset();remove.focus();};
   menu.addEventListener("toggle",()=>{if(!menu.open)reset();});
  }else if(c.status==="payment_pending"&&!c.refundPending){
+  const verify=document.createElement("button");verify.type="button";verify.textContent="Vérifier le paiement avant suppression";
+  verify.onclick=()=>safe(()=>{selected=c.id;tipDraft=null;show("sumup");recoverSumUp();});menu.append(verify);
   remove.textContent="Supprimer la course encaissée hors application";
   const review=document.createElement("div");review.className="actions";review.hidden=true;
   const warning=document.createElement("p");warning.textContent="À utiliser uniquement si le paiement a déjà été encaissé dans SumUp sur un autre appareil. Cette suppression retire la course des comptes locaux, ne rembourse pas SumUp et conserve une trace dans la corbeille 30 jours.";
@@ -1208,7 +1210,7 @@ function card(c,archived=false){
   cancel.addEventListener("click",()=>{panel.reset();restoreFormPlaceRefs(panel,c.placeRefs);panel.hidden=true;edit.hidden=false;});
   panel.addEventListener("submit",e=>{e.preventDefault();safe(()=>{if(!panel.reportValidity())return;controller.editCourse(c.id,pending?{...Object.fromEntries(new FormData(panel)),placeRefs:{from:fieldPlaceRef(panel.elements.from),to:fieldPlaceRef(panel.elements.to)}}:{...Object.fromEntries(new FormData(panel)),fixedPriceCents:entryCents(panel.elements.fixedPrice.value),placeRefs:{from:fieldPlaceRef(panel.elements.from),to:fieldPlaceRef(panel.elements.to)}});renderLists();renderCashTotals();message("Course modifiée.");});});
  }
- if(!activeRide)menu.append(remove);
+ if(!activeRide&&!remove.parentNode)menu.append(remove);
  const heading=document.createElement("div");heading.style.cssText="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start";
  h.style.overflowWrap="anywhere";more.style.cssText="min-width:48px;min-height:48px;display:grid;place-items:center;cursor:pointer";
  remove.style.width="100%";
@@ -1222,7 +1224,7 @@ function card(c,archived=false){
   waze.onclick=()=>safe(()=>{const latest=controller.snapshot().courses.find(x=>x.id===c.id);if(latest)launchWaze(latest);});
   box.append(waze);
  }
- menu.addEventListener("toggle",()=>{if(!activeRide)remove.hidden=!menu.open;heading.style.gridTemplateColumns=menu.open?"minmax(0,1fr)":"minmax(0,1fr) auto";});
+ menu.addEventListener("toggle",()=>{heading.style.gridTemplateColumns=menu.open?"minmax(0,1fr)":"minmax(0,1fr) auto";});
  remove.style.marginTop="8px";
  if(c.startedAt||c.finishedAt){const times=document.createElement("p");times.className="muted";const format=t=>t?new Date(t).toLocaleString("fr-BE",{timeZone:"Europe/Brussels",dateStyle:"short",timeStyle:"short"}):"—";times.textContent="Début : "+format(c.startedAt)+" · Fin : "+format(c.finishedAt);box.append(times);}
  if(c.driverName&&c.driverIsMe===false){const a=document.createElement("p");a.className="course-card-meta";a.textContent="Chauffeur : "+c.driverName;box.append(a);}
