@@ -1015,16 +1015,33 @@ function card(c,archived=false){
  detail.textContent=[c.kind==="reservation"?"Réservation":c.kind==="free"?"Immédiate":"Direct",c.direction==="pickup"?"Pick-up":"Dépose",c.date?c.date.split("-").reverse().join("/"):"",c.cancelledAt?"Annulée":labels[c.status]].filter(Boolean).join(" · ");
  const menu=document.createElement("details"),more=document.createElement("summary");
  more.textContent="Action";more.setAttribute("aria-label","Actions pour "+courseName);
+ const activeRide=!archived&&!c.cancelledAt&&["loaded","in_progress"].includes(c.status);
  const remove=document.createElement("button");remove.type="button";remove.className="danger-action";remove.textContent="Supprimer cette course";
- remove.addEventListener("click",()=>safe(()=>{
-  const impact=c.status==="archived"?" et son encaissement dans les comptes locaux":archived?" de l’historique":" du planning";
-  if(!confirm("Supprimer la course « "+courseName+" »"+impact+" ?"))return;
+ const deleteRide=()=>{
   controller.removeCourse(c.id);
   if(selected===c.id)selected=null;
   renderLists();renderCashTotals();message("Course placée dans la corbeille pour 30 jours.");
- }));
- remove.hidden=true;
+ };
  menu.append(more);
+ if(activeRide){
+  // Une confirmation locale et visible, sans dépendre d’une boîte JavaScript Android.
+  const review=document.createElement("div");review.className="actions";review.hidden=true;
+  const label=document.createElement("p");label.textContent="Supprimer la course « "+courseName+" » du planning ? Elle sera récupérable dans la corbeille pendant 30 jours.";
+  const yes=document.createElement("button");yes.type="button";yes.className="danger-action";yes.textContent="Confirmer la suppression";
+  const no=document.createElement("button");no.type="button";no.textContent="Garder la course";
+  const reset=()=>{review.hidden=true;remove.hidden=false;};
+  review.append(label,yes,no);menu.append(remove,review);
+  remove.onclick=()=>{remove.hidden=true;review.hidden=false;yes.focus();};
+  yes.onclick=()=>safe(()=>{deleteRide();});no.onclick=()=>{reset();remove.focus();};
+  menu.addEventListener("toggle",()=>{if(!menu.open)reset();});
+ }else{
+  remove.addEventListener("click",()=>safe(()=>{
+   const impact=c.status==="archived"?" et son encaissement dans les comptes locaux":archived?" de l’historique":" du planning";
+   if(!confirm("Supprimer la course « "+courseName+" »"+impact+" ?"))return;
+   deleteRide();
+  }));
+  remove.hidden=true;
+ }
  if(!archived&&!c.cancelledAt&&["planned","loaded","in_progress","awaiting_payment"].includes(c.status)){
   const cancelRide=document.createElement("button");cancelRide.type="button";cancelRide.className="danger-action";cancelRide.textContent="Annuler cette course";
   cancelRide.onclick=()=>safe(()=>{if(!confirm("Annuler et conserver la course dans l’historique ?"))return;controller.cancelCourse(c.id);if(selected===c.id)selected=null;renderLists();renderCashTotals();});menu.append(cancelRide);
@@ -1068,7 +1085,7 @@ function card(c,archived=false){
   cancel.addEventListener("click",()=>{panel.reset();restoreFormPlaceRefs(panel,c.placeRefs);panel.hidden=true;edit.hidden=false;});
   panel.addEventListener("submit",e=>{e.preventDefault();safe(()=>{if(!panel.reportValidity())return;controller.editCourse(c.id,pending?{...Object.fromEntries(new FormData(panel)),placeRefs:{from:fieldPlaceRef(panel.elements.from),to:fieldPlaceRef(panel.elements.to)}}:{...Object.fromEntries(new FormData(panel)),fixedPriceCents:entryCents(panel.elements.fixedPrice.value),placeRefs:{from:fieldPlaceRef(panel.elements.from),to:fieldPlaceRef(panel.elements.to)}});renderLists();renderCashTotals();message("Course modifiée.");});});
  }
- menu.append(remove);
+ if(!activeRide)menu.append(remove);
  const heading=document.createElement("div");heading.style.cssText="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start";
  h.style.overflowWrap="anywhere";more.style.cssText="min-width:48px;min-height:48px;display:grid;place-items:center;cursor:pointer";
  remove.style.width="100%";
@@ -1082,7 +1099,7 @@ function card(c,archived=false){
   waze.onclick=()=>safe(()=>{const latest=controller.snapshot().courses.find(x=>x.id===c.id);if(latest)launchWaze(latest);});
   box.append(waze);
  }
- menu.addEventListener("toggle",()=>{remove.hidden=!menu.open;heading.style.gridTemplateColumns=menu.open?"minmax(0,1fr)":"minmax(0,1fr) auto";});
+ menu.addEventListener("toggle",()=>{if(!activeRide)remove.hidden=!menu.open;heading.style.gridTemplateColumns=menu.open?"minmax(0,1fr)":"minmax(0,1fr) auto";});
  remove.style.marginTop="8px";
  if(c.startedAt||c.finishedAt){const times=document.createElement("p");times.className="muted";const format=t=>t?new Date(t).toLocaleString("fr-BE",{timeZone:"Europe/Brussels",dateStyle:"short",timeStyle:"short"}):"—";times.textContent="Début : "+format(c.startedAt)+" · Fin : "+format(c.finishedAt);box.append(times);}
  if(c.driverName&&c.driverIsMe===false){const a=document.createElement("p");a.className="course-card-meta";a.textContent="Chauffeur : "+c.driverName;box.append(a);}

@@ -1,0 +1,20 @@
+name: Mon Taxi Pro - suppression course en cours
+on:
+  push:
+    branches: ['validation/pro-suppression-course-2217']
+    paths: ['refonte/course-ui.js', 'tests/refonte-active-delete-browser.cjs', '.github/workflows/pro-active-delete-validation.yml']
+permissions:
+  contents: read
+jobs:
+  planning:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright
+      - run: command -v google-chrome || npx playwright install --with-deps chromium
+      - name: Vérifier la suppression sur Fold et les autres formats
+        run: CHROME_PATH="$(command -v google-chrome || true)" node tests/refonte-active-delete-browser.cjs
