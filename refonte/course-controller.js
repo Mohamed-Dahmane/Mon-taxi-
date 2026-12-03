@@ -52,6 +52,16 @@ function create(core,sumupEvent,storage){
     },
     saveDirectory(kind,item,decision){commit(core.saveDirectory(state,kind,clone(item),decision));},
     removeDirectory(kind,id){commit(core.removeDirectory(state,kind,id));},
+    reorderVisibleDrivers(ids,from,to){
+      if(new Set(ids).size!==ids.length||!ids.includes(from)||!ids.includes(to))throw Error("Sélection invalide.");
+      const visible=new Set(ids),rows=state.drivers.filter(d=>visible.has(d.id));
+      if(rows.length!==ids.length||rows.some((d,i)=>d.id!==ids[i]))throw Error("Le répertoire a changé. Recommence le déplacement.");
+      if(from===to)return;
+      const target=ids.indexOf(to);
+      rows.splice(target,0,rows.splice(ids.indexOf(from),1)[0]);
+      let i=0;
+      commit({...state,drivers:state.drivers.map(d=>visible.has(d.id)?rows[i++]:d)});
+    },
     moveDirectory(kind,id,delta){commit(core.moveDirectory(state,kind,id,delta));},
     saveFreeCommission(row){commit(core.saveFreeCommission(state,clone(row)));},
     removeFreeCommission(id){commit(core.removeFreeCommission(state,id));},
