@@ -21,7 +21,7 @@ core.validateState(fixture);
  await page.locator("[data-page=planning]").click();
  const pending=page.locator("#course-list article").filter({has:page.getByRole("heading",{name:"Course à encaisser fictive",exact:true})});
  await pending.locator("summary").click();await pending.getByRole("button",{name:"Supprimer cette course",exact:true}).waitFor({state:"visible"});await geometry("Suppression et paiement");
- page.once("dialog",d=>d.dismiss());await pending.getByRole("button",{name:"Supprimer cette course",exact:true}).click();assert.ok(await pending.isVisible());
+ await pending.getByRole("button",{name:"Supprimer cette course",exact:true}).click();await pending.getByRole("button",{name:"Garder la course",exact:true}).click();assert.ok(await pending.isVisible());
  await pending.getByRole("button",{name:"Ouvrir le paiement",exact:true}).click();await geometry("Paiement");
  await page.setViewportSize({width,height:420});await geometry("Paiement viewport reduit");await page.setViewportSize({width,height:780});
  await page.locator("#amount").click();await geometry("Clavier montant");await page.setViewportSize({width,height:420});await geometry("Clavier montant viewport reduit");await page.setViewportSize({width,height:780});
