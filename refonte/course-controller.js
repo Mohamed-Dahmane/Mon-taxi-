@@ -183,6 +183,15 @@ function create(core,sumupEvent,storage){
       if(!Number.isSafeInteger(cents)||cents<=0)throw Error("Montant terminal invalide");
       return apply(id,{type:"beginPayment",method:"sumup",amountCents:cents,attemptId});
     },
+    associateSumUp(id,cents,tip,reference,paidAt){
+      if(get(id).status!=="awaiting_payment")throw Error("La tentative précédente doit être résolue.");
+      if(!/^[A-Za-z0-9_-]{1,128}$/.test(reference)||!Number.isFinite(Date.parse(paidAt)))throw Error("Reçu invalide.");
+      const attemptId="receipt-"+reference;
+      let next=core.savePaymentDraft(state,id,cents,false,tip);
+      next=core.apply(next,id,{type:"beginPayment",method:"sumup",amountCents:cents,attemptId});
+      next=core.apply(next,id,{type:"paymentConfirmed",attemptId,result:"confirmed",reference,paidAt});
+      commit(next);return clone(get(id));
+    },
     receiveSumUp(id,result){
       const event=sumupEvent(get(id),result);
       return event?apply(id,event):clone(get(id));
