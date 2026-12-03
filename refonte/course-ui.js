@@ -877,7 +877,7 @@ function refreshPendingPayment(){
    diagnostic.hidden=false;
    diagnostic.textContent="Aucune confirmation reçue. Tu peux actualiser à nouveau. La course reste ouverte.";
   }
- },15000);
+ },80000);
  window.TaxiSumUp.verifyOnline(c.id,attemptId);
 }
 window.addEventListener("taxi-sumup-diagnostic",e=>{
@@ -1047,7 +1047,7 @@ function card(c,archived=false){
  detail.textContent=[c.kind==="reservation"?"Réservation":c.kind==="free"?"Immédiate":"Direct",c.direction==="pickup"?"Pick-up":"Dépose",c.date?c.date.split("-").reverse().join("/"):"",c.cancelledAt?"Annulée":c.chargedByOtherAt?"Chargé par "+c.driverName:labels[c.status]].filter(Boolean).join(" · ");
  const menu=document.createElement("details"),more=document.createElement("summary");
  more.textContent="Action";more.setAttribute("aria-label","Actions pour "+courseName);
- const activeRide=!archived&&!c.cancelledAt&&["loaded","in_progress"].includes(c.status);
+ const activeRide=c.status!=="payment_pending"&&!c.refundPending;
  const remove=document.createElement("button");remove.type="button";remove.className="danger-action";remove.textContent="Supprimer cette course";
  const deleteRide=()=>{
   controller.removeCourse(c.id);
@@ -1088,7 +1088,7 @@ function card(c,archived=false){
  if(activeRide){
   // Une confirmation locale et visible, sans dépendre d’une boîte JavaScript Android.
   const review=document.createElement("div");review.className="actions";review.hidden=true;
-  const label=document.createElement("p");label.textContent="Supprimer la course « "+courseName+" » du planning ? Elle sera récupérable dans la corbeille pendant 30 jours.";
+  const label=document.createElement("p");label.textContent="Supprimer la course « "+courseName+" » "+(archived?"de l’historique"+(c.payment?" et son encaissement des comptes locaux":""):"du planning")+" ? Elle sera récupérable dans la corbeille pendant 30 jours.";
   const yes=document.createElement("button");yes.type="button";yes.className="danger-action";yes.textContent="Confirmer la suppression";
   const no=document.createElement("button");no.type="button";no.textContent="Garder la course";
   const reset=()=>{review.hidden=true;remove.hidden=false;};
@@ -1097,13 +1097,12 @@ function card(c,archived=false){
   yes.onclick=()=>safe(()=>{deleteRide();});no.onclick=()=>{reset();remove.focus();};
   menu.addEventListener("toggle",()=>{if(!menu.open)reset();});
  }else{
-  remove.addEventListener("click",()=>safe(()=>{
-   const impact=c.status==="archived"?" et son encaissement dans les comptes locaux":archived?" de l’historique":" du planning";
-   if(!confirm("Supprimer la course « "+courseName+" »"+impact+" ?"))return;
-   deleteRide();
-  }));
+  remove.textContent=c.refundPending?"Remboursement à vérifier avant suppression":"Vérifier le paiement avant suppression";
+  remove.className="";
   remove.hidden=true;
+  remove.onclick=()=>safe(()=>{if(c.status==="payment_pending"){selected=c.id;tipDraft=null;show("sumup");recoverSumUp();}else message("Vérifie le remboursement dans cette course avant la suppression.",true);});
  }
+
  if(!archived&&!c.cancelledAt&&["planned","loaded","in_progress","awaiting_payment"].includes(c.status)){
   const cancelRide=document.createElement("button");cancelRide.type="button";cancelRide.className="danger-action";cancelRide.textContent="Annuler cette course";
   cancelRide.onclick=()=>safe(()=>{if(!confirm("Annuler et conserver la course dans l’historique ?"))return;controller.cancelCourse(c.id);if(selected===c.id)selected=null;renderLists();renderCashTotals();});menu.append(cancelRide);
@@ -1478,7 +1477,7 @@ function show(id){
     $('sumup-back').dataset.go=pending?"planning":"payment";
     $('sumup-back').textContent=pending?"Revenir au Planning":"Changer de moyen de paiement";$('sumup-recover').hidden=!pending;
     $('sumup-online').textContent="Actualiser le statut SumUp";
-    $('sumup-online').hidden=!pending;$('sumup-reference').hidden=!pending;
+    $('sumup-online').hidden=!pending;$('sumup-configure').hidden=!pending;$('sumup-reference').hidden=!pending;
     $('sumup-reference').textContent=pending?"Référence de tentative : "+c.payment.attemptId:"";
     $('sumup-diagnostic').hidden=true;$('sumup-diagnostic').textContent="";
     $('sumup-message').textContent=pending?"Paiement en attente de confirmation. Ne pas recommencer.":"Confirme l’envoi du montant au terminal SumUp.";
@@ -1685,6 +1684,7 @@ document.addEventListener("click",e=>{
   controller.beginSumUp(c.id,draft.cents,attempt);
   show("sumup");if(localReceipt)window.TaxiSumUp.checkoutWithLocalReceipt(c.id,attempt,draft.cents);else window.TaxiSumUp.checkout(c.id,attempt,draft.cents);
  });return;}
+ if(b.id==="sumup-configure"){safe(()=>{if(typeof window.TaxiSumUp?.configurePaymentLookup!=="function")throw Error("Configuration disponible sur Android.");window.TaxiSumUp.configurePaymentLookup();});return;}
  if(b.id==="sumup-online"){safe(refreshPendingPayment);return;}
  if(b.id==="sumup-recover"){safe(()=>{const c=current();if(c?.status!=="payment_pending")throw Error("Aucune tentative à vérifier.");if(typeof window.TaxiSumUp?.recoverInterrupted==="function")window.TaxiSumUp.recoverInterrupted(c.id,c.payment.attemptId);else recoverSumUp();});return;}
  if(b.id==="finish-unpaid"){safe(()=>{
