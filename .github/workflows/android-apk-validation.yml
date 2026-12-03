@@ -205,3 +205,5 @@ jobs:
 # Validation de l'accès Enregistrer à 320 px, sans réduction des cibles tactiles.
 
 # Validation de la branche de release 2219.
+
+# Relance de la compilation 2219 après correction du sélecteur de remboursement.
