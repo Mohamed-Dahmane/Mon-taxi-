@@ -82,6 +82,17 @@ function makeCore(){
   const courses=state.courses.slice();courses[index]={...courses[index],paymentDraftCents:cents,tipCents,unpaidExplicit:explicit===true};
   return {...state,courses};
  }
+ // Saisie anticipée : aucun changement de statut, ni écriture comptable.
+ function saveRideAmount(state,id,cents){
+  if(!Number.isSafeInteger(cents)||cents<0||cents>9999900)throw Error("Montant invalide : maximum 99 999 euros.");
+  const index=state.courses.findIndex(c=>c.id===id);
+  const c=state.courses[index];
+  if(!c||c.status!=="in_progress"||c.payment||c.cancelledAt||c.unpaidExplicit)throw Error("Course non disponible pour la saisie du montant.");
+  const next={...c};
+  if(cents>0)next.paymentDraftCents=cents;else delete next.paymentDraftCents;
+  const courses=state.courses.slice();courses[index]=next;
+  return {...state,courses};
+ }
  function addCourse(state,course){
   if(!course?.id||state.courses.some(c=>c.id===course.id))throw Error("Identifiant de course manquant ou en double");
   const planned={...course,status:"planned",payment:null};
@@ -436,7 +447,7 @@ function makeCore(){
   if(s.courses.some(c=>c.status==="payment_pending"||c.refundPending))throw Error("Sauvegarde contenant un paiement incertain : restauration interdite.");
   return s;
  }
- return {validPlaceId,withPlaceRefs,defaultAirportCommission,commissionMessage,doubleTreeOrder,doubleTreePot,saveFreeCommission,removeFreeCommission,directoryMatches,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,addAppReceipt,appReceiptTotals,setFixed,fixedRows,saveFixedRow,removeFixedRow,dayTotals,monthTotals,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory};
+ return {validPlaceId,withPlaceRefs,defaultAirportCommission,commissionMessage,doubleTreeOrder,doubleTreePot,saveFreeCommission,removeFreeCommission,directoryMatches,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,saveRideAmount,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,addAppReceipt,appReceiptTotals,setFixed,fixedRows,saveFixedRow,removeFixedRow,dayTotals,monthTotals,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory};
 }
 if(typeof module==='object'&&module.exports)module.exports=makeCore();
 else if(typeof window!=='undefined')window.TaxiCleanCore=makeCore();

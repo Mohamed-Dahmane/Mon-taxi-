@@ -357,6 +357,21 @@ function entryCents(raw){
  const [whole,fraction=""]=value.replace(",",".").split(".");
  return Number(whole)*100+Number(fraction.padEnd(2,"0"));
 }
+function persistRideAmount(){
+ const c=current();
+ if(c?.status!=="in_progress"||$("ride-amount").hidden)throw Error("Course non disponible.");
+ const raw=$("ride-amount-value").value.trim().replace(/[,.]$/,"");
+ const cents=entryCents(raw);
+ if((c.paymentDraftCents||0)!==cents)controller.saveRideAmount(c.id,cents);
+ $("amount").value=cents?(cents/100).toFixed(2).replace(".",","):"";
+}
+$("ride-amount-value").addEventListener("input",()=>safe(persistRideAmount));
+function returnFromRideAmount(){
+ persistRideAmount();
+ if(backTrail[backTrail.length-1]==="ride")backTrail.pop();
+ const wasBack=navigatingBack;navigatingBack=true;
+ try{show("ride");}finally{navigatingBack=wasBack;}
+}
 function closeTipPanel(){ $("tip-options").hidden=true;$("tip-toggle").setAttribute("aria-expanded","false");}
 function tipBase(){
  const c=current();if(c?.status!=="awaiting_payment"||$("payment").hidden)throw Error("Course non disponible.");
@@ -909,7 +924,7 @@ window.addEventListener("taxi-return-active-course",e=>safe(()=>{
  const id=e.detail?.courseId,c=controller.snapshot().courses.find(x=>x.id===id);
  if(c?.status==="archived"&&c.payment&&pendingReceiptClosures().has(id)){
   if($("receipt").hidden||receiptCourse!==id){showPaymentSuccess(c);openReceipt(id,"success");}
- }else if(c&&!c.cancelledAt&&!c.unpaidExplicit&&c.status!=="archived"&&!(selected===id&&["ride","payment","cash","sumup"].some(screen=>!$(screen).hidden))){
+ }else if(c&&!c.cancelledAt&&!c.unpaidExplicit&&c.status!=="archived"&&!(selected===id&&["ride","ride-amount","payment","cash","sumup"].some(screen=>!$(screen).hidden))){
   selected=id;$('amount').value=c.paymentDraftCents?(c.paymentDraftCents/100).toFixed(2).replace(".",","):"";
   show(c.status==="awaiting_payment"?"payment":c.status==="payment_pending"?"sumup":"ride");
   if(c.status==="in_progress")checkArrival();
@@ -918,12 +933,13 @@ window.addEventListener("taxi-return-active-course",e=>safe(()=>{
  if(id&&typeof window.TaxiContacts?.ackWazeReturn==="function")window.TaxiContacts.ackWazeReturn(id);
 }));
 let arrivalCheck=null,arrivalSequence=0;
+const rideArrivalVisible=()=>!$("ride").hidden||!$("ride-amount").hidden;
 function sameArrivalTarget(c,a){
- return !!c&&!!a&&c.id===a.id&&target(c)===a.to&&targetPlaceRef(c)===a.placeId&&(c.destinationHistory||[]).length===a.revision&&(c.routeRevision||0)===a.routeRevision&&(c.stopIndex||0)===a.index&&c.status==="in_progress"&&!$("ride").hidden;
+ return !!c&&!!a&&c.id===a.id&&target(c)===a.to&&targetPlaceRef(c)===a.placeId&&(c.destinationHistory||[]).length===a.revision&&(c.routeRevision||0)===a.routeRevision&&(c.stopIndex||0)===a.index&&c.status==="in_progress"&&rideArrivalVisible();
 }
 function checkArrival(){
  const c=current();
- if(!c||c.status!=="in_progress"||!target(c)||$("ride").hidden||typeof window.TaxiLocation?.checkArrival!=="function"){arrivalCheck=null;return;}
+ if(!c||c.status!=="in_progress"||!target(c)||!rideArrivalVisible()||typeof window.TaxiLocation?.checkArrival!=="function"){arrivalCheck=null;return;}
  const now=Date.now();
  if(sameArrivalTarget(c,arrivalCheck)&&now-arrivalCheck.started<15000)return;
  const token=String(now)+String(++arrivalSequence%1000).padStart(3,"0");
@@ -957,11 +973,16 @@ window.addEventListener("taxi-arrival",e=>{
  if(elapsed>10000||arrivalSampleSeparation(first,d)>Math.max(10,first.accuracy,d.accuracy)){a.first=d;return;}
  arrivalCheck=null;
  safe(()=>{if(nextStop(c)){continueAfterStop(c,a.index,a.routeRevision);return;}
+ if(!$("ride-amount").hidden){
+  const saved=c.paymentDraftCents||0;
+  $("amount").value=saved?(saved/100).toFixed(2).replace(".",","):"";
+  if(backTrail[backTrail.length-1]==="ride")backTrail.pop();
+ }
  controller.finish(c.id);show("payment");message("Arrivée à destination — paiement proposé.");});
 });
 window.addEventListener("taxi-native-resume",()=>{arrivalCheck=null;resumeWaze();checkArrival();});
 const actions={planned:"Charger",loaded:"Démarrer la course",in_progress:"Terminer la course"};
-setInterval(()=>{if(!document.hidden&&!$("ride").hidden){try{checkArrival();}catch(_){/* Le bouton manuel reste disponible. */}}},15000);
+setInterval(()=>{if(!document.hidden&&rideArrivalVisible()){try{checkArrival();}catch(_){/* Le bouton manuel reste disponible. */}}},15000);
 
 const refundMessages=new Map();
 window.addEventListener("taxi-refund-result",e=>safe(()=>{
@@ -1023,6 +1044,36 @@ function card(c,archived=false){
   renderLists();renderCashTotals();message("Course placée dans la corbeille pour 30 jours.");
  };
  menu.append(more);
+ if(!archived&&!c.cancelledAt&&c.status==="planned"){
+  const assign=document.createElement("button");assign.type="button";assign.textContent="Attribuer chauffeur";
+  const chooser=document.createElement("div");chooser.className="actions";chooser.hidden=true;
+  const vehicleNeeded=c.vehicle==="van"||c.vehicleType==="van";
+  const vehicleLabel=document.createElement("label");vehicleLabel.className="field";vehicleLabel.textContent="Critère véhicule";
+  const filter=document.createElement("select");filter.setAttribute("aria-label","Critère véhicule");
+  for(const [value,label] of [["car","Voiture"],["van","Van"]]){
+   const option=document.createElement("option");option.value=value;option.textContent=label;option.disabled=vehicleNeeded&&value==="car";filter.append(option);
+  }
+  filter.value=vehicleNeeded?"van":"car";vehicleLabel.append(filter);
+  const search=document.createElement("input");search.type="search";search.placeholder="Rechercher un chauffeur";search.setAttribute("aria-label","Rechercher un chauffeur");
+  const choices=document.createElement("div");choices.className="actions";
+  const populate=()=>{
+   choices.replaceChildren();
+   const choose=(id,label)=>{
+    const button=document.createElement("button");button.type="button";button.textContent=label;
+    button.onclick=()=>safe(()=>{controller.assignDriver(c.id,id);renderLists();message("Chauffeur attribué.");});choices.append(button);
+   };
+   choose("","Moi"+(!c.driverId?" · actuel":""));
+   for(const d of controller.snapshot().drivers.filter(d=>matchesDriverService(d,filter.value,"")&&directorySearchMatch(d,search.value))){
+    choose(d.id,d.name+" · "+(driverService(d).category==="van"?"Van":"Voiture")+(d.id===c.driverId?" · actuel":""));
+   }
+  };
+  const close=document.createElement("button");close.type="button";close.textContent="Annuler l’attribution";
+  close.onclick=()=>{chooser.hidden=true;assign.hidden=false;};
+  assign.onclick=()=>{chooser.hidden=false;assign.hidden=true;populate();};
+  filter.onchange=populate;search.oninput=populate;
+  chooser.append(vehicleLabel,search,choices,close);menu.append(assign,chooser);
+  menu.addEventListener("toggle",()=>{if(!menu.open){chooser.hidden=true;assign.hidden=false;}});
+ }
  if(activeRide){
   // Une confirmation locale et visible, sans dépendre d’une boîte JavaScript Android.
   const review=document.createElement("div");review.className="actions";review.hidden=true;
@@ -1363,6 +1414,12 @@ function show(id){
  if(id!=="receipt"){closeReceiptKeyboard();$("receipt-email").inputMode="none";clearReceiptPreview();}
  closeMoneyPad();
  if(!screens.some(e=>e.id===id))throw Error("Écran inconnu");
+ if(id==="ride-amount"){
+  const c=current();if(c?.status!=="in_progress"||c.cancelledAt||c.unpaidExplicit)throw Error("Course non disponible.");
+  $("ride-amount-route").textContent=route(c);
+  const cents=c.paymentDraftCents||c.fixedPriceCents||0;
+  $("ride-amount-value").value=cents?(cents/100).toFixed(2).replace(".",","):"";
+ }
  if(['ride','payment','cash','sumup'].includes(id)){
   const c=current();if(!c||c.status==="archived")throw Error("Aucune course active");
   if(id!=="ride"&&c.status!=="awaiting_payment"&&!(id==="sumup"&&c.status==="payment_pending"))throw Error("La course doit être terminée avant le paiement");
@@ -1388,6 +1445,8 @@ function show(id){
    $('ride-next').textContent=c.status==='in_progress'&&nextStop(c)?'Valider cet arrêt':actions[c.status]||"Accéder au paiement";$('ride-next').disabled=c.status==="payment_pending";
    $('waze-reopen').hidden=!(c.status==="planned"&&c.from||c.status==="in_progress"&&target(c));$('waze-reopen').textContent=c.status==="planned"?"Waze — lieu de prise en charge":"Ouvrir Waze";
    $('waze-overlay').hidden=!["planned","loaded","in_progress"].includes(c.status);$('change-destination').hidden=c.status!=="in_progress";
+   $("ride-amount-open").hidden=c.status!=="in_progress"||!!c.cancelledAt||!!c.unpaidExplicit;
+   $("ride-payment-label").hidden=!$("ride-amount-open").hidden;
    document.querySelectorAll('[data-step]').forEach(e=>{if(e.dataset.step===c.status)e.setAttribute("aria-current","step");else e.removeAttribute("aria-current");});
   }else {
    $('payment-route').textContent=route(c);if(id==='payment'){
@@ -1441,6 +1500,7 @@ window.taxiSystemNavigateBack=function(){
  if(active&&active.matches("input,textarea,[contenteditable=true]")){active.blur();return true;}
  const page=screens.find(e=>!e.hidden)?.id;
  if(!page||page==="home")return true;
+ if(page==="ride-amount"){safe(returnFromRideAmount);return true;}
  // Never revisit a completed payment or trigger a course transition.
  const course=current();
  if(page==="sumup"&&course?.status==="payment_pending"){
@@ -1452,7 +1512,7 @@ window.taxiSystemNavigateBack=function(){
  navigatingBack=true;
  try{
   while(target){
-   if(target!==page&&(!["ride","payment","cash","sumup"].includes(target)||(course&&course.status!=="archived"&&target==="ride")||(course?.status==="awaiting_payment"&&target==="payment"))){
+   if(target!==page&&(!["ride","ride-amount","payment","cash","sumup"].includes(target)||(course&&course.status!=="archived"&&target==="ride")||(course?.status==="awaiting_payment"&&target==="payment"))){
     show(target);return true;
    }
    target=backTrail.pop();
@@ -1553,6 +1613,8 @@ document.addEventListener("click",e=>{
   if(id){markReceiptClosure(id,false);syncCourseBubble(controller.snapshot());}
   renderLists();show("planning");
  });return;}
+ if(b.id==="ride-amount-open"){safe(()=>show("ride-amount"));return;}
+ if(b.id==="ride-amount-return"){safe(returnFromRideAmount);return;}
  if(b.id==="ride-next"){safe(()=>{
   const c=current();if(!c)throw Error("Course inconnue");
   if(c.status==="planned"){loadFromPlanning(c,()=>show("ride"));}

@@ -86,6 +86,17 @@ function create(core,sumupEvent,storage){
       if(course.status==="payment_pending"||course.refundPending)throw Error("Attends la confirmation du paiement ou du remboursement.");
       commit({...state,trash:[...(state.trash||[]),{course,ledger:state.ledger.filter(row=>row.courseId===id),deletedAt:new Date().toISOString()}],courses:state.courses.filter(c=>c.id!==id),ledger:state.ledger.filter(row=>row.courseId!==id)});
     },
+    assignDriver(id,driverId){
+      const c=get(id);
+      if(c.status!=="planned"||c.cancelledAt||c.payment)throw Error("La course a déjà commencé.");
+      const driver=driverId?state.drivers.find(d=>d.id===driverId):null;
+      if(driverId&&!driver)throw Error("Chauffeur introuvable.");
+      const category=driver?.category||(/\bvan\b/i.test(driver?.name||"")?"van":"car");
+      if(driver&&(c.vehicle==="van"||c.vehicleType==="van")&&category!=="van")throw Error("Cette course nécessite un chauffeur Van.");
+      const next={...c,driverId:driver?.id||null,driverName:driver?.name||"Moi",driverPhone:driver?.phone||"",driverIsMe:!driver};
+      commit({...state,courses:state.courses.map(x=>x.id===id?next:x)});
+      return clone(get(id));
+    },
     trashItems(){commit(state);return clone(state.trash||[]);},
     restoreCourse(id){
       commit(state);
@@ -189,6 +200,7 @@ function create(core,sumupEvent,storage){
     refund(id,day,amountCents){commit(core.recordRefund(state,id,day,amountCents));return clone(get(id))},
     cash(id,cents,tipCents=0){commit(core.recordCash(state,id,cents,tipCents));return clone(get(id))},
     savePaymentDraft(id,cents,explicit=false,tipCents=0){commit(core.savePaymentDraft(state,id,cents,explicit,tipCents));return clone(get(id));},
+    saveRideAmount(id,cents){commit(core.saveRideAmount(state,id,cents));return clone(get(id));},
     beginSumUp(id,cents,attemptId){
       if(!Number.isSafeInteger(cents)||cents<=0)throw Error("Montant terminal invalide");
       return apply(id,{type:"beginPayment",method:"sumup",amountCents:cents,attemptId});

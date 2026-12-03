@@ -1,8 +1,8 @@
-name: Mon Taxi Pro - suppression course en cours
+name: Mon Taxi Pro - actions Planning et saisie anticipée
 on:
   push:
     branches: ['validation/pro-suppression-course-2217']
-    paths: ['refonte/course-ui.js', 'tests/refonte-active-delete-browser.cjs', '.github/workflows/pro-active-delete-validation.yml']
+    paths: ['refonte/course-ui.js', 'tests/refonte-active-delete-browser.cjs', 'tests/refonte-ride-amount-driver-browser.cjs', '.github/workflows/pro-active-delete-validation.yml']
 permissions:
   contents: read
 jobs:
@@ -18,3 +18,6 @@ jobs:
       - run: command -v google-chrome || npx playwright install --with-deps chromium
       - name: Vérifier la suppression sur Fold et les autres formats
         run: CHROME_PATH="$(command -v google-chrome || true)" node tests/refonte-active-delete-browser.cjs
+
+      - name: Vérifier la saisie du montant en course et l’attribution chauffeur
+        run: CHROME_PATH="$(command -v google-chrome || true)" node tests/refonte-ride-amount-driver-browser.cjs
