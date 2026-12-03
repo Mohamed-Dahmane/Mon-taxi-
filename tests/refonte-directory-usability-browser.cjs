@@ -38,6 +38,9 @@ driver("driverc","Nuit","+32470000004","car",{day:false,night:true},1);
   await p.getByRole("button",{name:/Retour à la liste/}).click();
   assert.equal(await p.locator("#drivers-search").inputValue(),"eric");
   await p.locator("#drivers-search").fill("");
+  // Ensure the mobile browser has committed the empty search before changing filters.
+  await p.locator("#drivers-search").evaluate(el=>{el.value="";el.dispatchEvent(new Event("input",{bubbles:true}));});
+  assert.equal(await p.locator("#drivers-search").inputValue(),"");
   await p.locator("#driver-van-only").check();
   assert.equal(await p.locator("#drivers-list .directory-name").count(),1);
   await p.locator("#driver-van-only").uncheck();
