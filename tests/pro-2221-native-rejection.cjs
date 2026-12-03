@@ -36,6 +36,16 @@ assert.equal(controller.snapshot().courses.find(c=>c.id==='other-pending').statu
 assert.equal(controller.snapshot().ledger.length,0);
 // An external payment on a different device is not evidence that the SDK attempt succeeded.
 assert.equal(controller.snapshot().courses.find(c=>c.id==='independent-external').status,'awaiting_payment');
+assert.throws(()=>controller.associateSumUp('other-pending',6900,0,'EXTERNAL70','2026-12-03T05:25:00Z'),/Montant du reçu différent/);
+assert.equal(controller.snapshot().ledger.length,0);
+controller.associateSumUp('other-pending',100,0,'VERIFIED-ONE','2026-12-03T05:25:00Z');
+assert.equal(controller.snapshot().courses.find(c=>c.id==='other-pending').status,'archived');
+assert.equal(controller.snapshot().ledger.length,1);
+assert.equal(controller.snapshot().ledger[0].attemptId,'other-attempt');
+assert.equal(controller.snapshot().ledger[0].reference,'VERIFIED-ONE');
+assert.throws(()=>controller.associateSumUp('other-pending',100,0,'VERIFIED-ONE','2026-12-03T05:25:00Z'),/attente/);
+assert.match(ui,/sumup-associate-external/);
+assert.match(ui,/TaxiSumUp\.findReceipt\(c\.id,c\.payment\.amountCents\)/);
 
 assert.match(native,/private void resolvePreCheckoutSumUp\(String nativeAttempt\)/);
 assert.match(native,/last_precheckout_recovery/);
