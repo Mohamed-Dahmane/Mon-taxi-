@@ -829,6 +829,22 @@ function directoryAction(b){
 }
 function recoverSumUp(){if(typeof window.TaxiSumUp?.recover==="function")window.TaxiSumUp.recover();}
 function ackSumUp(id){if(typeof window.TaxiSumUp?.ack==="function")window.TaxiSumUp.ack(id);}
+// A native checkout rejection means no payment was started for this new attempt.
+// Roll back only that exact local attempt; never touch the older native attempt.
+window.addEventListener("taxi-sumup-start-rejected",e=>{
+ try{
+  const d=e.detail;
+  if(!d||d.reason!=="native_journal_occupied")return;
+  const c=controller.snapshot().courses.find(x=>x.id===d.courseId);
+  if(!c||c.status!=="payment_pending"||c.payment?.attemptId!==d.attemptId)return;
+  controller.receiveSumUp(c.id,{attemptId:d.attemptId,status:"cancelled"});
+  if(selected===c.id&&!$('sumup').hidden){
+   $('amount').value=String(c.payment.amountCents/100).replace(".",",");
+   show("payment");
+  }else renderLists();
+  message("Le terminal n'a pas démarré ce paiement. Une ancienne tentative SumUp doit être résolue (course "+String(d.nativeCourseId||"?")+", étape "+String(d.nativeStage||"?")+"). Aucun nouveau débit.",true);
+ }catch(error){message("Refus SumUp : état local à vérifier avant toute nouvelle tentative.",true);}
+});
 window.addEventListener("mon-taxi-sumup-result",e=>{
  try{
   const d=e.detail;if(!d||!d.courseId||!d.attemptId)return;
