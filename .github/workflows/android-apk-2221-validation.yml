@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['fix/pro-2221-sumup-journal-recovery']
-    paths: ['.github/workflows/android-apk-2221-validation.yml', 'app/build.gradle', 'app/src/main/java/be/montaxi/gestion/MainActivity.java', 'refonte/**', 'tests/pro-2221-native-rejection.cjs', 'tests/refonte-upgrade-2208.cjs']
+    paths: ['.github/workflows/android-apk-2221-validation.yml', 'app/build.gradle', 'app/src/main/java/be/montaxi/gestion/MainActivity.java', 'refonte/**', 'tests/pro-2221-native-rejection.cjs', 'tests/refonte-upgrade-2208.cjs', 'tests/refonte-directory-usability-browser.cjs']
 permissions:
   contents: write
   actions: read
