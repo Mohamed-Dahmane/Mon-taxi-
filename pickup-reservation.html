@@ -80,6 +80,7 @@
     <div class="pickup-actions">
       <p id="pickupError" role="alert" hidden></p>
       <button type="button" id="save">Enregistrer la course</button>
+      <button type="button" class="secondary" id="clearFields">Vider les champs</button>
       <button type="button" class="secondary" id="reset">Nouvelle fiche</button>
     </div>
   </div>
@@ -310,6 +311,16 @@ $("save").onclick=()=>{if(!integrated)return;for(const id of ["hotel","contact",
   if(!window.confirm(confirmation))return;
   saveIntegrated(r)
 }
+// Efface uniquement les valeurs saisies sans quitter la fiche, réinitialiser
+// l'édition ni recréer les éléments animés du formulaire.
+$("clearFields").onclick=()=>{
+  const fields=["otherPlace","otherHotel","otherContact","destinationOther","otherDriver","price","client","phone","company","flight","room","luggage","driverPhone","notes"];
+  fields.forEach(id=>{const el=$(id);if(el)el.value="";});
+  ["hotelSearch","contactSearch","driverSearch"].forEach(id=>{const el=$(id);if(el)el.value="";});
+  $("pickupError").hidden=true;
+  clearHotelSearch();clearContactSearch();clearDriverSearch();
+  syncOther();updateCommission();
+};
 $("reset").onclick=reset
 if(!integrated){
   $("save").disabled=true
