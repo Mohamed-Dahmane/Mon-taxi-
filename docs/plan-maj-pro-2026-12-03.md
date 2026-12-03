@@ -32,3 +32,14 @@ Principe : changement strictement ciblé, préserver données de production, fon
 3. Priorité Fold fermé portrait, pas de boutons collés/superposés, sauvegarde/persistance, QR et jetons non altérés.
 4. Version Android supérieure à l'installée, même application et signature compatible ; APK release signée téléchargeable directement .apk, jamais ZIP, installation par-dessus sans perte de données.
 5. Ne jamais annoncer une APK prête sans artefact .apk vérifié, signature et tests confirmés.
+
+## Complément audit des décisions antérieures — chauffeurs, hôtels et ergonomie
+- Chauffeurs : priorité 1 Hôtel (vert), priorité 2 Confiance (bleu), priorité 3 Standard (gris). Afficher code couleur et libellé, dans les sélecteurs et la liste ; retrouver les nuances exactes de Mon Taxi avant implémentation (couleurs indicatives dans les maquettes ne font pas foi).
+- Priorité personnalisable par chauffeur, ordre manuel persistant et réordonnancement par appui long/glisser-déposer ; tris A→Z, Z→A, Priorité et Personnel selon les écrans déjà validés ; filtres jour/nuit et voiture/van, « Uniquement van ». Espacer tous les contrôles et boutons, sans superposition.
+- Import Samsung groupé : dédoublonnage, pas de réimport automatique ; modifications locales des noms/numéros, synchronisation bidirectionnelle uniquement après confirmation explicite et sans écrasement silencieux.
+- Séparer chauffeurs et contacts attribueurs des hôtels DoubleTree et The Standard ; Day, Night et Papa ne sont pas des chauffeurs. Préserver les chauffeurs existants, les associations et l'orthographe des noms (notamment Yassine avec deux s).
+- Répertoire hôtels : ajout, modification, suppression, contact par défaut, ordre personnalisé et tris alphabétiques ; préserver la base ancienne Mon Taxi sans doublons.
+- Champs nominatifs : capitalisation initiale pour hôtels, contacts, chauffeurs et clients ; ne pas appliquer aux adresses, remarques ni textes libres.
+- Planning : préserver la présentation du trajet et les actions existantes ; ne pas réintroduire les pictogrammes hôtel/avion supprimés. Ne modifier que les zones explicitement validées.
+- Reçus : TVA incluse à 6 % et remarques seulement si renseignées ; préserver signature espèces et protection contre manipulation accidentelle.
+- Ce complément est une liste de contrôle et non une preuve d'implémentation. Comparer aux sources actives et à l'ancienne app, résoudre les divergences avant toute modification ou publication.
