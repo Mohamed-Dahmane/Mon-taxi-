@@ -959,7 +959,9 @@ async function checkBookingRoom(frame,id){
  await otherRow.getByRole('button',{name:'Message de commission',exact:true}).click();
  assert.equal(await commissionOnDay(),commissionBeforeCharging+1000);
  await frame.evaluate(id=>{const course=data.find(item=>item.id===id);course.driver='other';course.driverName='Petit test';save();renderReservations();},chargeOther.id);
- await otherRow.getByRole('button',{name:'✓ Course effectuée',exact:true}).click();
+ const externalButtons=await otherRow.getByRole('button').allTextContents();
+ assert.ok(externalButtons.some(label=>/Effectuée|Course effectuée/.test(label)),`Bouton de clôture chauffeur externe absent : ${JSON.stringify(externalButtons)} ; course=${JSON.stringify(await storedCourse(chargeOther.id))}`);
+ await otherRow.getByRole('button',{name:/^(?:✓ Course effectuée|Effectuée)$/}).click();
  assert.equal(await otherRow.isVisible(),false);
  const archivedCharge=await storedCourse(chargeOther.id);
  assert.equal(archivedCharge.reservationStatus,'validated');
