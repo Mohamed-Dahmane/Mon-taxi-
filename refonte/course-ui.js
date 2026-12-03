@@ -216,7 +216,7 @@ document.addEventListener("paste",e=>{
  if(!/^\d{1,9}(?:[,.]\d{1,2})?$/.test(v)){message("Montant collé invalide : utilise des euros et deux décimales au maximum.",true);return;}
  e.target.value=v.replace(".",",");normalizeMoneyField(e.target);e.target.dispatchEvent(new Event("input",{bubbles:true}));
 });
-let moneyTarget=null;
+let moneyTarget=null,rideAmountFresh=false;
 const moneyPad=document.createElement("div");
 moneyPad.className="money-pad";moneyPad.hidden=true;moneyPad.setAttribute("role","group");moneyPad.setAttribute("aria-label","Clavier des montants");
 const moneyCurrency=document.createElement("div");moneyCurrency.className="money-pad-currency";moneyCurrency.textContent="EUR · €";moneyPad.append(moneyCurrency);
@@ -237,7 +237,10 @@ function openMoneyPad(el){
  if(el.disabled||el.readOnly)return;
  if(moneyTarget===el)return;
  if(moneyTarget)closeMoneyPad();
- moneyTarget=el;if(/^\d+,00$/.test(el.value))el.value=el.value.slice(0,-3);const field=el.closest(".field")||el;
+ moneyTarget=el;
+ rideAmountFresh=el.id==="ride-amount-value";
+ if(!rideAmountFresh&&/^\d+,00$/.test(el.value))el.value=el.value.slice(0,-3);
+ const field=el.closest(".field")||el;
  field.after(moneyPad);moneyPad.hidden=false;
 }
 function moneyKeyValue(value,key){
@@ -261,7 +264,9 @@ moneyPad.addEventListener("click",e=>{
  const key=b.dataset.moneyKey;if(key==="done"){closeMoneyPad();return;}
  try{
   // Effacer is also available when a pasted amount was malformed.
-  el.value=key==="clear"?"":moneyKeyValue(el.value,key);
+  const replace=el.id==="ride-amount-value"&&rideAmountFresh&&key!=="back";
+  rideAmountFresh=false;
+  el.value=key==="clear"?"":moneyKeyValue(replace?"":el.value,key);
   el.setSelectionRange(el.value.length,el.value.length);
   el.dispatchEvent(new Event("input",{bubbles:true}));
   el.dispatchEvent(new Event("change",{bubbles:true}));
@@ -365,7 +370,7 @@ function persistRideAmount(){
  if((c.paymentDraftCents||0)!==cents)controller.saveRideAmount(c.id,cents);
  $("amount").value=cents?(cents/100).toFixed(2).replace(".",","):"";
 }
-$("ride-amount-value").addEventListener("input",()=>safe(persistRideAmount));
+$("ride-amount-value").addEventListener("input",()=>{rideAmountFresh=false;safe(persistRideAmount);});
 function returnFromRideAmount(){
  persistRideAmount();
  if(backTrail[backTrail.length-1]==="ride")backTrail.pop();
