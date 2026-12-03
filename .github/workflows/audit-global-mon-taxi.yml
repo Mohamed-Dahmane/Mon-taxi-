@@ -1,0 +1,55 @@
+name: Audit global Mon Taxi Pro - sans compilation
+on:
+  push:
+    paths:
+      - '.github/workflows/audit-global-mon-taxi.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  syntax-and-unit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntaxe de tous les scripts
+        run: |
+          find . -type f \( -name '*.js' -o -name '*.cjs' -o -name '*.mjs' \) -not -path './node_modules/*' -print0 | while IFS= read -r -d '' file; do node --check "$file" || exit 1; done
+      - name: Répertoire chauffeurs
+        run: node --test driver-directory.test.cjs
+      - name: Affectations véhicules
+        run: node --test tests/vehicle-allocations-regression-20261118.test.js
+  browser-directory:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright
+      - run: command -v google-chrome || npx playwright install --with-deps chromium
+      - run: node driver-directory.browser.cjs
+  sumup-calculations:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node integrations/sumup-reconciliation.test.mjs
+      - run: node integrations/sumup-sync-contract.test.mjs
+  sumup-security:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest discover -s tests -p 'test_sumup_security_contract.py' -v
+  uber-adapter:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --experimental-default-type=module --test integrations/uber-earnings.test.mjs
