@@ -210,7 +210,15 @@ public class MainActivity extends Activity {
  private void beginSumUpPayment(String courseId,String attempt,int cents,boolean localReceipt){
   try{
    if(courseId==null||!courseId.matches("[a-zA-Z0-9_-]{1,80}")||attempt==null||!attempt.matches("[a-zA-Z0-9_-]{1,80}")||cents<100||cents>9999900){showSumUpMessage("Demande SumUp invalide.");return;}
-   if(pendingSumUp()!=null){publishSumUp();showSumUpMessage("Une tentative SumUp reste à vérifier.");return;}
+   if(pendingSumUp()!=null){
+    // The web UI already persisted this new attempt before calling Android.
+    // Report the rejected request explicitly so it is never mistaken for a checkout.
+    org.json.JSONObject existing=pendingSumUp();
+    try{org.json.JSONObject rejection=new org.json.JSONObject();rejection.put("courseId",courseId);rejection.put("attemptId",attempt);rejection.put("reason","native_journal_occupied");rejection.put("nativeCourseId",existing.optString("courseId"));rejection.put("nativeAttemptId",existing.optString("attemptId"));rejection.put("nativeStage",existing.optString("stage"));rejection.put("nativeStatus",existing.optString("status"));
+     if(web!=null&&unlocked&&isLocalAppPage(web.getUrl()))web.evaluateJavascript("window.dispatchEvent(new CustomEvent('taxi-sumup-start-rejected',{detail:"+rejection.toString()+"}))",null);
+    }catch(Exception ignored){}
+    publishSumUp();showSumUpMessage("Une tentative SumUp reste à vérifier. Aucun nouveau paiement lancé.");return;
+   }
    org.json.JSONObject p=new org.json.JSONObject();
    p.put("courseId",courseId);p.put("attemptId",attempt);p.put("requestedCents",cents);p.put("stage","setup");p.put("status","pending");p.put("localReceipt",localReceipt);
    persistSumUp(p);
