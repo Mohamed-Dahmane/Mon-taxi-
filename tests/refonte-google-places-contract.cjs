@@ -53,6 +53,10 @@ const googleNavigation=bridge.slice(bridge.indexOf("public void navigateWazePlac
 assert.doesNotMatch(googleNavigation,/appendQueryParameter\("q"/);
 assert.match(googleNavigation,/seq!=navigationSequence/);
 assert.match(native,/checkTaxiArrivalPlace/);
+// A selected precise access must win over the generic Brussels Airport GPS fallback.
+const arrivalBlock=ui.slice(ui.indexOf('function checkArrival(){'),ui.indexOf('function arrivalSampleValid('));
+assert.ok(arrivalBlock.indexOf('if(arrivalCheck.placeId)')>=0,'Selected arrival place branch missing');
+assert.ok(arrivalBlock.indexOf('if(arrivalCheck.placeId)')<arrivalBlock.indexOf('isBrusselsAirport(arrivalCheck.to)'),'BRU fallback must not override selected access');
 console.log("Google Places: configuration externalisée, branches natives, attribution, rayon et repli Android vérifiés statiquement.");
 
 // A course's opaque references are independent of the locally recorded labels.
