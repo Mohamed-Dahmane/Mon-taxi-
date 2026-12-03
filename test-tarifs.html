@@ -47,7 +47,24 @@ if(realId){
    $('cash').textContent='Paiement en espèces';
   };
   $('sumup').addEventListener('click',()=>{if(window.TaxiSumUp?.checkout)host?.parent?.taxiBeginFareSumUp?.(realId,total(),tip);});
-  $('markSumup').onclick=()=>{$('payment').textContent='En attente de synchronisation SumUp : ne pas enregistrer manuellement la recette carte ni archiver.';};
+  $('markSumup').onclick=()=>{
+   if(!confirm('As-tu vérifié dans SumUp que ce paiement a réellement été encaissé ? Ne confirme pas en cas de doute.'))return;
+   const finish=host?.parent?.taxiFinishFare;
+   if(typeof finish!=='function'){$('payment').textContent='Liaison Planning indisponible : course conservée.';return;}
+   if(finish(realId,'sumup',total(),tip)){
+    stage=4;$('finished').classList.remove('hidden');$('payment').textContent='Paiement SumUp confirmé manuellement après vérification.';draw();
+   }else $('payment').textContent='Impossible de clôturer : vérifie la course dans le Planning.';
+  };
+  const recover=document.createElement('button');
+  recover.type='button';recover.className='ghost';recover.style.cssText='width:100%;margin-top:12px;min-height:48px';
+  recover.textContent='Annuler la tentative SumUp · reprendre la course';
+  recover.onclick=()=>{
+   host?.parent?.taxiCancelFareSumUp?.(realId);
+   $('sumupPrep').classList.add('hidden');
+   $('payment').textContent='Tentative abandonnée dans Mon Taxi. Vérifie SumUp avant tout nouvel encaissement : une transaction déjà envoyée peut avoir abouti.';
+   $('sumup').disabled=false;
+  };
+  $('sumupCard').append(recover);
   $('finish').style.display='none';
   $('back').onclick=()=>window.parent.dispatchEvent(new Event('taxi-fare-completed'));
   $('returnTaxi').style.display='none';
