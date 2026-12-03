@@ -1624,6 +1624,25 @@ for(const select of document.querySelectorAll("select[name=hotelId]:not([hidden]
   select.dispatchEvent(new Event("change",{bubbles:true}));
  });
 }
+// Effacement volontaire du seul brouillon affiché : aucune écriture dans le contrôleur.
+function installDraftClearButton(form){
+ if(!form||form.querySelector('[data-clear-draft]'))return;
+ const button=document.createElement("button");
+ button.type="button";button.dataset.clearDraft="";button.textContent="Vider les champs";
+ button.setAttribute("aria-label","Vider les champs de ce formulaire");
+ button.addEventListener("click",()=>safe(()=>{
+  if(!confirm("Vider uniquement les champs de ce formulaire ? Les courses et recettes enregistrées seront conservées."))return;
+  closeMoneyPad();
+  form.reset();
+  for(const field of form.querySelectorAll('input[name="from"],input[name="to"],[data-stop-address]'))setFieldPlaceRef(field,null);
+  for(const field of form.querySelectorAll('[data-stop-address]'))field.value="";
+  for(const field of form.querySelectorAll('input[name="from"],input[name="to"]'))field.dispatchEvent(new Event("input",{bubbles:true}));
+  message("Brouillon vidé. Aucune donnée enregistrée n’a été supprimée.");
+ }));
+ form.append(button);
+}
+for(const form of document.querySelectorAll("form[data-kind]"))installDraftClearButton(form);
+installDraftClearButton($("apps-entry"));
 for(const form of document.querySelectorAll("form[data-kind]")){
  const {hotelId,direction,from,to}=form.elements;
  if(form.dataset.kind==="reservation"){
