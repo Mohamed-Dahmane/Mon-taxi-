@@ -759,18 +759,20 @@ window.addEventListener("mon-taxi-sumup-result",e=>{
   if(c.status==="archived"&&c.payment?.attemptId===d.attemptId&&c.payment?.reference===d.transactionCode){ackSumUp(d.attemptId);return;}
   if(c.lastPaymentAttempt?.attemptId===d.attemptId&&c.lastPaymentAttempt.status===d.status){ackSumUp(d.attemptId);return;}
   if(c.status!=="payment_pending"||c.payment?.attemptId!==d.attemptId)return;
-  markReceiptClosure(c.id,true);
+  const viewingAttempt=selected===c.id&&!$('sumup').hidden;
+  markReceiptClosure(c.id,viewingAttempt);
   const result=controller.receiveSumUp(c.id,d);
   if(result.status!=="archived")markReceiptClosure(c.id,false);
   if(result.status==="archived"){
    ackSumUp(d.attemptId);
    playConfirmedPayment();
-   if(selected===c.id){selected=null;sumupDraft=null;$('amount').value="";showPaymentSuccess(result);openReceipt(result.id,"success");}
+   if(viewingAttempt){selected=null;sumupDraft=null;$('amount').value="";showPaymentSuccess(result);openReceipt(result.id,"success");}
    else{renderLists();renderCashTotals();}
    message("Paiement SumUp confirmé : "+euros(result.payment.amountCents)+". Course archivée.");
   }else if(result.status==="awaiting_payment"){
    ackSumUp(d.attemptId);
-   if(selected===c.id){$('amount').value=String(c.payment.amountCents/100).replace(".",",");show("payment");}
+   if(viewingAttempt){$('amount').value=String(c.payment.amountCents/100).replace(".",",");show("payment");}
+   else renderLists();
    message("Paiement non effectué. La course reste à payer.");
   }else{
    if(selected===c.id&& !$('sumup').hidden)show("sumup");
