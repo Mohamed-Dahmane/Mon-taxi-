@@ -1140,6 +1140,24 @@ function card(c,archived=false){
   remove.onclick=()=>{remove.hidden=true;review.hidden=false;yes.focus();};
   yes.onclick=()=>safe(()=>{deleteRide();});no.onclick=()=>{reset();remove.focus();};
   menu.addEventListener("toggle",()=>{if(!menu.open)reset();});
+ }else if(c.status==="payment_pending"&&!c.refundPending){
+  remove.textContent="Supprimer la course encaissée hors application";
+  const review=document.createElement("div");review.className="actions";review.hidden=true;
+  const warning=document.createElement("p");warning.textContent="À utiliser uniquement si le paiement a déjà été encaissé dans SumUp sur un autre appareil. Cette suppression retire la course des comptes locaux, ne rembourse pas SumUp et conserve une trace dans la corbeille 30 jours.";
+  const reference=document.createElement("input");reference.type="text";reference.placeholder="Code transaction SumUp (T...)";reference.setAttribute("aria-label","Référence du paiement externe SumUp");
+  const check=document.createElement("label");const confirmed=document.createElement("input");confirmed.type="checkbox";check.append(confirmed,document.createTextNode(" Je confirme avoir vérifié le paiement dans SumUp et souhaite supprimer cette course."));
+  const yes=document.createElement("button");yes.type="button";yes.className="danger-action";yes.textContent="Supprimer cette course sans remboursement";
+  const no=document.createElement("button");no.type="button";no.textContent="Conserver la course";
+  review.append(warning,reference,check,yes,no);menu.append(remove,review);
+  remove.onclick=()=>{remove.hidden=true;review.hidden=false;reference.focus();};
+  no.onclick=()=>{review.hidden=true;remove.hidden=false;};
+  yes.onclick=()=>safe(()=>{
+   if(!confirmed.checked)throw Error("Confirme d'abord le paiement externe.");
+   controller.removeExternallyPaidPendingCourse(c.id,reference.value);
+   if(selected===c.id)selected=null;
+   renderLists();renderCashTotals();show("planning");message("Course supprimée des comptes locaux et placée en corbeille. Paiement SumUp inchangé.");
+  });
+  menu.addEventListener("toggle",()=>{if(!menu.open){review.hidden=true;remove.hidden=false;}});
  }else{
   remove.textContent=c.refundPending?"Remboursement à vérifier avant suppression":"Vérifier le paiement avant suppression";
   remove.className="";
