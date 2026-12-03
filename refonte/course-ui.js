@@ -935,7 +935,7 @@ function card(c,archived=false){
   cancelRide.onclick=()=>safe(()=>{if(!confirm("Annuler et conserver la course dans l’historique ?"))return;controller.cancelCourse(c.id);if(selected===c.id)selected=null;renderLists();renderCashTotals();});menu.append(cancelRide);
  }
 
- if(!c.refundPending&&["planned","loaded","in_progress","awaiting_payment","archived"].includes(c.status)){
+ if(!c.refundPending&&["planned","loaded","in_progress","awaiting_payment","payment_pending","archived"].includes(c.status)){
   const edit=document.createElement("button");edit.type="button";edit.textContent="Modifier";
   const panel=document.createElement("form");panel.hidden=true;
   for(const [key,label,type] of [["client","Client","text"],["room","Chambre","text"],["phone","Téléphone","tel"],["from","Départ","text"],["to","Destination","text"],["date","Date","date"],["time","Heure","time"]]){
@@ -964,10 +964,14 @@ function card(c,archived=false){
   commission.type="button";
   commission.textContent=c.commissionCents?"Modifier la commission · "+euros(c.commissionCents):"Ajouter une commission";
   commission.onclick=()=>{panel.hidden=false;edit.hidden=true;panel.elements.commissionEuros.focus();};
-  panel.append(save,cancel);menu.append(edit,commission,panel);
+  const pending=c.status==="payment_pending";
+  if(pending){
+   for(const name of ["fixedPrice","commissionEuros","commissionContactId"])panel.elements[name]?.closest("label")?.remove();
+  }
+  panel.append(save,cancel);menu.append(edit);if(!pending)menu.append(commission);menu.append(panel);
   edit.addEventListener("click",()=>{panel.hidden=false;edit.hidden=true;});
   cancel.addEventListener("click",()=>{panel.reset();restoreFormPlaceRefs(panel,c.placeRefs);panel.hidden=true;edit.hidden=false;});
-  panel.addEventListener("submit",e=>{e.preventDefault();safe(()=>{if(!panel.reportValidity())return;controller.editCourse(c.id,{...Object.fromEntries(new FormData(panel)),fixedPriceCents:entryCents(panel.elements.fixedPrice.value),placeRefs:{from:fieldPlaceRef(panel.elements.from),to:fieldPlaceRef(panel.elements.to)}});renderLists();renderCashTotals();message("Course modifiée.");});});
+  panel.addEventListener("submit",e=>{e.preventDefault();safe(()=>{if(!panel.reportValidity())return;controller.editCourse(c.id,pending?{...Object.fromEntries(new FormData(panel)),placeRefs:{from:fieldPlaceRef(panel.elements.from),to:fieldPlaceRef(panel.elements.to)}}:{...Object.fromEntries(new FormData(panel)),fixedPriceCents:entryCents(panel.elements.fixedPrice.value),placeRefs:{from:fieldPlaceRef(panel.elements.from),to:fieldPlaceRef(panel.elements.to)}});renderLists();renderCashTotals();message("Course modifiée.");});});
  }
  menu.append(remove);
  const heading=document.createElement("div");heading.style.cssText="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start";
