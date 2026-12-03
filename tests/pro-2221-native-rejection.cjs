@@ -45,6 +45,11 @@ assert.equal(controller.snapshot().ledger[0].attemptId,'other-attempt');
 assert.equal(controller.snapshot().ledger[0].reference,'VERIFIED-ONE');
 assert.throws(()=>controller.associateSumUp('other-pending',100,0,'VERIFIED-ONE','2026-12-03T05:25:00Z'),/attente/);
 assert.match(ui,/sumup-associate-external/);
+assert.match(ui,/controller\.associateSumUp\(c\.id,d\.amountCents,pending\?/);
+assert.match(ui,/\["awaiting_payment","payment_pending"\]\.includes\(c\.status\)/);
+assert.match(native,/private void findSumUpReceipt\(String courseId,int cents\)/);
+assert.match(native,/new TaxiReceiptOAuthClient\(\)\.payment\(token,reference,null,cents\)/);
+
 assert.match(ui,/TaxiSumUp\.findReceipt\(c\.id,c\.payment\.amountCents\)/);
 
 assert.match(native,/private void resolvePreCheckoutSumUp\(String nativeAttempt\)/);
