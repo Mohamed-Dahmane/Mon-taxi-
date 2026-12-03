@@ -220,7 +220,7 @@ function create(core,sumupEvent,storage){
       if(!/^[A-Za-z0-9_-]{1,128}$/.test(reference)||!Number.isFinite(Date.parse(paidAt)))throw Error("Reçu invalide.");
       const attemptId="receipt-"+reference;
       let next=core.savePaymentDraft(state,id,cents,false,tip);
-      next=core.apply(next,id,{type:"beginPayment",method:"sumup",amountCents:cents,attemptId});
+      next=core.apply(next,id,{type:"beginPayment",method:"sumup",amountCents:cents,attemptId,externalVerified:true});
       next=core.apply(next,id,{type:"paymentConfirmed",attemptId,result:"confirmed",reference,paidAt});
       commit(next);return clone(get(id));
     },
