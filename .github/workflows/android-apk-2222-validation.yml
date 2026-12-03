@@ -1,15 +1,15 @@
-name: Mon Taxi Pro 2222 - validation signée privée
+name: Mon Taxi Pro 2223 - validation signée privée
 on:
   workflow_dispatch:
   push:
-    branches: ['fix/pro-2222-sumup-reconciliation']
-    paths: ['.github/workflows/android-apk-2222-validation.yml', 'app/build.gradle', 'app/src/main/java/be/montaxi/gestion/MainActivity.java', 'refonte/**', 'tests/pro-2221-native-rejection.cjs', 'tests/refonte-upgrade-2208.cjs', 'tests/refonte-directory-usability-browser.cjs']
+    branches: ['fix/pro-2223-sumup-reconciliation']
+    paths: ['.github/workflows/android-apk-2223-validation.yml', 'app/build.gradle', 'app/src/main/java/be/montaxi/gestion/MainActivity.java', 'refonte/**', 'tests/pro-2221-native-rejection.cjs', 'tests/refonte-upgrade-2208.cjs', 'tests/refonte-directory-usability-browser.cjs']
 permissions:
   contents: write
   actions: read
 jobs:
   android:
-    if: github.ref_name == 'fix/pro-2222-sumup-reconciliation'
+    if: github.ref_name == 'fix/pro-2223-sumup-reconciliation'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -148,16 +148,16 @@ jobs:
           test -n "$expected" && test "$actual" = "$expected" || { echo "Certificat stable absent ou différent : publication bloquée"; exit 1; }
           echo "Certificat de signature identique à la référence installée : OK"
           badging=$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging app/build/outputs/apk/release/app-release.apk)
-          printf '%s\n' "$badging" | grep -F "package: name='be.montaxi.pro' versionCode='2222' versionName='Mon Taxi Pro 2222'" >/dev/null
+          printf '%s\n' "$badging" | grep -F "package: name='be.montaxi.pro' versionCode='2223' versionName='Mon Taxi Pro 2223'" >/dev/null
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/Mon-Taxi-Pro-2222.apk
-          (cd dist && sha256sum Mon-Taxi-Pro-2222.apk > Mon-Taxi-Pro-2222.sha256)
+          cp app/build/outputs/apk/release/app-release.apk dist/Mon-Taxi-Pro-2223.apk
+          (cd dist && sha256sum Mon-Taxi-Pro-2223.apk > Mon-Taxi-Pro-2223.sha256)
       - name: Vérifier le contenu réellement embarqué dans l'APK
         run: |
           python3 - <<'PY'
           import zipfile
           from pathlib import Path
-          apk=Path('dist/Mon-Taxi-Pro-2222.apk')
+          apk=Path('dist/Mon-Taxi-Pro-2223.apk')
           expected={'index.html','clean-core.js','course-controller.js','sumup-course-payment.js','course-ui.js'}
           with zipfile.ZipFile(apk) as z:
               app_sources={n.removeprefix('assets/') for n in z.namelist() if n.startswith('assets/') and n.endswith(('.html','.js','.css')) and '/' not in n.removeprefix('assets/')}
@@ -188,7 +188,7 @@ jobs:
           retention-days: 7
       - uses: actions/upload-artifact@v6
         with:
-          name: Mon-Taxi-Pro-2222-signe
+          name: Mon-Taxi-Pro-2223-signe
           path: dist/
           if-no-files-found: error
           retention-days: 14
@@ -197,12 +197,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag=mon-taxi-pro-2222-validation-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}
+          tag=mon-taxi-pro-2223-validation-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "La release existe déjà : publication arrêtée pour éviter un remplacement."
             exit 1
           fi
-          gh release create "$tag" --target "$GITHUB_SHA" --draft --prerelease --title "Mon Taxi Pro 2222 — validation sur Fold" --notes "APK 2222 de validation interne signée, paiement SumUp à vérifier sur téléphone. Ne pas publier en production. Tester à l’arrêt. Base locale conservée temporairement." dist/Mon-Taxi-Pro-2222.apk dist/Mon-Taxi-Pro-2222.sha256
+          gh release create "$tag" --target "$GITHUB_SHA" --draft --prerelease --title "Mon Taxi Pro 2223 — validation sur Fold" --notes "APK 2223 de validation interne signée, paiement SumUp à vérifier sur téléphone. Ne pas publier en production. Tester à l’arrêt. Base locale conservée temporairement." dist/Mon-Taxi-Pro-2223.apk dist/Mon-Taxi-Pro-2223.sha256
 
 # Validation de l'accès Enregistrer à 320 px, sans réduction des cibles tactiles.
 
