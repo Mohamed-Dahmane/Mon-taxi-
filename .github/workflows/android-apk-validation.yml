@@ -51,6 +51,7 @@ jobs:
           npm install --no-save playwright
           command -v google-chrome || npx playwright install --with-deps chromium
           CHROME_PATH="$(command -v google-chrome || true)" node tests/refonte-directory-usability-browser.cjs
+          CHROME_PATH="$(command -v google-chrome || true)" node tests/refonte-appli-fiche-browser.cjs
           CHROME_PATH="$(command -v google-chrome || true)" node tests/refonte-ergonomie-audit.cjs
           CHROME_PATH="$(command -v google-chrome || true)" node tests/refonte-signature-lock-browser.cjs
       - uses: actions/setup-java@v5

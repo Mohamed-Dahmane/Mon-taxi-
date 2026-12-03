@@ -1,0 +1,19 @@
+name: Mon Taxi Pro - contrôle isolé Course Appli
+on:
+  push:
+    branches: ['work/pro-appli-fiche-20261203']
+permissions:
+  contents: read
+jobs:
+  appli:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check refonte/course-ui.js && node tests/refonte-app-receipts.cjs
+      - run: npm install --no-save playwright
+      - run: command -v google-chrome || npx playwright install --with-deps chromium
+      - run: CHROME_PATH="$(command -v google-chrome || true)" node tests/refonte-appli-fiche-browser.cjs

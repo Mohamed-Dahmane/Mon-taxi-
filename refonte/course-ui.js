@@ -400,24 +400,24 @@ $('accounts-entry').addEventListener("submit",e=>{e.preventDefault();safe(()=>{
  for(const k of window.TaxiCleanCore.fields)$('entry-'+k).value="";
  renderCashTotals();message("Encodage supplémentaire enregistré.");
 });});
-function renderAppsTotal(){
- const day=$("apps-day").value;
- $("apps-total").textContent=day?euros(controller.daily(day).appli):"";
- const root=$("apps-breakdown");root.replaceChildren();if(!day)return;
- const totals=controller.appReceiptTotals(day);
- for(const [platform,label] of Object.entries({uber:"Uber",bolt:"Bolt",heetch:"Heetch",other:"Autre",unallocated:"Anciennes recettes non ventilées"})){
-  if(platform==="unallocated"&&!totals[platform])continue;
-  const line=document.createElement("div");line.className="line";
-  const name=document.createElement("span"),amount=document.createElement("strong");name.textContent=label;amount.textContent=euros(totals[platform]);line.append(name,amount);root.append(line);
- }
+// Course Appli : une seule fiche, indépendante des paiements et du Planning Pro.
+const appPlatformKey="mon-taxi:app-platform";
+function selectAppPlatform(platform){
+ const selected=platform==="bolt"?"bolt":"uber";
+ $("apps-platform").value=selected;
+ for(const button of document.querySelectorAll("[data-app-platform]"))button.setAttribute("aria-pressed",String(button.dataset.appPlatform===selected));
+ try{localStorage.setItem(appPlatformKey,selected);}catch{}
 }
-$("apps-day").addEventListener("change",()=>safe(renderAppsTotal));
+try{selectAppPlatform(localStorage.getItem(appPlatformKey));}catch{selectAppPlatform("uber");}
+for(const button of document.querySelectorAll("[data-app-platform]"))button.addEventListener("click",()=>selectAppPlatform(button.dataset.appPlatform));
 $("apps-entry").addEventListener("submit",e=>{e.preventDefault();safe(()=>{
- const day=$("apps-day").value,amount=entryCents($("apps-amount").value);
+ const day=today(),amount=entryCents($("apps-amount").value),platform=$("apps-platform").value;
  if(!amount)throw Error("Saisis le montant de la recette.");
- controller.addAppReceipt({id:newId(),day,platform:$("apps-platform").value,amountCents:amount,from:$("apps-from").value.trim(),to:$("apps-to").value.trim()});
- closeMoneyPad();$("apps-amount").value="";$("apps-from").value="";$("apps-to").value="";setFieldPlaceRef($("apps-from"),null);setFieldPlaceRef($("apps-to"),null);$("apps-route").open=false;
- renderAppsTotal();renderCashTotals();message("Recette appli enregistrée.");
+ if(!["uber","bolt"].includes(platform))throw Error("Choisis Uber ou Bolt.");
+ controller.addAppReceipt({id:newId(),day,platform,amountCents:amount,from:$("apps-from").value.trim(),to:$("apps-to").value.trim()});
+ closeMoneyPad();$("apps-entry").reset();selectAppPlatform(platform);
+ setFieldPlaceRef($("apps-from"),null);setFieldPlaceRef($("apps-to"),null);
+ renderCashTotals();show("home");message("Recette appli enregistrée.");
 });});
 $("apps-waze").onclick=()=>safe(()=>{
  const field=$("apps-to"),destination=field.value.trim(),placeId=fieldPlaceRef(field);
@@ -589,7 +589,7 @@ function renderDirectory(){
  $('contact-list-title').textContent=hotel?"Contacts — "+hotel.name:"Tous les contacts des hôtels";
  $('add-contact').disabled=!hotelId||!!contactRequest;
  $('pick-contact').disabled=!hotelId||!!contactRequest;$('pick-driver').disabled=!!contactRequest;$('pick-drivers').disabled=!!contactRequest;$('add-driver').disabled=!!contactRequest;
- $("driver-van-only").checked=$("vehicle-filter").value==="van";
+
  document.querySelectorAll("[data-driver-period]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.driverPeriod===$("shift-filter").value)));
  document.querySelectorAll("[data-directory-tab]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.directoryTab===directoryTab)));
  const active=directorySelected&&s[directorySelected.kind]?.find(x=>x.id===directorySelected.id);
@@ -598,7 +598,7 @@ function renderDirectory(){
  for(const kind of ["hotels","contacts","drivers"]){
   $("directory-"+kind).hidden=kind!==directoryTab;
   const mode=$(kind+"-sort").value,query=$(kind+"-search").value;
-  const items=(kind==="drivers"?s.drivers.filter(d=>matchesDriverService(d,$("vehicle-filter").value,$("shift-filter").value)):kind==="contacts"&&hotelId?s.contacts.filter(p=>p.hotelId===hotelId):s[kind].slice()).filter(item=>directorySearchMatch(item,query,s.hotels.find(h=>h.id===item.hotelId)?.name));
+  const items=(kind==="drivers"?s.drivers.filter(d=>matchesDriverService(d,($("driver-van-only").checked?"van":""),$("shift-filter").value)):kind==="contacts"&&hotelId?s.contacts.filter(p=>p.hotelId===hotelId):s[kind].slice()).filter(item=>directorySearchMatch(item,query,s.hotels.find(h=>h.id===item.hotelId)?.name));
   if(kind==="drivers"&&mode==="level")items.sort((a,b)=>driverRank(a,s.contacts)-driverRank(b,s.contacts));
   else if(mode!=="priority")items.sort((a,b)=>(mode==="az"?1:-1)*a.name.localeCompare(b.name,"fr",{sensitivity:"base"}));
   const root=$(kind+'-list');root.replaceChildren();
@@ -675,7 +675,8 @@ for(const kind of ["hotels","contacts","drivers"]){
   localStorage.setItem(key,select.value);
  }));
 }
-for(const id of ["vehicle-filter","shift-filter"])$(id).addEventListener("change",()=>safe(renderDirectory));
+$("vehicle-filter").addEventListener("change",()=>safe(()=>{$("driver-van-only").checked=$("vehicle-filter").value==="van";renderDirectory();}));
+$("shift-filter").addEventListener("change",()=>safe(renderDirectory));
 $('contact-hotel').addEventListener("change",()=>safe(()=>{if(personDraft?.kind==="contacts")clearPerson();clearDelete();renderDirectory();}));
 $('add-contact').addEventListener("click",()=>safe(()=>{
  const hotelId=$('contact-hotel').value;
@@ -1293,7 +1294,6 @@ function show(id){
  const previous=screens.find(e=>!e.hidden)?.id;
  if(previous!==id)window.TaxiContacts?.cancelWazeLookup?.();
  closeMenu();
- if(id==="apps"){if(!$("apps-day").value)$("apps-day").value=today();renderAppsTotal();}
  if(id==="trash")renderTrash();
  if(id==="commissions"){
   if(!$("commission-month").value)$("commission-month").value=localDate(new Date()).slice(0,7);
@@ -1374,6 +1374,7 @@ function show(id){
   else {backTrail.push(previous);if(backTrail.length>80)backTrail.shift();}
  }
  screens.forEach(e=>e.hidden=e.id!==id);
+ if(previous!==id&&id==="apps"&&!$("apps-from").value.trim()&&typeof window.TaxiLocation?.requestPosition==="function"&&!locationTarget)$("apps-location")?.click();
  if(previous!==id&&id==="direct"&&!$("direct-from").value.trim()&&typeof window.TaxiLocation?.requestPosition==="function"&&!locationTarget)$("direct-location")?.click();
  document.querySelectorAll('[data-page]').forEach(e=>{if(e.dataset.page===id)e.setAttribute('aria-current','page');else e.removeAttribute('aria-current')});
  window.scrollTo(0,0);
@@ -1760,6 +1761,7 @@ function installDraftClearButton(form){
  button.addEventListener("click",()=>safe(()=>{
   if(!confirm("Vider uniquement les champs de ce formulaire ? Les courses et recettes enregistrées seront conservées."))return;
   closeMoneyPad();
+  const appPlatform=form.id==="apps-entry"?$("apps-platform").value:null;
   form.reset();
   for(const field of form.querySelectorAll('input[name="from"],input[name="to"],[data-stop-address]'))setFieldPlaceRef(field,null);
   for(const field of form.querySelectorAll('[data-stop-address]'))field.value="";
@@ -1770,7 +1772,7 @@ function installDraftClearButton(form){
    form.elements.time.value=localTime(now);
   }
   if(form.id==="apps-entry"){
-   $("apps-day").value=today();renderAppsTotal();
+   selectAppPlatform(appPlatform);
   }else clearCourseDraft(form);
   message("Brouillon vidé. Aucune donnée enregistrée n’a été supprimée.");
  }));
@@ -1874,9 +1876,10 @@ let locationTarget=null,locationGeneration=0;
 for(const form of [...draftForms,$("apps-entry")]){
  if(form.dataset.kind==="reservation")continue;
  const field=form.elements.namedItem("from");if(!field)continue;
- const button=document.createElement("button");button.type="button";button.textContent="Position actuelle";button.id=form.id==="apps-entry"?"apps-location":(form.dataset.kind||"free")+"-location";
+ const button=document.createElement("button");button.type="button";button.textContent=form.id==="apps-entry"?"GPS":"Position actuelle";button.id=form.id==="apps-entry"?"apps-location":(form.dataset.kind||"free")+"-location";
  const result=document.createElement("div");result.setAttribute("role","status");result.hidden=true;
- field.closest(".field").after(button,result);
+ if(form.id==="apps-entry"){field.closest(".field").append(button);field.closest(".field").after(result);}
+ else field.closest(".field").after(button,result);
  const invalidate=()=>{if(locationTarget?.form===form)locationTarget=null;result.hidden=true;++locationGeneration;};
  field.addEventListener("input",invalidate);
  form.addEventListener("reset",invalidate);
