@@ -109,11 +109,14 @@ public class MainActivity extends Activity {
    org.json.JSONObject p=pendingSumUp();
    if(p==null){showSumUpMessage("Journal natif absent : vérifier cette tentative dans SumUp avant toute nouvelle opération.");return;}
    if(!attempt.equals(p.optString("attemptId"))||!courseId.equals(p.optString("courseId"))){
-    // Surface the actual durable native record to the web layer instead of leaving
-    // a different local attempt invisible. Never clear or retry a payment here.
+    // A mismatch is not proof of a charge. Distinguish the pre-checkout
+    // setup stages from checkout without clearing either durable journal.
+    // A subsequent explicit recovery must address the native attempt itself.
+    final String nativeStage=p.optString("stage");
+    final boolean beforeCheckout="setup".equals(nativeStage)||"login".equals(nativeStage)||"reconnecting".equals(nativeStage)||"reader".equals(nativeStage);
     publishSumUp();
     lookupMessage(courseId,attempt,"Journal natif différent : course "+p.optString("courseId")+" ; tentative "+p.optString("attemptId")+" ; étape "+p.optString("stage")+" ; statut "+p.optString("status")+". Aucun paiement relancé. Vérifier la course correspondante avant toute résolution.");
-    showSumUpMessage("Tentative différente : journal natif transmis. Aucun nouveau paiement.");
+    showSumUpMessage(beforeCheckout?"Tentative différente : journal natif avant encaissement ("+nativeStage+"). Aucune suppression automatique.":"Tentative différente : statut natif à vérifier dans SumUp. Aucun nouveau paiement.");
     return;
    }
    String stage=p.optString("stage");
