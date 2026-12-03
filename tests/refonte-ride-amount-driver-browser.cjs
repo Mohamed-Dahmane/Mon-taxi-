@@ -73,7 +73,7 @@ const bad=unit.snapshot();delete bad.courses.find(x=>x.id===archived.id).charged
   assert.equal(await card("doubletree-external").count(),0);assert.equal((await course("doubletree-external")).status,"archived");assert.deepEqual(await p.evaluate(()=>window.calls),links);
   assert.ok(await p.locator("#planning").isVisible());assert.equal((await course("planned-car")).status,"planned");
   await card("planned-car").getByRole("button",{name:"Charger",exact:true}).click();assert.equal((await course("planned-car")).status,"loaded");
-  await p.locator("#menu-toggle").click();await p.locator("#main-menu [data-go=archives]").click();
+  await p.locator("#menu-toggle").click();await p.locator("#main-menu summary").filter({hasText:"Historique"}).click();await p.locator("#main-menu [data-go=archives]").click();
   assert.equal(await p.locator("#archive-list article").filter({hasText:"Chargé par Chauffeur van"}).count(),2);
   const history=p.locator("#archive-list article").filter({hasText:"standard-external"});assert.equal(await history.getByRole("button",{name:"Ouvrir le paiement"}).count(),0);
   assert.equal(core.dayTotals(await state(),core.paymentDay((await course("standard-external")).loadedAt)).commission,2500);

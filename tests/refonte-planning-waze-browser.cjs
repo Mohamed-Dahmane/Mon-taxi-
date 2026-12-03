@@ -57,7 +57,7 @@ for(const k of ['q','@','a','.','b'])await key(k).click();
 assert.equal(await page.locator('#receipt-email').inputValue(),'q@a.b');
 assert.ok(await page.locator('#receipt-email').evaluate(e=>e.getBoundingClientRect().height>=80));
 await key('Terminé').click();
-await page.locator('#receipt-phone').click();
+await page.locator('#receipt-tab-phone').click();await page.locator('#receipt-phone').click();
 for(const k of ['+','3','2','4','7','0','⌫','1'])await key(k).click();
 assert.equal(await page.locator('#receipt-phone').inputValue(),'+32471');
 assert.ok(await page.locator('#receipt-phone').evaluate(e=>e.getBoundingClientRect().height>=80));
