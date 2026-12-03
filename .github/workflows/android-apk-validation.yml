@@ -1,17 +1,24 @@
-name: Mon Taxi Pro 2217 - validation signée privée
+name: Mon Taxi Pro 2218 - validation signée privée
 on:
   push:
-    branches: ['validation/mon-taxi-pro-2217']
+    branches: ['validation/mon-taxi-pro-2218']
     paths: ['.github/workflows/android-apk-validation.yml']
 permissions:
   contents: write
   actions: read
 jobs:
   android:
-    if: github.ref_name == 'validation/mon-taxi-pro-2217'
+    if: github.ref_name == 'validation/mon-taxi-pro-2218'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
+      - name: Vérifier le résultat de l’audit groupé avant compilation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/runs/47067081959 --jq .conclusion)" = success
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/runs/47067081959 --jq .head_sha)" = 2459b1d827f3c5e88cedffde72d09f5a2abc28cc
       - name: Contrôles bloquants avant compilation
         env:
           TAXI_GOOGLE_PLACES_ANDROID_KEY: ${{ secrets.TAXI_GOOGLE_PLACES_ANDROID_KEY }}
@@ -141,16 +148,16 @@ jobs:
           test -n "$expected" && test "$actual" = "$expected" || { echo "Certificat stable absent ou différent : publication bloquée"; exit 1; }
           echo "Certificat de signature identique à la référence installée : OK"
           badging=$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging app/build/outputs/apk/release/app-release.apk)
-          printf '%s\n' "$badging" | grep -F "package: name='be.montaxi.pro' versionCode='2217' versionName='Mon Taxi Pro 2217'" >/dev/null
+          printf '%s\n' "$badging" | grep -F "package: name='be.montaxi.pro' versionCode='2218' versionName='Mon Taxi Pro 2218'" >/dev/null
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/Mon-Taxi-Pro-2217.apk
-          (cd dist && sha256sum Mon-Taxi-Pro-2217.apk > Mon-Taxi-Pro-2217.sha256)
+          cp app/build/outputs/apk/release/app-release.apk dist/Mon-Taxi-Pro-2218.apk
+          (cd dist && sha256sum Mon-Taxi-Pro-2218.apk > Mon-Taxi-Pro-2218.sha256)
       - name: Vérifier le contenu réellement embarqué dans l'APK
         run: |
           python3 - <<'PY'
           import zipfile
           from pathlib import Path
-          apk=Path('dist/Mon-Taxi-Pro-2217.apk')
+          apk=Path('dist/Mon-Taxi-Pro-2218.apk')
           expected={'index.html','clean-core.js','course-controller.js','sumup-course-payment.js','course-ui.js'}
           with zipfile.ZipFile(apk) as z:
               app_sources={n.removeprefix('assets/') for n in z.namelist() if n.startswith('assets/') and n.endswith(('.html','.js','.css')) and '/' not in n.removeprefix('assets/')}
@@ -179,18 +186,24 @@ jobs:
           path: android-build.log
           if-no-files-found: ignore
           retention-days: 7
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Mon-Taxi-Pro-2218-signe
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
       - name: Préparer le fichier APK direct dans un brouillon privé de release GitHub
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag=mon-taxi-pro-2217-validation
+          tag=mon-taxi-pro-2218-validation
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "La release existe déjà : publication arrêtée pour éviter un remplacement."
             exit 1
           fi
-          gh release create "$tag" --target "$GITHUB_SHA" --draft --prerelease --title "Mon Taxi Pro 2217 — validation sur Fold" --notes "APK de test interne signée, Google Places non encore validé sur téléphone. Ne pas publier en production. Tester à l’arrêt. Base locale conservée temporairement." dist/Mon-Taxi-Pro-2217.apk dist/Mon-Taxi-Pro-2217.sha256
+          gh release create "$tag" --target "$GITHUB_SHA" --draft --prerelease --title "Mon Taxi Pro 2218 — validation sur Fold" --notes "APK de test interne signée, Google Places non encore validé sur téléphone. Ne pas publier en production. Tester à l’arrêt. Base locale conservée temporairement." dist/Mon-Taxi-Pro-2218.apk dist/Mon-Taxi-Pro-2218.sha256
 
 # Validation de l'accès Enregistrer à 320 px, sans réduction des cibles tactiles.
 
-# Validation de la branche de release 2217.
+# Validation de la branche de release 2218.
