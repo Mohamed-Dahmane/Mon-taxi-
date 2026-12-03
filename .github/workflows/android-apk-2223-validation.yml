@@ -209,3 +209,5 @@ jobs:
 # Validation de la branche de release 2219.
 
 # Relance de la compilation 2219 après correction du sélecteur de remboursement.
+
+# Validation de la suppression d'une course encaissée hors application.
