@@ -47,6 +47,18 @@ assert.throws(()=>c.removeCourse("pending"),/confirmation du paiement/);
   page.once("dialog",d=>d.accept());await page.locator("#associate-sumup").click();
   assert.deepEqual(await page.evaluate(()=>window.lookup),{courseId:"association",cents:2000});
   assert.equal((await state()).courses.find(x=>x.id==="association").status,"archived");assert.equal((await state()).courses.find(x=>x.id==="pending").status,"payment_pending");
+  await page.locator('[data-page=planning]').click();
+  await card("pending").locator("summary").click();
+  await card("pending").getByRole("button",{name:"Supprimer la course encaissée hors application",exact:true}).click();
+  await card("pending").getByRole("textbox",{name:"Référence du paiement externe SumUp"}).fill("TTEST12345");
+  await card("pending").getByRole("checkbox").check();
+  const before=await state();
+  await card("pending").getByRole("button",{name:"Supprimer cette course sans remboursement",exact:true}).click();
+  assert.equal(await card("pending").count(),0);
+  const after=await state();assert.deepEqual(after.ledger,before.ledger);
+  assert.equal(after.trash.find(x=>x.course.id==="pending").externalPaymentEvidence.reference,"TTEST12345");
+  await page.reload();await page.locator('[data-page=planning]').click();assert.equal(await card("pending").count(),0);
+  assert.deepEqual(await state(),after);
   assert.deepEqual(errors,[]);await context.close();console.log("Suppression course en cours, annulation, persistance, corbeille et protection SumUp : "+width+" px OK");
  }}finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});

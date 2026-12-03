@@ -429,10 +429,16 @@ function makeCore(){
   if(!Array.isArray(trash))throw Error("Corbeille invalide");
   const trashIds=new Set();
   for(const item of trash){
-   if(!item?.course||!Array.isArray(item.ledger)||!Number.isFinite(Date.parse(item.deletedAt))||ids.has(item.course.id)||trashIds.has(item.course.id)||item.course.status==="payment_pending"||item.course.refundPending)throw Error("Élément de corbeille invalide");
+   if(!item?.course||!Array.isArray(item.ledger)||!Number.isFinite(Date.parse(item.deletedAt))||ids.has(item.course.id)||trashIds.has(item.course.id)||item.course.refundPending)throw Error("Élément de corbeille invalide");
+   if(item.course.status==="payment_pending"){
+    const e=item.externalPaymentEvidence,p=item.course.payment,ce=item.course.externalPaymentDeletionEvidence;
+    if(item.deletionReason!=="external_payment_attested"||!e||e.kind!=="external_sumup_user_attested"||typeof e.reference!=="string"||!/^T[A-Za-z0-9]{6,32}$/.test(e.reference)||e.amountCents!==p?.amountCents||e.notApiVerified!==true||e.noRefundRequested!==true||e.attestedAt!==item.deletedAt||!ce||Object.keys(e).some(k=>ce[k]!==e[k])||item.ledger.length)throw Error("Suppression exceptionnelle non justifiée");
+    validateState({...s,trash:[],courses:[item.course],ledger:[]});
+   }
    trashIds.add(item.course.id);
   }
-  if(trash.length)validateState({...s,trash:[],courses:[...s.courses,...trash.map(x=>x.course)],ledger:[...s.ledger,...trash.flatMap(x=>x.ledger)]});
+  const ordinaryTrash=trash.filter(x=>x.course.status!=="payment_pending");
+  if(ordinaryTrash.length)validateState({...s,trash:[],courses:[...s.courses,...ordinaryTrash.map(x=>x.course)],ledger:[...s.ledger,...ordinaryTrash.flatMap(x=>x.ledger)]});
   const result={...s,entries:s.entries||{},fixed:s.fixed||{}};
   const retained=trash.filter(x=>Date.now()-Date.parse(x.deletedAt)<30*86400000);
   if(retained.length)result.trash=retained;else delete result.trash;
