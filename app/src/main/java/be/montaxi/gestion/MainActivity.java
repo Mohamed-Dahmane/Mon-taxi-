@@ -142,7 +142,9 @@ public class MainActivity extends Activity {
   if(ex instanceof TaxiReceiptOAuthClient.Rejected){
    TaxiReceiptOAuthClient.Rejected r=(TaxiReceiptOAuthClient.Rejected)ex;
    if(r.status==401||"reauthorize".equals(r.code))message="Liaison SumUp à renouveler. Aucun paiement déclenché.";
-   else if(r.status==404||r.status==409)message="Aucun paiement définitif concordant. La protection reste active.";
+   else if("receipt_mismatch".equals(r.code)||"amount_invalid".equals(r.code)||"merchant_mismatch".equals(r.code))message="Reçu SumUp refusé : montant, marchand ou type de paiement non concordant. Aucun débit lancé.";
+   else if("receipt_not_found".equals(r.code)||r.status==404)message="Transaction introuvable dans le compte SumUp relié. Vérifie que le même compte marchand est connecté.";
+   else if(r.status==409)message="Vérification SumUp refusée (code : "+r.code+"). Aucun débit lancé. Ne pas clôturer sans rapprochement.";
   }
   if(attempt!=null)lookupMessage(courseId,attempt,message);
   showSumUpMessage(message);
