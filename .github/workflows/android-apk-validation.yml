@@ -1,5 +1,6 @@
 name: Mon Taxi Pro 2220 - validation signée privée
 on:
+  workflow_dispatch:
   push:
     branches: ['fix/pro-2220-sumup-link-settings']
     paths: ['.github/workflows/android-apk-validation.yml', '.github/workflows/android-apk.yml', 'app/build.gradle']
