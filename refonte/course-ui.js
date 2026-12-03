@@ -1716,11 +1716,19 @@ function installDraftClearButton(form){
   for(const field of form.querySelectorAll('input[name="from"],input[name="to"],[data-stop-address]'))setFieldPlaceRef(field,null);
   for(const field of form.querySelectorAll('[data-stop-address]'))field.value="";
   for(const field of form.querySelectorAll('input[name="from"],input[name="to"]'))field.dispatchEvent(new Event("input",{bubbles:true}));
+  if(form.dataset.kind==="reservation"){
+   const now=new Date();
+   form.elements.date.value=localDate(now);
+   form.elements.time.value=localTime(now);
+  }
+  if(form.id==="apps-entry"){
+   $("apps-day").value=today();renderAppsTotal();
+  }else clearCourseDraft(form);
   message("Brouillon vidé. Aucune donnée enregistrée n’a été supprimée.");
  }));
  form.append(button);
 }
-for(const form of document.querySelectorAll("form[data-kind]"))installDraftClearButton(form);
+for(const form of document.querySelectorAll("form[data-kind],#free-ride-form"))installDraftClearButton(form);
 installDraftClearButton($("apps-entry"));
 for(const form of document.querySelectorAll("form[data-kind]")){
  const {hotelId,direction,from,to}=form.elements;
