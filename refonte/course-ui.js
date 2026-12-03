@@ -469,7 +469,13 @@ window.addEventListener("taxi-backup-result",e=>safe(()=>{
  }
 }));
 function selectOptions(select,items,emptyLabel,preferred=select.value){
- const options=[new Option(emptyLabel,""),...items.map(x=>new Option(x.name,x.id))];
+ const isDriver=select.name==="driverId"||select.id==="dispatch-driver";
+ const contacts=isDriver?controller.snapshot().contacts:[];
+ const options=[new Option(emptyLabel,""),...items.map(item=>{
+  if(!isDriver)return new Option(item.name,item.id);
+  const rank=driverRank(item,contacts),option=new Option(item.name+" · "+driverPriorityLabel(rank),item.id);
+  option.dataset.driverRank=String(rank);return option;
+ })];
  select.replaceChildren(...options);select.value=items.some(x=>x.id===preferred)?preferred:"";
 }
 function refreshCourseContacts(kind,applyDefault=false){
@@ -513,6 +519,7 @@ function matchesDriverService(driver,vehicle,shift){
  const service=driverService(driver);
  return (vehicle!=="van"||service.category==="van")&&(!shift||service.availability[shift]);
 }
+function driverPriorityLabel(rank){return ["","Hôtel","Confiance","Standard"][rank];}
 function driverRank(driver,contacts){
  if([1,2,3].includes(driver.priorityClass))return driver.priorityClass;
  const sameContact=contacts.some(contact=>(driver.nativeId&&contact.nativeId===driver.nativeId)||(driver.phone&&driver.phone===contact.phone)||driver.name.localeCompare(contact.name,"fr",{sensitivity:"base"})===0);
@@ -558,7 +565,7 @@ function renderDirectory(){
   $(kind+'-empty').textContent=query?"Aucun résultat.":kind==="contacts"&&hotel?"Aucun contact enregistré pour "+hotel.name+".":kind==="hotels"?"Aucun hôtel enregistré.":kind==="drivers"?"Aucun chauffeur correspondant.":"Aucun contact enregistré.";
   for(const item of items){
    const row=localButton("","open",kind,item.id);row.className="directory-name";
-   if(kind==="drivers"){const badge=document.createElement("span");badge.className="directory-priority";badge.dataset.rank=String(driverRank(item,s.contacts));badge.textContent=badge.dataset.rank;badge.setAttribute("aria-label","Priorité "+badge.dataset.rank);row.append(badge);}
+   if(kind==="drivers"){const badge=document.createElement("span");badge.className="directory-priority";badge.dataset.rank=String(driverRank(item,s.contacts));badge.textContent=badge.dataset.rank+" "+driverPriorityLabel(Number(badge.dataset.rank));badge.setAttribute("aria-label","Priorité "+badge.textContent);row.append(badge);}
    const info=document.createElement("span"),name=document.createElement("strong");name.textContent=item.name;info.append(name);
    if(kind!=="hotels"){const meta=document.createElement("small");meta.textContent=kind==="contacts"?(s.hotels.find(h=>h.id===item.hotelId)?.name||""):(driverService(item).category==="van"?"Van":"Voiture")+" · "+(driverService(item).availability.day&&driverService(item).availability.night?"Jour et nuit":driverService(item).availability.day?"Jour":"Nuit");info.append(meta);}
    row.append(info);root.append(row);
