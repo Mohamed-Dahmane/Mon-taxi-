@@ -50,5 +50,17 @@ final class TaxiReceiptOAuthClient {
   java.time.OffsetDateTime.parse(r.getString("timestamp"));
   return new JSONObject().put("reference",reference).put("amountCents",cents).put("currency","EUR").put("timestamp",r.getString("timestamp")).put("business",field(r,"business")).put("vat",field(r,"vat")).put("number",field(r,"number"));
  }
+ JSONObject payment(String token,String reference,String attempt,int cents)throws Exception{
+  if(cents<100||cents>9999900||(reference!=null?(!reference.matches("[A-Za-z0-9_-]{1,128}")||attempt!=null):(attempt==null||!attempt.matches("[A-Za-z0-9_-]{1,80}"))))throw new IOException("Invalid payment lookup");
+  JSONObject request=new JSONObject().put("action","payment_lookup").put("cents",cents);
+  if(reference!=null)request.put("reference",reference);else request.put("attempt",attempt);
+  JSONObject r=call(token,request).getJSONObject("payment");
+  String found=r.getString("reference"),status=r.getString("status");
+  if(!found.matches("[A-Za-z0-9_-]{1,128}")||r.getInt("amountCents")!=cents||!"EUR".equals(r.getString("currency"))||
+    (reference!=null?(!reference.equals(found)||!"SUCCESSFUL".equals(status)):!attempt.equals(r.optString("attempt")))||
+    !java.util.Arrays.asList("SUCCESSFUL","FAILED","CANCELLED").contains(status))throw new IOException("Payment mismatch");
+  if("SUCCESSFUL".equals(status))java.time.OffsetDateTime.parse(r.getString("timestamp"));
+  return r;
+ }
  private static String field(JSONObject r,String key){String v=r.optString(key,"").replaceAll("[\\p{Cntrl}]"," ").trim();return v.length()>160?v.substring(0,160):v;}
 }
