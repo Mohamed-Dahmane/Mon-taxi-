@@ -931,9 +931,9 @@ async function checkBookingRoom(frame,id){
  assert.equal(commissionChat.text,'The Standard 10');
  assert.equal((await storedCourse(celineCourse.id)).reservationStatus,'pending');
  assert.equal(await referrerPhone.isVisible(),false);
- await celineRow.getByRole('button',{name:'WhatsApp envoyé',exact:true}).click();
- assert.equal(await celineRow.isVisible(),false);
- assert.equal((await storedCourse(celineCourse.id)).reservationStatus,'validated');
+ assert.equal(await celineRow.getByRole('button',{name:'WhatsApp envoyé',exact:true}).count(),0);
+ assert.equal((await storedCourse(celineCourse.id)).reservationStatus,'pending');
+ assert.equal(await celineRow.getByRole('button',{name:'Démarrer la course',exact:true}).isVisible(),true);
  await frame.evaluate(id=>{data=data.filter(course=>course.id!==id);save();renderReservations();},celineCourse.id);
  const chargeOther={...linked.car,id:'planning-charge-other',hotel:'Moxy',hotelGroup:'Autre',contact:'Petit test',amount:10,scheduledDate:linked.car.date};
  assert.deepEqual(await frame.evaluate(()=>{
