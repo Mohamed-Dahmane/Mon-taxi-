@@ -35,7 +35,7 @@ const fetchImpl=async (u,o={})=>{
  if(U.pathname==="/v1/merchants/M1")return Response.json({merchant_code:wrongMerchant?"OTHER":merchant});
  assert.equal(U.pathname,"/v2.1/merchants/M1/transactions");
  assert.equal(o.method,"GET");
- return Response.json({transaction_code:U.searchParams.get("transaction_code"),merchant_code:merchant,amount:65,currency:"EUR",status:"SUCCESSFUL",timestamp:iso(start),auth_code:"never-return"});
+ return Response.json({transaction_code:U.searchParams.get("transaction_code")||"T1",foreign_transaction_id:U.searchParams.get("foreign_transaction_id"),merchant_code:merchant,amount:65,currency:"EUR",type:"PAYMENT",payment_type:"POS",refunded_amount:0,status:"SUCCESSFUL",timestamp:iso(start),auth_code:"never-return"});
 };
 const transport=createSumUpTransport({clientId:"test-client",clientSecret:"test-secret",fetchImpl});
 const handler=createHandler({clientId:"test-client",merchant,deviceToken,keyHex,transport,storeFactory:({device,merchant})=>createStore({url,serviceKey:"mock-service-only",device,merchant,fetchImpl}),now:()=>clock});
@@ -52,6 +52,9 @@ assert.deepEqual(await (await post({action:"status"})).json(),{connected:true,bu
 const query={action:"receipt",reference:"T1",cents:6500};
 const result=await post(query);assert.equal(result.status,200);const body=await result.json();assert.equal(body.receipt.amountCents,6500);assert.equal(body.receipt.auth_code,undefined);assert.ok(!JSON.stringify(body).includes("initial-access"));
 assert.equal((await post(query)).status,429);clock+=1100;
+const lookup=await post({action:"payment_lookup",attempt:"attempt1",cents:6500});assert.equal(lookup.status,200);assert.equal((await lookup.json()).payment.attempt,"attempt1");clock+=1100;
+assert.equal((await post({action:"payment_lookup",reference:"T1",cents:6500},"wrong")).status,401);
+assert.equal((await post({action:"payment_lookup",reference:"T1",attempt:"attempt1",cents:6500})).status,400);clock+=1100;
 assert.equal((await post({...query,cents:6499})).status,409);clock+=3600000;
 assert.equal((await post(query)).status,200);assert.ok(calls.some(x=>x.url==="https://api.sumup.com/token"));
 clock+=3600000;failSave=true;assert.equal((await post(query)).status,503);assert.ok(row.op_id);
