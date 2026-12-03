@@ -2,11 +2,12 @@
 const {chromium}=require("playwright"),fs=require("node:fs"),assert=require("node:assert/strict");
 const create=require("../refonte/course-controller");
 const c=create();
-for(const id of ["active","loaded","pending","other"]){
+for(const id of ["active","loaded","pending","other","due","association"]){
  c.plan({id,kind:"direct",client:id,from:"Départ "+id,to:"Destination "+id,driverIsMe:true,commissionCents:0});
  if(id!=="other")c.load(id);
- if(["active","pending"].includes(id))c.start(id);
- if(id==="pending"){c.finish(id);c.beginSumUp(id,3000,"attempt-test");}
+ if(["active","pending","due","association"].includes(id))c.start(id);
+ if(["pending","due","association"].includes(id))c.finish(id);
+ if(id==="pending")c.beginSumUp(id,3000,"attempt-test");
 }
 const fixture=c.snapshot();
 assert.throws(()=>c.removeCourse("pending"),/confirmation du paiement/);
@@ -15,7 +16,7 @@ assert.throws(()=>c.removeCourse("pending"),/confirmation du paiement/);
  try{for(const width of require("./refonte-browser-widths.cjs")){
   const context=await browser.newContext({viewport:{width,height:780},hasTouch:true,isMobile:true});
   await context.route("**/*",r=>{const u=new URL(r.request().url()),file=u.pathname.slice(1)||"interface.html";if(u.origin!=="http://taxi.test")return r.abort();if(file==="app/mercedes-foreground.webp")return r.fulfill({contentType:"image/webp",body:fs.readFileSync(file)});if(!["interface.html","clean-core.js","course-controller.js","sumup-course-payment.js","course-ui.js"].includes(file))return r.abort();return r.fulfill({contentType:file.endsWith(".js")?"application/javascript":"text/html",body:fs.readFileSync("refonte/"+file)});});
-  await context.addInitScript(state=>{const key="mon-taxi-android-refonte:v1";if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({version:1,state}));window.active="active";window.TaxiContacts={syncWazeCourses:raw=>{if(active&&!JSON.parse(raw).includes(active))active=null;}};},fixture);
+  await context.addInitScript(state=>{const key="mon-taxi-android-refonte:v1";if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({version:1,state}));window.active="active";window.TaxiSumUp={findReceipt:(courseId,cents)=>{window.lookup={courseId,cents};window.dispatchEvent(new CustomEvent("taxi-sumup-receipt-found",{detail:{courseId,amountCents:cents,reference:"T20",paidAt:"2026-12-03T09:00:00Z"}}));}};window.TaxiContacts={syncWazeCourses:raw=>{if(active&&!JSON.parse(raw).includes(active))active=null;}};},fixture);
   const page=await context.newPage(),errors=[];page.on("pageerror",e=>errors.push(e.message));
   await page.goto("http://taxi.test/");await page.locator('[data-page=planning]').click();
   const card=id=>page.locator("#course-list article").filter({has:page.locator(".course-card-person",{hasText:new RegExp("^"+id+"$")})});
@@ -33,6 +34,13 @@ assert.throws(()=>c.removeCourse("pending"),/confirmation du paiement/);
   // Une tentative SumUp incertaine reste protégée.
   await card("pending").locator("summary").click();await card("pending").getByRole("button",{name:"Vérifier le paiement avant suppression",exact:true}).click();assert.ok(await page.locator("#sumup").isVisible());await page.locator("#sumup-back").click();assert.ok(await card("pending").isVisible());assert.equal((await state()).courses.find(x=>x.id==="pending").status,"payment_pending");
   await page.locator("#menu-toggle").click();await page.locator('#main-menu [data-go=trash]').click();await page.locator("#trash-list article").filter({hasText:"Départ active"}).getByRole("button",{name:"Restaurer",exact:true}).click();assert.equal((await state()).courses.find(x=>x.id==="active").status,"in_progress");assert.deepEqual((await state()).ledger,fixture.ledger);
+  await page.locator('[data-page=planning]').click();
+  for(const id of ["due","other"]){await card(id).locator("summary").click();await card(id).getByRole("button",{name:"Supprimer cette course",exact:true}).click();await card(id).getByRole("button",{name:"Confirmer la suppression",exact:true}).click();assert.equal(await card(id).count(),0);}
+  await card("association").getByRole("button",{name:"Ouvrir le paiement",exact:true}).click();
+  await page.locator("#amount").click();await page.locator('[data-money-key="clear"]').click();await page.locator('[data-money-key="2"]').click();await page.locator('[data-money-key="0"]').click();await page.locator('[data-money-key="done"]').click();
+  page.once("dialog",d=>d.accept());await page.locator("#associate-sumup").click();
+  assert.deepEqual(await page.evaluate(()=>window.lookup),{courseId:"association",cents:2000});
+  assert.equal((await state()).courses.find(x=>x.id==="association").status,"archived");assert.equal((await state()).courses.find(x=>x.id==="pending").status,"payment_pending");
   assert.deepEqual(errors,[]);await context.close();console.log("Suppression course en cours, annulation, persistance, corbeille et protection SumUp : "+width+" px OK");
  }}finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});
