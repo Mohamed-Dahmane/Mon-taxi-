@@ -887,6 +887,7 @@ async function checkBookingRoom(frame,id){
  const doubleTreeDirect=papaVariants.find(course=>course.bookingMode==='Direct');
  const doubleTreeDirectRow=frame.locator('[data-entry-id="'+doubleTreeDirect.id+'"]');
  const externalCount=await integrated.evaluate(()=>externalActions.length);
+ await frame.evaluate(id=>{const course=data.find(item=>item.id===id);course.driver='other';course.driverName='Petit test';save();renderReservations();},doubleTreeDirect.id);
  await doubleTreeDirectRow.getByRole('button',{name:'Chargé',exact:true}).click();
  assert.equal((await storedCourse(doubleTreeDirect.id)).reservationStatus,'validated');
  assert.equal(await integrated.evaluate(()=>externalActions.length),externalCount);
