@@ -19,7 +19,7 @@ core.validateState(fixture);
  await page.goto("http://refund.test/");
  const geometry=async(label)=>{const problems=await page.evaluate(()=>{const a=[...document.querySelectorAll("button,input:not([type=hidden]),select,textarea,summary")].filter(e=>e.getClientRects().length&&getComputedStyle(e).visibility==="visible").map(e=>({e,r:e.getBoundingClientRect(),name:e.id||e.textContent.trim().slice(0,40)||e.name||e.tagName}));const out=[];for(let i=0;i<a.length;i++){const x=a[i];if(x.r.left< -1||x.r.right>innerWidth+1)out.push("Overflow "+x.name);for(const y of a.slice(i+1)){if(x.e.contains(y.e)||y.e.contains(x.e))continue;if(Math.min(x.r.right,y.r.right)-Math.max(x.r.left,y.r.left)>1&&Math.min(x.r.bottom,y.r.bottom)-Math.max(x.r.top,y.r.top)>1)out.push("Overlap "+x.name+" / "+y.name);}}return out;});assert.deepEqual(problems,[],label+" "+width);};
  await page.locator("[data-page=planning]").click();
- const pending=page.locator("#course-list article").filter({has:page.getByRole("heading",{name:"Course à encaisser fictive",exact:true})});
+ const pending=page.locator("#course-list article").filter({has:page.locator(".course-card-person",{hasText:"Course à encaisser fictive"})});
  await pending.locator("summary").click();await pending.getByRole("button",{name:"Supprimer cette course",exact:true}).waitFor({state:"visible"});await geometry("Suppression et paiement");
  await pending.getByRole("button",{name:"Supprimer cette course",exact:true}).click();await pending.getByRole("button",{name:"Garder la course",exact:true}).click();assert.ok(await pending.isVisible());
  await pending.getByRole("button",{name:"Ouvrir le paiement",exact:true}).click();await geometry("Paiement");
