@@ -140,6 +140,35 @@ public class MainActivity extends Activity {
    }
   }finally{connection.disconnect();}
  }
+ private void findSumUpReceipt(String courseId,int cents){
+  if(!unlocked||web==null||!isLocalAppPage(web.getUrl())||sumUpLookupRunning||courseId==null||!courseId.matches("[a-zA-Z0-9_-]{1,80}")||cents<=0)return;
+  LinearLayout fields=new LinearLayout(this);fields.setOrientation(LinearLayout.VERTICAL);
+  EditText code=new EditText(this),keyField=new EditText(this);
+  code.setSingleLine(true);code.setHint("Code de transaction sur le reçu");
+  keyField.setSingleLine(true);keyField.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);keyField.setHint("Clé API SumUp");
+  fields.addView(code);fields.addView(keyField);
+  new AlertDialog.Builder(this).setTitle("Associer un paiement SumUp").setView(fields).setNegativeButton("Annuler",null).setPositiveButton("Rechercher",(dialog,button)->{
+   String reference=code.getText().toString().trim(),key=keyField.getText().toString().trim();keyField.setText("");
+   if(!reference.matches("[A-Za-z0-9_-]{1,128}")||key.isEmpty()||key.length()>512){showSumUpMessage("Code de transaction ou clé invalide.");return;}
+   if(sumUpLookupRunning)return;
+   sumUpLookupRunning=true;
+   new Thread(()->{
+    try{
+     org.json.JSONObject me=sumUpRead("/v0.1/me",key),profile=me.optJSONObject("merchant_profile");
+     String merchant=me.optString("merchant_code",profile==null?"":profile.optString("merchant_code"));
+     if(!merchant.matches("[A-Za-z0-9_-]{1,80}"))throw new IOException();
+     org.json.JSONObject tx=sumUpRead("/v2.1/merchants/"+merchant+"/transactions?transaction_code="+android.net.Uri.encode(reference),key);
+     if(!reference.equals(tx.optString("transaction_code"))||!merchant.equals(tx.optString("merchant_code"))||!"SUCCESSFUL".equals(tx.optString("status"))||!"PAYMENT".equals(tx.optString("type"))||!"EUR".equals(tx.optString("currency"))||new BigDecimal(tx.getString("amount")).movePointRight(2).intValueExact()!=cents||new BigDecimal(tx.optString("refunded_amount","0")).signum()!=0)throw new IOException();
+     String timestamp=java.time.OffsetDateTime.parse(tx.getString("timestamp")).toInstant().toString();
+     org.json.JSONObject detail=new org.json.JSONObject().put("courseId",courseId).put("amountCents",cents).put("reference",reference).put("paidAt",timestamp);
+     runOnUiThread(()->{
+      sumUpLookupRunning=false;if(!unlocked||web==null||!isLocalAppPage(web.getUrl()))return;
+      web.evaluateJavascript("window.dispatchEvent(new CustomEvent('taxi-sumup-receipt-found',{detail:"+detail.toString()+"}))",null);
+     });
+    }catch(Exception e){runOnUiThread(()->{sumUpLookupRunning=false;showSumUpMessage("Aucun paiement confirmé et concordant. Vérifie le reçu, le montant et l’accès SumUp.");});}
+   },"TaxiSumUpReceiptLookup").start();
+  }).show();
+ }
  private void verifySumUpOnline(String courseId,String attempt){
   if(!unlocked||web==null||!isLocalAppPage(web.getUrl())||sumUpLookupRunning)return;
   try{
@@ -1202,6 +1231,7 @@ public class MainActivity extends Activity {
     }
     @android.webkit.JavascriptInterface public void recover(){runOnUiThread(()->publishSumUp());}
     @android.webkit.JavascriptInterface public void recoverInterrupted(String courseId,String attemptId){runOnUiThread(()->recoverInterruptedSumUp(courseId,attemptId));}
+    @android.webkit.JavascriptInterface public void findReceipt(String courseId,int cents){runOnUiThread(()->findSumUpReceipt(courseId,cents));}
     @android.webkit.JavascriptInterface public void verifyOnline(String courseId,String attemptId){runOnUiThread(()->verifySumUpOnline(courseId,attemptId));}
     @android.webkit.JavascriptInterface public void ack(String attemptId){runOnUiThread(()->{if(unlocked&&web!=null&&isLocalAppPage(web.getUrl()))ackSumUp(attemptId);});}
    },"TaxiSumUp");
