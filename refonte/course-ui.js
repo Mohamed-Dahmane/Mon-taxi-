@@ -845,6 +845,32 @@ window.addEventListener("taxi-sumup-start-rejected",e=>{
   message("Le terminal n'a pas démarré ce paiement. Une ancienne tentative SumUp doit être résolue (course "+String(d.nativeCourseId||"?")+", étape "+String(d.nativeStage||"?")+"). Aucun nouveau débit.",true);
  }catch(error){message("Refus SumUp : état local à vérifier avant toute nouvelle tentative.",true);}
 });
+// A native record for a different attempt must never settle the visible course.
+window.addEventListener("mon-taxi-sumup-result",e=>{
+ const d=e.detail,c=current(),button=$('sumup-release-precheckout');
+ if(!d||!c||c.status!=="payment_pending"||$('sumup').hidden)return;
+ if(d.attemptId===c.payment?.attemptId&&d.courseId===c.id)return;
+ const stage=String(d.stage||"");
+ const safeStage=["setup","login","reconnecting","reader"].includes(stage)&&d.status==="pending";
+ button.hidden=!safeStage;
+ button.dataset.nativeAttempt=safeStage?String(d.attemptId||""):"";
+ if(safeStage){
+  $('sumup-diagnostic').hidden=false;
+  $('sumup-diagnostic').textContent="Journal Android différent, interrompu avant paiement (étape "+stage+"). Libération possible après vérification de l'historique SumUp. Cette action ne clôture pas la course.";
+ }
+});
+$('sumup-release-precheckout').addEventListener("click",()=>safe(()=>{
+ const attempt=$('sumup-release-precheckout').dataset.nativeAttempt;
+ if(!attempt||typeof window.TaxiSumUp?.resolvePreCheckout!=="function")throw Error("Récupération sécurisée indisponible.");
+ window.TaxiSumUp.resolvePreCheckout(attempt);
+}));
+window.addEventListener("taxi-sumup-precheckout-released",e=>{
+ const button=$('sumup-release-precheckout');
+ if(e.detail?.nativeAttemptId!==button.dataset.nativeAttempt)return;
+ button.hidden=true;button.dataset.nativeAttempt="";
+ $('sumup-diagnostic').hidden=false;
+ $('sumup-diagnostic').textContent="Journal de connexion libéré. La course en attente reste protégée : rapprocher le paiement SumUp avant clôture.";
+});
 window.addEventListener("mon-taxi-sumup-result",e=>{
  try{
   const d=e.detail;if(!d||!d.courseId||!d.attemptId)return;
@@ -1490,6 +1516,7 @@ function show(id){
     $('sumup-route').textContent=route(c);
     $('sumup-amount').textContent=euros(pending?c.payment.amountCents:sumupDraft.cents);
     $('sumup-receipt-choice').hidden=pending;$('sumup-confirm').hidden=pending;$('sumup-back').hidden=false;
+    $('sumup-release-precheckout').hidden=true;$('sumup-release-precheckout').dataset.nativeAttempt="";
     $('sumup-back').dataset.go=pending?"planning":"payment";
     $('sumup-back').textContent=pending?"Revenir au Planning":"Changer de moyen de paiement";$('sumup-recover').hidden=!pending;
     $('sumup-online').textContent="Actualiser le statut SumUp";
