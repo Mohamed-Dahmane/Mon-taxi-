@@ -216,11 +216,16 @@ function create(core,sumupEvent,storage){
       return apply(id,{type:"beginPayment",method:"sumup",amountCents:cents,attemptId});
     },
     associateSumUp(id,cents,tip,reference,paidAt){
-      if(get(id).status!=="awaiting_payment")throw Error("La tentative précédente doit être résolue.");
+      const existing=get(id);
+      if(!["awaiting_payment","payment_pending"].includes(existing.status))throw Error("La course n'est pas en attente de paiement.");
+      if(existing.status==="payment_pending"&&existing.payment?.amountCents!==cents)throw Error("Montant du reçu différent de la tentative en attente.");
       if(!/^[A-Za-z0-9_-]{1,128}$/.test(reference)||!Number.isFinite(Date.parse(paidAt)))throw Error("Reçu invalide.");
-      const attemptId="receipt-"+reference;
-      let next=core.savePaymentDraft(state,id,cents,false,tip);
-      next=core.apply(next,id,{type:"beginPayment",method:"sumup",amountCents:cents,attemptId,externalVerified:true});
+      const attemptId=existing.status==="payment_pending"?existing.payment.attemptId:"receipt-"+reference;
+      let next=state;
+      if(existing.status==="awaiting_payment"){
+       next=core.savePaymentDraft(next,id,cents,false,tip);
+       next=core.apply(next,id,{type:"beginPayment",method:"sumup",amountCents:cents,attemptId,externalVerified:true});
+      }
       next=core.apply(next,id,{type:"paymentConfirmed",attemptId,result:"confirmed",reference,paidAt});
       commit(next);return clone(get(id));
     },
