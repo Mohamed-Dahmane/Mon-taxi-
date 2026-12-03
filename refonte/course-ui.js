@@ -805,6 +805,13 @@ window.addEventListener("taxi-sumup-diagnostic",e=>{
  clearTimeout(sumupRefreshTimer);
  $('sumup-diagnostic').textContent=String(d.message||"");$('sumup-diagnostic').hidden=false;
 });
+window.addEventListener("taxi-sumup-receipt-found",e=>safe(()=>{
+ const d=e.detail,c=current();
+ if(!c||c.id!==d?.courseId||c.status!=="awaiting_payment"||$("payment").hidden||readCashCents($("amount").value)!==d.amountCents)return;
+ if(!confirm("Associer "+euros(d.amountCents)+" du "+new Date(d.paidAt).toLocaleString("fr-BE")+" à cette course ?\n"+route(c)+"\nRéférence "+d.reference))return;
+ controller.associateSumUp(c.id,d.amountCents,tipFor(d.amountCents),d.reference,d.paidAt);
+ selected=null;$("amount").value="";renderLists();renderCashTotals();show("planning");message("Paiement associé. Course clôturée.");
+}));
 window.addEventListener("taxi-native-resume",recoverSumUp);
 const labels={planned:"Client à charger",loaded:"Client chargé",in_progress:"Course en cours",awaiting_payment:"Effectuée – Non encaissée",payment_pending:"Paiement en attente",archived:"Course archivée"};
 function activateCourseBubble(c){
@@ -1475,6 +1482,11 @@ document.addEventListener("click",e=>{
   if($('accounts').hidden||!restoreDraft)throw Error("Aucune sauvegarde à restaurer.");
   if(typeof window.TaxiBackup?.approveRestore!=="function")throw Error("Restauration disponible sur Android.");
   window.TaxiBackup.approveRestore(); 
+ });return;}
+ if(b.id==="associate-sumup"){safe(()=>{
+  const c=current();if(c?.status!=="awaiting_payment"||$("payment").hidden)throw Error("Ouvre la course à encaisser.");
+  if(typeof window.TaxiSumUp?.findReceipt!=="function")throw Error("Recherche disponible sur Android.");
+  window.TaxiSumUp.findReceipt(c.id,readCashCents($("amount").value));
  });return;}
  if(b.id==="pay-sumup"){safe(()=>{
   const c=current();if(c?.status!=="awaiting_payment"||$('payment').hidden)throw Error("La course doit être terminée avant le paiement.");
