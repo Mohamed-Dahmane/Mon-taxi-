@@ -1083,6 +1083,31 @@ for(const id of ["planning-reverse","archives-reverse"]){
   renderLists();
  });
 }
+function planningCounts(active,day){
+ return {
+  total:active.length,
+  today:active.filter(c=>c.date===day).length,
+  close:active.filter(c=>c.status==="awaiting_payment"||c.status==="payment_pending"||(c.date&&c.date<day)).length
+ };
+}
+function renderPlanningButton(counts){
+ for(const button of document.querySelectorAll('button[data-page="planning"]')){
+  const total=document.createElement("span");
+  total.textContent=String(counts.total);
+  total.style.cssText="display:inline-block;margin-inline-start:.35em;border-radius:1em;padding:0 .4em;background:#344e62;color:white";
+  const detail=document.createElement("small");
+  detail.style.cssText="display:block;font-weight:normal;line-height:1.25";
+  detail.textContent=counts.today+" aujourd’hui";
+  button.replaceChildren("Planning",total,detail);
+  if(counts.close){
+   const warning=document.createElement("small");
+   warning.style.cssText="display:block;color:#231704;background:#ffbc68;border-radius:.5em;line-height:1.25";
+   warning.textContent=counts.close+" à clôturer";
+   button.append(warning);
+  }
+  button.setAttribute("aria-label","Planning, "+counts.total+" au total, "+detail.textContent+", "+counts.close+" à clôturer");
+ }
+}
 function renderLists(){
  const all=controller.snapshot().courses;
  if(typeof window.TaxiReminder?.schedule==="function"){
@@ -1135,7 +1160,9 @@ function renderLists(){
  if($("archives-reverse").getAttribute("aria-pressed")==="true")filteredArchived.reverse();
  $('course-list').replaceChildren(...active.map(c=>card(c)));
  $('archive-list').replaceChildren(...filteredArchived.map(c=>card(c,true)));
- $("planning-today").textContent=String(active.filter(c=>c.date===today()).length);
+ const counts=planningCounts(active,today());
+ renderPlanningButton(counts);
+ $("planning-today").textContent=String(counts.today);
  $("planning-total").textContent=String(active.length);
  $('planning-empty').hidden=active.length>0;$('archives-empty').hidden=filteredArchived.length>0;
 }
@@ -1302,7 +1329,10 @@ window.taxiSystemNavigateBack=function(){
  if(!page||page==="home")return true;
  // Never revisit a completed payment or trigger a course transition.
  const course=current();
- if(page==="sumup"&&course?.status==="payment_pending")return true;
+ if(page==="sumup"&&course?.status==="payment_pending"){
+  backTrail.length=0;navigatingBack=true;
+  try{show("planning");return true;}finally{navigatingBack=false;}
+ }
  let target=page==="receipt"?receiptReturn:backTrail.pop();
  if(page==="receipt")backTrail.length=0;
  navigatingBack=true;
@@ -1321,8 +1351,13 @@ function updateHeaderClock(){
  const clock=$("taxi-header-clock");if(!clock)return;
  const now=new Date();clock.dateTime=now.toISOString();clock.textContent=now.toLocaleDateString("fr-BE",{day:"2-digit",month:"2-digit",year:"numeric"})+" · "+now.toLocaleTimeString("fr-BE",{hour:"2-digit",minute:"2-digit",hour12:false});
 }
-updateHeaderClock();setInterval(updateHeaderClock,1000);
-document.addEventListener("visibilitychange",()=>{if(!document.hidden)updateHeaderClock();});
+let planningDay=today();
+function refreshClockAndDay(){
+ updateHeaderClock();
+ const day=today();if(day!==planningDay){planningDay=day;renderLists();}
+}
+refreshClockAndDay();setInterval(refreshClockAndDay,1000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshClockAndDay();});
 function localDate(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");}
 function localTime(d){return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");}
 function newId(){if(globalThis.crypto?.randomUUID)return crypto.randomUUID();const bytes=crypto.getRandomValues(new Uint8Array(16));return Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");}
