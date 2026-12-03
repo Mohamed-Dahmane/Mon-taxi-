@@ -883,10 +883,11 @@ async function checkBookingRoom(frame,id){
  await referrerPhone.getByRole('button',{name:'Annuler'}).click();
  await earlyPapa.click();
  assert.equal(await earlyRow.getByRole('button',{name:'Charger',exact:true}).count(),0);
- assert.equal(await earlyRow.getByRole('button',{name:'Chargé',exact:true}).isVisible(),true);
+ assert.equal(await earlyRow.getByRole('button',{name:'Démarrer la course',exact:true}).isVisible(),true);
  const doubleTreeDirect=papaVariants.find(course=>course.bookingMode==='Direct');
  const doubleTreeDirectRow=frame.locator('[data-entry-id="'+doubleTreeDirect.id+'"]');
  const externalCount=await integrated.evaluate(()=>externalActions.length);
+ await frame.evaluate(id=>{const course=data.find(item=>item.id===id);course.driver='other';course.driverName='Petit test';save();renderReservations();},doubleTreeDirect.id);
  await doubleTreeDirectRow.getByRole('button',{name:'Chargé',exact:true}).click();
  assert.equal((await storedCourse(doubleTreeDirect.id)).reservationStatus,'validated');
  assert.equal(await integrated.evaluate(()=>externalActions.length),externalCount);
@@ -930,9 +931,9 @@ async function checkBookingRoom(frame,id){
  assert.equal(commissionChat.text,'The Standard 10');
  assert.equal((await storedCourse(celineCourse.id)).reservationStatus,'pending');
  assert.equal(await referrerPhone.isVisible(),false);
- await celineRow.getByRole('button',{name:'WhatsApp envoyé',exact:true}).click();
- assert.equal(await celineRow.isVisible(),false);
- assert.equal((await storedCourse(celineCourse.id)).reservationStatus,'validated');
+ assert.equal(await celineRow.getByRole('button',{name:'WhatsApp envoyé',exact:true}).count(),0);
+ assert.equal((await storedCourse(celineCourse.id)).reservationStatus,'pending');
+ assert.equal(await celineRow.getByRole('button',{name:'Démarrer la course',exact:true}).isVisible(),true);
  await frame.evaluate(id=>{data=data.filter(course=>course.id!==id);save();renderReservations();},celineCourse.id);
  const chargeOther={...linked.car,id:'planning-charge-other',hotel:'Moxy',hotelGroup:'Autre',contact:'Petit test',amount:10,scheduledDate:linked.car.date};
  assert.deepEqual(await frame.evaluate(()=>{
@@ -957,7 +958,10 @@ async function checkBookingRoom(frame,id){
  assert.equal(await frame.evaluate(id=>reportEntries('all').filter(entry=>entry.id===id).length,chargeOther.id),1);
  await otherRow.getByRole('button',{name:'Message de commission',exact:true}).click();
  assert.equal(await commissionOnDay(),commissionBeforeCharging+1000);
- await otherRow.getByRole('button',{name:'SMS envoyé',exact:true}).click();
+ await frame.evaluate(id=>{const course=data.find(item=>item.id===id);course.driver='other';course.driverName='Petit test';save();renderReservations();},chargeOther.id);
+ const externalButtons=await otherRow.getByRole('button').allTextContents();
+ assert.ok(externalButtons.some(label=>label.trim()==='Chargé'),`Bouton de clôture chauffeur externe absent : ${JSON.stringify(externalButtons)} ; course=${JSON.stringify(await storedCourse(chargeOther.id))}`);
+ await otherRow.getByRole('button',{name:'Chargé',exact:true}).click();
  assert.equal(await otherRow.isVisible(),false);
  const archivedCharge=await storedCourse(chargeOther.id);
  assert.equal(archivedCharge.reservationStatus,'validated');
