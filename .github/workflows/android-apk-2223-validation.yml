@@ -2,14 +2,14 @@ name: Mon Taxi Pro 2223 - suppression course encaissée hors application
 on:
   workflow_dispatch:
   push:
-    branches: ['fix/pro-2223-sumup-reconciliation']
+    branches: ['fix/pro-2222-sumup-reconciliation']
     paths: ['.github/workflows/android-apk-2223-validation.yml', 'app/build.gradle', 'app/src/main/java/be/montaxi/gestion/MainActivity.java', 'refonte/**', 'tests/pro-2221-native-rejection.cjs', 'tests/refonte-upgrade-2208.cjs', 'tests/refonte-directory-usability-browser.cjs']
 permissions:
   contents: write
   actions: read
 jobs:
   android:
-    if: github.ref_name == 'fix/pro-2223-sumup-reconciliation'
+    if: github.ref_name == 'fix/pro-2222-sumup-reconciliation'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
