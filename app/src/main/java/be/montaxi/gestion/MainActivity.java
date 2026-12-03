@@ -108,7 +108,14 @@ public class MainActivity extends Activity {
   try{
    org.json.JSONObject p=pendingSumUp();
    if(p==null){showSumUpMessage("Journal natif absent : vérifier cette tentative dans SumUp avant toute nouvelle opération.");return;}
-   if(!attempt.equals(p.optString("attemptId"))||!courseId.equals(p.optString("courseId"))){showSumUpMessage("Tentative différente dans le journal natif : vérifier dans SumUp.");return;}
+   if(!attempt.equals(p.optString("attemptId"))||!courseId.equals(p.optString("courseId"))){
+    // Surface the actual durable native record to the web layer instead of leaving
+    // a different local attempt invisible. Never clear or retry a payment here.
+    publishSumUp();
+    lookupMessage(courseId,attempt,"Journal natif associé à une autre tentative : retour natif transmis pour rapprochement. Aucun paiement relancé.");
+    showSumUpMessage("Tentative différente : journal natif transmis. Aucun nouveau paiement.");
+    return;
+   }
    String stage=p.optString("stage");
    if("result".equals(stage)){publishSumUp();return;}
    // Only stages durably recorded BEFORE checkout can be cancelled after a process restart.
