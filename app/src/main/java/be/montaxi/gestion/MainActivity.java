@@ -222,6 +222,40 @@ public class MainActivity extends Activity {
    web.evaluateJavascript("window.dispatchEvent(new CustomEvent('taxi-sumup-start-rejected',{detail:"+d.toString()+"}))",null);
   }catch(Exception e){showSumUpMessage("Refus SumUp : synchronisation locale à vérifier.");}
  }
+ private void resolvePreCheckoutSumUp(String nativeAttempt){
+  // Explicit, local-only recovery of a journal that never entered checkout.
+  // Never apply to checkout/result/uncertain or while the SDK is active.
+  if(!unlocked||web==null||!isLocalAppPage(web.getUrl()))return;
+  try{
+   org.json.JSONObject p=pendingSumUp();
+   if(p==null){showSumUpMessage("Aucun journal natif à libérer.");return;}
+   String stage=p.optString("stage");
+   if(!nativeAttempt.equals(p.optString("attemptId"))){showSumUpMessage("Journal modifié : opération annulée.");return;}
+   if(activeSumUpAttempt!=null){showSumUpMessage("SumUp encore actif : fermeture complète nécessaire.");return;}
+   if(!("setup".equals(stage)||"login".equals(stage)||"reconnecting".equals(stage)||"reader".equals(stage))){
+    showSumUpMessage("Cette tentative peut avoir atteint le paiement. Libération interdite.");return;
+   }
+   final String expected=p.toString();
+   new AlertDialog.Builder(this).setTitle("Libérer une connexion SumUp interrompue")
+    .setMessage("Étape "+stage+" : le paiement par carte n'avait pas encore été lancé dans ce journal. Vérifie l'historique SumUp avant de continuer. Cette action ne clôture aucune course et ne déclenche aucun débit.")
+    .setNegativeButton("Conserver",null)
+    .setPositiveButton("Libérer ce journal",(dialog,which)->{
+     try{
+      org.json.JSONObject current=pendingSumUp();
+      if(activeSumUpAttempt!=null||current==null||!expected.equals(current.toString())){showSumUpMessage("Journal modifié : aucune suppression.");return;}
+      String latestStage=current.optString("stage");
+      if(!("setup".equals(latestStage)||"login".equals(latestStage)||"reconnecting".equals(latestStage)||"reader".equals(latestStage))){showSumUpMessage("Étape non sécurisée : journal conservé.");return;}
+      // Preserve a durable audit record before removing the blocking pointer.
+      if(!sumUpState().edit().putString("last_precheckout_recovery",current.toString()).remove("pending").commit()){
+       showSumUpMessage("Échec d'enregistrement : journal conservé.");return;
+      }
+      org.json.JSONObject d=new org.json.JSONObject().put("nativeAttemptId",nativeAttempt).put("nativeCourseId",current.optString("courseId")).put("nativeStage",latestStage);
+      web.evaluateJavascript("window.dispatchEvent(new CustomEvent('taxi-sumup-precheckout-released',{detail:"+d.toString()+"}))",null);
+      showSumUpMessage("Connexion interrompue libérée. Les courses restent inchangées.");
+     }catch(Exception e){showSumUpMessage("Libération non confirmée. Vérifier le journal.");}
+    }).show();
+  }catch(Exception e){showSumUpMessage("Journal SumUp illisible : aucune suppression.");}
+ }
  private void beginSumUpPayment(String courseId,String attempt,int cents,boolean localReceipt){
   try{
    if(courseId==null||!courseId.matches("[a-zA-Z0-9_-]{1,80}")||attempt==null||!attempt.matches("[a-zA-Z0-9_-]{1,80}")||cents<100||cents>9999900){rejectSumUpStart(courseId,attempt,"invalid_request");showSumUpMessage("Demande SumUp invalide.");return;}
@@ -1236,6 +1270,7 @@ public class MainActivity extends Activity {
     }
     @android.webkit.JavascriptInterface public void recover(){runOnUiThread(()->publishSumUp());}
     @android.webkit.JavascriptInterface public void recoverInterrupted(String courseId,String attemptId){runOnUiThread(()->recoverInterruptedSumUp(courseId,attemptId));}
+    @android.webkit.JavascriptInterface public void resolvePreCheckout(String nativeAttemptId){runOnUiThread(()->resolvePreCheckoutSumUp(nativeAttemptId));}
     @android.webkit.JavascriptInterface public void findReceipt(String courseId,int cents){runOnUiThread(()->findSumUpReceipt(courseId,cents));}
     @android.webkit.JavascriptInterface public void configurePaymentLookup(){runOnUiThread(()->configureTaxiReceipt("configuration",100));}
     @android.webkit.JavascriptInterface public void verifyOnline(String courseId,String attemptId){runOnUiThread(()->verifySumUpOnline(courseId,attemptId));}
