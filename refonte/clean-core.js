@@ -235,7 +235,7 @@ function makeCore(){
 
   }
   for(const c of s.courses){
-   if(c.driverIsMe!==true||!validAmount(c.commissionCents)||c.status==="planned"||(c.cancelledAt&&!c.loadedAt&&!c.startedAt))continue;
+   if((c.driverIsMe!==true&&!c.chargedByOtherAt)||!validAmount(c.commissionCents)||c.status==="planned"||(c.cancelledAt&&!c.loadedAt&&!c.startedAt))continue;
    const p=s.ledger.find(x=>x.courseId===c.id);
    const t=c.loadedAt||c.startedAt||c.finishedAt||p?.paidAt;
    if(t&&Number.isFinite(Date.parse(t))&&paymentDay(t)===day)hotelCommission+=c.commissionCents;
@@ -398,7 +398,9 @@ function makeCore(){
    ledgerIds.add(p.courseId);attempts.add(p.attemptId);references.add(p.method+":"+p.reference);
   }
   for(const c of s.courses){
-   if(c.status==="archived"&&!ledgerIds.has(c.id))throw Error("Archive sans encaissement");
+   if(c.chargedByOtherAt!==undefined){
+    if(c.status!=="archived"||c.driverIsMe!==false||!c.driverId||!c.driverName||c.payment||ledgerIds.has(c.id)||c.cancelledAt||typeof c.chargedByOtherAt!=="string"||!Number.isFinite(Date.parse(c.chargedByOtherAt)))throw Error("Archive chauffeur incohérente");
+   }else if(c.status==="archived"&&!ledgerIds.has(c.id))throw Error("Archive sans encaissement");
    if(c.refundPending!==undefined){
     const p=s.ledger.find(x=>x.courseId===c.id);
     if(c.status!=="archived"||p?.method!=="sumup"||c.refund||!validAmount(c.refundPending?.amountCents)||c.refundPending.amountCents<1||c.refundPending.amountCents>p.amountCents)throw Error("Remboursement en attente invalide");

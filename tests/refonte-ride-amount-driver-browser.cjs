@@ -1,12 +1,20 @@
 "use strict";
 const assert=require("node:assert/strict"),fs=require("node:fs"),{chromium}=require("playwright");
 const create=require("../refonte/course-controller");
-const c=create();
+const c=create(),core=require("../refonte/clean-core");
+c.saveDirectory("hotels",{id:"std",name:"The Standard"});
+c.saveDirectory("contacts",{id:"std-person",hotelId:"std",name:"Contact fictif",phone:"+32470000005"});
+c.saveDirectory("hotels",{id:"dt",name:"DoubleTree"});
+c.saveDirectory("contacts",{id:"dt-day",hotelId:"dt",name:"Day",phone:"+32470000006"});
 c.saveDirectory("drivers",{id:"car",name:"Chauffeur voiture",category:"car",phone:"+32470000001"});
 c.saveDirectory("drivers",{id:"van",name:"Chauffeur van",category:"van",phone:"+32470000002"});
 for(const [id,vehicle] of [["active","car"],["planned-car","car"],["planned-van","van"]]){
  c.plan({id,kind:"direct",client:id,from:"Départ "+id,to:"Destination "+id,vehicle,driverIsMe:true,commissionCents:0});
 }
+c.plan({id:"standard-external",kind:"direct",client:"standard-external",from:"The Standard",to:"BRU",hotelId:"std",hotelName:"The Standard",contactId:"std-person",contactName:"Contact fictif",commissionCents:1000,driverIsMe:true});
+c.assignDriver("standard-external","van");
+c.plan({id:"doubletree-external",kind:"direct",client:"doubletree-external",from:"DoubleTree",to:"BRU",hotelId:"dt",hotelName:"DoubleTree",contactId:"dt-day",contactName:"Day",commissionCents:1500,driverIsMe:true});
+c.assignDriver("doubletree-external","van");
 c.load("active");c.start("active");
 const fixture=c.snapshot();
 assert.throws(()=>c.assignDriver("planned-van","car"),/Van/);
@@ -15,12 +23,18 @@ assert.throws(()=>c.saveRideAmount("planned-car",3000),/Course non disponible/);
 c.saveRideAmount("active",3000);assert.equal(c.snapshot().courses.find(x=>x.id==="active").paymentDraftCents,3000);
 assert.equal(c.snapshot().courses.find(x=>x.id==="active").status,"in_progress");assert.deepEqual(c.snapshot().ledger,[]);
 c.saveRideAmount("active",0);assert.deepEqual(c.snapshot(),fixture);
+const unit=create({load:()=>fixture,save:()=>{}});
+const archived=unit.load("standard-external");assert.equal(archived.status,"archived");assert.equal(archived.payment,null);assert.equal(archived.commissionCents,1000);
+assert.deepEqual(unit.snapshot().ledger,[]);assert.equal(unit.daily(core.paymentDay(archived.loadedAt)).commission,1000);
+assert.throws(()=>unit.load(archived.id));assert.throws(()=>unit.assignDriver(archived.id,"car"));assert.throws(()=>unit.cash(archived.id,1000));
+assert.deepEqual(core.readBackup(unit.backup()),unit.snapshot());
+const bad=unit.snapshot();delete bad.courses.find(x=>x.id===archived.id).chargedByOtherAt;assert.throws(()=>core.validateState(bad),/Archive sans encaissement/);
 (async()=>{
  const browser=await chromium.launch({...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{}),args:["--no-sandbox"]});
  try{for(const width of require("./refonte-browser-widths.cjs")){
   const ctx=await browser.newContext({viewport:{width,height:780},hasTouch:true,isMobile:true});
   await ctx.route("**/*",r=>{const u=new URL(r.request().url()),file=u.pathname.slice(1)||"interface.html";if(u.origin!=="http://taxi.test")return r.abort();if(file==="app/mercedes-foreground.webp")return r.fulfill({contentType:"image/webp",body:fs.readFileSync(file)});if(!["interface.html","clean-core.js","course-controller.js","sumup-course-payment.js","course-ui.js"].includes(file))return r.abort();return r.fulfill({contentType:file.endsWith(".js")?"application/javascript":"text/html",body:fs.readFileSync("refonte/"+file)});});
-  await ctx.addInitScript(state=>{const key="mon-taxi-android-refonte:v1";if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({version:1,state}));window.wazeActive="active";window.calls=[];window.TaxiContacts={syncWazeCourses:r=>{if(!JSON.parse(r).includes(window.wazeActive))window.wazeActive=null;},navigateWaze:(...args)=>window.calls.push(args),ackWazeReturn:()=>{}};window.TaxiSumUp={checkout:()=>window.calls.push("payment"),checkoutWithLocalReceipt:()=>window.calls.push("payment")};},fixture);
+  await ctx.addInitScript(state=>{const key="mon-taxi-android-refonte:v1";if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({version:1,state}));window.wazeActive="active";window.calls=[];window.TaxiContacts={syncWazeCourses:r=>{if(!JSON.parse(r).includes(window.wazeActive))window.wazeActive=null;},open:url=>window.calls.push(url),navigateWaze:(...args)=>window.calls.push(args),ackWazeReturn:()=>{}};window.TaxiSumUp={checkout:()=>window.calls.push("payment"),checkoutWithLocalReceipt:()=>window.calls.push("payment")};},fixture);
   const p=await ctx.newPage(),errors=[];p.on("pageerror",e=>errors.push(e.message));await p.goto("http://taxi.test/");
   const state=()=>p.evaluate(()=>JSON.parse(localStorage.getItem("mon-taxi-android-refonte:v1")).state);
   const course=async id=>(await state()).courses.find(x=>x.id===id);
@@ -52,6 +66,17 @@ c.saveRideAmount("active",0);assert.deepEqual(c.snapshot(),fixture);
   assert.equal((await course("planned-car")).driverId,"car");
   await car.locator("summary").click();await car.getByRole("button",{name:"Attribuer chauffeur",exact:true}).click();await car.getByRole("button",{name:"Moi",exact:true}).click();assert.equal((await course("planned-car")).driverIsMe,true);
   assert.equal((await course("planned-car")).status,"planned");assert.equal((await course("planned-van")).status,"planned");
+  await card("standard-external").getByRole("button",{name:"Chargé par Chauffeur van",exact:true}).click();
+  assert.equal(await card("standard-external").count(),0);assert.equal((await course("standard-external")).status,"archived");
+  const links=await p.evaluate(()=>window.calls);assert.equal(links.length,1);const url=new URL(links[0]);assert.equal(url.pathname,"/32470000005");assert.match(url.searchParams.get("text"),/10 €/);
+  await card("doubletree-external").locator(".course-card-route").click();await p.locator("#ride-next").click();
+  assert.equal(await card("doubletree-external").count(),0);assert.equal((await course("doubletree-external")).status,"archived");assert.deepEqual(await p.evaluate(()=>window.calls),links);
+  assert.ok(await p.locator("#planning").isVisible());assert.equal((await course("planned-car")).status,"planned");
+  await card("planned-car").getByRole("button",{name:"Charger",exact:true}).click();assert.equal((await course("planned-car")).status,"loaded");
+  await p.locator("#menu-toggle").click();await p.locator("#main-menu [data-go=archives]").click();
+  assert.equal(await p.locator("#archive-list article").filter({hasText:"Chargé par Chauffeur van"}).count(),2);
+  const history=p.locator("#archive-list article").filter({hasText:"standard-external"});assert.equal(await history.getByRole("button",{name:"Ouvrir le paiement"}).count(),0);
+  assert.equal(core.dayTotals(await state(),core.paymentDay((await course("standard-external")).loadedAt)).commission,2500);
   assert.deepEqual((await state()).ledger,[]);assert.deepEqual(errors,[]);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await ctx.close();
   console.log("Saisie anticipée, reprise Waze, attribution Van/Voiture et absence d’encaissement : "+width+" px OK");
  }}finally{await browser.close();}

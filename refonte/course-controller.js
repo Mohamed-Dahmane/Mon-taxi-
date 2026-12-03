@@ -192,7 +192,17 @@ function create(core,sumupEvent,storage){
       const next=core.apply(core.apply(core.addCourse(state,{...clone(course),kind:"free",driverIsMe:true,commissionCents:0}),id,{type:"load"}),id,{type:"start"});
       commit(next);return clone(get(id));
     },
-    load:id=>apply(id,{type:"load"}),
+    load(id){
+      const c=get(id);
+      if(c.status==="planned"&&c.driverIsMe===false&&c.driverId){
+        if(c.cancelledAt||c.payment||!c.driverName)throw Error("Course attribuée invalide.");
+        const at=new Date().toISOString();
+        const next={...c,status:"archived",loadedAt:at,finishedAt:at,chargedByOtherAt:at,payment:null};
+        commit({...state,courses:state.courses.map(x=>x.id===id?next:x)});
+        return clone(get(id));
+      }
+      return apply(id,{type:"load"});
+    },
     start:id=>apply(id,{type:"start"}),
     finish(id){const c=get(id);if((c.stopIndex||0)<(c.stops||[]).length)throw Error("Des arrêts restent à effectuer.");return apply(id,{type:"finish"});},
     prepareRefund(id,amountCents){commit(core.prepareRefund(state,id,amountCents));return clone(get(id))},

@@ -1,0 +1,34 @@
+name: Mon Taxi Pro - audit groupé attribution et archivage chauffeur
+on:
+  push:
+    branches: ['fix/pro-2217-chauffeur-archive']
+permissions:
+  contents: read
+jobs:
+  unit:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        test: [refonte-reliability, refonte-upgrade-2208, refonte-refund, refonte-cash-receipt, refonte-tip, pro-airport-commission]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/${{ matrix.test }}.cjs
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        test: [refonte-ride-amount-driver-browser, refonte-active-delete-browser, pro-2208-changes-browser, refonte-planning-waze-browser]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright
+      - run: command -v google-chrome || npx playwright install --with-deps chromium
+      - run: CHROME_PATH="$(command -v google-chrome || true)" CHROME_BIN="$(command -v google-chrome || true)" node tests/${{ matrix.test }}.cjs

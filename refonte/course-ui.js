@@ -1012,9 +1012,15 @@ function commissionWhatsAppPhone(value){
 }
 function loadFromPlanning(c,afterLoad){
  const loaded=controller.load(c.id);
- activateCourseBubble(loaded);
- renderLists();
- if(afterLoad)afterLoad();
+ if(loaded.chargedByOtherAt){
+  if(selected===loaded.id)selected=null;
+  renderLists();renderCashTotals();syncCourseBubble(controller.snapshot());show("planning");
+  message("Chargé par "+loaded.driverName+" — course archivée.");
+ }else{
+  activateCourseBubble(loaded);
+  renderLists();
+  if(afterLoad)afterLoad();
+ }
  const draft=window.TaxiCleanCore.commissionMessage(loaded);
  if(draft?.channel!=="whatsapp")return;
  const contact=controller.snapshot().contacts.find(item=>item.id===loaded.contactId&&item.hotelId===loaded.hotelId);
@@ -1038,7 +1044,7 @@ function card(c,archived=false){
  person.hidden=!c.client;
  const phone=document.createElement("p");phone.className="course-card-phone";phone.textContent=c.phone||"";phone.hidden=!c.phone;
  const detail=document.createElement("p");detail.className="course-card-meta";
- detail.textContent=[c.kind==="reservation"?"Réservation":c.kind==="free"?"Immédiate":"Direct",c.direction==="pickup"?"Pick-up":"Dépose",c.date?c.date.split("-").reverse().join("/"):"",c.cancelledAt?"Annulée":labels[c.status]].filter(Boolean).join(" · ");
+ detail.textContent=[c.kind==="reservation"?"Réservation":c.kind==="free"?"Immédiate":"Direct",c.direction==="pickup"?"Pick-up":"Dépose",c.date?c.date.split("-").reverse().join("/"):"",c.cancelledAt?"Annulée":c.chargedByOtherAt?"Chargé par "+c.driverName:labels[c.status]].filter(Boolean).join(" · ");
  const menu=document.createElement("details"),more=document.createElement("summary");
  more.textContent="Action";more.setAttribute("aria-label","Actions pour "+courseName);
  const activeRide=!archived&&!c.cancelledAt&&["loaded","in_progress"].includes(c.status);
@@ -1221,7 +1227,7 @@ function card(c,archived=false){
  }
  if(archived&&c.status==="awaiting_payment"&&Number.isSafeInteger(c.paymentDraftCents)){const due=document.createElement("p");due.textContent="À encaisser : "+euros(c.paymentDraftCents);box.append(due);}
  if(!archived&&c.status==="planned"){
-  const load=document.createElement("button");load.type="button";load.className="primary";load.textContent="Chargé";
+  const load=document.createElement("button");load.type="button";load.className="primary";load.textContent=c.driverIsMe===false&&c.driverId?"Chargé par "+c.driverName:"Charger";
   load.onclick=()=>safe(()=>loadFromPlanning(c));box.append(load);
  }
  if(!archived||c.status==="awaiting_payment"){
@@ -1447,7 +1453,7 @@ function show(id){
     add.onclick=()=>addRow();save.onclick=()=>safe(()=>{if(current()?.id!==c.id)throw Error("Course modifiée");const fields=[...list.querySelectorAll("input")];controller.setStops(c.id,fields.map(x=>x.value),fields.map(fieldPlaceRef));show("ride");message("Arrêts enregistrés.");});
     editor.append(add,save);
    }
-   $('ride-next').textContent=c.status==='in_progress'&&nextStop(c)?'Valider cet arrêt':actions[c.status]||"Accéder au paiement";$('ride-next').disabled=c.status==="payment_pending";
+   $('ride-next').textContent=c.status==='in_progress'&&nextStop(c)?'Valider cet arrêt':(c.status==="planned"&&c.driverIsMe===false&&c.driverId?"Chargé par "+c.driverName:actions[c.status])||"Accéder au paiement";$('ride-next').disabled=c.status==="payment_pending";
    $('waze-reopen').hidden=!(c.status==="planned"&&c.from||c.status==="in_progress"&&target(c));$('waze-reopen').textContent=c.status==="planned"?"Waze — lieu de prise en charge":"Ouvrir Waze";
    $('waze-overlay').hidden=!["planned","loaded","in_progress"].includes(c.status);$('change-destination').hidden=c.status!=="in_progress";
    $("ride-amount-open").hidden=c.status!=="in_progress"||!!c.cancelledAt||!!c.unpaidExplicit;
