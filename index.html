@@ -2501,7 +2501,12 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")closeAll()});
  }
  window.taxiFinishFare=finishFare;
  window.taxiBeginFareSumUp=function(id,amount,tip){
+  if(activePayment&&String(activePayment.id)===String(id))return false;
   activePayment={id,amount,tip};
+  return true;
+ };
+ window.taxiCancelFareSumUp=function(id){
+  if(activePayment&&String(activePayment.id)===String(id))activePayment=null;
   return true;
  };
  window.addEventListener('mon-taxi-sumup-result',event=>{
