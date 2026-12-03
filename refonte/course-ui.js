@@ -778,8 +778,31 @@ window.addEventListener("mon-taxi-sumup-result",e=>{
   }
  }catch(error){message(error.message||"Résultat SumUp à vérifier. Ne pas relancer.",true);}
 });
+let sumupRefreshTimer;
+function refreshPendingPayment(){
+ const c=current();
+ if(c?.status!=="payment_pending"||$('sumup').hidden)return;
+ const diagnostic=$('sumup-diagnostic');
+ diagnostic.hidden=false;
+ if(typeof window.TaxiSumUp?.verifyOnline!=="function"){
+  diagnostic.textContent="Vérification SumUp indisponible sur cet appareil.";
+  return;
+ }
+ const attemptId=c.payment.attemptId;
+ diagnostic.textContent="Vérification en cours auprès de SumUp…";
+ clearTimeout(sumupRefreshTimer);
+ sumupRefreshTimer=setTimeout(()=>{
+  const active=current();
+  if(active?.id===c.id&&active.status==="payment_pending"&&active.payment?.attemptId===attemptId&&!$('sumup').hidden){
+   diagnostic.hidden=false;
+   diagnostic.textContent="Aucune confirmation reçue. Tu peux actualiser à nouveau. La course reste ouverte.";
+  }
+ },15000);
+ window.TaxiSumUp.verifyOnline(c.id,attemptId);
+}
 window.addEventListener("taxi-sumup-diagnostic",e=>{
  const d=e.detail,c=current();if(!c||c.id!==d?.courseId||c.payment?.attemptId!==d.attemptId)return;
+ clearTimeout(sumupRefreshTimer);
  $('sumup-diagnostic').textContent=String(d.message||"");$('sumup-diagnostic').hidden=false;
 });
 window.addEventListener("taxi-native-resume",recoverSumUp);
@@ -1240,6 +1263,7 @@ function show(id){
     $('sumup-route').textContent=route(c);
     $('sumup-amount').textContent=euros(pending?c.payment.amountCents:sumupDraft.cents);
     $('sumup-receipt-choice').hidden=pending;$('sumup-confirm').hidden=pending;$('sumup-back').hidden=pending;$('sumup-recover').hidden=!pending;
+    $('sumup-online').textContent="Actualiser le statut SumUp";
     $('sumup-online').hidden=!pending;$('sumup-reference').hidden=!pending;
     $('sumup-reference').textContent=pending?"Référence de tentative : "+c.payment.attemptId:"";
     $('sumup-diagnostic').hidden=true;$('sumup-diagnostic').textContent="";
@@ -1430,7 +1454,7 @@ document.addEventListener("click",e=>{
   controller.beginSumUp(c.id,draft.cents,attempt);
   show("sumup");if(localReceipt)window.TaxiSumUp.checkoutWithLocalReceipt(c.id,attempt,draft.cents);else window.TaxiSumUp.checkout(c.id,attempt,draft.cents);
  });return;}
- if(b.id==="sumup-online"){safe(()=>{const c=current();if(c?.status!=="payment_pending"||$('sumup').hidden)throw Error("Aucune tentative à vérifier.");if(typeof window.TaxiSumUp?.verifyOnline!=="function")throw Error("Vérification officielle disponible uniquement sur Android.");window.TaxiSumUp.verifyOnline(c.id,c.payment.attemptId);});return;}
+ if(b.id==="sumup-online"){safe(refreshPendingPayment);return;}
  if(b.id==="sumup-recover"){safe(()=>{const c=current();if(c?.status!=="payment_pending")throw Error("Aucune tentative à vérifier.");if(typeof window.TaxiSumUp?.recoverInterrupted==="function")window.TaxiSumUp.recoverInterrupted(c.id,c.payment.attemptId);else recoverSumUp();});return;}
  if(b.id==="finish-unpaid"){safe(()=>{
   const c=current();if(c?.status!=="awaiting_payment"||$('payment').hidden)throw Error("La course doit être terminée.");
