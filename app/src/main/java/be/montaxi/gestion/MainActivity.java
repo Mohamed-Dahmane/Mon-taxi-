@@ -207,24 +207,32 @@ public class MainActivity extends Activity {
    }
   }catch(Exception e){showSumUpMessage("Journal SumUp à vérifier.");}
  }
+ private void rejectSumUpStart(String courseId,String attempt,String reason){
+  // The web controller has already persisted this attempt; explicitly notify it
+  // whenever Android did NOT enter checkout. This event is not a payment result.
+  if(web==null||!unlocked||!isLocalAppPage(web.getUrl()))return;
+  try{
+   org.json.JSONObject d=new org.json.JSONObject();
+   d.put("courseId",courseId);d.put("attemptId",attempt);d.put("reason",reason);
+   org.json.JSONObject old=pendingSumUp();
+   if(old!=null){d.put("nativeCourseId",old.optString("courseId"));d.put("nativeAttemptId",old.optString("attemptId"));d.put("nativeStage",old.optString("stage"));d.put("nativeStatus",old.optString("status"));}
+   web.evaluateJavascript("window.dispatchEvent(new CustomEvent('taxi-sumup-start-rejected',{detail:"+d.toString()+"}))",null);
+  }catch(Exception e){showSumUpMessage("Refus SumUp : synchronisation locale à vérifier.");}
+ }
  private void beginSumUpPayment(String courseId,String attempt,int cents,boolean localReceipt){
   try{
-   if(courseId==null||!courseId.matches("[a-zA-Z0-9_-]{1,80}")||attempt==null||!attempt.matches("[a-zA-Z0-9_-]{1,80}")||cents<100||cents>9999900){showSumUpMessage("Demande SumUp invalide.");return;}
-   if(pendingSumUp()!=null){
-    // The web UI already persisted this new attempt before calling Android.
-    // Report the rejected request explicitly so it is never mistaken for a checkout.
-    org.json.JSONObject existing=pendingSumUp();
-    try{org.json.JSONObject rejection=new org.json.JSONObject();rejection.put("courseId",courseId);rejection.put("attemptId",attempt);rejection.put("reason","native_journal_occupied");rejection.put("nativeCourseId",existing.optString("courseId"));rejection.put("nativeAttemptId",existing.optString("attemptId"));rejection.put("nativeStage",existing.optString("stage"));rejection.put("nativeStatus",existing.optString("status"));
-     if(web!=null&&unlocked&&isLocalAppPage(web.getUrl()))web.evaluateJavascript("window.dispatchEvent(new CustomEvent('taxi-sumup-start-rejected',{detail:"+rejection.toString()+"}))",null);
-    }catch(Exception ignored){}
-    publishSumUp();showSumUpMessage("Une tentative SumUp reste à vérifier. Aucun nouveau paiement lancé.");return;
-   }
+   if(courseId==null||!courseId.matches("[a-zA-Z0-9_-]{1,80}")||attempt==null||!attempt.matches("[a-zA-Z0-9_-]{1,80}")||cents<100||cents>9999900){rejectSumUpStart(courseId,attempt,"invalid_request");showSumUpMessage("Demande SumUp invalide.");return;}
+   if(pendingSumUp()!=null){rejectSumUpStart(courseId,attempt,"native_journal_occupied");publishSumUp();showSumUpMessage("Une tentative SumUp reste à vérifier. Aucun nouveau paiement lancé.");return;}
    org.json.JSONObject p=new org.json.JSONObject();
    p.put("courseId",courseId);p.put("attemptId",attempt);p.put("requestedCents",cents);p.put("stage","setup");p.put("status","pending");p.put("localReceipt",localReceipt);
    persistSumUp(p);
    activeSumUpAttempt=attempt;
    if(SumUpAPI.isLoggedIn())openSumUpReader();else askSumUpAffiliateKey();
-  }catch(Exception e){showSumUpMessage("SumUp non lancé ou statut à vérifier. Ne pas recommencer automatiquement.");}
+  }catch(Exception e){
+   // Only a failure before a durable journal entry can be rolled back safely.
+   try{if(pendingSumUp()==null)rejectSumUpStart(courseId,attempt,"native_setup_failed");else publishSumUp();}catch(Exception ignored){}
+   showSumUpMessage("SumUp non lancé ou statut à vérifier. Ne pas recommencer automatiquement.");
+  }
  }
  private void finishSumUp(String status,String tx,Integer actualCents,String currency){
   try{
