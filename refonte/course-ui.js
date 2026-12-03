@@ -834,7 +834,7 @@ function ackSumUp(id){if(typeof window.TaxiSumUp?.ack==="function")window.TaxiSu
 window.addEventListener("taxi-sumup-start-rejected",e=>{
  try{
   const d=e.detail;
-  if(!d||d.reason!=="native_journal_occupied")return;
+  if(!d||!["native_journal_occupied","invalid_request","native_setup_failed"].includes(d.reason))return;
   const c=controller.snapshot().courses.find(x=>x.id===d.courseId);
   if(!c||c.status!=="payment_pending"||c.payment?.attemptId!==d.attemptId)return;
   controller.receiveSumUp(c.id,{attemptId:d.attemptId,status:"cancelled"});
