@@ -312,6 +312,11 @@ main:has(:is(#reservation,#direct,#free-ride,#ride,#payment,#cash,#sumup,#receip
 #reservation .stop-list:empty{display:none}
 @media(max-width:350px){#reservation form{gap:8px}#reservation form>button+button{margin-top:6px}}
 /* Fiche Course Appli validée : toutes les actions directement accessibles. */
+main:has(#apps:not([hidden]))>.nav [data-page="accounts"],
+main:has(#apps:not([hidden]))>.nav [data-page="directory"]{display:none}
+#apps-entry>[role="status"]{font-size:.75rem;line-height:1.2}
+#apps-entry>[role="status"] p{display:inline}
+#apps-entry>[role="status"] small{margin-left:4px}
 #apps-entry{gap:10px}
 #apps-entry .field{gap:4px}
 #apps-platform-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}

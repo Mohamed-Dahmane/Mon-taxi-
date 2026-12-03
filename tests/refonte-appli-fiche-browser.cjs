@@ -28,7 +28,8 @@ initial.addAppReceipt({id:"old",day,platform:"heetch",amountCents:500,from:"",to
   assert.equal(await p.locator("#apps-entry details").count(),0);
   const finish=p.locator('#apps-entry button[type="submit"]');
   assert.equal(await finish.innerText(),"Terminer");
-  assert.ok(await finish.evaluate(e=>e.getBoundingClientRect().bottom<=innerHeight),"Terminer hors écran "+width);
+  const geometry=await finish.evaluate(e=>({bottom:Math.round(e.getBoundingClientRect().bottom),height:innerHeight}));
+  assert.ok(geometry.bottom<=geometry.height,"Terminer hors écran "+width+" "+JSON.stringify(geometry));
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   await p.locator("#apps-amount").fill("30");await finish.click();
   assert.equal(await p.locator("#home").isVisible(),true);
