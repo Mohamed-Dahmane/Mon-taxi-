@@ -35,6 +35,16 @@ export function createSumUpTransport({clientId,clientSecret,fetchImpl=globalThis
    if(!result||result.merchant_code!==merchant)throw Error("merchant_mismatch");
    return true;
   },
+  async getPayment({accessToken,merchant,reference,attempt,cents}){
+   if(!valid(accessToken)||!segment(merchant,80)||!Number.isSafeInteger(cents)||cents<100||cents>9999900||
+      (reference!==undefined?(!segment(reference,128)||attempt!==undefined):!segment(attempt,80)))throw Error("request_invalid");
+   const key=reference!==undefined?"transaction_code":"foreign_transaction_id",value=reference??attempt;
+   const tx=await request("/v2.1/merchants/"+encodeURIComponent(merchant)+"/transactions?"+key+"="+encodeURIComponent(value),{method:"GET",headers:{Authorization:"Bearer "+accessToken,Accept:"application/json"}});
+   if(!tx||tx[key]!==value||!segment(tx.transaction_code,128)||tx.merchant_code!==merchant||tx.currency!=="EUR"||typeof tx.amount!=="number"||!Number.isFinite(tx.amount)||!/^\d+(?:\.\d{1,2})?$/.test(String(tx.amount))||Math.round(tx.amount*100)!==cents||tx.type!=="PAYMENT")throw Error("receipt_mismatch");
+   if(!["SUCCESSFUL","FAILED","CANCELLED"].includes(tx.status)||reference!==undefined&&tx.status!=="SUCCESSFUL")throw Error("receipt_mismatch");
+   if(tx.status==="SUCCESSFUL"&&(tx.refunded_amount!==0||tx.payment_type!=="POS"||typeof tx.timestamp!=="string"||!Number.isFinite(Date.parse(tx.timestamp))))throw Error("receipt_mismatch");
+   return {reference:tx.transaction_code,amountCents:cents,currency:"EUR",status:tx.status,timestamp:tx.status==="SUCCESSFUL"?tx.timestamp:null,...(attempt!==undefined?{attempt}: {})};
+  },
   async getReceipt({accessToken,merchant,reference,cents}){
    if(!valid(accessToken)||!segment(merchant,80)||!segment(reference,128)||!Number.isSafeInteger(cents)||cents<1||cents>9999900)throw Error("request_invalid");
    // Single transaction route explicitly supports transactions.history; use it first.
