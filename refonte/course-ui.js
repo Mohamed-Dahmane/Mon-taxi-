@@ -541,6 +541,47 @@ function returnDirectoryList(){
  const previous=directorySelected;directorySelected=null;clearPerson();clearDelete();renderDirectory();
  requestAnimationFrame(()=>{window.scrollTo(0,directoryScroll);if(previous)[...$(previous.kind+"-list").children].find(e=>e.dataset.dirId===previous.id)?.focus({preventScroll:true});});
 }
+function enableDriverDrag(badge,row,list){
+ badge.style.touchAction="none";
+ badge.style.userSelect="none";
+ badge.title="Maintenir puis glisser pour déplacer le chauffeur";
+ let timer=null,held=false,pointer=null,startY=0,target=null;
+ function highlight(next){
+  if(target)target.style.outline="";
+  target=next;
+  if(target)target.style.outline="2px solid currentColor";
+ }
+ function clear(){
+  clearTimeout(timer);timer=null;highlight(null);pointer=null;held=false;
+ }
+ badge.addEventListener("pointerdown",e=>{
+  if(!e.isPrimary||e.button!==0)return;
+  clear();pointer=e.pointerId;startY=e.clientY;
+  badge.setPointerCapture(pointer);
+  timer=setTimeout(()=>{held=true;highlight(row);},420);
+ });
+ badge.addEventListener("pointermove",e=>{
+  if(e.pointerId!==pointer)return;
+  if(!held){if(Math.abs(e.clientY-startY)>8)clear();return;}
+  const over=document.elementFromPoint(e.clientX,e.clientY)?.closest("[data-dir-id]");
+  highlight(over?.parentElement===list?over:null);
+ });
+ badge.addEventListener("pointerup",e=>{
+  if(e.pointerId!==pointer)return;
+  const destination=target,dragged=held;
+  clear();
+  if(!dragged)return;
+  const suppress=event=>{event.preventDefault();event.stopPropagation();};
+  row.addEventListener("click",suppress,{once:true,capture:true});
+  setTimeout(()=>row.removeEventListener("click",suppress,true),0);
+  if(destination&&destination!==row)safe(()=>{
+   controller.reorderVisibleDrivers([...list.children].map(el=>el.dataset.dirId),row.dataset.dirId,destination.dataset.dirId);
+   renderDirectory();
+  });
+ });
+ for(const event of ["pointercancel","lostpointercapture"])badge.addEventListener(event,clear);
+ badge.addEventListener("contextmenu",e=>e.preventDefault());
+}
 function renderDirectory(){
  const s=controller.snapshot();
  selectOptions($('contact-hotel'),s.hotels,"Tous les hôtels");
@@ -565,7 +606,7 @@ function renderDirectory(){
   $(kind+'-empty').textContent=query?"Aucun résultat.":kind==="contacts"&&hotel?"Aucun contact enregistré pour "+hotel.name+".":kind==="hotels"?"Aucun hôtel enregistré.":kind==="drivers"?"Aucun chauffeur correspondant.":"Aucun contact enregistré.";
   for(const item of items){
    const row=localButton("","open",kind,item.id);row.className="directory-name";
-   if(kind==="drivers"){const badge=document.createElement("span");badge.className="directory-priority";badge.dataset.rank=String(driverRank(item,s.contacts));badge.textContent=badge.dataset.rank+" "+driverPriorityLabel(Number(badge.dataset.rank));badge.setAttribute("aria-label","Priorité "+badge.textContent);row.append(badge);}
+   if(kind==="drivers"){const badge=document.createElement("span");badge.className="directory-priority";badge.dataset.rank=String(driverRank(item,s.contacts));badge.textContent=badge.dataset.rank+" "+driverPriorityLabel(Number(badge.dataset.rank));badge.setAttribute("aria-label","Priorité "+badge.textContent);row.append(badge);if(mode==="priority")enableDriverDrag(badge,row,root);}
    const info=document.createElement("span"),name=document.createElement("strong");name.textContent=item.name;info.append(name);
    if(kind!=="hotels"){const meta=document.createElement("small");meta.textContent=kind==="contacts"?(s.hotels.find(h=>h.id===item.hotelId)?.name||""):(driverService(item).category==="van"?"Van":"Voiture")+" · "+(driverService(item).availability.day&&driverService(item).availability.night?"Jour et nuit":driverService(item).availability.day?"Jour":"Nuit");info.append(meta);}
    row.append(info);root.append(row);
