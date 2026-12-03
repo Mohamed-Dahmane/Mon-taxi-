@@ -593,7 +593,7 @@ function readHotelCommissions(){
  if(!Array.isArray(entries))return months;
  const seen=new Set();
  for(const entry of entries){
-  if(entry?.driver!=="self"||entry.id==null||seen.has(String(entry.id)))continue;
+  if(!entry||entry.id==null||seen.has(String(entry.id)))continue;
   if(!window.TaxiHotels?.commissionPostedAt(entry))continue;
   if(entry.bookingMode==="Programmée"&&/\b(gares?|stations?|railway)\b/i.test(entry.reservationDestinationType||entry.destination||""))continue;
   const date=entry.bookingMode==="Programmée"&&entry.scheduledDate?entry.scheduledDate:entry.date;
