@@ -993,11 +993,12 @@ function checkArrival(){
  if(sameArrivalTarget(c,arrivalCheck)&&now-arrivalCheck.started<15000)return;
  const token=String(now)+String(++arrivalSequence%1000).padStart(3,"0");
  arrivalCheck={token,id:c.id,to:target(c),placeId:targetPlaceRef(c),revision:(c.destinationHistory||[]).length,routeRevision:c.routeRevision||0,index:c.stopIndex||0,started:now,first:null};
- if(isBrusselsAirport(arrivalCheck.to)){
-  if(typeof window.TaxiLocation.checkArrivalBru==="function")window.TaxiLocation.checkArrivalBru(token);
-  else arrivalCheck=null;
- }else if(arrivalCheck.placeId){
+ // A manually selected precise access always takes precedence over the generic BRU reference.
+ if(arrivalCheck.placeId){
   if(typeof window.TaxiLocation.checkArrivalPlace==="function")window.TaxiLocation.checkArrivalPlace(token,arrivalCheck.placeId);
+  else arrivalCheck=null;
+ }else if(isBrusselsAirport(arrivalCheck.to)){
+  if(typeof window.TaxiLocation.checkArrivalBru==="function")window.TaxiLocation.checkArrivalBru(token);
   else arrivalCheck=null;
  }else window.TaxiLocation.checkArrival(token,target(c));
 }
