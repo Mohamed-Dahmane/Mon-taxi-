@@ -315,7 +315,7 @@ main:has(:is(#reservation,#direct,#free-ride,#ride,#payment,#cash,#sumup,#receip
 #fixed-form{display:grid;gap:14px}
 /* Sur les écrans fermés les plus étroits, supprimer l'espace d'une liste vide. */
 #reservation .stop-list:empty{display:none}
-@container (max-width:412px){#reservation form{gap:5px;padding-block:8px}#reservation form .field{gap:3px}#reservation form>button+button{margin-top:0}#reservation .reservation-pair{gap:5px}#reservation form button{padding-block:5px;min-height:48px}}
+@container (max-width:412px){main:has(#reservation:not([hidden])){gap:4px}main:has(#reservation:not([hidden])) .taxi-header-identity{display:flex;align-items:center;flex-wrap:wrap;gap:2px}main:has(#reservation:not([hidden])) .taxi-header-time{height:auto}#reservation{gap:4px}#reservation form{gap:3px;padding-block:4px}#reservation form .field{gap:3px}#reservation form>button+button{margin-top:0}#reservation .reservation-pair{gap:5px}#reservation form button{padding-block:5px;min-height:48px}}
 /* Fiche Course Appli validée : toutes les actions directement accessibles. */
 main:has(#apps:not([hidden]))>.nav [data-page="accounts"],
 main:has(#apps:not([hidden]))>.nav [data-page="directory"]{display:none}
