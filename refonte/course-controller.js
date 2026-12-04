@@ -239,6 +239,14 @@ function create(core,sumupEvent,storage){
     cash(id,cents,tipCents=0){commit(core.recordCash(state,id,cents,tipCents));return clone(get(id))},
     savePaymentDraft(id,cents,explicit=false,tipCents=0){commit(core.savePaymentDraft(state,id,cents,explicit,tipCents));return clone(get(id));},
     saveRideAmount(id,cents){commit(core.saveRideAmount(state,id,cents));return clone(get(id));},
+    releaseSumUpForRetry(id){
+      const c=get(id);
+      if(c.status!=="payment_pending"||!c.payment)throw Error("Aucune tentative en attente");
+      const previous={...c.payment,status:"uncertain",releasedAt:new Date().toISOString()};
+      const next={...c,status:"awaiting_payment",payment:null,paymentDraftCents:c.payment.amountCents,unresolvedPaymentAttempts:[...(c.unresolvedPaymentAttempts||[]),previous]};
+      commit({...state,courses:state.courses.map(x=>x.id===id?next:x)});
+      return clone(get(id));
+    },
     beginSumUp(id,cents,attemptId){
       if(!Number.isSafeInteger(cents)||cents<=0)throw Error("Montant terminal invalide");
       return apply(id,{type:"beginPayment",method:"sumup",amountCents:cents,attemptId});
