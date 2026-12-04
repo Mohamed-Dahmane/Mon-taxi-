@@ -640,7 +640,7 @@ function renderStandardImport(){
  const host=$("directory-contacts");
  if(!host)return;
  let panel=$("standard-import-panel");
- if(!panel){panel=document.createElement("section");panel.id="standard-import-panel";panel.className="card";host.parentNode.insertBefore(panel,host);}
+ if(!panel){panel=document.createElement("section");panel.id="standard-import-panel";panel.className="card";host.insertBefore(panel,host.children[1]||null);}
  panel.replaceChildren();
  const hotel=standardHotel();
  if(!hotel){panel.hidden=true;return;}
