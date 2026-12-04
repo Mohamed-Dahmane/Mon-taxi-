@@ -336,7 +336,7 @@ public class MainActivity extends Activity {
  private void prepareIdleSumUpReader(){
   if(!unlocked||!resumed)return;
   try{
-   if(activeSumUpAttempt==null&&SumUpAPI.isLoggedIn()&&!SumUpAPI.isCardReaderConnected())SumUpAPI.prepareForCheckout();
+   if(activeSumUpAttempt==null&&pendingSumUp()==null&&SumUpAPI.isLoggedIn()&&!SumUpAPI.isCardReaderConnected())SumUpAPI.prepareForCheckout();
   }catch(RuntimeException e){android.util.Log.w("TaxiSumUp","Reader preparation unavailable",e);}
  }
  // Reconnect a remembered reader before opening manual settings. Never retry a debit.
@@ -795,7 +795,7 @@ public class MainActivity extends Activity {
   }catch(RuntimeException ignored){}
  }
  private void paymentDiagnostic(String stage){
-  getSharedPreferences("taxi-payment-diagnostic",MODE_PRIVATE).edit().putString("lastStage",stage).putLong("stageTime",System.currentTimeMillis()).commit();
+  try{getSharedPreferences("taxi-payment-diagnostic",MODE_PRIVATE).edit().putString("lastStage",stage).putLong("stageTime",System.currentTimeMillis()).commit();}catch(RuntimeException e){android.util.Log.w("TaxiSumUp","Diagnostic unavailable",e);}
  }
  private void showPaymentDiagnostic(){
   if(!receiptTrusted())return;
