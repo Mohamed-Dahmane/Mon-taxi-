@@ -1417,13 +1417,14 @@ $("menu-toggle").addEventListener("click",()=>{
 });
 function renderCommissions(){
  const month=$("commission-month").value;
- const groups=new Map();let monthly=0,total=0;
+ const groups=new Map();let monthly=0,total=0,standardMonthly=0;
  for(const c of controller.snapshot().courses){
   if(!c.commissionCents||!(c.finishedAt||c.status==="archived"))continue;
   total+=c.commissionCents;
   const day=c.finishedAt?window.TaxiCleanCore.paymentDay(c.finishedAt):c.date;
   if(!day||day.slice(0,7)!==month)continue;
   monthly+=c.commissionCents;
+  if(/\bstandard\b/i.test(c.hotelName||""))standardMonthly+=c.commissionCents;
   const pot=window.TaxiCleanCore.doubleTreePot(c);
   const label=pot?c.hotelName+" · Pot "+pot:[(c.hotelName||"Sans hôtel"),...(/double\s*tree|standard/i.test(c.hotelName)?[c.contactName||"Sans contact"]:[])].join(" · ");
   groups.set(label,(groups.get(label)||0)+c.commissionCents);
@@ -1451,6 +1452,7 @@ function renderCommissions(){
   const del=document.createElement("button");del.type="button";del.className="danger-action";del.textContent="Supprimer";del.onclick=()=>safe(()=>{if(confirm("Supprimer cette commission libre ?")){controller.removeFreeCommission(row.id);renderCommissions();renderCashTotals();}});
   root.append(line,edit,del);
  }
+ if(standardMonthly||[...groups.keys()].some(name=>/\bstandard\b/i.test(name))){const line=document.createElement("p");line.textContent="Total des pots The Standard · "+month+" · "+euros(standardMonthly);root.append(line);}
  for(const [name,amount] of [...groups,["Total du mois",monthly],["Total général",total]]){
   const line=document.createElement("p");line.textContent=name+" · "+euros(amount);root.append(line);
  }
