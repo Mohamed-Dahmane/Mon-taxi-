@@ -1,6 +1,9 @@
 name: Mon Taxi Pro 2229 - validation SumUp
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - release/mon-taxi-pro-2229
 permissions:
   contents: write
   actions: read
