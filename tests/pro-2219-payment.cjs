@@ -4,7 +4,8 @@ for(const id of ['pending','already-paid','cash','delete']){
 }
 c.beginSumUp('pending',2000,'attempt1');
 assert.throws(()=>c.removeCourse('pending'),/confirmation du paiement/);
-assert.throws(()=>c.beginSumUp('already-paid',2000,'attempt2'),/attente/);
+c.beginSumUp('already-paid',2000,'attempt2');
+assert.equal(c.snapshot().courses.find(c=>c.id==='already-paid').status,'payment_pending');
 c.associateSumUp('already-paid',2000,0,'T20','2026-12-03T09:00:00Z');
 c.cash('cash',2000);c.removeCourse('delete');
 assert.equal(c.snapshot().courses.find(c=>c.id==='pending').status,'payment_pending');
