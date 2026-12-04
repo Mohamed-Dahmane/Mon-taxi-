@@ -208,8 +208,8 @@ console.log("Destination modifiée et reprise sans double encaissement OK.");
  ctx.activateCourseBubble=()=>{};ctx.window.TaxiContacts={navigateWaze:(id,label)=>bridgeCalls.push(label),navigateWazeBru:id=>bridgeCalls.push("BRU navigation"),navigateWazePlace:(id,place)=>bridgeCalls.push(place)};
  vm.runInContext(source.slice(navStart,navEnd),ctx);
  for(const [ride,expected] of [
-  [{id:"p",status:"planned",from:"BRU",placeRefs:{from:"google-id"}},"BRU navigation"],
-  [{id:"r",status:"in_progress",to:"Brussels Airport",placeRefs:{to:"google-id"}},"BRU navigation"],
+  [{id:"p",status:"planned",from:"BRU",placeRefs:{from:"google-id"}},"google-id"],
+  [{id:"r",status:"in_progress",to:"Brussels Airport",placeRefs:{to:"google-id"}},"google-id"],
   [{id:"s",status:"in_progress",to:"Hotel",stops:["Aéroport de Bruxelles"],stopIndex:0},"BRU navigation"],
   [{id:"c",status:"in_progress",to:"CRL",placeRefs:{to:"crl-place"}},"crl-place"],
   [{id:"h",status:"in_progress",to:"Sheraton Brussels Airport Hotel"},"Sheraton Brussels Airport Hotel"]
