@@ -341,6 +341,15 @@ main:has(#apps:not([hidden]))>.nav [data-page="directory"]{display:none}
 
 /* Compact reservation only: keep the save action visible on the closed Fold. */
 @media (max-width:412px){
+ main:has(#free-ride:not([hidden])){gap:4px;padding-top:6px}
+ main:has(#free-ride:not([hidden])) header .taxi-header-identity{display:flex;align-items:center;flex-wrap:wrap;gap:2px}
+ main:has(#free-ride:not([hidden])) .taxi-header-time{height:auto}
+ #free-ride>h2{font-size:1.05rem;line-height:1.2}
+ #free-ride form.card{gap:4px;padding:8px}
+ #free-ride form .field{gap:2px}
+ #free-ride form .field label{font-size:.84rem;line-height:1.15}
+ #free-ride form>details>summary{padding-block:0}
+
  main:has(#direct:not([hidden])){gap:4px;padding-top:6px}
  main:has(#direct:not([hidden])) header .taxi-header-identity{display:flex;align-items:center;flex-wrap:wrap;gap:2px}
  main:has(#direct:not([hidden])) .taxi-header-time{height:auto}
