@@ -82,7 +82,7 @@ public class MainActivity extends Activity {
  private boolean unlocked=false, prompting=false;
  // La session reste ouverte pendant la vie de cette activité.
  private CancellationSignal biometric;
- private static final int SUMUP_LOGIN=701, SUMUP_READER=702, SUMUP_CHECKOUT=703;
+ private static final int SUMUP_LOGIN=701, SUMUP_READER=702, SUMUP_CHECKOUT=703, SUMUP_AFFILIATE_LOGIN=704;
  // Process-local marker: never cancel an SDK setup that may still be running.
  private static String activeSumUpAttempt;
  // One durable checkout at a time. No history import and no automatic retry.
@@ -299,6 +299,22 @@ public class MainActivity extends Activity {
   org.json.JSONObject p=pendingSumUp();if(p==null)throw new IllegalStateException();p.put("stage",stage);persistSumUp(p);
  }
  private void cancelSumUpSetup(){finishSumUp("cancelled",null,null,null);}
+ private void configureSumUpAffiliate(){
+  if(!unlocked||web==null||!isLocalAppPage(web.getUrl()))return;
+  if(activeSumUpAttempt!=null){showSumUpMessage("Termine la tentative SumUp en cours.");return;}
+  EditText field=new EditText(this);field.setSingleLine(true);field.setHint("Nouvelle clé d'affiliation SumUp");
+  field.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+  new AlertDialog.Builder(this).setTitle("Clé Affiliate SumUp").setMessage("Renouveler la connexion de paiement, sans encaissement.")
+   .setView(field).setNegativeButton("Annuler",null).setPositiveButton("Enregistrer et connecter",(d,w)->{
+    String key=field.getText().toString().trim();
+    if(key.isEmpty()||activeSumUpAttempt!=null)return;
+    try{
+     if(SumUpAPI.isLoggedIn())SumUpAPI.logout();
+     getSharedPreferences("taxi-sumup",MODE_PRIVATE).edit().putString("affiliate",key).apply();
+     SumUpAPI.openLoginActivity(this,SumUpLogin.builder(key).build(),SUMUP_AFFILIATE_LOGIN);
+    }catch(Exception e){showSumUpMessage("Connexion de paiement impossible ("+e.getClass().getSimpleName()+").");}
+   }).show();
+ }
  private void askSumUpAffiliateKey(){
   String saved=getSharedPreferences("taxi-sumup",MODE_PRIVATE).getString("affiliate","");
   if(!saved.isEmpty()){openSumUpLogin(saved);return;}
@@ -1107,6 +1123,11 @@ public class MainActivity extends Activity {
   if(requestCode==RECEIPT_PROFILE_PICK){readReceiptProfile(resultCode,data);return;}
   if(requestCode==CASH_RECEIPT_PICK){finishCashReceiptExport(resultCode,data);return;}
   if(requestCode==BACKUP_PICK){readLocalBackup(resultCode,data);return;}
+  if(requestCode==SUMUP_AFFILIATE_LOGIN){
+   int code=data==null?-1:data.getIntExtra(SumUpAPI.Response.RESULT_CODE,-1);
+   showSumUpMessage(code==SumUpAPI.Response.ResultCode.SUCCESSFUL?"Connexion de paiement SumUp réussie.":"Connexion de paiement SumUp non aboutie (code "+code+").");
+   return;
+  }
   if(requestCode==SUMUP_LOGIN){
    if(sumUpStage("login")){
     int code=data==null?-1:data.getIntExtra(SumUpAPI.Response.RESULT_CODE,-1);
@@ -1284,7 +1305,8 @@ public class MainActivity extends Activity {
     @android.webkit.JavascriptInterface public void recoverInterrupted(String courseId,String attemptId){runOnUiThread(()->recoverInterruptedSumUp(courseId,attemptId));}
     @android.webkit.JavascriptInterface public void resolvePreCheckout(String nativeAttemptId){runOnUiThread(()->resolvePreCheckoutSumUp(nativeAttemptId));}
     @android.webkit.JavascriptInterface public void findReceipt(String courseId,int cents){runOnUiThread(()->findSumUpReceipt(courseId,cents));}
-    @android.webkit.JavascriptInterface public void configurePaymentLookup(){runOnUiThread(()->configureTaxiReceipt("configuration",100));}
+    @android.webkit.JavascriptInterface public void configureAffiliate(){runOnUiThread(()->configureSumUpAffiliate());}
+     @android.webkit.JavascriptInterface public void configurePaymentLookup(){runOnUiThread(()->configureTaxiReceipt("configuration",100));}
     @android.webkit.JavascriptInterface public void verifyOnline(String courseId,String attemptId){runOnUiThread(()->verifySumUpOnline(courseId,attemptId));}
     @android.webkit.JavascriptInterface public void ack(String attemptId){runOnUiThread(()->{if(unlocked&&web!=null&&isLocalAppPage(web.getUrl()))ackSumUp(attemptId);});}
    },"TaxiSumUp");
