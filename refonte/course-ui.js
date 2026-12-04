@@ -1099,7 +1099,7 @@ function card(c,archived=false){
  }else{
   remove.textContent=c.refundPending?"Remboursement à vérifier avant suppression":"Vérifier le paiement avant suppression";
   remove.className="";
-  remove.hidden=true;
+  menu.append(remove);
   remove.onclick=()=>safe(()=>{if(c.status==="payment_pending"){selected=c.id;tipDraft=null;show("sumup");recoverSumUp();}else message("Vérifie le remboursement dans cette course avant la suppression.",true);});
  }
 
