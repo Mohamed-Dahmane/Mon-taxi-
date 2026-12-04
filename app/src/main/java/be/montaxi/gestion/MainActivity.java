@@ -1159,7 +1159,8 @@ public class MainActivity extends Activity {
   }
   if(requestCode==SUMUP_READER){
    if(sumUpStage("reader")){
-    if(SumUpAPI.isCardReaderConnected())openSumUpCheckout();else cancelSumUpSetup();
+    try{if(SumUpAPI.isCardReaderConnected())openSumUpCheckout();else cancelSumUpSetup();}
+    catch(RuntimeException e){recordPaymentError("Retour configuration lecteur SumUp",e);cancelSumUpSetup();}
    }return;
   }
   if(requestCode==SUMUP_CHECKOUT){paymentDiagnostic("Retour activité checkout");handleSumUpCheckout(data);return;}
