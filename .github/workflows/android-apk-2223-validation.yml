@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['fix/pro-2222-sumup-reconciliation']
-    paths: ['.github/workflows/android-apk-2223-validation.yml', 'app/build.gradle', 'app/src/main/java/be/montaxi/gestion/MainActivity.java', 'refonte/**', 'tests/pro-2221-native-rejection.cjs', 'tests/refonte-upgrade-2208.cjs', 'tests/refonte-directory-usability-browser.cjs']
+    paths: ['.github/workflows/android-apk-2223-validation.yml', 'app/**', 'refonte/**', 'tests/**', 'build.gradle', 'settings.gradle', 'gradle.properties', 'gradle/**', 'build-security/**', 'driver-directory.test.cjs', 'package.json', 'package-lock.json']
 permissions:
   contents: write
   actions: read
