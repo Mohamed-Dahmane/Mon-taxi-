@@ -89,3 +89,7 @@ assert.match(ui,/localStorage\.setItem\(personalPlaceLabelsKey,JSON\.stringify\(
 assert.match(ui,/personalPlaceLabel\(choice\.placeId\)/);
 assert.match(ui,/dataset\.personalPlaceRename="true"/);
 assert.match(ui,/assignAddress\(field,label,id\)/);
+
+assert.match(ui,/Object\.entries\(personalPlaceLabels\(\)\)/);
+assert.match(ui,/choices\.push\(\{label,placeId,source:"personal"\}\)/);
+assert.match(ui,/choice\.source==="personal"\?choice\.placeId:null/);
