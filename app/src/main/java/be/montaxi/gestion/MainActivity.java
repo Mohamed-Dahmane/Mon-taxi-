@@ -292,7 +292,7 @@ public class MainActivity extends Activity {
    if(currency!=null)p.put("currency",currency);
    persistSumUp(p);activeSumUpAttempt=null;publishSumUp();
    if("uncertain".equals(status))showSumUpMessage("Statut incertain : tentative conservée pour vérification.");
-  }catch(Exception e){showSumUpMessage("Résultat SumUp non enregistré : vérification nécessaire.");}
+  }catch(Exception e){recordPaymentError("Enregistrement du résultat",e);activeSumUpAttempt=null;showSumUpMessage("Résultat SumUp non enregistré : vérification nécessaire.");}
  }
  private boolean sumUpStage(String stage){try{org.json.JSONObject p=pendingSumUp();return p!=null&&stage.equals(p.optString("stage"));}catch(Exception e){return false;}}
  private void setSumUpStage(String stage)throws Exception{
@@ -348,9 +348,9 @@ public class MainActivity extends Activity {
    String attempt=p.getString("attemptId");
    setSumUpStage("reconnecting");
    try{SumUpAPI.prepareForCheckout();}
-   catch(RuntimeException e){android.util.Log.w("TaxiSumUp","Automatic reader preparation unavailable",e);}
+   catch(RuntimeException e){recordPaymentError("Préparation automatique du lecteur",e);}
    awaitSumUpReader(attempt,android.os.SystemClock.elapsedRealtime()+8000L);
-  }catch(Exception e){cancelSumUpSetup();}
+  }catch(Exception e){recordPaymentError("Préparation du lecteur",e);cancelSumUpSetup();}
  }
  private void awaitSumUpReader(String attempt,long deadline){
   try{
@@ -365,7 +365,7 @@ public class MainActivity extends Activity {
     return;
    }
    new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->awaitSumUpReader(attempt,deadline),400L);
-  }catch(Exception e){cancelSumUpSetup();}
+  }catch(Exception e){recordPaymentError("Préparation du lecteur",e);cancelSumUpSetup();}
  }
  private boolean receiptLookupRunning=false;
  private void receiptLookupResult(String reference,org.json.JSONObject verified,String error){
@@ -784,6 +784,15 @@ public class MainActivity extends Activity {
    else return;
    startActivity(intent);
   }catch(Exception e){new AlertDialog.Builder(this).setTitle("Partage indisponible").setMessage("Aucun paiement supplémentaire n’a été lancé. Revenez aux options et choisissez un autre moyen de partage.").setPositiveButton("Retour",null).show();}
+ }
+ private void recordPaymentError(String stage,Exception error){
+  android.util.Log.w("TaxiSumUp",stage,error);
+  try{
+   StringBuilder trace=new StringBuilder(stage).append(": ").append(error.getClass().getName());
+   StackTraceElement[] frames=error.getStackTrace();
+   for(int i=0;i<Math.min(frames.length,24);i++)trace.append("\n").append(frames[i]);
+   getSharedPreferences("taxi-payment-diagnostic",MODE_PRIVATE).edit().putString("lastCrash",trace.toString()).putLong("crashTime",System.currentTimeMillis()).commit();
+  }catch(RuntimeException ignored){}
  }
  private void paymentDiagnostic(String stage){
   getSharedPreferences("taxi-payment-diagnostic",MODE_PRIVATE).edit().putString("lastStage",stage).putLong("stageTime",System.currentTimeMillis()).commit();
