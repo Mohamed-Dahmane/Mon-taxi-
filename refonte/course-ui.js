@@ -888,7 +888,7 @@ function ackSumUp(id){if(typeof window.TaxiSumUp?.ack==="function")window.TaxiSu
 window.addEventListener("taxi-sumup-start-rejected",e=>{
  try{
   const d=e.detail;
-  if(!d||!["native_journal_occupied","invalid_request","native_setup_failed"].includes(d.reason))return;
+  if(!d||!["native_sdk_active","duplicate_attempt_id","invalid_request","native_setup_failed"].includes(d.reason))return;
   const c=controller.snapshot().courses.find(x=>x.id===d.courseId);
   if(!c||c.status!=="payment_pending"||c.payment?.attemptId!==d.attemptId)return;
   controller.receiveSumUp(c.id,{attemptId:d.attemptId,status:"cancelled"});
@@ -896,7 +896,7 @@ window.addEventListener("taxi-sumup-start-rejected",e=>{
    $('amount').value=String(c.payment.amountCents/100).replace(".",",");
    show("payment");
   }else renderLists();
-  message("Le terminal n'a pas démarré ce paiement. Une ancienne tentative SumUp doit être résolue (course "+String(d.nativeCourseId||"?")+", étape "+String(d.nativeStage||"?")+"). Aucun nouveau débit.",true);
+  message("Le terminal n'a pas démarré ce paiement. Ferme l’écran SumUp s’il est encore ouvert, puis relance manuellement. Aucun nouveau débit lancé.",true);
  }catch(error){message("Refus SumUp : état local à vérifier avant toute nouvelle tentative.",true);}
 });
 // A native record for a different attempt must never settle the visible course.
