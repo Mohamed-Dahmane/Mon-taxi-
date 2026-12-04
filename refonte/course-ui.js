@@ -1875,6 +1875,13 @@ function placeSuggestions(state){
  const choices=[],seen=new Set();
  const add=(label,source)=>{if(!isReadablePlaceLabel(label))return;const key=words(label).join(" ");if(!key||seen.has(key))return;seen.add(key);choices.push({label,source});};
  for(const hotel of state.hotels)add(hotel.name,"directory");
+ // Locally authored aliases remain searchable and retain their original Place ID.
+ for(const [placeId,label] of Object.entries(personalPlaceLabels())){
+  if(validPlaceRef(placeId)&&isReadablePlaceLabel(label)){
+   const key=words(label).join(" ");
+   if(key&&!seen.has(key)){seen.add(key);choices.push({label,placeId,source:"personal"});}
+  }
+ }
  for(const course of [...state.courses].reverse()){
   // A Google-selected address is not reused as an autocomplete catalogue.
   if(!course.placeRefs?.from)add(course.from,"history");
@@ -2035,7 +2042,7 @@ function attachAddressSuggestions(field){
  field.after(rename);
  field.addEventListener("input",()=>fieldPlaceRefs.delete(field));
  field.form?.addEventListener("reset",()=>fieldPlaceRefs.delete(field));
- suggest(field,()=>placeSuggestions(controller.snapshot()),(choice,provider)=>provider==="google-places"?acceptGoogleChoice(field,choice):assignAddress(field,choice.label),true);
+ suggest(field,()=>placeSuggestions(controller.snapshot()),(choice,provider)=>provider==="google-places"?acceptGoogleChoice(field,choice):assignAddress(field,choice.label,choice.source==="personal"?choice.placeId:null),true);
 }
 attachAddressSuggestions($("new-destination"));
 const reservationTime=$("reservation-time");
