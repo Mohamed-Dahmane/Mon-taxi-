@@ -25,3 +25,19 @@ assert.deepEqual(result.contacts.filter(c=>c.hotelId==="other"),before.contacts.
 assert.equal(result.contacts.some(c=>c.id==="old"),false);
 assert.deepEqual(saved,result);
 console.log("Standard Android atomic replacement: OK");
+
+const prior=app.snapshot(), count=writes;
+const extra=Array.from({length:15},(_,i)=>({id:"extra"+i,name:"Contact libre "+String.fromCharCode(65+i)+" Dupont "+(i*137),phone:"+324755"+String(i).padStart(6,"0")}));
+const one=app.importHotelContacts("standard",[extra[0]]);
+assert.equal(one.added,1);
+assert.equal(writes,count+1);
+const duplicate=app.importHotelContacts("standard",[extra[0]]);
+assert.equal(duplicate.duplicates,1);
+assert.equal(writes,count+1);
+const rest=app.importHotelContacts("standard",extra.slice(1));
+assert.equal(rest.added,14);
+assert.equal(writes,count+2);
+for(const c of prior.contacts)assert.deepEqual(app.snapshot().contacts.find(x=>x.id===c.id),c);
+assert.equal(app.snapshot().contacts.filter(c=>c.hotelId==="standard").length,27);
+assert.deepEqual(saved,app.snapshot());
+console.log("Standard cumulative free selection: OK");
