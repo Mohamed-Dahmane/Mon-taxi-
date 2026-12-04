@@ -1807,6 +1807,16 @@ document.addEventListener("click",e=>{
  });
 });
 // The saved label belongs to the driver/transaction; Google POI names never enter persistent data.
+// Driver-authored short labels only: never persist Google's returned POI name.
+const personalPlaceLabelsKey="taxi:personal-place-labels:v1";
+function personalPlaceLabels(){
+ try{const value=JSON.parse(localStorage.getItem(personalPlaceLabelsKey)||"{}");return value&&typeof value==="object"&&!Array.isArray(value)?value:{};}catch(_){return {};}
+}
+function personalPlaceLabel(id){const label=personalPlaceLabels()[id];return typeof label==="string"&&isReadablePlaceLabel(label)?label:null;}
+function savePersonalPlaceLabel(id,label){
+ if(!validPlaceRef(id)||!isReadablePlaceLabel(label)||label.length>250)return false;
+ try{const labels=personalPlaceLabels();labels[id]=label.trim();localStorage.setItem(personalPlaceLabelsKey,JSON.stringify(labels));return true;}catch(_){message("Impossible de mémoriser le nom personnalisé.",true);return false;}
+}
 const fieldPlaceRefs=new WeakMap();
 const validPlaceRef=id=>window.TaxiCleanCore.validPlaceId(id);
 function setFieldPlaceRef(field,id){
@@ -1837,6 +1847,8 @@ function assignAddress(field,label,id=null,notifyInput=true){
 }
 function acceptGoogleChoice(field,choice,nearby=false){
  if(!validPlaceRef(choice.placeId))return false;
+ const saved=personalPlaceLabel(choice.placeId);
+ if(saved)return assignAddress(field,saved,choice.placeId,!nearby);
  const own=registeredGooglePickupName(choice.label,choice.types,controller.snapshot().hotels);
  if(own)return assignAddress(field,own,choice.placeId,!nearby);
  // The limited street-autocomplete exception is transaction-specific.
@@ -1846,6 +1858,7 @@ function acceptGoogleChoice(field,choice,nearby=false){
  const label=window.prompt("Libellé de la course : saisis le nom ou l'adresse que tu connais indépendamment de Google. Pour un aéroport, précise BRU ou CRL. Le lieu choisi sera utilisé pour Waze.",nearby?"":field.value);
  if(label==null)return false;
  if(!isReadablePlaceLabel(label)||label.trim().length>250){message("Saisis un libellé lisible de 250 caractères maximum.",true);return false;}
+ if(!savePersonalPlaceLabel(choice.placeId,label))return false;
  return assignAddress(field,label,choice.placeId,!nearby);
 }
 function words(value){
@@ -2010,6 +2023,16 @@ for(const field of document.querySelectorAll("input[name=from],input[name=to],in
  });
 }
 function attachAddressSuggestions(field){
+ const rename=document.createElement("button");rename.type="button";rename.textContent="Nom personnalisé";rename.dataset.personalPlaceRename="true";
+ rename.addEventListener("click",()=>{
+  const id=fieldPlaceRef(field);
+  if(!id){message("Choisis d'abord un lieu précis dans les suggestions.",true);return;}
+  const label=window.prompt("Nom court personnel (modifiable à tout moment) :",personalPlaceLabel(id)||field.value);
+  if(label===null)return;
+  if(!isReadablePlaceLabel(label)||label.trim().length>250){message("Nom de lieu invalide.",true);return;}
+  if(savePersonalPlaceLabel(id,label))assignAddress(field,label,id);
+ });
+ field.after(rename);
  field.addEventListener("input",()=>fieldPlaceRefs.delete(field));
  field.form?.addEventListener("reset",()=>fieldPlaceRefs.delete(field));
  suggest(field,()=>placeSuggestions(controller.snapshot()),(choice,provider)=>provider==="google-places"?acceptGoogleChoice(field,choice):assignAddress(field,choice.label),true);
