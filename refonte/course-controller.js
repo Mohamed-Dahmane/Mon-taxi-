@@ -50,6 +50,20 @@ function create(core,sumupEvent,storage){
       if(added)commit(next);
       return {added,duplicates,invalid};
     },
+    importHotelContacts(hotelId,items){
+      if(!state.hotels.some(h=>h.id===hotelId)||!Array.isArray(items))throw Error("Import hôtel invalide.");
+      let next=state,added=0,duplicates=0,invalid=0;
+      for(const row of items){
+        const item={...row,hotelId};
+        if(next.contacts.some(c=>c.id===item.id)||core.directoryMatches(next,"contacts",item).length){duplicates++;continue;}
+        try{
+          const candidate=core.saveDirectory(next,"contacts",item);
+          core.validateState(candidate);next=candidate;added++;
+        }catch(error){invalid++;}
+      }
+      if(added)commit(next);
+      return {added,duplicates,invalid};
+    },
     replaceHotelContacts(hotelId,contacts){
       if(!state.hotels.some(h=>h.id===hotelId)||!Array.isArray(contacts)||contacts.length!==12)throw Error("Import hôtel incomplet.");
       const existing=state.contacts.filter(c=>c.hotelId===hotelId);
