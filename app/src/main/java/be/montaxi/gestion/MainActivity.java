@@ -275,7 +275,7 @@ public class MainActivity extends Activity {
    p.put("courseId",courseId);p.put("attemptId",attempt);p.put("requestedCents",cents);p.put("stage","setup");p.put("status","pending");p.put("localReceipt",localReceipt);
    persistSumUp(p);
    activeSumUpAttempt=attempt;
-   if(SumUpAPI.isLoggedIn())openSumUpReader();else askSumUpAffiliateKey();
+   if(SumUpAPI.isLoggedIn())openSumUpCheckout();else askSumUpAffiliateKey();
   }catch(Exception e){
    // Only a failure before a durable journal entry can be rolled back safely.
    try{if(pendingSumUp()==null)rejectSumUpStart(courseId,attempt,"native_setup_failed");else publishSumUp();}catch(Exception ignored){}
@@ -314,7 +314,7 @@ public class MainActivity extends Activity {
  }
  private void openSumUpLogin(String key){
   try{setSumUpStage("login");SumUpAPI.openLoginActivity(this,SumUpLogin.builder(key).build(),SUMUP_LOGIN);}
-  catch(Exception e){cancelSumUpSetup();}
+  catch(Exception e){android.util.Log.w("TaxiSumUp","Login launch failed",e);showSumUpMessage("Impossible d’ouvrir la connexion SumUp ("+e.getClass().getSimpleName()+").");cancelSumUpSetup();}
  }
  // Prepare only a previously paired reader, never initiate or retry a payment.
  private void prepareIdleSumUpReader(){
@@ -779,7 +779,7 @@ public class MainActivity extends Activity {
    SumUpPayment payment=builder.build();
    setSumUpStage("checkout"); // Durable before any external debit is possible.
    SumUpAPI.checkout(this,payment,SUMUP_CHECKOUT);
-  }catch(Exception e){if(sumUpStage("checkout"))finishSumUp("uncertain",null,null,null);else cancelSumUpSetup();}
+  }catch(Exception e){android.util.Log.w("TaxiSumUp","Checkout launch failed",e);showSumUpMessage("Lancement SumUp impossible ("+e.getClass().getSimpleName()+").");if(sumUpStage("checkout"))finishSumUp("uncertain",null,null,null);else cancelSumUpSetup();}
  }
  private static Object transactionField(Object info,String... names)throws Exception{
   if(info==null)throw new IllegalArgumentException("Transaction info missing");
@@ -1110,7 +1110,7 @@ public class MainActivity extends Activity {
   if(requestCode==SUMUP_LOGIN){
    if(sumUpStage("login")){
     int code=data==null?-1:data.getIntExtra(SumUpAPI.Response.RESULT_CODE,-1);
-    if(code==SumUpAPI.Response.ResultCode.SUCCESSFUL)openSumUpReader();else cancelSumUpSetup();
+    if(code==SumUpAPI.Response.ResultCode.SUCCESSFUL)openSumUpCheckout();else {showSumUpMessage("Connexion SumUp non aboutie (code "+code+").");cancelSumUpSetup();}
    }return;
   }
   if(requestCode==SUMUP_READER){
