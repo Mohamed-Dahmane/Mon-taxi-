@@ -23,4 +23,4 @@ jobs:
       - run: node tests/refonte-google-places-contract.cjs
       - run: npm install --no-save playwright
       - run: command -v google-chrome || npx playwright install --with-deps chromium
-      - run: node tests/refonte-position-name-browser.cjs
+      - run: CHROME_PATH=$(command -v google-chrome) node tests/refonte-position-name-browser.cjs
