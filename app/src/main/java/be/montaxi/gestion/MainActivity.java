@@ -360,8 +360,8 @@ public class MainActivity extends Activity {
    if(resumed&&SumUpAPI.isCardReaderConnected()){openSumUpCheckout();return;}
    if(android.os.SystemClock.elapsedRealtime()>=deadline){
     if(!resumed){cancelSumUpSetup();return;}
-    setSumUpStage("reader");
-    SumUpAPI.openCardReaderPage(this,SUMUP_READER);
+    // Let the SDK checkout manage reader reconnection instead of opening settings.
+    openSumUpCheckout();
     return;
    }
    new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->awaitSumUpReader(attempt,deadline),400L);
@@ -1156,7 +1156,7 @@ public class MainActivity extends Activity {
   if(requestCode==SUMUP_LOGIN){
    if(sumUpStage("login")){
     int code=data==null?-1:data.getIntExtra(SumUpAPI.Response.RESULT_CODE,-1);
-    if(code==SumUpAPI.Response.ResultCode.SUCCESSFUL)openSumUpReader();else {showSumUpMessage("Connexion SumUp non aboutie (code "+code+").");cancelSumUpSetup();}
+    if(code==SumUpAPI.Response.ResultCode.SUCCESSFUL||SumUpAPI.isLoggedIn())openSumUpReader();else {showSumUpMessage("Connexion SumUp non aboutie (code "+code+").");cancelSumUpSetup();}
    }return;
   }
   if(requestCode==SUMUP_READER){
