@@ -340,9 +340,9 @@ main:has(#apps:not([hidden]))>.nav [data-page="directory"]{display:none}
 
 /* Compact portrait entry keyboards; keep touch targets at least 44px high. */
 @media (orientation:portrait) and (max-width: 430px){
- .money-pad{gap:4px;padding:0;grid-template-columns:repeat(12,minmax(0,1fr))}
- .money-pad button{grid-column:span 3;min-height:44px;padding:3px 2px;font-size:1.15rem}
- .money-pad .money-pad-action{grid-column:span 4;min-height:44px;font-size:.9rem}
+ .money-pad{gap:4px;padding:0;grid-template-columns:repeat(6,minmax(0,1fr))}
+ .money-pad button{grid-column:span 2;min-height:44px;padding:3px 2px;font-size:1.15rem}
+ .money-pad .money-pad-action{grid-column:span 2;min-height:44px;font-size:.9rem}
  .money-pad-currency{font-size:.85rem;padding:0}
  .receipt-keyboard{gap:3px;padding:3px 0}
  .receipt-keyboard-row{gap:3px}
