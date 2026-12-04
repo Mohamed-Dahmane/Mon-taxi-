@@ -124,6 +124,23 @@ try{for(const width of require("./refonte-browser-widths.cjs")){
  assert.equal(routed.placeRefs.to,"institution-google");
  assert.doesNotMatch(JSON.stringify(routed),/Central Institution, Bruxelles|50\.85/);
  assert.deepEqual(await page.evaluate(()=>navCalls.at(-1)),{id:routed.id,placeId:"institution-google"});
+ // Rename a selected access, verify local persistence and find it again by its short name.
+ await page.locator("#change-destination").click();
+ await destination.fill("Central");
+ await destination.locator('xpath=following-sibling::div[@data-address-suggestions][1]').locator('[data-place-kind="Institution"]').click();
+ ownLabel="Accès Gare du Midi";
+ await page.locator('[data-personal-place-rename]').last().click();
+ assert.equal(await destination.inputValue(),"Accès Gare du Midi");
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("taxi:personal-place-labels:v1"))["institution-google"]),"Accès Gare du Midi");
+ await destination.fill("Accès Gare");
+ await destination.locator('xpath=following-sibling::div[@data-address-suggestions][1]').locator('[data-place-source="personal"]').click();
+ assert.equal(await destination.inputValue(),"Accès Gare du Midi");
+ await page.locator("#destination-launch").click();
+ const renamed=await page.evaluate(()=>JSON.parse(localStorage.getItem("mon-taxi-android-refonte:v1")).state.courses.at(-1));
+ assert.equal(renamed.placeRefs.to,"institution-google");
+ assert.deepEqual(await page.evaluate(()=>navCalls.at(-1)),{id:renamed.id,placeId:"institution-google"});
+ await page.reload();
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("taxi:personal-place-labels:v1"))["institution-google"]),"Accès Gare du Midi");
  await page.locator("#change-destination").click();
  await destination.fill("Destination saisie personnellement");
  await page.locator("#destination-launch").click();
