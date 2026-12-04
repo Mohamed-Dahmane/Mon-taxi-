@@ -617,7 +617,7 @@ function renderDirectory(){
  const hotelId=$('contact-hotel').value,hotel=s.hotels.find(h=>h.id===hotelId);
  $('contact-list-title').textContent=hotel?"Contacts — "+hotel.name:"Tous les contacts des hôtels";
  $('add-contact').disabled=!hotelId||!!contactRequest;
- $('pick-contact').disabled=!hotelId||!!contactRequest;$('pick-driver').disabled=!!contactRequest;$('pick-drivers').disabled=!!contactRequest;$('add-driver').disabled=!!contactRequest;
+ $('pick-contact').disabled=!hotelId||!!contactRequest;$('pick-hotel-contacts').disabled=!hotelId||!!contactRequest;$('pick-driver').disabled=!!contactRequest;$('pick-drivers').disabled=!!contactRequest;$('add-driver').disabled=!!contactRequest;
 
  document.querySelectorAll("[data-driver-period]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.driverPeriod===$("shift-filter").value)));
  document.querySelectorAll("[data-directory-tab]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.directoryTab===directoryTab)));
@@ -770,6 +770,14 @@ $("batch-save").onclick=()=>safe(()=>{
  driverBatch=[];showDriverBatch();renderDirectory();
  message("Ajoutés : "+result.added+" · Doublons ignorés : "+result.duplicates+" · Fiches invalides : "+result.invalid);
 });
+$("pick-hotel-contacts").onclick=()=>safe(()=>{
+ if(contactRequest)throw Error("Sélection déjà ouverte.");
+ const hotelId=$("contact-hotel").value;
+ if(!hotelId)throw Error("Choisir l’hôtel.");
+ if(typeof window.TaxiContacts?.pickHotelContacts!=="function")throw Error("Import groupé disponible sur Android.");
+ clearPerson();contactRequest={kind:"hotel-batch",hotelId,requestId:newId()};
+ renderDirectory();try{window.TaxiContacts.pickHotelContacts(contactRequest.requestId);}catch(error){contactRequest=null;renderDirectory();throw error;}
+});
 function pickPerson(kind){
  if(contactRequest)throw Error("Sélection déjà ouverte.");
  if(typeof window.TaxiContacts?.pick!=="function")throw Error("Sélecteur disponible sur Samsung.");
@@ -783,6 +791,13 @@ window.addEventListener("taxi-contacts-result",e=>{
  if(!request||d?.requestId!==request.requestId)return;
  contactRequest=null;safe(()=>{
   renderDirectory();if(d.error)throw Error(d.error);
+  if(request.kind==="hotel-batch"){
+   if($("directory").hidden)return;
+   const selected=(d.contacts||[]).map(c=>({id:newId(),name:c.name||"",nativeId:c.nativeId||"",phone:c.phone||""}));
+   const result=controller.importHotelContacts(request.hotelId,selected);
+   $("contact-hotel").value=request.hotelId;renderDirectory();
+   message("Ajoutés : "+result.added+" · Doublons ignorés : "+result.duplicates+" · Fiches invalides : "+result.invalid);return;
+  }
   if(request.kind==="batch"){
    if($("directory").hidden)return;
    const selected=(d.contacts||[]).map(c=>({id:newId(),name:c.name||"",nativeId:c.nativeId||"",phone:c.phone||""}));
