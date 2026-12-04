@@ -242,6 +242,7 @@ function openMoneyPad(el){
  if(!rideAmountFresh&&/^\d+,00$/.test(el.value))el.value=el.value.slice(0,-3);
  const field=el.closest(".field")||el;
  field.after(moneyPad);moneyPad.hidden=false;
+ requestAnimationFrame(()=>{if(moneyTarget===el&&el.isConnected)field.scrollIntoView({block:"start",inline:"nearest"});});
 }
 function moneyKeyValue(value,key){
  if(key==="clear")return "";
@@ -2273,4 +2274,18 @@ renderLists();
 renderCashTotals();
 resumeWaze();
 recoverSumUp();
+})();
+
+// Keep the active native input visible after the Android keyboard resizes the viewport.
+(()=>{
+ let timer;
+ function reveal(){clearTimeout(timer);timer=setTimeout(()=>{
+  const el=document.activeElement;
+  if(!el||!el.matches("input:not([type=hidden]):not([type=checkbox]):not([type=radio]),textarea,select")||el.inputMode==="none")return;
+  const v=window.visualViewport, r=el.getBoundingClientRect(), top=v?v.offsetTop:0, bottom=top+(v?v.height:window.innerHeight);
+  if(r.top<top+8||r.bottom>bottom-8)el.scrollIntoView({block:"center",inline:"nearest"});
+ },180);}
+ document.addEventListener("focusin",reveal);
+ window.addEventListener("resize",reveal,{passive:true});
+ window.visualViewport?.addEventListener("resize",reveal,{passive:true});
 })();
