@@ -19,5 +19,28 @@
   }
   return {matched:approved.filter(name=>matches.has(name)).map(name=>matches.get(name)),missing:approved.filter(name=>!matches.has(name)),ignored};
  }
- return Object.freeze({approved:Object.freeze(approved),stage});
+ function prepareReplacement(config,selection){
+  if(!config||typeof config!=="object"||!Array.isArray(config.contacts)||!config.hotels||!config.allowedContacts)throw new TypeError("Répertoire invalide");
+  if(!selection||!Array.isArray(selection.matched)||selection.missing?.length)throw new Error("Import incomplet : conserver le répertoire actuel");
+  const normalized=stage(selection.matched.map(c=>({name:"Standard Hotel "+c.name,phone:c.phone,nativeId:c.nativeId})));
+  if(normalized.missing.length||normalized.ignored.length)throw new Error("Contacts Standard non vérifiés");
+  const hotel=Object.keys(config.hotels).find(h=>h==="The Standard"||config.tariffNames?.[h]==="The Standard");
+  if(!hotel)throw new Error("Hôtel The Standard introuvable");
+  const next=JSON.parse(JSON.stringify(config));
+  const previous=new Set((next.allowedContacts[hotel]||[]).map(key));
+  const usedElsewhere=new Set(Object.entries(next.allowedContacts).filter(([h])=>h!==hotel).flatMap(([,names])=>Array.isArray(names)?names.map(key):[]));
+  next.contacts=next.contacts.filter(name=>!previous.has(key(name))||usedElsewhere.has(key(name)));
+  for(const name of approved)if(!next.contacts.some(c=>key(c)===key(name)))next.contacts.push(name);
+  next.allowedContacts[hotel]=approved.slice();
+  next.hotels[hotel]=approved[0];
+  next.standardHotelPhones=Object.fromEntries(normalized.matched.map(c=>[c.name,c.phone]));
+  next.standardHotelContactsRevision=1;
+  return next;
+ }
+ function whatsappUrl(phone,message){
+  const digits=String(phone||"").replace(/[ ()-]/g,"");
+  if(!/^\\+[1-9][0-9]{7,14}$/.test(digits))return null;
+  return "https://wa.me/"+digits.slice(1)+"?text="+encodeURIComponent(String(message||""));
+ }
+ return Object.freeze({approved:Object.freeze(approved),stage,prepareReplacement,whatsappUrl});
 });
