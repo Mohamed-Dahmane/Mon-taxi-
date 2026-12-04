@@ -1,4 +1,4 @@
-name: Mon Taxi Pro 2225 - import multiple chauffeurs Samsung
+name: Mon Taxi Pro 2226 - import multiple contacts hôtels Samsung
 on:
   workflow_dispatch:
   push:
@@ -148,16 +148,16 @@ jobs:
           test -n "$expected" && test "$actual" = "$expected" || { echo "Certificat stable absent ou différent : publication bloquée"; exit 1; }
           echo "Certificat de signature identique à la référence installée : OK"
           badging=$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging app/build/outputs/apk/release/app-release.apk)
-          printf '%s\n' "$badging" | grep -F "package: name='be.montaxi.pro' versionCode='2225' versionName='Mon Taxi Pro 2225'" >/dev/null
+          printf '%s\n' "$badging" | grep -F "package: name='be.montaxi.pro' versionCode='2226' versionName='Mon Taxi Pro 2226'" >/dev/null
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/Mon-Taxi-Pro-2225.apk
-          (cd dist && sha256sum Mon-Taxi-Pro-2225.apk > Mon-Taxi-Pro-2225.sha256)
+          cp app/build/outputs/apk/release/app-release.apk dist/Mon-Taxi-Pro-2226.apk
+          (cd dist && sha256sum Mon-Taxi-Pro-2226.apk > Mon-Taxi-Pro-2226.sha256)
       - name: Vérifier le contenu réellement embarqué dans l'APK
         run: |
           python3 - <<'PY'
           import zipfile
           from pathlib import Path
-          apk=Path('dist/Mon-Taxi-Pro-2225.apk')
+          apk=Path('dist/Mon-Taxi-Pro-2226.apk')
           expected={'index.html','clean-core.js','course-controller.js','sumup-course-payment.js','course-ui.js'}
           with zipfile.ZipFile(apk) as z:
               app_sources={n.removeprefix('assets/') for n in z.namelist() if n.startswith('assets/') and n.endswith(('.html','.js','.css')) and '/' not in n.removeprefix('assets/')}
@@ -188,7 +188,7 @@ jobs:
           retention-days: 7
       - uses: actions/upload-artifact@v6
         with:
-          name: Mon-Taxi-Pro-2225-signe
+          name: Mon-Taxi-Pro-2226-signe
           path: dist/
           if-no-files-found: error
           retention-days: 14
@@ -197,12 +197,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag=mon-taxi-pro-2225-validation-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}
+          tag=mon-taxi-pro-2226-validation-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "La release existe déjà : publication arrêtée pour éviter un remplacement."
             exit 1
           fi
-          gh release create "$tag" --target "$GITHUB_SHA" --draft --prerelease --title "Mon Taxi Pro 2225 — validation sur Fold" --notes "APK 2225 de validation interne signée, paiement SumUp à vérifier sur téléphone. Ne pas publier en production. Tester à l’arrêt. Base locale conservée temporairement." dist/Mon-Taxi-Pro-2225.apk dist/Mon-Taxi-Pro-2225.sha256
+          gh release create "$tag" --target "$GITHUB_SHA" --draft --prerelease --title "Mon Taxi Pro 2226 — validation sur Fold" --notes "APK 2226 de validation interne signée, paiement SumUp à vérifier sur téléphone. Ne pas publier en production. Tester à l’arrêt. Base locale conservée temporairement." dist/Mon-Taxi-Pro-2226.apk dist/Mon-Taxi-Pro-2226.sha256
 
 # Validation de l'accès Enregistrer à 320 px, sans réduction des cibles tactiles.
 
