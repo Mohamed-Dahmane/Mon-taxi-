@@ -1800,8 +1800,6 @@ document.addEventListener("click",e=>{
   const c=current(),draft=sumupDraft;
   if($('sumup').hidden||!draft||draft.id!==c?.id||c.status!=="awaiting_payment")throw Error("Aucun paiement carte à confirmer.");
   if(typeof window.TaxiSumUp?.checkout!=="function")throw Error("Terminal disponible uniquement sur Android.");
-  const blocking=controller.snapshot().courses.find(x=>x.status==="payment_pending");
-  if(blocking)throw Error("Une tentative SumUp doit être vérifiée avant une nouvelle. Course concernée : "+(blocking.client||route(blocking))+" · "+euros(blocking.payment.amountCents)+". Ouvre cette course dans le planning. Aucun nouvel envoi au terminal.");
   const localReceipt=$("sumup-local-receipt").checked;
   if(localReceipt&&typeof window.TaxiSumUp.checkoutWithLocalReceipt!=="function")throw Error("Retour direct non disponible sur cette version.");
   const attempt=newId();
