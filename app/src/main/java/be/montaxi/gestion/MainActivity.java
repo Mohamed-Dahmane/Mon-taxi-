@@ -988,6 +988,8 @@ public class MainActivity extends Activity {
  }
  @Override public void onCreate(Bundle state) {
   super.onCreate(state);
+  // A recreated Activity must not expose the previous course before authentication.
+  TaxiCourseOverlay.get(this).hide();
   vault=getSharedPreferences("taxi-lock",MODE_PRIVATE);
   // Autoriser les captures d'écran demandées par l'utilisateur.
   getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
