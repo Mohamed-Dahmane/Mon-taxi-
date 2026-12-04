@@ -275,7 +275,7 @@ public class MainActivity extends Activity {
    p.put("courseId",courseId);p.put("attemptId",attempt);p.put("requestedCents",cents);p.put("stage","setup");p.put("status","pending");p.put("localReceipt",localReceipt);
    persistSumUp(p);
    activeSumUpAttempt=attempt;
-   if(SumUpAPI.isLoggedIn())openSumUpCheckout();else askSumUpAffiliateKey();
+   if(SumUpAPI.isLoggedIn())openSumUpReader();else askSumUpAffiliateKey();
   }catch(Exception e){
    // Only a failure before a durable journal entry can be rolled back safely.
    try{if(pendingSumUp()==null)rejectSumUpStart(courseId,attempt,"native_setup_failed");else publishSumUp();}catch(Exception ignored){}
@@ -1145,7 +1145,7 @@ public class MainActivity extends Activity {
   if(requestCode==SUMUP_LOGIN){
    if(sumUpStage("login")){
     int code=data==null?-1:data.getIntExtra(SumUpAPI.Response.RESULT_CODE,-1);
-    if(code==SumUpAPI.Response.ResultCode.SUCCESSFUL)openSumUpCheckout();else {showSumUpMessage("Connexion SumUp non aboutie (code "+code+").");cancelSumUpSetup();}
+    if(code==SumUpAPI.Response.ResultCode.SUCCESSFUL)openSumUpReader();else {showSumUpMessage("Connexion SumUp non aboutie (code "+code+").");cancelSumUpSetup();}
    }return;
   }
   if(requestCode==SUMUP_READER){
