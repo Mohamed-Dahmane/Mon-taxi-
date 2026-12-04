@@ -37,9 +37,49 @@ public final class TaxiContactsBridge {
  private void pickContacts(String requestId,boolean multiple){activity.runOnUiThread(()->{
   if(!trusted()||requestId==null||!requestId.matches("[a-zA-Z0-9_-]{1,80}")||pendingContactRequest!=null)return;
   pendingContactRequest=requestId;
-  try{Intent intent=new Intent(Intent.ACTION_PICK,ContactsContract.CommonDataKinds.Phone.CONTENT_URI);if(multiple)intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);activity.startActivityForResult(intent,CONTACT_PICK);}
+  try{if(multiple){if(activity.checkSelfPermission(android.Manifest.permission.READ_CONTACTS)!=android.content.pm.PackageManager.PERMISSION_GRANTED){activity.requestPermissions(new String[]{android.Manifest.permission.READ_CONTACTS},CONTACT_PERMISSION);return;}showMultipleContacts();return;}Intent intent=new Intent(Intent.ACTION_PICK,ContactsContract.CommonDataKinds.Phone.CONTENT_URI);activity.startActivityForResult(intent,CONTACT_PICK);}
   catch(Exception e){result("chosen",null,"Le sélecteur de contacts n’est pas disponible.");}
  });}
+ static final int CONTACT_PERMISSION=173;
+ void contactPermissionResult(){
+  if(pendingContactRequest==null)return;
+  if(activity.checkSelfPermission(android.Manifest.permission.READ_CONTACTS)==android.content.pm.PackageManager.PERMISSION_GRANTED)showMultipleContacts();
+  else result("chosen",null,"Lecture des contacts non autorisée.");
+ }
+ private void showMultipleContacts(){
+  if(!trusted()){pendingContactRequest=null;return;}
+  final java.util.ArrayList<JSONObject> entries=new java.util.ArrayList<>();
+  final java.util.ArrayList<String> labels=new java.util.ArrayList<>();
+  final java.util.HashSet<String> seen=new java.util.HashSet<>();
+  try(Cursor c=activity.getContentResolver().query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI,new String[]{ContactsContract.CommonDataKinds.Phone.CONTACT_ID,ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,ContactsContract.CommonDataKinds.Phone.NUMBER},null,null,ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME+" COLLATE LOCALIZED ASC")){
+   if(c!=null)while(c.moveToNext()){
+    JSONObject entry=contact(c);String phone=entry.optString("phone");if(phone.trim().isEmpty())continue;
+    if(!seen.add(entry.optString("nativeId")+"|"+phone.replaceAll("[^0-9+]","")))continue;
+    entries.add(entry);labels.add(entry.optString("name")+" — "+phone);
+   }
+  }catch(Exception e){result("chosen",null,"Impossible de lire les contacts.");return;}
+  final java.util.LinkedHashSet<Integer> selected=new java.util.LinkedHashSet<>();
+  final java.util.ArrayList<Integer> visible=new java.util.ArrayList<>();
+  android.widget.LinearLayout panel=new android.widget.LinearLayout(activity);panel.setOrientation(android.widget.LinearLayout.VERTICAL);
+  int pad=(int)(16*activity.getResources().getDisplayMetrics().density);panel.setPadding(pad,pad,pad,pad);
+  android.widget.EditText search=new android.widget.EditText(activity);search.setSingleLine(true);search.setHint("Rechercher un contact (TX…)");panel.addView(search);
+  android.widget.TextView count=new android.widget.TextView(activity);panel.addView(count);
+  android.widget.Button all=new android.widget.Button(activity);all.setText("Sélectionner / désélectionner les résultats");panel.addView(all);
+  android.widget.ListView list=new android.widget.ListView(activity);list.setChoiceMode(android.widget.ListView.CHOICE_MODE_MULTIPLE);panel.addView(list,new android.widget.LinearLayout.LayoutParams(-1,(int)(300*activity.getResources().getDisplayMetrics().density)));
+  android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(activity).setTitle("Importer plusieurs chauffeurs").setView(panel).setNegativeButton("Annuler",(d,w)->result("chosen",null,"Import annulé.")).setPositiveButton("Importer la sélection",null).create();
+  Runnable refresh=()->{
+   String q=search.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);visible.clear();java.util.ArrayList<String> rows=new java.util.ArrayList<>();
+   for(int i=0;i<labels.size();i++)if(labels.get(i).toLowerCase(java.util.Locale.ROOT).contains(q)){visible.add(i);rows.add(labels.get(i));}
+   list.setAdapter(new android.widget.ArrayAdapter<String>(activity,android.R.layout.simple_list_item_multiple_choice,rows));list.clearChoices();
+   for(int i=0;i<visible.size();i++)list.setItemChecked(i,selected.contains(visible.get(i)));
+   count.setText(selected.size()+" contact(s) sélectionné(s)");if(dialog.isShowing())dialog.getButton(-1).setEnabled(!selected.isEmpty());
+  };
+  list.setOnItemClickListener((parent,view,pos,id)->{int index=visible.get(pos);if(list.isItemChecked(pos))selected.add(index);else selected.remove(index);count.setText(selected.size()+" contact(s) sélectionné(s)");dialog.getButton(-1).setEnabled(!selected.isEmpty());});
+  all.setOnClickListener(v->{if(selected.containsAll(visible))selected.removeAll(visible);else selected.addAll(visible);refresh.run();});
+  search.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int start,int count,int after){}public void onTextChanged(CharSequence s,int start,int before,int count){refresh.run();}public void afterTextChanged(android.text.Editable e){}});
+  dialog.setOnCancelListener(d->result("chosen",null,"Import annulé."));
+  dialog.show();dialog.getButton(-1).setOnClickListener(v->{JSONArray contacts=new JSONArray();for(Integer i:selected)contacts.put(entries.get(i));dialog.dismiss();result("chosen",contacts,null);});refresh.run();
+ }
  void picked(int code,Intent data){
   if(pendingContactRequest==null)return;
   if(code!=Activity.RESULT_OK||data==null||(data.getData()==null&&data.getClipData()==null)){result("chosen",null,"Import annulé.");return;}
