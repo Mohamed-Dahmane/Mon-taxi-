@@ -658,8 +658,7 @@ function renderStandardImport(){
   if(!confirm("Remplacer uniquement les contacts The Standard dans Mon Taxi Pro ? Les autres hôtels, chauffeurs et commissions historiques sont conservés. Samsung ne sera pas modifié."))return;
   const changes=standardNames.map(name=>{const incoming=standardStage.find(c=>c.name===name),prior=existing.find(c=>standardKey(c.name)===standardKey(name));return {id:prior?.id||newId(),hotelId:hotel.id,name,phone:incoming.phone,nativeId:incoming.nativeId};});
   // Préserver les identifiants historiques des contacts conservés.
-  for(const item of changes)controller.saveDirectory("contacts",item);
-  for(const old of existing)if(!changes.some(c=>c.id===old.id))controller.removeDirectory("contacts",old.id);
+  controller.replaceHotelContacts(hotel.id,changes);
   standardStage=[];renderDirectory();message("The Standard : 12 contacts mis à jour. Aucun contact Samsung modifié.");
  });panel.append(confirmButton);
  const cancel=document.createElement("button");cancel.type="button";cancel.textContent="Vider la sélection";cancel.onclick=()=>{standardStage=[];renderStandardImport();};panel.append(cancel);
