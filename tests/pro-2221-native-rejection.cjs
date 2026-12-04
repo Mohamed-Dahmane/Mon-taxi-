@@ -4,11 +4,12 @@ const fs=require('node:fs');
 const native=fs.readFileSync('app/src/main/java/be/montaxi/gestion/MainActivity.java','utf8');
 const ui=fs.readFileSync('refonte/course-ui.js','utf8');
 const sumup=require('../refonte/sumup-course-payment');
-assert.match(native,/native_journal_occupied/);
+assert.match(native,/native_sdk_active/);
+assert.match(native,/archived_attempt_/);
 assert.match(native,/taxi-sumup-start-rejected/);
-assert.match(native,/publishSumUp\(\);showSumUpMessage\("Une tentative SumUp reste à vérifier/);
+assert.match(native,/Fermer l’écran SumUp en cours puis relancer/);
 assert.match(ui,/taxi-sumup-start-rejected/);
-assert.match(ui,/\["native_journal_occupied","invalid_request","native_setup_failed"\]\.includes\(d\.reason\)/);
+assert.match(ui,/\["native_sdk_active","duplicate_attempt_id","invalid_request","native_setup_failed"\]\.includes\(d\.reason\)/);
 assert.match(ui,/c\.payment\?\.attemptId!==d\.attemptId/);
 assert.match(ui,/controller\.receiveSumUp\(c\.id,\{attemptId:d\.attemptId,status:"cancelled"\}\)/);
 const rejectedHandler=ui.split('window.addEventListener("taxi-sumup-start-rejected",e=>{')[1].split('window.addEventListener("mon-taxi-sumup-result"')[0];
@@ -31,7 +32,8 @@ assert.equal(controller.snapshot().courses.find(c=>c.id==='new-refused').status,
 assert.equal(controller.snapshot().courses.find(c=>c.id==='new-refused').lastPaymentAttempt.attemptId,'new-attempt');
 assert.equal(controller.snapshot().ledger.length,0);
 controller.beginSumUp('other-pending',100,'other-attempt');
-assert.throws(()=>controller.beginSumUp('new-refused',7000,'another-attempt'),/attente/);
+controller.beginSumUp('new-refused',7000,'another-attempt');
+assert.equal(controller.snapshot().courses.find(c=>c.id==='new-refused').status,'payment_pending');
 assert.equal(controller.snapshot().courses.find(c=>c.id==='other-pending').status,'payment_pending');
 assert.equal(controller.snapshot().ledger.length,0);
 // An external payment on a different device is not evidence that the SDK attempt succeeded.
