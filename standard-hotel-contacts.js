@@ -39,7 +39,7 @@
  }
  function whatsappUrl(phone,message){
   const digits=String(phone||"").replace(/[ ()-]/g,"");
-  if(!/^\\+[1-9][0-9]{7,14}$/.test(digits))return null;
+  if(!/^\+[1-9][0-9]{7,14}$/.test(digits))return null;
   return "https://wa.me/"+digits.slice(1)+"?text="+encodeURIComponent(String(message||""));
  }
  return Object.freeze({approved:Object.freeze(approved),stage,prepareReplacement,whatsappUrl});
