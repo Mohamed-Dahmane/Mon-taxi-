@@ -35,7 +35,6 @@ function makeCore(){
   const index=state.courses.findIndex(c=>c.id===id);
   if(index<0)throw Error("Course inconnue");
   if(event.type==="beginPayment"){
-   if(state.courses.some(c=>c.status==="payment_pending")&&!event.externalVerified)throw Error("Un paiement terminal est déjà en attente");
    if(typeof event.attemptId!=="string"||!event.attemptId.trim()||state.ledger.some(p=>p.attemptId===event.attemptId)||state.courses.some(c=>c.lastPaymentAttempt?.attemptId===event.attemptId))throw Error("Identifiant de tentative déjà utilisé ou invalide");
   }
   const course=transition(state.courses[index],event);
@@ -410,7 +409,6 @@ function makeCore(){
     if(!r||c.status!=="archived"||!p||!["cash","sumup"].includes(p.method)||!validAmount(r.amountCents)||r.amountCents<=0||r.amountCents>p.amountCents||!validDay(r.day)||r.day<paymentDay(p.paidAt)||typeof r.recordedAt!=="string"||!Number.isFinite(Date.parse(r.recordedAt))||r.day>paymentDay(r.recordedAt))throw Error("Remboursement incohérent");
    }
   }
-  if(s.courses.filter(c=>c.status==="payment_pending").length>1)throw Error("Plusieurs paiements en attente");
   for(const key of ["entries","fixed"])if(s[key]!==undefined&&(!s[key]||typeof s[key]!=="object"||Array.isArray(s[key])))throw Error("Comptabilité invalide");
   for(const [day,e] of Object.entries(s.entries||{}))if(!validDay(day)||!e||!fields.every(k=>validAmount(e[k])))throw Error("Journal invalide");
   for(const [month,cents] of Object.entries(s.fixed||{}))if(!validMonth(month)||!validAmount(cents))throw Error("Frais fixes invalides");
