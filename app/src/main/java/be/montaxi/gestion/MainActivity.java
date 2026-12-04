@@ -261,7 +261,16 @@ public class MainActivity extends Activity {
  private void beginSumUpPayment(String courseId,String attempt,int cents,boolean localReceipt){
   try{
    if(courseId==null||!courseId.matches("[a-zA-Z0-9_-]{1,80}")||attempt==null||!attempt.matches("[a-zA-Z0-9_-]{1,80}")||cents<100||cents>9999900){rejectSumUpStart(courseId,attempt,"invalid_request");showSumUpMessage("Demande SumUp invalide.");return;}
-   if(pendingSumUp()!=null){rejectSumUpStart(courseId,attempt,"native_journal_occupied");publishSumUp();showSumUpMessage("Une tentative SumUp reste à vérifier. Aucun nouveau paiement lancé.");return;}
+   // A historical journal must not prevent a voluntary retry.
+   // Do not overlap a live SDK activity: its callbacks use a shared request code.
+   if(activeSumUpAttempt!=null){rejectSumUpStart(courseId,attempt,"native_sdk_active");showSumUpMessage("Fermer l’écran SumUp en cours puis relancer.");return;}
+   org.json.JSONObject previous=pendingSumUp();
+   if(previous!=null){
+    String previousId=previous.getString("attemptId");
+    if(attempt.equals(previousId)){rejectSumUpStart(courseId,attempt,"duplicate_attempt_id");return;}
+    if(!sumUpState().edit().putString("archived_attempt_"+previousId,previous.toString()).remove("pending").commit())
+     throw new IllegalStateException("Journal SumUp non enregistré");
+   }
    org.json.JSONObject p=new org.json.JSONObject();
    p.put("courseId",courseId);p.put("attemptId",attempt);p.put("requestedCents",cents);p.put("stage","setup");p.put("status","pending");p.put("localReceipt",localReceipt);
    persistSumUp(p);
@@ -270,7 +279,8 @@ public class MainActivity extends Activity {
   }catch(Exception e){
    // Only a failure before a durable journal entry can be rolled back safely.
    try{if(pendingSumUp()==null)rejectSumUpStart(courseId,attempt,"native_setup_failed");else publishSumUp();}catch(Exception ignored){}
-   showSumUpMessage("SumUp non lancé ou statut à vérifier. Ne pas recommencer automatiquement.");
+   activeSumUpAttempt=null;
+   showSumUpMessage("SumUp non lancé ou statut à vérifier. Tu peux relancer manuellement.");
   }
  }
  private void finishSumUp(String status,String tx,Integer actualCents,String currency){
@@ -281,7 +291,7 @@ public class MainActivity extends Activity {
    if(actualCents!=null)p.put("amountCents",actualCents);
    if(currency!=null)p.put("currency",currency);
    persistSumUp(p);activeSumUpAttempt=null;publishSumUp();
-   if("uncertain".equals(status))showSumUpMessage("Statut incertain : ne pas encaisser à nouveau avant vérification.");
+   if("uncertain".equals(status))showSumUpMessage("Statut incertain : tentative conservée pour vérification.");
   }catch(Exception e){showSumUpMessage("Résultat SumUp non enregistré : vérification nécessaire.");}
  }
  private boolean sumUpStage(String stage){try{org.json.JSONObject p=pendingSumUp();return p!=null&&stage.equals(p.optString("stage"));}catch(Exception e){return false;}}
@@ -310,7 +320,7 @@ public class MainActivity extends Activity {
  private void prepareIdleSumUpReader(){
   if(!unlocked||!resumed)return;
   try{
-   if(pendingSumUp()==null&&SumUpAPI.isLoggedIn()&&!SumUpAPI.isCardReaderConnected())SumUpAPI.prepareForCheckout();
+   if(activeSumUpAttempt==null&&SumUpAPI.isLoggedIn()&&!SumUpAPI.isCardReaderConnected())SumUpAPI.prepareForCheckout();
   }catch(RuntimeException e){android.util.Log.w("TaxiSumUp","Reader preparation unavailable",e);}
  }
  // Reconnect a remembered reader before opening manual settings. Never retry a debit.
