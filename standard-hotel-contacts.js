@@ -27,10 +27,7 @@
   const hotel=Object.keys(config.hotels).find(h=>h==="The Standard"||config.tariffNames?.[h]==="The Standard");
   if(!hotel)throw new Error("Hôtel The Standard introuvable");
   const next=JSON.parse(JSON.stringify(config));
-  const previous=new Set((next.allowedContacts[hotel]||[]).map(key));
-  const usedElsewhere=new Set(Object.entries(next.allowedContacts).filter(([h])=>h!==hotel).flatMap(([,names])=>Array.isArray(names)?names.map(key):[]));
-  next.contacts=next.contacts.filter(name=>!previous.has(key(name))||usedElsewhere.has(key(name)));
-  for(const name of approved)if(!next.contacts.some(c=>key(c)===key(name)))next.contacts.push(name);
+  // Global contacts may also be drivers or referenced by other workflows. Never delete them.\n  for(const name of approved)if(!next.contacts.some(c=>key(c)===key(name)))next.contacts.push(name);
   next.allowedContacts[hotel]=approved.slice();
   next.hotels[hotel]=approved[0];
   next.standardHotelPhones=Object.fromEntries(normalized.matched.map(c=>[c.name,c.phone]));
