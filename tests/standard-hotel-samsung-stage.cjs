@@ -1,0 +1,12 @@
+"use strict";
+const assert=require("node:assert/strict");
+const {approved,stage}=require("../standard-hotel-contacts.js");
+const contacts=approved.map((name,i)=>({name:"Standard Hotel "+name,phone:"+32470000"+String(i).padStart(3,"0"),nativeId:String(i)}));
+const result=stage([...contacts,{name:"Standard Hotel Jonas",phone:"+32470000123"},{name:"Other Hotel Fal",phone:"+32470000124"},{name:"Standard Hotel Fal",phone:"+32470000999"}]);
+assert.deepEqual(result.matched.map(c=>c.name),approved);
+assert.deepEqual(result.missing,[]);
+assert.equal(result.ignored.length,3);
+assert.equal(result.matched[0].phone,contacts[0].phone);
+assert.deepEqual(stage([{name:"Standard Hotel Elisa",phone:"+32470123456"}]).matched.map(c=>c.name),["Élisa"]);
+assert.deepEqual(stage([{name:"Standard Hotel Sophia",phone:""}]).missing,approved);
+console.log("Samsung Standard Hotel contact staging: OK");
