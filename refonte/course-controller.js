@@ -63,6 +63,7 @@ function create(core,sumupEvent,storage){
       let next=clone(state);
       // Une seule validation et une seule sauvegarde : aucun import partiel.
       next.contacts=next.contacts.filter(c=>c.hotelId!==hotelId);
+      next.hotels=next.hotels.map(h=>h.id===hotelId&&h.defaultContactId&&!contacts.some(c=>c.id===h.defaultContactId)?{...h,defaultContactId:null}:h);
       for(const item of contacts)next=core.saveDirectory(next,"contacts",clone(item));
       const hotel=next.hotels.find(h=>h.id===hotelId);
       if(hotel.defaultContactId&&!next.contacts.some(c=>c.id===hotel.defaultContactId))next.hotels=next.hotels.map(h=>h.id===hotelId?{...h,defaultContactId:null}:h);
