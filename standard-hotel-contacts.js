@@ -14,14 +14,25 @@
    const name=lookup.get(first);
    const phone=String(entry?.phone||"").trim();
    if(!name||!/^\+?[0-9][0-9 ()-]{5,23}$/.test(phone)){ignored.push(raw);continue;}
-   if(matches.has(name)){\n    const prior=matches.get(name);\n    if(prior.phone.replace(/\\D/g,"")!==phone.replace(/\\D/g,""))conflicts.push({type:"same-name-different-phone",name,phones:[prior.phone,phone]});\n    ignored.push(raw);continue;\n   }
+   if(matches.has(name)){
+    const prior=matches.get(name);
+    if(prior.phone.replace(/\\D/g,"")!==phone.replace(/\\D/g,""))conflicts.push({type:"same-name-different-phone",name,phones:[prior.phone,phone]});
+    ignored.push(raw);continue;
+   }
    matches.set(name,{name,phone,nativeId:String(entry.nativeId||"")});
   }
-  const owners=new Map();\n  for(const entry of matches.values()){\n   const number=entry.phone.replace(/\\D/g,"");\n   if(owners.has(number)&&owners.get(number)!==entry.name)conflicts.push({type:"same-phone-different-name",names:[owners.get(number),entry.name],phone:entry.phone});\n   else owners.set(number,entry.name);\n  }\n  return {matched:approved.filter(name=>matches.has(name)).map(name=>matches.get(name)),missing:approved.filter(name=>!matches.has(name)),ignored,conflicts};
+  const owners=new Map();
+  for(const entry of matches.values()){
+   const number=entry.phone.replace(/\\D/g,"");
+   if(owners.has(number)&&owners.get(number)!==entry.name)conflicts.push({type:"same-phone-different-name",names:[owners.get(number),entry.name],phone:entry.phone});
+   else owners.set(number,entry.name);
+  }
+  return {matched:approved.filter(name=>matches.has(name)).map(name=>matches.get(name)),missing:approved.filter(name=>!matches.has(name)),ignored,conflicts};
  }
  function prepareReplacement(config,selection){
   if(!config||typeof config!=="object"||!Array.isArray(config.contacts)||!config.hotels||!config.allowedContacts)throw new TypeError("Répertoire invalide");
-  if(!selection||!Array.isArray(selection.matched)||selection.missing?.length)throw new Error("Import incomplet : conserver le répertoire actuel");\n  if(selection.conflicts?.length)throw new Error("Numéros ambigus : vérification manuelle obligatoire");
+  if(!selection||!Array.isArray(selection.matched)||selection.missing?.length)throw new Error("Import incomplet : conserver le répertoire actuel");
+  if(selection.conflicts?.length)throw new Error("Numéros ambigus : vérification manuelle obligatoire");
   const normalized=stage(selection.matched.map(c=>({name:"Standard Hotel "+c.name,phone:c.phone,nativeId:c.nativeId})));
   if(normalized.missing.length||normalized.ignored.length||normalized.conflicts.length)throw new Error("Contacts Standard non vérifiés ou numéros en conflit");
   const hotel=Object.keys(config.hotels).find(h=>h==="The Standard"||config.tariffNames?.[h]==="The Standard");
