@@ -1178,6 +1178,7 @@ async function checkBookingRoom(frame,id){
  await fresh.evaluate(()=>openTaxiDirectory('hotels'));
  assert.equal(await defaultContact.inputValue(),'Alexis');
  await fresh.click('#directoryClose');
+ fresh.once('dialog',dialog=>dialog.accept());
  await fresh.evaluate(()=>window.dispatchEvent(new CustomEvent('taxi-contacts-result',{detail:{mode:'chosen',contacts:[
   {nativeId:'501',name:'TX Alexis test',phone:'0470120051'},
   {nativeId:'502',name:'TX Céline',phone:'0470120052'}

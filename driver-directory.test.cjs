@@ -213,3 +213,12 @@ test('Samsung phone match updates TX name without creating a second driver',()=>
  assert.equal(result.drivers[0].name,'TX Petit test Samsung');
  assert.equal(result.drivers[0].nativeId,'81');
 });
+
+// Regression: the native Samsung multi-select bridge must be called with a valid request ID.
+test('driver import requests native multi-selection and confirmation before changes',()=>{
+ const source=require('node:fs').readFileSync(require('node:path').join(__dirname,'driver-directory.js'),'utf8');
+ assert.match(source,/TaxiContacts\?\.pickDrivers/);
+ assert.match(source,/pickDrivers\('drivers-'\+Date\.now\(\)\)/);
+ assert.match(source,/d\.mode==='chosen'&&\!root\.confirm/);
+ assert.match(source,/Import annulé : aucune fiche modifiée/);
+});

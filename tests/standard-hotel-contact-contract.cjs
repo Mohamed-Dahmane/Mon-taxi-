@@ -1,0 +1,12 @@
+"use strict";
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const path=require("node:path");
+const html=fs.readFileSync(path.join(__dirname,"..","index.html"),"utf8");
+const names=["Fal","Moncef","Djo","Younes","Yaguy","Adelia","Diego","Soumira","Aline","Sophia","Élisa","Estella"];
+const row=html.match(/\[\\\"The Standard\\\", \[(.*?)\]\]/);
+assert.ok(row,"The Standard default contact row exists");
+const actual=[...row[1].matchAll(/\\\"([^"]+)\\\"/g)].map(x=>x[1]);
+assert.deepEqual(actual,names,"only the twelve approved Standard contacts are in the default hotel row");
+assert.ok(!/^addSophiaToExistingDirectory\(\);/m.test(html),"legacy startup migration cannot restore a deleted contact");
+console.log("The Standard: 12 approved defaults and no automatic legacy restoration: OK");

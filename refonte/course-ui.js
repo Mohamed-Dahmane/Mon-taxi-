@@ -611,9 +611,62 @@ function enableDriverDrag(badge,row,list){
  for(const event of ["pointercancel","lostpointercapture"])badge.addEventListener(event,clear);
  badge.addEventListener("contextmenu",e=>e.preventDefault());
 }
+// Import isolé : aucune écriture Samsung, aucune modification avant confirmation.
+const standardNames=["Fal","Moncef","Djo","Younes","Yaguy","Adelia","Diego","Soumira","Aline","Sophia","Élisa","Estella"];
+const standardKey=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
+const standardPhoneKey=value=>{let n=String(value||"").replace(/\D/g,"");if(n.startsWith("0032"))n="32"+n.slice(4);else if(/^0\d{9}$/.test(n))n="32"+n.slice(1);return n;};
+let standardStage=[],standardImportPending=false;
+function standardHotel(){return controller.snapshot().hotels.find(h=>standardKey(h.name)==="thestandard"||standardKey(h.name)==="standardhotel");}
+function stageStandardBatch(rows){
+ for(const row of rows||[]){
+  const raw=String(row.name||"").trim();
+  if(!/^(?:the\s+)?standard\s+hotel\b/i.test(raw))continue;
+  const normalized=standardKey(raw.replace(/^(?:the\s+)?standard\s+hotel\b[\s:—–-]*/i,""));
+  const name=standardNames.find(n=>standardKey(n)===normalized);
+  const phone=String(row.phone||"").trim();
+  if(name&&/^\+?[0-9][0-9 ()-]{5,23}$/.test(phone)&&!standardStage.some(c=>c.name===name&&standardPhoneKey(c.phone)===standardPhoneKey(phone)))standardStage.push({name,phone,nativeId:String(row.nativeId||"")});
+ }
+}
+function standardStageIssues(){
+ const issues=[];
+ for(const a of standardStage)for(const b of standardStage){
+  if(a===b)continue;
+  if(a.name===b.name&&standardPhoneKey(a.phone)!==standardPhoneKey(b.phone))issues.push("Numéros différents pour "+a.name);
+  if(a.name!==b.name&&standardPhoneKey(a.phone)===standardPhoneKey(b.phone))issues.push("Numéro partagé : "+a.name+" / "+b.name);
+ }
+ return [...new Set(issues)];
+}
+function renderStandardImport(){
+ const host=$("directory-contacts");
+ if(!host)return;
+ let panel=$("standard-import-panel");
+ if(!panel){panel=document.createElement("section");panel.id="standard-import-panel";panel.className="card";host.insertBefore(panel,host.children[1]||null);}
+ panel.replaceChildren();
+ const hotel=standardHotel();
+ if(!hotel){panel.hidden=true;return;}
+ panel.hidden=directoryTab!=="contacts"||($("contact-hotel").value&&$("contact-hotel").value!==hotel.id);
+ if(panel.hidden)return;
+ const title=document.createElement("h3");title.textContent="The Standard · 12 contacts Samsung";panel.append(title);
+ const info=document.createElement("p");info.textContent="Sélection préparatoire : "+new Set(standardStage.map(c=>c.name)).size+"/12. Aucun changement avant confirmation.";panel.append(info);
+ const choose=document.createElement("button");choose.type="button";choose.textContent="Sélectionner dans Samsung";choose.disabled=!!contactRequest;choose.onclick=()=>safe(()=>{if(contactRequest)throw Error("Sélection déjà ouverte.");if(typeof window.TaxiContacts?.pickDrivers!=="function")throw Error("Import disponible sur Android.");contactRequest={kind:"standard",requestId:newId()};window.TaxiContacts.pickDrivers(contactRequest.requestId);});panel.append(choose);
+ const issues=standardStageIssues(),missing=standardNames.filter(n=>!standardStage.some(c=>c.name===n));
+ const review=document.createElement("p");review.textContent=issues.length?"Conflits : "+issues.join(" ; "):missing.length?"Manquants : "+missing.join(", "):standardStage.map(c=>c.name+" : "+c.phone).join(" · ");panel.append(review);
+ const confirmButton=document.createElement("button");confirmButton.type="button";confirmButton.textContent="Confirmer les 12 contacts";confirmButton.disabled=!!contactRequest||!!issues.length||!!missing.length;
+ confirmButton.onclick=()=>safe(()=>{
+  if(standardStageIssues().length||standardNames.some(n=>!standardStage.some(c=>c.name===n)))throw Error("Sélection incomplète ou ambiguë.");
+  const snapshot=controller.snapshot(),existing=snapshot.contacts.filter(c=>c.hotelId===hotel.id);
+  if(!confirm("Remplacer uniquement les contacts The Standard dans Mon Taxi Pro ? Les autres hôtels, chauffeurs et commissions historiques sont conservés. Samsung ne sera pas modifié."))return;
+  const changes=standardNames.map(name=>{const incoming=standardStage.find(c=>c.name===name),prior=existing.find(c=>standardKey(c.name)===standardKey(name));return {id:prior?.id||newId(),hotelId:hotel.id,name,phone:incoming.phone,nativeId:incoming.nativeId};});
+  // Préserver les identifiants historiques des contacts conservés.
+  controller.replaceHotelContacts(hotel.id,changes);
+  standardStage=[];renderDirectory();message("The Standard : 12 contacts mis à jour. Aucun contact Samsung modifié.");
+ });panel.append(confirmButton);
+ const cancel=document.createElement("button");cancel.type="button";cancel.textContent="Vider la sélection";cancel.onclick=()=>{standardStage=[];renderStandardImport();};panel.append(cancel);
+}
 function renderDirectory(){
  const s=controller.snapshot();
  selectOptions($('contact-hotel'),s.hotels,"Tous les hôtels");
+ renderStandardImport();
  const hotelId=$('contact-hotel').value,hotel=s.hotels.find(h=>h.id===hotelId);
  $('contact-list-title').textContent=hotel?"Contacts — "+hotel.name:"Tous les contacts des hôtels";
  $('add-contact').disabled=!hotelId||!!contactRequest;
@@ -783,6 +836,7 @@ window.addEventListener("taxi-contacts-result",e=>{
  if(!request||d?.requestId!==request.requestId)return;
  contactRequest=null;safe(()=>{
   renderDirectory();if(d.error)throw Error(d.error);
+  if(request.kind==="standard"){if($("directory").hidden)return;stageStandardBatch(d.contacts||[]);renderDirectory();return;}
   if(request.kind==="batch"){
    if($("directory").hidden)return;
    for(const c of d.contacts||[])driverBatch.push({id:newId(),name:c.name||"",nativeId:c.nativeId||"",phone:c.phone||""});
@@ -946,12 +1000,13 @@ function launchWaze(c){
  if(!window.TaxiContacts||typeof window.TaxiContacts.navigateWaze!=="function")throw Error("Waze est disponible uniquement dans l’application Android.");
  activateCourseBubble(c);
  const placeId=targetPlaceRef(c),address=c.status==="planned"?c.from:target(c);
- if(isBrusselsAirport(address)){
-  if(typeof window.TaxiContacts.navigateWazeBru!=="function")throw Error("Navigation BRU indisponible sur cet appareil.");
-  window.TaxiContacts.navigateWazeBru(c.id);
- }else if(placeId){
+ // Precise selected airport access must override the generic BRU airport waypoint.
+ if(placeId){
   if(typeof window.TaxiContacts.navigateWazePlace!=="function")throw Error("Navigation Google indisponible. La course reste enregistrée.");
   window.TaxiContacts.navigateWazePlace(c.id,placeId);
+ }else if(isBrusselsAirport(address)){
+  if(typeof window.TaxiContacts.navigateWazeBru!=="function")throw Error("Navigation BRU indisponible sur cet appareil.");
+  window.TaxiContacts.navigateWazeBru(c.id);
  }else window.TaxiContacts.navigateWaze(c.id,address);
 }
 function continueAfterStop(course,index,revision){
@@ -993,11 +1048,12 @@ function checkArrival(){
  if(sameArrivalTarget(c,arrivalCheck)&&now-arrivalCheck.started<15000)return;
  const token=String(now)+String(++arrivalSequence%1000).padStart(3,"0");
  arrivalCheck={token,id:c.id,to:target(c),placeId:targetPlaceRef(c),revision:(c.destinationHistory||[]).length,routeRevision:c.routeRevision||0,index:c.stopIndex||0,started:now,first:null};
- if(isBrusselsAirport(arrivalCheck.to)){
-  if(typeof window.TaxiLocation.checkArrivalBru==="function")window.TaxiLocation.checkArrivalBru(token);
-  else arrivalCheck=null;
- }else if(arrivalCheck.placeId){
+ // A manually selected precise access always takes precedence over the generic BRU reference.
+ if(arrivalCheck.placeId){
   if(typeof window.TaxiLocation.checkArrivalPlace==="function")window.TaxiLocation.checkArrivalPlace(token,arrivalCheck.placeId);
+  else arrivalCheck=null;
+ }else if(isBrusselsAirport(arrivalCheck.to)){
+  if(typeof window.TaxiLocation.checkArrivalBru==="function")window.TaxiLocation.checkArrivalBru(token);
   else arrivalCheck=null;
  }else window.TaxiLocation.checkArrival(token,target(c));
 }
@@ -1415,13 +1471,14 @@ $("menu-toggle").addEventListener("click",()=>{
 });
 function renderCommissions(){
  const month=$("commission-month").value;
- const groups=new Map();let monthly=0,total=0;
+ const groups=new Map();let monthly=0,total=0,standardMonthly=0;
  for(const c of controller.snapshot().courses){
   if(!c.commissionCents||!(c.finishedAt||c.status==="archived"))continue;
   total+=c.commissionCents;
   const day=c.finishedAt?window.TaxiCleanCore.paymentDay(c.finishedAt):c.date;
   if(!day||day.slice(0,7)!==month)continue;
   monthly+=c.commissionCents;
+  if(/\bstandard\b/i.test(c.hotelName||""))standardMonthly+=c.commissionCents;
   const pot=window.TaxiCleanCore.doubleTreePot(c);
   const label=pot?c.hotelName+" · Pot "+pot:[(c.hotelName||"Sans hôtel"),...(/double\s*tree|standard/i.test(c.hotelName)?[c.contactName||"Sans contact"]:[])].join(" · ");
   groups.set(label,(groups.get(label)||0)+c.commissionCents);
@@ -1449,6 +1506,7 @@ function renderCommissions(){
   const del=document.createElement("button");del.type="button";del.className="danger-action";del.textContent="Supprimer";del.onclick=()=>safe(()=>{if(confirm("Supprimer cette commission libre ?")){controller.removeFreeCommission(row.id);renderCommissions();renderCashTotals();}});
   root.append(line,edit,del);
  }
+ if(standardMonthly||[...groups.keys()].some(name=>/\bstandard\b/i.test(name))){const line=document.createElement("p");line.textContent="Total des pots The Standard · "+month+" · "+euros(standardMonthly);root.append(line);}
  for(const [name,amount] of [...groups,["Total du mois",monthly],["Total général",total]]){
   const line=document.createElement("p");line.textContent=name+" · "+euros(amount);root.append(line);
  }
@@ -1806,6 +1864,16 @@ document.addEventListener("click",e=>{
  });
 });
 // The saved label belongs to the driver/transaction; Google POI names never enter persistent data.
+// Driver-authored short labels only: never persist Google's returned POI name.
+const personalPlaceLabelsKey="taxi:personal-place-labels:v1";
+function personalPlaceLabels(){
+ try{const value=JSON.parse(localStorage.getItem(personalPlaceLabelsKey)||"{}");return value&&typeof value==="object"&&!Array.isArray(value)?value:{};}catch(_){return {};}
+}
+function personalPlaceLabel(id){const label=personalPlaceLabels()[id];return typeof label==="string"&&isReadablePlaceLabel(label)?label:null;}
+function savePersonalPlaceLabel(id,label){
+ if(!validPlaceRef(id)||!isReadablePlaceLabel(label)||label.length>250)return false;
+ try{const labels=personalPlaceLabels();labels[id]=label.trim();localStorage.setItem(personalPlaceLabelsKey,JSON.stringify(labels));return true;}catch(_){message("Impossible de mémoriser le nom personnalisé.",true);return false;}
+}
 const fieldPlaceRefs=new WeakMap();
 const validPlaceRef=id=>window.TaxiCleanCore.validPlaceId(id);
 function setFieldPlaceRef(field,id){
@@ -1836,6 +1904,8 @@ function assignAddress(field,label,id=null,notifyInput=true){
 }
 function acceptGoogleChoice(field,choice,nearby=false){
  if(!validPlaceRef(choice.placeId))return false;
+ const saved=personalPlaceLabel(choice.placeId);
+ if(saved)return assignAddress(field,saved,choice.placeId,!nearby);
  const own=registeredGooglePickupName(choice.label,choice.types,controller.snapshot().hotels);
  if(own)return assignAddress(field,own,choice.placeId,!nearby);
  // The limited street-autocomplete exception is transaction-specific.
@@ -1845,6 +1915,7 @@ function acceptGoogleChoice(field,choice,nearby=false){
  const label=window.prompt("Libellé de la course : saisis le nom ou l'adresse que tu connais indépendamment de Google. Pour un aéroport, précise BRU ou CRL. Le lieu choisi sera utilisé pour Waze.",nearby?"":field.value);
  if(label==null)return false;
  if(!isReadablePlaceLabel(label)||label.trim().length>250){message("Saisis un libellé lisible de 250 caractères maximum.",true);return false;}
+ if(!savePersonalPlaceLabel(choice.placeId,label))return false;
  return assignAddress(field,label,choice.placeId,!nearby);
 }
 function words(value){
@@ -1861,6 +1932,13 @@ function placeSuggestions(state){
  const choices=[],seen=new Set();
  const add=(label,source)=>{if(!isReadablePlaceLabel(label))return;const key=words(label).join(" ");if(!key||seen.has(key))return;seen.add(key);choices.push({label,source});};
  for(const hotel of state.hotels)add(hotel.name,"directory");
+ // Locally authored aliases remain searchable and retain their original Place ID.
+ for(const [placeId,label] of Object.entries(personalPlaceLabels())){
+  if(validPlaceRef(placeId)&&isReadablePlaceLabel(label)){
+   const key=words(label).join(" ");
+   if(key&&!seen.has(key)){seen.add(key);choices.push({label,placeId,source:"personal"});}
+  }
+ }
  for(const course of [...state.courses].reverse()){
   // A Google-selected address is not reused as an autocomplete catalogue.
   if(!course.placeRefs?.from)add(course.from,"history");
@@ -2009,9 +2087,19 @@ for(const field of document.querySelectorAll("input[name=from],input[name=to],in
  });
 }
 function attachAddressSuggestions(field){
+ const rename=document.createElement("button");rename.type="button";rename.textContent="Nom personnalisé";rename.dataset.personalPlaceRename="true";
+ rename.addEventListener("click",()=>{
+  const id=fieldPlaceRef(field);
+  if(!id){message("Choisis d'abord un lieu précis dans les suggestions.",true);return;}
+  const label=window.prompt("Nom court personnel (modifiable à tout moment) :",personalPlaceLabel(id)||field.value);
+  if(label===null)return;
+  if(!isReadablePlaceLabel(label)||label.trim().length>250){message("Nom de lieu invalide.",true);return;}
+  if(savePersonalPlaceLabel(id,label))assignAddress(field,label,id);
+ });
+ field.after(rename);
  field.addEventListener("input",()=>fieldPlaceRefs.delete(field));
  field.form?.addEventListener("reset",()=>fieldPlaceRefs.delete(field));
- suggest(field,()=>placeSuggestions(controller.snapshot()),(choice,provider)=>provider==="google-places"?acceptGoogleChoice(field,choice):assignAddress(field,choice.label),true);
+ suggest(field,()=>placeSuggestions(controller.snapshot()),(choice,provider)=>provider==="google-places"?acceptGoogleChoice(field,choice):assignAddress(field,choice.label,choice.source==="personal"?choice.placeId:null),true);
 }
 attachAddressSuggestions($("new-destination"));
 const reservationTime=$("reservation-time");

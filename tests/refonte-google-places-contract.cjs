@@ -53,6 +53,10 @@ const googleNavigation=bridge.slice(bridge.indexOf("public void navigateWazePlac
 assert.doesNotMatch(googleNavigation,/appendQueryParameter\("q"/);
 assert.match(googleNavigation,/seq!=navigationSequence/);
 assert.match(native,/checkTaxiArrivalPlace/);
+// A selected precise access must win over the generic Brussels Airport GPS fallback.
+const arrivalBlock=ui.slice(ui.indexOf('function checkArrival(){'),ui.indexOf('function arrivalSampleValid('));
+assert.ok(arrivalBlock.indexOf('if(arrivalCheck.placeId)')>=0,'Selected arrival place branch missing');
+assert.ok(arrivalBlock.indexOf('if(arrivalCheck.placeId)')<arrivalBlock.indexOf('isBrusselsAirport(arrivalCheck.to)'),'BRU fallback must not override selected access');
 console.log("Google Places: configuration externalisée, branches natives, attribution, rayon et repli Android vérifiés statiquement.");
 
 // A course's opaque references are independent of the locally recorded labels.
@@ -78,3 +82,18 @@ assert.deepEqual(imported.snapshot(),c.snapshot());
 c.changeDestination("place-course","Destination manuelle");
 assert.equal(c.snapshot().courses[0].placeRefs.to,undefined);
 console.log("Place IDs : validation, sauvegarde, arrêts terminés, modification et migration sans coordonnées : OK.");
+
+// Personal labels are driver-authored, persisted locally, and editable without changing place IDs.
+assert.match(ui,/personalPlaceLabelsKey="taxi:personal-place-labels:v1"/);
+assert.match(ui,/localStorage\.setItem\(personalPlaceLabelsKey,JSON\.stringify\(labels\)\)/);
+assert.match(ui,/personalPlaceLabel\(choice\.placeId\)/);
+assert.match(ui,/dataset\.personalPlaceRename="true"/);
+assert.match(ui,/assignAddress\(field,label,id\)/);
+
+assert.match(ui,/Object\.entries\(personalPlaceLabels\(\)\)/);
+assert.match(ui,/choices\.push\(\{label,placeId,source:"personal"\}\)/);
+assert.match(ui,/choice\.source==="personal"\?choice\.placeId:null/);
+
+// Both navigation and arrival must prioritize the selected precise airport access.
+const wazeBlock=ui.slice(ui.indexOf("function launchWaze(c){"),ui.indexOf("function continueAfterStop("));
+assert.ok(wazeBlock.indexOf("if(placeId)")>=0&&wazeBlock.indexOf("if(placeId)")<wazeBlock.indexOf("isBrusselsAirport(address)"));

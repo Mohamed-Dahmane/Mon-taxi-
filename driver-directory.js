@@ -559,7 +559,10 @@ root.addEventListener('taxi-contacts-result',event=>{
  if(['sync','tx','refresh'].includes(d.mode)||d.error)setBusy(false);
  if(d.error){if(d.mode==='open'&&lastCall?.awaitingReturn){lastCall.awaitingReturn=false;saveCall();}if(!dialog.open&&d.mode==='open')root.alert(d.error);else status(d.error);return;}
  if(d.contacts&&d.mode==='refresh')importContacts(d.contacts,'sync',true);
- else if(d.contacts)importContacts(d.contacts,d.mode==='sync'?'sync':d.mode==='tx'?'tx':'chosen',d.mode==='sync'||d.mode==='tx',d.mode==='sync');
+ else if(d.contacts){
+  if(d.mode==='chosen'&&!root.confirm('Importer '+d.contacts.length+' chauffeur(s) sélectionné(s) dans Mon Taxi Pro ? Les contacts Samsung ne seront pas modifiés.')){status('Import annulé : aucune fiche modifiée.');return;}
+  importContacts(d.contacts,d.mode==='sync'?'sync':d.mode==='tx'?'tx':'chosen',d.mode==='sync'||d.mode==='tx',d.mode==='sync');
+ }
 });
 async function browserImport(sync){
  if(navigator.contacts?.select){try{const contacts=await navigator.contacts.select(['name','tel'],{multiple:true});importContacts(contacts.map(c=>({name:c.name?.[0],phone:c.tel?.[0]})),sync?'sync':'chosen',sync);}catch(e){status(e.name==='AbortError'?'Actualisation annulée.':'Accès aux contacts indisponible. Utilisez un fichier vCard.');}finally{setBusy(false);}return;}
@@ -579,7 +582,7 @@ $('driversTx').onclick=()=>{
   else browserImport(true);
  }catch{setBusy(false);status('Actualisation impossible. Les fiches existantes sont conservées.');}
 };
-$('driversPick').onclick=()=>{if(root.TaxiContacts)root.TaxiContacts.pick();else browserImport(false);};
+$('driversPick').onclick=()=>{if(root.TaxiContacts?.pickDrivers)root.TaxiContacts.pickDrivers('drivers-'+Date.now());else if(root.TaxiContacts?.pick)root.TaxiContacts.pick('drivers-'+Date.now());else browserImport(false);};
 $('driversAdd').onclick=()=>edit(null);$('driversEditCancel').onclick=()=>{$('driversEditor').hidden=true;};$('driversCategory').onchange=()=>{if($('driversCategory').value==='van')$('driversCarEligible').checked=false;editorServices();};
 $('driversSave').onclick=()=>{
  const name=norm($('driversName').value),number=phone($('driversPhone').value),cat=$('driversCategory').value;
