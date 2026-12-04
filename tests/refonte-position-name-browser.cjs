@@ -139,14 +139,14 @@ try{for(const width of require("./refonte-browser-widths.cjs")){
  const renamed=await page.evaluate(()=>JSON.parse(localStorage.getItem("mon-taxi-android-refonte:v1")).state.courses.at(-1));
  assert.equal(renamed.placeRefs.to,"institution-google");
  assert.deepEqual(await page.evaluate(()=>navCalls.at(-1)),{id:renamed.id,placeId:"institution-google"});
- await page.reload();
- assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("taxi:personal-place-labels:v1"))["institution-google"]),"Accès Gare du Midi");
  await page.locator("#change-destination").click();
  await destination.fill("Destination saisie personnellement");
  await page.locator("#destination-launch").click();
  const edited=await page.evaluate(()=>JSON.parse(localStorage.getItem("mon-taxi-android-refonte:v1")).state.courses.at(-1));
  assert.equal(edited.placeRefs?.to,undefined);
  assert.deepEqual(await page.evaluate(()=>navCalls.at(-1)),{id:routed.id,label:"Destination saisie personnellement"});
+ await page.reload();
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("taxi:personal-place-labels:v1"))["institution-google"]),"Accès Gare du Midi");
  assert.deepEqual(errors,[]);console.log("Position actuelle : établissement, rue, échec et saisie manuelle préservée — "+width+" px");
  await context.close();
 }}finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1});
