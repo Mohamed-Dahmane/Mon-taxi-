@@ -337,6 +337,18 @@ main:has(#apps:not([hidden]))>.nav [data-page="directory"]{display:none}
 #tip-toggle{align-self:flex-start;width:100%;min-height:48px}
 #signature-pad.signature-locked{touch-action:pan-y;pointer-events:none}
 #signature-status{font-weight:650}
+
+/* Compact portrait entry keyboards; keep touch targets at least 44px high. */
+@media (orientation:portrait) and (max-width: 430px){
+ .money-pad{gap:4px;padding:0;grid-template-columns:repeat(12,minmax(0,1fr))}
+ .money-pad button{grid-column:span 3;min-height:44px;padding:3px 2px;font-size:1.15rem}
+ .money-pad .money-pad-action{grid-column:span 4;min-height:44px;font-size:.9rem}
+ .money-pad-currency{font-size:.85rem;padding:0}
+ .receipt-keyboard{gap:3px;padding:3px 0}
+ .receipt-keyboard-row{gap:3px}
+ .receipt-keyboard-row button{min-height:44px;padding:2px 0}
+ input,textarea,select{scroll-margin-block:12px}
+}
 </style>
 </head>
 <body><main>
