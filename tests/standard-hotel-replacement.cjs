@@ -14,7 +14,7 @@ assert.deepEqual(source.allowedContacts["The Standard"],["Fal","Jonas","Moncef"]
 assert.deepEqual(next.allowedContacts["The Standard"],api.approved);
 assert.deepEqual(next.allowedContacts["Other Hotel"],["Fal","Other"]);
 assert.deepEqual(next.otherField,{preserve:true});
-assert.equal(next.contacts.includes("Jonas"),false);
+assert.equal(next.contacts.includes("Jonas"),true); // preserve global directory / historical references
 assert.equal(next.contacts.includes("Other"),true);
 assert.equal(next.standardHotelPhones["Élisa"],matched[10].phone);
 assert.throws(()=>api.prepareReplacement(source,api.stage(matched.slice(0,11))),/incomplet/);
