@@ -3,6 +3,8 @@ on:
   push:
     branches: [fix/2225-arrival-selected-access]
     paths:
+      - 'index.html'
+      - 'tests/standard-hotel-contact-contract.cjs'
       - 'refonte/course-ui.js'
       - 'tests/refonte-google-places-contract.cjs'
       - 'tests/refonte-position-name-browser.cjs'
@@ -21,6 +23,7 @@ jobs:
           node-version: '22'
       - run: node --check refonte/course-ui.js
       - run: node tests/refonte-google-places-contract.cjs
+      - run: node tests/standard-hotel-contact-contract.cjs
       - run: npm install --no-save playwright
       - run: command -v google-chrome || npx playwright install --with-deps chromium
       - run: CHROME_PATH=$(command -v google-chrome) node tests/refonte-position-name-browser.cjs
