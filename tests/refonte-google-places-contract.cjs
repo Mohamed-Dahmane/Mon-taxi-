@@ -93,3 +93,7 @@ assert.match(ui,/assignAddress\(field,label,id\)/);
 assert.match(ui,/Object\.entries\(personalPlaceLabels\(\)\)/);
 assert.match(ui,/choices\.push\(\{label,placeId,source:"personal"\}\)/);
 assert.match(ui,/choice\.source==="personal"\?choice\.placeId:null/);
+
+// Both navigation and arrival must prioritize the selected precise airport access.
+const wazeBlock=ui.slice(ui.indexOf("function launchWaze(c){"),ui.indexOf("function continueAfterStop("));
+assert.ok(wazeBlock.indexOf("if(placeId)")>=0&&wazeBlock.indexOf("if(placeId)")<wazeBlock.indexOf("isBrusselsAirport(address)"));
