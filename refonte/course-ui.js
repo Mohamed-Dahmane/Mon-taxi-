@@ -946,12 +946,13 @@ function launchWaze(c){
  if(!window.TaxiContacts||typeof window.TaxiContacts.navigateWaze!=="function")throw Error("Waze est disponible uniquement dans l’application Android.");
  activateCourseBubble(c);
  const placeId=targetPlaceRef(c),address=c.status==="planned"?c.from:target(c);
- if(isBrusselsAirport(address)){
-  if(typeof window.TaxiContacts.navigateWazeBru!=="function")throw Error("Navigation BRU indisponible sur cet appareil.");
-  window.TaxiContacts.navigateWazeBru(c.id);
- }else if(placeId){
+ // Precise selected airport access must override the generic BRU airport waypoint.
+ if(placeId){
   if(typeof window.TaxiContacts.navigateWazePlace!=="function")throw Error("Navigation Google indisponible. La course reste enregistrée.");
   window.TaxiContacts.navigateWazePlace(c.id,placeId);
+ }else if(isBrusselsAirport(address)){
+  if(typeof window.TaxiContacts.navigateWazeBru!=="function")throw Error("Navigation BRU indisponible sur cet appareil.");
+  window.TaxiContacts.navigateWazeBru(c.id);
  }else window.TaxiContacts.navigateWaze(c.id,address);
 }
 function continueAfterStop(course,index,revision){
