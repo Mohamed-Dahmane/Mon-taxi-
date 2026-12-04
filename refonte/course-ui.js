@@ -216,6 +216,16 @@ document.addEventListener("paste",e=>{
  if(!/^\d{1,9}(?:[,.]\d{1,2})?$/.test(v)){message("Montant collé invalide : utilise des euros et deux décimales au maximum.",true);return;}
  e.target.value=v.replace(".",",");normalizeMoneyField(e.target);e.target.dispatchEvent(new Event("input",{bubbles:true}));
 });
+function keepEntryVisible(el){
+ requestAnimationFrame(()=>{
+  if(!el?.isConnected||document.activeElement!==el)return;
+  const r=el.getBoundingClientRect(),v=window.visualViewport;
+  const top=(v?.offsetTop||0)+12,bottom=(v?.offsetTop||0)+(v?.height||window.innerHeight)-12;
+  if(r.top<top||r.bottom>bottom)el.scrollIntoView({block:"nearest",inline:"nearest"});
+ });
+}
+document.addEventListener("focusin",e=>{if(e.target.matches("input:not([type=checkbox]):not([type=radio]),textarea"))keepEntryVisible(e.target);});
+window.visualViewport?.addEventListener("resize",()=>{const el=document.activeElement;if(el?.matches("input,textarea"))keepEntryVisible(el);});
 let moneyTarget=null,rideAmountFresh=false;
 const moneyPad=document.createElement("div");
 moneyPad.className="money-pad";moneyPad.hidden=true;moneyPad.setAttribute("role","group");moneyPad.setAttribute("aria-label","Clavier des montants");
@@ -241,7 +251,7 @@ function openMoneyPad(el){
  rideAmountFresh=el.id==="ride-amount-value";
  if(!rideAmountFresh&&/^\d+,00$/.test(el.value))el.value=el.value.slice(0,-3);
  const field=el.closest(".field")||el;
- field.after(moneyPad);moneyPad.hidden=false;
+ field.after(moneyPad);moneyPad.hidden=false;keepEntryVisible(el);
 }
 function moneyKeyValue(value,key){
  if(key==="clear")return "";
@@ -317,7 +327,7 @@ function renderReceiptKeyboard(){
  if(!phone)addRow(["Clavier Samsung","Terminé"],true);
 }
 function openReceiptKeyboard(input){
- if(receiptInput!==input){receiptInput=input;receiptUpper=false;receiptSymbols=false;receiptAzerty=false;renderReceiptKeyboard();input.after(receiptKeyboard);}
+ if(receiptInput!==input){receiptInput=input;receiptUpper=false;receiptSymbols=false;receiptAzerty=false;renderReceiptKeyboard();input.after(receiptKeyboard);keepEntryVisible(input);}
 }
 receiptKeyboard.addEventListener("pointerdown",e=>{if(e.target.closest("button"))e.preventDefault();});
 receiptKeyboard.addEventListener("click",e=>{
