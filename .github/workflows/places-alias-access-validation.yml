@@ -1,0 +1,26 @@
+name: Validation ciblée lieux personnalisés et accès Waze
+on:
+  push:
+    branches: [fix/2225-arrival-selected-access]
+    paths:
+      - 'refonte/course-ui.js'
+      - 'tests/refonte-google-places-contract.cjs'
+      - 'tests/refonte-position-name-browser.cjs'
+      - '.github/workflows/places-alias-access-validation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  places-access:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: node --check refonte/course-ui.js
+      - run: node tests/refonte-google-places-contract.cjs
+      - run: npm install --no-save playwright
+      - run: command -v google-chrome || npx playwright install --with-deps chromium
+      - run: node tests/refonte-position-name-browser.cjs
