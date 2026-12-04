@@ -785,8 +785,10 @@ window.addEventListener("taxi-contacts-result",e=>{
   renderDirectory();if(d.error)throw Error(d.error);
   if(request.kind==="batch"){
    if($("directory").hidden)return;
-   for(const c of d.contacts||[])driverBatch.push({id:newId(),name:c.name||"",nativeId:c.nativeId||"",phone:c.phone||""});
-   showDriverBatch();return;
+   const selected=(d.contacts||[]).map(c=>({id:newId(),name:c.name||"",nativeId:c.nativeId||"",phone:c.phone||""}));
+   const result=controller.importDrivers(selected);
+   driverBatch=[];showDriverBatch();renderDirectory();
+   message("Ajoutés : "+result.added+" · Doublons ignorés : "+result.duplicates+" · Fiches invalides : "+result.invalid);return;
   }
   if($('directory').hidden||d.contacts?.length!==1)throw Error("Aucun contact sélectionné.");
   if(request.kind==="pull"){
