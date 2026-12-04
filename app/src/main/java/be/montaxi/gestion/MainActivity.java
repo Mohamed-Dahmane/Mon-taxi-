@@ -82,7 +82,7 @@ public class MainActivity extends Activity {
  private boolean unlocked=false, prompting=false;
  // La session reste ouverte pendant la vie de cette activité.
  private CancellationSignal biometric;
- private static final int SUMUP_LOGIN=701, SUMUP_READER=702, SUMUP_CHECKOUT=703, SUMUP_AFFILIATE_LOGIN=704;
+ private static final int SUMUP_LOGIN=701, SUMUP_READER=702, SUMUP_CHECKOUT=703, SUMUP_AFFILIATE_LOGIN=705;
  // Process-local marker: never cancel an SDK setup that may still be running.
  private static String activeSumUpAttempt;
  // One durable checkout at a time. No history import and no automatic retry.
@@ -818,7 +818,7 @@ public class MainActivity extends Activity {
    paymentDiagnostic("Avant ouverture SDK checkout");
    SumUpAPI.checkout(this,payment,SUMUP_CHECKOUT);
    paymentDiagnostic("Appel SDK checkout retourné");
-  }catch(Exception e){android.util.Log.w("TaxiSumUp","Checkout launch failed",e);showSumUpMessage("Lancement SumUp impossible ("+e.getClass().getSimpleName()+").");if(sumUpStage("checkout"))finishSumUp("uncertain",null,null,null);else cancelSumUpSetup();}
+  }catch(Exception e){recordPaymentError("Ouverture du paiement",e);showSumUpMessage("Lancement SumUp impossible ("+e.getClass().getSimpleName()+").");if(sumUpStage("checkout"))finishSumUp("uncertain",null,null,null);else cancelSumUpSetup();}
  }
  private static Object transactionField(Object info,String... names)throws Exception{
   if(info==null)throw new IllegalArgumentException("Transaction info missing");
@@ -849,7 +849,7 @@ public class MainActivity extends Activity {
     if("FAILED".equals(status)||"CANCELLED".equals(status))finishSumUp("FAILED".equals(status)?"declined":"cancelled",null,null,null);
     else finishSumUp("uncertain",null,null,null);
    }else finishSumUp("uncertain",null,null,null);
-  }catch(Exception e){finishSumUp("uncertain",null,null,null);}
+  }catch(Exception e){recordPaymentError("Lecture du résultat SumUp",e);finishSumUp("uncertain",null,null,null);}
  }
  private static final int BACKUP_PICK=704, BACKUP_MAX_BYTES=16*1024*1024;
  private boolean backupTrusted(){return unlocked&&web!=null&&isLocalAppPage(web.getUrl());}
