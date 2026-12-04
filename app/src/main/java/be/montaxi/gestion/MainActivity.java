@@ -785,6 +785,18 @@ public class MainActivity extends Activity {
    startActivity(intent);
   }catch(Exception e){new AlertDialog.Builder(this).setTitle("Partage indisponible").setMessage("Aucun paiement supplémentaire n’a été lancé. Revenez aux options et choisissez un autre moyen de partage.").setPositiveButton("Retour",null).show();}
  }
+ private void paymentDiagnostic(String stage){
+  getSharedPreferences("taxi-payment-diagnostic",MODE_PRIVATE).edit().putString("lastStage",stage).putLong("stageTime",System.currentTimeMillis()).commit();
+ }
+ private void showPaymentDiagnostic(){
+  if(!receiptTrusted())return;
+  android.content.SharedPreferences p=getSharedPreferences("taxi-payment-diagnostic",MODE_PRIVATE);
+  String report="Dernière étape : "+p.getString("lastStage","Aucune")+"\nDate : "+new java.util.Date(p.getLong("stageTime",0))+"\n\nDernière exception :\n"+p.getString("lastCrash","Aucune exception Java enregistrée");
+  new AlertDialog.Builder(this).setTitle("Diagnostic SumUp").setMessage(report).setPositiveButton("Fermer",null).setNeutralButton("Copier",(d,w)->{
+   android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+   clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Diagnostic SumUp",report));
+  }).show();
+ }
  private void openSumUpCheckout(){
   try{
    org.json.JSONObject p=pendingSumUp();if(p==null||"checkout".equals(p.optString("stage"))||"result".equals(p.optString("stage")))return;
@@ -794,7 +806,9 @@ public class MainActivity extends Activity {
    if(p.optBoolean("localReceipt",false))builder.skipSuccessScreen();
    SumUpPayment payment=builder.build();
    setSumUpStage("checkout"); // Durable before any external debit is possible.
+   paymentDiagnostic("Avant ouverture SDK checkout");
    SumUpAPI.checkout(this,payment,SUMUP_CHECKOUT);
+   paymentDiagnostic("Appel SDK checkout retourné");
   }catch(Exception e){android.util.Log.w("TaxiSumUp","Checkout launch failed",e);showSumUpMessage("Lancement SumUp impossible ("+e.getClass().getSimpleName()+").");if(sumUpStage("checkout"))finishSumUp("uncertain",null,null,null);else cancelSumUpSetup();}
  }
  private static Object transactionField(Object info,String... names)throws Exception{
@@ -1139,7 +1153,7 @@ public class MainActivity extends Activity {
     if(SumUpAPI.isCardReaderConnected())openSumUpCheckout();else cancelSumUpSetup();
    }return;
   }
-  if(requestCode==SUMUP_CHECKOUT){handleSumUpCheckout(data);return;}
+  if(requestCode==SUMUP_CHECKOUT){paymentDiagnostic("Retour activité checkout");handleSumUpCheckout(data);return;}
   if(requestCode==TaxiContactsBridge.CONTACT_PICK&&taxiContacts!=null)taxiContacts.picked(resultCode,data);
   if(requestCode==91){
    prompting=false;
@@ -1305,7 +1319,8 @@ public class MainActivity extends Activity {
     @android.webkit.JavascriptInterface public void recoverInterrupted(String courseId,String attemptId){runOnUiThread(()->recoverInterruptedSumUp(courseId,attemptId));}
     @android.webkit.JavascriptInterface public void resolvePreCheckout(String nativeAttemptId){runOnUiThread(()->resolvePreCheckoutSumUp(nativeAttemptId));}
     @android.webkit.JavascriptInterface public void findReceipt(String courseId,int cents){runOnUiThread(()->findSumUpReceipt(courseId,cents));}
-    @android.webkit.JavascriptInterface public void configureAffiliate(){runOnUiThread(()->configureSumUpAffiliate());}
+    @android.webkit.JavascriptInterface public void paymentDiagnostic(){runOnUiThread(()->showPaymentDiagnostic());}
+     @android.webkit.JavascriptInterface public void configureAffiliate(){runOnUiThread(()->configureSumUpAffiliate());}
      @android.webkit.JavascriptInterface public void configurePaymentLookup(){runOnUiThread(()->configureTaxiReceipt("configuration",100));}
     @android.webkit.JavascriptInterface public void verifyOnline(String courseId,String attemptId){runOnUiThread(()->verifySumUpOnline(courseId,attemptId));}
     @android.webkit.JavascriptInterface public void ack(String attemptId){runOnUiThread(()->{if(unlocked&&web!=null&&isLocalAppPage(web.getUrl()))ackSumUp(attemptId);});}
