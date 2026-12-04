@@ -666,7 +666,7 @@ function renderDirectory(){
 }
 for(const kind of ["hotels","contacts","drivers"])$(kind+"-search").addEventListener("input",()=>safe(renderDirectory));
 document.querySelectorAll("[data-directory-tab]").forEach(b=>b.addEventListener("click",()=>safe(()=>openDirectoryTab(b.dataset.directoryTab))));
-$("driver-van-only").addEventListener("change",()=>safe(()=>{$("vehicle-filter").value=$("driver-van-only").checked?"van":"";renderDirectory();}));
+$("driver-van-only").addEventListener("input",()=>safe(()=>{$("vehicle-filter").value=$("driver-van-only").checked?"van":"";renderDirectory();}));
 document.querySelectorAll("[data-driver-period]").forEach(b=>b.addEventListener("click",()=>safe(()=>{$("shift-filter").value=b.dataset.driverPeriod;renderDirectory();})));
 $("add-driver").addEventListener("click",()=>safe(()=>{if(contactRequest)throw Error("Sélection déjà ouverte.");clearPerson();editPerson("drivers",{id:newId(),name:"",phone:"",nativeId:"",category:"car",availability:{day:true,night:true}});}));
 function openDirectoryCommunication(item,kind,action){
