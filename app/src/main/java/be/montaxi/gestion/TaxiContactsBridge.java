@@ -32,7 +32,9 @@ public final class TaxiContactsBridge {
  private JSONObject contact(Cursor cursor)throws Exception{
   JSONObject c=new JSONObject();c.put("nativeId",cursor.getString(0));c.put("name",cursor.getString(1));c.put("phone",cursor.getString(2));return c;
  }
- @JavascriptInterface public void pickDrivers(String requestId){pickContacts(requestId,true);}
+ private boolean hotelContactBatch=false;
+ @JavascriptInterface public void pickHotelContacts(String requestId){activity.runOnUiThread(()->{if(pendingContactRequest!=null)return;hotelContactBatch=true;pickContacts(requestId,true);});}
+ @JavascriptInterface public void pickDrivers(String requestId){activity.runOnUiThread(()->{if(pendingContactRequest!=null)return;hotelContactBatch=false;pickContacts(requestId,true);});}
  @JavascriptInterface public void pick(String requestId){pickContacts(requestId,false);}
  private void pickContacts(String requestId,boolean multiple){activity.runOnUiThread(()->{
   if(!trusted()||requestId==null||!requestId.matches("[a-zA-Z0-9_-]{1,80}")||pendingContactRequest!=null)return;
@@ -66,7 +68,7 @@ public final class TaxiContactsBridge {
   android.widget.TextView count=new android.widget.TextView(activity);panel.addView(count);
   android.widget.Button all=new android.widget.Button(activity);all.setText("Sélectionner / désélectionner les résultats");panel.addView(all);
   android.widget.ListView list=new android.widget.ListView(activity);list.setChoiceMode(android.widget.ListView.CHOICE_MODE_MULTIPLE);panel.addView(list,new android.widget.LinearLayout.LayoutParams(-1,(int)(300*activity.getResources().getDisplayMetrics().density)));
-  android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(activity).setTitle("Importer plusieurs chauffeurs").setView(panel).setNegativeButton("Annuler",(d,w)->result("chosen",null,"Import annulé.")).setPositiveButton("Importer la sélection",null).create();
+  android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(activity).setTitle(hotelContactBatch?"Importer plusieurs contacts hôtel":"Importer plusieurs chauffeurs").setView(panel).setNegativeButton("Annuler",(d,w)->result("chosen",null,"Import annulé.")).setPositiveButton("Importer la sélection",null).create();
   Runnable refresh=()->{
    String q=search.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);visible.clear();java.util.ArrayList<String> rows=new java.util.ArrayList<>();
    for(int i=0;i<labels.size();i++)if(labels.get(i).toLowerCase(java.util.Locale.ROOT).contains(q)){visible.add(i);rows.add(labels.get(i));}
