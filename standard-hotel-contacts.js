@@ -16,14 +16,14 @@
    if(!name||!/^\+?[0-9][0-9 ()-]{5,23}$/.test(phone)){ignored.push(raw);continue;}
    if(matches.has(name)){
     const prior=matches.get(name);
-    if(prior.phone.replace(/\\D/g,"")!==phone.replace(/\\D/g,""))conflicts.push({type:"same-name-different-phone",name,phones:[prior.phone,phone]});
+    if(prior.phone.replace(/\D/g,"")!==phone.replace(/\D/g,""))conflicts.push({type:"same-name-different-phone",name,phones:[prior.phone,phone]});
     ignored.push(raw);continue;
    }
    matches.set(name,{name,phone,nativeId:String(entry.nativeId||"")});
   }
   const owners=new Map();
   for(const entry of matches.values()){
-   const number=entry.phone.replace(/\\D/g,"");
+   const number=entry.phone.replace(/\D/g,"");
    if(owners.has(number)&&owners.get(number)!==entry.name)conflicts.push({type:"same-phone-different-name",names:[owners.get(number),entry.name],phone:entry.phone});
    else owners.set(number,entry.name);
   }
