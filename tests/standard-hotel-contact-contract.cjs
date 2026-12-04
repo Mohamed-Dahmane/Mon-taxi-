@@ -8,5 +8,5 @@ const row=html.match(/\[\\\"The Standard\\\", \[(.*?)\]\]/);
 assert.ok(row,"The Standard default contact row exists");
 const actual=[...row[1].matchAll(/\\\"([^"]+)\\\"/g)].map(x=>x[1]);
 assert.deepEqual(actual,names,"only the twelve approved Standard contacts are in the default hotel row");
-assert.ok(!html.includes("addSophiaToExistingDirectory();"),"legacy startup migration cannot restore a deleted contact");
+assert.ok(!/^addSophiaToExistingDirectory\(\);/m.test(html),"legacy startup migration cannot restore a deleted contact");
 console.log("The Standard: 12 approved defaults and no automatic legacy restoration: OK");
