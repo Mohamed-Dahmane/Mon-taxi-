@@ -14,4 +14,6 @@ assert.equal(ambiguousName.conflicts[0].type,"same-name-different-phone");
 const ambiguousNumber=stage([{name:"Standard Hotel Fal",phone:"+32470111111"},{name:"Standard Hotel Moncef",phone:"+32470111111"}]);
 assert.equal(ambiguousNumber.conflicts[0].type,"same-phone-different-name");
 assert.deepEqual(stage([{name:"Standard Hotel Fal",phone:"+32470111111"},{name:"Standard Hotel Fal",phone:"+32470111111"}]).conflicts,[]);
+assert.equal(stage([{name:"Standard Hotel Fal",phone:"0470 12 34 56"},{name:"Standard Hotel Moncef",phone:"+32 470 12 34 56"}]).conflicts[0].type,"same-phone-different-name");
+assert.equal(stage([{name:"Standard Hotel Fal",phone:"0032 470 12 34 56"},{name:"Standard Hotel Fal",phone:"+32 470 12 34 56"}]).conflicts.length,0);
 console.log("Samsung Standard Hotel contact staging and conflicts: OK");
