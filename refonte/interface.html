@@ -338,6 +338,19 @@ main:has(#apps:not([hidden]))>.nav [data-page="directory"]{display:none}
 #tip-toggle{align-self:flex-start;width:100%;min-height:48px}
 #signature-pad.signature-locked{touch-action:pan-y;pointer-events:none}
 #signature-status{font-weight:650}
+
+/* Compact reservation only: keep the save action visible on the closed Fold. */
+@media (max-width:412px){
+ main:has(#reservation:not([hidden])){gap:4px;padding-top:6px}
+ main:has(#reservation:not([hidden])) header .taxi-header-identity{display:flex;align-items:center;flex-wrap:wrap;gap:2px}
+ main:has(#reservation:not([hidden])) .taxi-header-time{height:auto}
+ #reservation>h2{font-size:1.05rem;line-height:1.2}
+ #reservation form.card{gap:4px;padding:8px}
+ #reservation form .field{gap:2px}
+ #reservation form .field label{font-size:.84rem;line-height:1.15}
+ #reservation .reservation-pair{gap:5px}
+ #reservation form>details>summary{padding-block:0}
+}
 </style>
 </head>
 <body><main>
