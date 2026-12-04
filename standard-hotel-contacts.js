@@ -4,6 +4,7 @@
  const approved=["Fal","Moncef","Djo","Younes","Yaguy","Adelia","Diego","Soumira","Aline","Sophia","Élisa","Estella"];
  const key=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("fr").replace(/[^a-z0-9]+/g," ").trim();
  const lookup=new Map(approved.map(name=>[key(name),name]));
+ const phoneKey=value=>{let digits=String(value||"").replace(/\D/g,"");if(digits.startsWith("0032"))digits="32"+digits.slice(4);else if(digits.startsWith("0")&&digits.length===10)digits="32"+digits.slice(1);return digits;};
  function stage(contacts){
   const matches=new Map(),ignored=[],conflicts=[];
   for(const entry of Array.isArray(contacts)?contacts:[]){
@@ -16,14 +17,14 @@
    if(!name||!/^\+?[0-9][0-9 ()-]{5,23}$/.test(phone)){ignored.push(raw);continue;}
    if(matches.has(name)){
     const prior=matches.get(name);
-    if(prior.phone.replace(/\D/g,"")!==phone.replace(/\D/g,""))conflicts.push({type:"same-name-different-phone",name,phones:[prior.phone,phone]});
+    if(phoneKey(prior.phone)!==phoneKey(phone))conflicts.push({type:"same-name-different-phone",name,phones:[prior.phone,phone]});
     ignored.push(raw);continue;
    }
    matches.set(name,{name,phone,nativeId:String(entry.nativeId||"")});
   }
   const owners=new Map();
   for(const entry of matches.values()){
-   const number=entry.phone.replace(/\D/g,"");
+   const number=phoneKey(entry.phone);
    if(owners.has(number)&&owners.get(number)!==entry.name)conflicts.push({type:"same-phone-different-name",names:[owners.get(number),entry.name],phone:entry.phone});
    else owners.set(number,entry.name);
   }
