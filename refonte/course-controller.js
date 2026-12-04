@@ -50,6 +50,24 @@ function create(core,sumupEvent,storage){
       if(added)commit(next);
       return {added,duplicates,invalid};
     },
+    replaceHotelContacts(hotelId,contacts){
+      if(!state.hotels.some(h=>h.id===hotelId)||!Array.isArray(contacts)||contacts.length!==12)throw Error("Import hôtel incomplet.");
+      const existing=state.contacts.filter(c=>c.hotelId===hotelId);
+      const ids=new Set(),names=new Set(),phones=new Set();
+      for(const item of contacts){
+        if(item.hotelId!==hotelId||!item.id||ids.has(item.id)||names.has(item.name)||!item.phone)throw Error("Contacts hôtel invalides ou en doublon.");
+        ids.add(item.id);names.add(item.name);
+        let phone=String(item.phone).replace(/\\D/g,"");if(phone.startsWith("0032"))phone="32"+phone.slice(4);else if(/^0\\d{9}$/.test(phone))phone="32"+phone.slice(1);
+        if(phones.has(phone))throw Error("Numéro partagé entre contacts.");phones.add(phone);
+      }
+      let next=clone(state);
+      // Une seule validation et une seule sauvegarde : aucun import partiel.
+      next.contacts=next.contacts.filter(c=>c.hotelId!==hotelId);
+      for(const item of contacts)next=core.saveDirectory(next,"contacts",clone(item));
+      const hotel=next.hotels.find(h=>h.id===hotelId);
+      if(hotel.defaultContactId&&!next.contacts.some(c=>c.id===hotel.defaultContactId))next.hotels=next.hotels.map(h=>h.id===hotelId?{...h,defaultContactId:null}:h);
+      commit(next);
+    },
     saveDirectory(kind,item,decision){commit(core.saveDirectory(state,kind,clone(item),decision));},
     removeDirectory(kind,id){commit(core.removeDirectory(state,kind,id));},
     reorderVisibleDrivers(ids,from,to){
