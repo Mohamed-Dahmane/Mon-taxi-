@@ -37,6 +37,8 @@ jobs:
           node tests/refonte-google-places-contract.cjs
           node tests/refonte-reliability.cjs
           node tests/refonte-upgrade-2208.cjs
+          git cat-file -e 2c476e3ce8b330d2c9960c348072550560670fe2^{commit} || git fetch origin 2c476e3ce8b330d2c9960c348072550560670fe2
+          node tests/refonte-upgrade-2228.cjs
           node tests/refonte-refund.cjs
           node tests/refonte-fixed-costs.cjs
           node tests/refonte-app-receipts.cjs
