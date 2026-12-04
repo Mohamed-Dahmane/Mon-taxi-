@@ -611,9 +611,63 @@ function enableDriverDrag(badge,row,list){
  for(const event of ["pointercancel","lostpointercapture"])badge.addEventListener(event,clear);
  badge.addEventListener("contextmenu",e=>e.preventDefault());
 }
+// Import isolé : aucune écriture Samsung, aucune modification avant confirmation.
+const standardNames=["Fal","Moncef","Djo","Younes","Yaguy","Adelia","Diego","Soumira","Aline","Sophia","Élisa","Estella"];
+const standardKey=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
+const standardPhoneKey=value=>{let n=String(value||"").replace(/\D/g,"");if(n.startsWith("0032"))n="32"+n.slice(4);else if(/^0\d{9}$/.test(n))n="32"+n.slice(1);return n;};
+let standardStage=[],standardImportPending=false;
+function standardHotel(){return controller.snapshot().hotels.find(h=>standardKey(h.name)==="thestandard"||standardKey(h.name)==="standardhotel");}
+function stageStandardBatch(rows){
+ for(const row of rows||[]){
+  const raw=String(row.name||"").trim();
+  if(!/^(?:the\s+)?standard\s+hotel\b/i.test(raw))continue;
+  const normalized=standardKey(raw.replace(/^(?:the\s+)?standard\s+hotel\b[\s:—–-]*/i,""));
+  const name=standardNames.find(n=>standardKey(n)===normalized);
+  const phone=String(row.phone||"").trim();
+  if(name&&/^\+?[0-9][0-9 ()-]{5,23}$/.test(phone)&&!standardStage.some(c=>c.name===name&&standardPhoneKey(c.phone)===standardPhoneKey(phone)))standardStage.push({name,phone,nativeId:String(row.nativeId||"")});
+ }
+}
+function standardStageIssues(){
+ const issues=[];
+ for(const a of standardStage)for(const b of standardStage){
+  if(a===b)continue;
+  if(a.name===b.name&&standardPhoneKey(a.phone)!==standardPhoneKey(b.phone))issues.push("Numéros différents pour "+a.name);
+  if(a.name!==b.name&&standardPhoneKey(a.phone)===standardPhoneKey(b.phone))issues.push("Numéro partagé : "+a.name+" / "+b.name);
+ }
+ return [...new Set(issues)];
+}
+function renderStandardImport(){
+ const host=$("directory-contacts");
+ if(!host)return;
+ let panel=$("standard-import-panel");
+ if(!panel){panel=document.createElement("section");panel.id="standard-import-panel";panel.className="card";host.parentNode.insertBefore(panel,host);}
+ panel.replaceChildren();
+ const hotel=standardHotel();
+ if(!hotel){panel.hidden=true;return;}
+ panel.hidden=directoryTab!=="contacts"||($("contact-hotel").value&&$("contact-hotel").value!==hotel.id);
+ if(panel.hidden)return;
+ const title=document.createElement("h3");title.textContent="The Standard · 12 contacts Samsung";panel.append(title);
+ const info=document.createElement("p");info.textContent="Sélection préparatoire : "+new Set(standardStage.map(c=>c.name)).size+"/12. Aucun changement avant confirmation.";panel.append(info);
+ const choose=document.createElement("button");choose.type="button";choose.textContent="Sélectionner dans Samsung";choose.disabled=!!contactRequest;choose.onclick=()=>safe(()=>{if(contactRequest)throw Error("Sélection déjà ouverte.");if(typeof window.TaxiContacts?.pickDrivers!=="function")throw Error("Import disponible sur Android.");contactRequest={kind:"standard",requestId:newId()};window.TaxiContacts.pickDrivers(contactRequest.requestId);});panel.append(choose);
+ const issues=standardStageIssues(),missing=standardNames.filter(n=>!standardStage.some(c=>c.name===n));
+ const review=document.createElement("p");review.textContent=issues.length?"Conflits : "+issues.join(" ; "):missing.length?"Manquants : "+missing.join(", "):standardStage.map(c=>c.name+" : "+c.phone).join(" · ");panel.append(review);
+ const confirmButton=document.createElement("button");confirmButton.type="button";confirmButton.textContent="Confirmer les 12 contacts";confirmButton.disabled=!!contactRequest||!!issues.length||!!missing.length;
+ confirmButton.onclick=()=>safe(()=>{
+  if(standardStageIssues().length||standardNames.some(n=>!standardStage.some(c=>c.name===n)))throw Error("Sélection incomplète ou ambiguë.");
+  const snapshot=controller.snapshot(),existing=snapshot.contacts.filter(c=>c.hotelId===hotel.id);
+  if(!confirm("Remplacer uniquement les contacts The Standard dans Mon Taxi Pro ? Les autres hôtels, chauffeurs et commissions historiques sont conservés. Samsung ne sera pas modifié."))return;
+  const changes=standardNames.map(name=>{const incoming=standardStage.find(c=>c.name===name),prior=existing.find(c=>standardKey(c.name)===standardKey(name));return {id:prior?.id||newId(),hotelId:hotel.id,name,phone:incoming.phone,nativeId:incoming.nativeId};});
+  // Préserver les identifiants historiques des contacts conservés.
+  for(const item of changes)controller.saveDirectory("contacts",item);
+  for(const old of existing)if(!changes.some(c=>c.id===old.id))controller.removeDirectory("contacts",old.id);
+  standardStage=[];renderDirectory();message("The Standard : 12 contacts mis à jour. Aucun contact Samsung modifié.");
+ });panel.append(confirmButton);
+ const cancel=document.createElement("button");cancel.type="button";cancel.textContent="Vider la sélection";cancel.onclick=()=>{standardStage=[];renderStandardImport();};panel.append(cancel);
+}
 function renderDirectory(){
  const s=controller.snapshot();
  selectOptions($('contact-hotel'),s.hotels,"Tous les hôtels");
+ renderStandardImport();
  const hotelId=$('contact-hotel').value,hotel=s.hotels.find(h=>h.id===hotelId);
  $('contact-list-title').textContent=hotel?"Contacts — "+hotel.name:"Tous les contacts des hôtels";
  $('add-contact').disabled=!hotelId||!!contactRequest;
@@ -783,6 +837,7 @@ window.addEventListener("taxi-contacts-result",e=>{
  if(!request||d?.requestId!==request.requestId)return;
  contactRequest=null;safe(()=>{
   renderDirectory();if(d.error)throw Error(d.error);
+  if(request.kind==="standard"){if($("directory").hidden)return;stageStandardBatch(d.contacts||[]);renderDirectory();return;}
   if(request.kind==="batch"){
    if($("directory").hidden)return;
    for(const c of d.contacts||[])driverBatch.push({id:newId(),name:c.name||"",nativeId:c.nativeId||"",phone:c.phone||""});
