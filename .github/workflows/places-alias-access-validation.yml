@@ -9,6 +9,8 @@ on:
       - 'tests/standard-hotel-replacement.cjs'
       - 'standard-hotel-contacts.js'
       - 'refonte/course-ui.js'
+      - 'refonte/course-controller.js'
+      - 'tests/refonte-standard-atomic.cjs'
       - 'tests/refonte-google-places-contract.cjs'
       - 'tests/refonte-position-name-browser.cjs'
       - '.github/workflows/places-alias-access-validation.yml'
@@ -25,6 +27,7 @@ jobs:
         with:
           node-version: '22'
       - run: node --check refonte/course-ui.js
+      - run: node tests/refonte-standard-atomic.cjs
       - run: node tests/refonte-google-places-contract.cjs
       - run: node tests/standard-hotel-contact-contract.cjs
       - run: node tests/standard-hotel-samsung-stage.cjs
