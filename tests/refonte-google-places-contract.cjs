@@ -82,3 +82,10 @@ assert.deepEqual(imported.snapshot(),c.snapshot());
 c.changeDestination("place-course","Destination manuelle");
 assert.equal(c.snapshot().courses[0].placeRefs.to,undefined);
 console.log("Place IDs : validation, sauvegarde, arrêts terminés, modification et migration sans coordonnées : OK.");
+
+// Personal labels are driver-authored, persisted locally, and editable without changing place IDs.
+assert.match(ui,/personalPlaceLabelsKey="taxi:personal-place-labels:v1"/);
+assert.match(ui,/localStorage\.setItem\(personalPlaceLabelsKey,JSON\.stringify\(labels\)\)/);
+assert.match(ui,/personalPlaceLabel\(choice\.placeId\)/);
+assert.match(ui,/dataset\.personalPlaceRename="true"/);
+assert.match(ui,/assignAddress\(field,label,id\)/);
