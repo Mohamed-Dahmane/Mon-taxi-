@@ -1825,6 +1825,7 @@ public class MainActivity extends Activity {
  }
  @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
   super.onRequestPermissionsResult(code,permissions,results);
+  if(code==TaxiContactsBridge.CONTACT_PERMISSION){if(taxiContacts!=null)taxiContacts.contactPermissionResult();return;}
   if(code==137){if(checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED)readTaxiPosition();else taxiLocationResult(null,"Localisation précise non autorisée.");return;}
   if(code==36&&results.length>0&&results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED){
    enableExactTaxiReminders();
