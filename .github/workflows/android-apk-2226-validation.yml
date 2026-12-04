@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['fix/2226-sumup-retry']
-    paths: ['.github/workflows/android-apk-2226-validation.yml', 'app/build.gradle', 'app/src/main/java/be/montaxi/gestion/MainActivity.java', 'refonte/**', 'tests/pro-2221-native-rejection.cjs', 'tests/refonte-upgrade-2208.cjs', 'tests/refonte-directory-usability-browser.cjs']
+    paths: ['.github/workflows/android-apk-2226-validation.yml', 'app/build.gradle', 'app/src/main/java/be/montaxi/gestion/MainActivity.java', 'refonte/**', 'tests/refonte-reliability.cjs', 'tests/pro-2221-native-rejection.cjs', 'tests/refonte-upgrade-2208.cjs', 'tests/refonte-directory-usability-browser.cjs']
 permissions:
   contents: write
   actions: read
