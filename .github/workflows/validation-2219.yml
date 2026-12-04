@@ -1,0 +1,31 @@
+name: Mon Taxi Pro 2219 - validation technique
+on:
+  push:
+    branches: [validation/mon-taxi-pro-2219]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    if: github.ref_name == 'validation/mon-taxi-pro-2219'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Préparer les tests navigateur
+        run: |
+          npm install --no-save playwright
+          command -v google-chrome || npx playwright install --with-deps chromium
+      - name: Audit des parcours modifiés
+        run: |
+          export CHROME_PATH="$(command -v google-chrome || true)"
+          failed=0
+          for test in tests/refonte-active-delete-browser.cjs tests/refonte-directory-usability-browser.cjs tests/refonte-appli-fiche-browser.cjs tests/refonte-ergonomie-audit.cjs tests/refonte-signature-lock-browser.cjs tests/pro-airport-commission.cjs tests/pro-2219-payment.cjs; do
+            echo "::group::$test"
+            node "$test" || { echo "::error::$test a échoué"; failed=1; }
+            echo "::endgroup::"
+          done
+          exit "$failed"
