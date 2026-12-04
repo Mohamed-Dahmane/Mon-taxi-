@@ -38,6 +38,21 @@ function create(core,sumupEvent,storage){
       return clone(get(id));
     },
     setReceiptProfile(p){commit(core.setReceiptProfile(state,clone(p)));},
+    importHotelContacts(hotelId,items){
+      if(!state.hotels.some(h=>h.id===hotelId))throw Error("Hôtel introuvable.");
+      let next=state,added=0,duplicates=0,invalid=0;
+      for(const row of items){
+        const item={...row,hotelId};
+        const matches=core.directoryMatches(next,"contacts",item);
+        if(matches.some(p=>p.hotelId===hotelId)){duplicates++;continue;}
+        try{
+          const candidate=core.saveDirectory(next,"contacts",item,matches.length?"keep":undefined);
+          core.validateState(candidate);next=candidate;added++;
+        }catch(error){invalid++;}
+      }
+      if(added)commit(next);
+      return {added,duplicates,invalid};
+    },
     importDrivers(items){
       let next=state,added=0,duplicates=0,invalid=0;
       for(const item of items){
