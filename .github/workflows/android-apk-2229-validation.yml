@@ -1,15 +1,15 @@
-name: Mon Taxi Pro 2231 - validation SumUp
+name: Mon Taxi Pro 2232 - validation ergonomie
 on:
   workflow_dispatch:
   push:
     branches:
-      - fix/mon-taxi-pro-2230-sumup
+      - fix/pro-2232-compact-keyboard
 permissions:
   contents: write
   actions: read
 jobs:
   android:
-    if: github.ref_name == 'fix/mon-taxi-pro-2230-sumup'
+    if: github.ref_name == 'fix/pro-2232-compact-keyboard'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -152,16 +152,16 @@ jobs:
           test -n "$expected" && test "$actual" = "$expected" || { echo "Certificat stable absent ou différent : publication bloquée"; exit 1; }
           echo "Certificat de signature identique à la référence installée : OK"
           badging=$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging app/build/outputs/apk/release/app-release.apk)
-          printf '%s\n' "$badging" | grep -F "package: name='be.montaxi.pro' versionCode='2231' versionName='Mon Taxi Pro 2231'" >/dev/null
+          printf '%s\n' "$badging" | grep -F "package: name='be.montaxi.pro' versionCode='2232' versionName='Mon Taxi Pro 2232'" >/dev/null
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/Mon-Taxi-Pro-2231.apk
-          (cd dist && sha256sum Mon-Taxi-Pro-2231.apk > Mon-Taxi-Pro-2231.sha256)
+          cp app/build/outputs/apk/release/app-release.apk dist/Mon-Taxi-Pro-2232.apk
+          (cd dist && sha256sum Mon-Taxi-Pro-2232.apk > Mon-Taxi-Pro-2232.sha256)
       - name: Vérifier le contenu réellement embarqué dans l'APK
         run: |
           python3 - <<'PY'
           import zipfile
           from pathlib import Path
-          apk=Path('dist/Mon-Taxi-Pro-2231.apk')
+          apk=Path('dist/Mon-Taxi-Pro-2232.apk')
           expected={'index.html','clean-core.js','course-controller.js','sumup-course-payment.js','course-ui.js'}
           with zipfile.ZipFile(apk) as z:
               app_sources={n.removeprefix('assets/') for n in z.namelist() if n.startswith('assets/') and n.endswith(('.html','.js','.css')) and '/' not in n.removeprefix('assets/')}
@@ -192,7 +192,7 @@ jobs:
           retention-days: 7
       - uses: actions/upload-artifact@v6
         with:
-          name: Mon-Taxi-Pro-2231-signe
+          name: Mon-Taxi-Pro-2232-signe
           path: dist/
           if-no-files-found: error
           retention-days: 14
@@ -201,12 +201,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag=mon-taxi-pro-2231-validation-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}
+          tag=mon-taxi-pro-2232-validation-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "La release existe déjà : publication arrêtée pour éviter un remplacement."
             exit 1
           fi
-          gh release create "$tag" --target "$GITHUB_SHA" --draft --prerelease --title "Mon Taxi Pro 2231 — validation sur Fold" --notes "APK 2231 de validation interne signée, paiement SumUp à vérifier sur téléphone. Ne pas publier en production. Tester à l’arrêt. Base locale conservée temporairement." dist/Mon-Taxi-Pro-2231.apk dist/Mon-Taxi-Pro-2231.sha256
+          gh release create "$tag" --target "$GITHUB_SHA" --draft --prerelease --title "Mon Taxi Pro 2232 — validation sur Fold" --notes "APK 2232 de validation interne signée, paiement SumUp à vérifier sur téléphone. Ne pas publier en production. Tester à l’arrêt. Base locale conservée temporairement." dist/Mon-Taxi-Pro-2232.apk dist/Mon-Taxi-Pro-2232.sha256
 
 # Validation des nouvelles tentatives SumUp.
 
