@@ -57,6 +57,17 @@ const bad=unit.snapshot();delete bad.courses.find(x=>x.id===archived.id).charged
   await p.reload();await planning();await card("active").locator(".course-card-route").click();await p.locator("#ride-amount-open").click();assert.equal(await p.locator("#ride-amount-value").inputValue(),"42,50");
   await p.evaluate(()=>window.taxiSystemNavigateBack());assert.ok(await p.locator("#ride").isVisible());
   await p.locator("#ride-next").click();assert.ok(await p.locator("#payment").isVisible());assert.equal(await p.locator("#amount").inputValue(),"42,50");assert.equal((await course("active")).status,"awaiting_payment");assert.deepEqual((await state()).ledger,[]);
+  const amount=p.locator("#amount");
+  const key=digit=>p.locator('[data-money-key="'+digit+'"]').click();
+  await amount.click();for(const digit of ["3","5","done"])await key(digit);
+  assert.equal(await amount.inputValue(),"35,00");
+  await amount.click();for(const digit of ["3","4","8","0"])await key(digit);
+  assert.equal(await amount.inputValue(),"34,80");
+  await key("back");for(const digit of ["5","done"])await key(digit);
+  assert.equal(await amount.inputValue(),"34,85");
+  await amount.click();for(const digit of ["1","2","5","0","decimal","3","done"])await key(digit);
+  assert.equal(await amount.inputValue(),"1250,30");
+  assert.deepEqual((await state()).ledger,[]);
   await planning();const van=card("planned-van"),car=card("planned-car");
   await van.locator("summary").click();await van.getByRole("button",{name:"Attribuer chauffeur",exact:true}).click();
   assert.equal(await van.getByLabel("Critère véhicule").inputValue(),"van");

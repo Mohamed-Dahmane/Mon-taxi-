@@ -65,6 +65,45 @@ driver("driverc","Nuit","+32470000004","car",{day:false,night:true},1);
   await p.locator("#person-name").fill("Michel");await p.locator("#person-phone").fill("+32470000005");
   await p.locator("#person-form button[type=submit]").click();
   assert.match(await p.locator("#drivers-list").innerText(),/Michel/);
+  const driverRow=p.locator('#drivers-list [data-dir-id=drivera]');
+  const names=await p.locator("#drivers-list .directory-name strong").allTextContents();
+  const driverName=driverRow.locator("strong");
+  await driverName.scrollIntoViewIfNeeded();
+  const bounds=await driverName.boundingBox();
+  const cdp=await ctx.newCDPSession(p);
+  await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x:bounds.x+bounds.width/2,y:bounds.y+bounds.height/2}]});
+  await new Promise(resolve=>setTimeout(resolve,560));
+  await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+  await cdp.detach();
+  const priority=p.getByRole("dialog",{name:"Éric Van"});
+  await priority.getByRole("button",{name:"Standard",exact:true}).click();
+  assert.equal(await driverRow.locator(".directory-priority").innerText(),"3 Standard");
+  assert.deepEqual(await p.locator("#drivers-list .directory-name strong").allTextContents(),names);
+  assert.ok(await p.locator("#directory-lists").isVisible());
+  const savedDriver=await p.evaluate(()=>JSON.parse(localStorage.getItem("mon-taxi-android-refonte:v1")).state.drivers.find(d=>d.id==="drivera"));
+  assert.deepEqual(savedDriver,{...c.snapshot().drivers.find(d=>d.id==="drivera"),priorityClass:3});
+  await driverRow.press("Shift+F10");
+  assert.ok(await priority.isVisible());
+  await p.evaluate(()=>window.taxiSystemNavigateBack());
+  assert.equal(await priority.isVisible(),false);
+  await p.locator("#menu-toggle").click();await p.locator('#main-menu [data-go=dispatch]').click();
+  const dispatch=p.locator("#dispatch-driver"),sort=p.locator("#dispatch-sort");
+  const order=()=>dispatch.locator('option:not([value=""])').evaluateAll(options=>options.map(o=>o.value));
+  await dispatch.selectOption("drivera");
+  for(const [mode,expected] of [
+   ["az",["driverb","drivera",null,"driverc"]],
+   ["za",["driverc",null,"drivera","driverb"]],
+   ["level",["driverc","drivera","driverb",null]],
+   ["priority",["drivera","driverb","driverc",null]]
+  ]){
+   await sort.selectOption(mode);
+   assert.deepEqual((await order()).map(id=>id.startsWith("driver")?id:null),expected);
+   assert.equal(await dispatch.inputValue(),"drivera");
+  }
+  await p.locator('[data-page="home"]').click();await p.locator('#home [data-go="reservation"]').click();
+  const room=p.locator("#reservation-room");
+  assert.equal(await room.getAttribute("inputmode"),"numeric");
+  await room.fill("0204");assert.equal(await room.inputValue(),"0204");
   await p.locator("#menu-toggle").click();await p.locator('#main-menu [data-go=accounts]').filter({hasText:"Comptabilité"}).click();
   await p.locator("#fixed-add").click();await p.locator("#fixed-name").fill("Assurance");await p.locator("#monthly-fixed").click();
   await p.locator('[data-money-key="3"]').click();await p.locator('[data-money-key="0"]').click();await p.locator('[data-money-key="done"]').click();

@@ -85,6 +85,12 @@ function create(core,sumupEvent,storage){
     },
     saveDirectory(kind,item,decision){commit(core.saveDirectory(state,kind,clone(item),decision));},
     removeDirectory(kind,id){commit(core.removeDirectory(state,kind,id));},
+    setDriverPriority(id,priorityClass){
+      const driver=state.drivers.find(row=>row.id===id);
+      if(!driver||![1,2,3].includes(priorityClass))throw Error("Priorité du chauffeur invalide.");
+      if(driver.priorityClass===priorityClass)return;
+      commit({...state,drivers:state.drivers.map(row=>row.id===id?{...row,priorityClass}:row)});
+    },
     reorderVisibleDrivers(ids,from,to){
       if(new Set(ids).size!==ids.length||!ids.includes(from)||!ids.includes(to))throw Error("Sélection invalide.");
       const visible=new Set(ids),rows=state.drivers.filter(d=>visible.has(d.id));

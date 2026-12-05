@@ -221,8 +221,7 @@ window.addEventListener("taxi-receipt-result",e=>safe(()=>{
  if(!$("receipt").hidden){$("receipt-summary").textContent=receiptData(receiptCourse);if(d.error)$("receipt-status").textContent=d.error;else requestReceiptPreview();}
 }));
 const euros=cents=>new Intl.NumberFormat("fr-BE",{style:"currency",currency:"EUR"}).format(cents/100);
-// A monetary field always represents integer cents; typing appends digits from the right.
-// Monetary input is in euros, not a shifting cent counter. A separator explicitly enters cents.
+// Dans une saisie compacte de quatre chiffres ou plus, les deux derniers sont les centimes.
 function moneyField(e){return e.target instanceof HTMLInputElement&&e.target.hasAttribute("data-money");}
 function normalizeMoneyField(el){
  const value=String(el.value).trim();
@@ -239,7 +238,7 @@ document.addEventListener("paste",e=>{
  if(!/^\d{1,9}(?:[,.]\d{1,2})?$/.test(v)){message("Montant collé invalide : utilise des euros et deux décimales au maximum.",true);return;}
  e.target.value=v.replace(".",",");normalizeMoneyField(e.target);e.target.dispatchEvent(new Event("input",{bubbles:true}));
 });
-let moneyTarget=null,moneyFresh=false;
+let moneyTarget=null,moneyFresh=false,moneyInput=null;
 const moneyPad=document.createElement("div");
 moneyPad.className="money-pad";moneyPad.hidden=true;moneyPad.setAttribute("role","group");moneyPad.setAttribute("aria-label","Clavier des montants");
 const moneyCurrency=document.createElement("div");moneyCurrency.className="money-pad-currency";moneyCurrency.textContent="EUR · €";moneyPad.append(moneyCurrency);
@@ -253,7 +252,7 @@ for(const [key,label] of keys){
  moneyPad.append(button);
 }
 function closeMoneyPad(){
- const el=moneyTarget;moneyTarget=null;moneyPad.hidden=true;moneyPad.remove();
+ const el=moneyTarget;moneyTarget=null;moneyInput=null;moneyPad.hidden=true;moneyPad.remove();
  if(el){normalizeMoneyField(el);if(document.activeElement===el)el.blur();}
 }
 function openMoneyPad(el){
@@ -265,7 +264,6 @@ function openMoneyPad(el){
  if(!moneyFresh&&/^\d+,00$/.test(el.value))el.value=el.value.slice(0,-3);
  const field=el.closest(".field")||el;
  field.after(moneyPad);moneyPad.hidden=false;
- requestAnimationFrame(()=>{if(moneyTarget===el&&el.isConnected)field.scrollIntoView({block:"start",inline:"nearest"});});
 }
 function moneyKeyValue(value,key){
  if(key==="clear")return "";
@@ -273,12 +271,13 @@ function moneyKeyValue(value,key){
  if(key==="back")return raw.slice(0,-1);
  if(key==="decimal"){
   if(raw.includes(","))return raw;
+  if(raw.length>9)throw Error("Montant : neuf chiffres avant la virgule au maximum.");
   return (raw||"0")+",";
  }
  if(!/^\d{1,2}$/.test(key))throw Error("Touche inconnue.");
  if(raw==="0"&&!raw.includes(","))raw="";
  const next=raw+key;
- if(!/^\d{1,9}(?:,\d{0,2})?$/.test(next))throw Error("Montant : neuf chiffres et deux décimales maximum.");
+ if(!/^(?:\d{1,11}|\d{1,9},\d{0,2})$/.test(next))throw Error("Montant : neuf chiffres et deux décimales maximum.");
  return next;
 }
 moneyPad.addEventListener("pointerdown",e=>{if(e.target.closest("button"))e.preventDefault();});
@@ -290,15 +289,28 @@ moneyPad.addEventListener("click",e=>{
   // Effacer is also available when a pasted amount was malformed.
   const replace=moneyFresh&&key!=="back";
   moneyFresh=false;
-  el.value=key==="clear"?"":moneyKeyValue(replace?"":el.value,key);
+  const previous=moneyInput?.display===el.value?moneyInput.raw:el.value;
+  const raw=moneyKeyValue(replace?"":previous,key);
+  const display=/^\d{4,}$/.test(raw)?Number(raw.slice(0,-2))+","+raw.slice(-2):raw;
+  moneyInput={raw,display};
+  el.value=display;
   el.setSelectionRange(el.value.length,el.value.length);
   el.dispatchEvent(new Event("input",{bubbles:true}));
   el.dispatchEvent(new Event("change",{bubbles:true}));
  }catch(err){message(err.message,true);}
 });
-document.addEventListener("focusin",e=>{if(moneyField(e))openMoneyPad(e.target);});
+// Wait for the tap to finish before inserting the keypad and changing the layout.
+let moneyPointerField=null;
+document.addEventListener("pointerdown",e=>{moneyPointerField=moneyField(e)?e.target:null;},true);
+for(const event of ["pointerup","pointercancel"])document.addEventListener(event,()=>{moneyPointerField=null;},true);
+document.addEventListener("focusin",e=>{if(moneyField(e)&&moneyPointerField!==e.target)openMoneyPad(e.target);});
 document.addEventListener("click",e=>{
- if(moneyField(e)){openMoneyPad(e.target);return;}
+ if(moneyField(e)){
+  const el=e.target;
+  openMoneyPad(el);
+  requestAnimationFrame(()=>{if(moneyTarget===el&&el.isConnected)(el.closest(".field")||el).scrollIntoView({block:"start",inline:"nearest"});});
+  return;
+ }
  if(moneyTarget&&!moneyPad.contains(e.target))closeMoneyPad();
 });
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&moneyTarget){e.preventDefault();closeMoneyPad();}});
@@ -678,11 +690,45 @@ function returnDirectoryList(){
  const previous=directorySelected;directorySelected=null;clearPerson();clearDelete();renderDirectory();
  requestAnimationFrame(()=>{window.scrollTo(0,directoryScroll);if(previous)[...$(previous.kind+"-list").children].find(e=>e.dataset.dirId===previous.id)?.focus({preventScroll:true});});
 }
-function enableDriverDrag(badge,row,list){
- badge.style.touchAction="none";
- badge.style.userSelect="none";
- badge.title="Maintenir puis glisser pour déplacer le chauffeur";
- let timer=null,held=false,pointer=null,startY=0,target=null;
+function sortDirectoryItems(items,mode,contacts){
+ if(mode==="level")items.sort((a,b)=>driverRank(a,contacts)-driverRank(b,contacts));
+ else if(mode==="az"||mode==="za")items.sort((a,b)=>(mode==="az"?1:-1)*a.name.localeCompare(b.name,"fr",{sensitivity:"base"}));
+ return items;
+}
+function renderDispatchDrivers(){
+ const {drivers,contacts}=controller.snapshot();
+ selectOptions($("dispatch-driver"),sortDirectoryItems(drivers,$("dispatch-sort").value,contacts),"Choisir un chauffeur");
+}
+const driverPriorityDialog=$("driver-priority-dialog");
+let priorityDriverId=null;
+driverPriorityDialog.addEventListener("click",event=>{
+ const choice=event.target.closest("button");
+ if(!choice)return;
+ if(choice.id==="driver-priority-cancel"){driverPriorityDialog.close();return;}
+ safe(()=>{
+  controller.setDriverPriority(priorityDriverId,Number(choice.value));
+  driverPriorityDialog.close();
+  renderDirectory();
+  [...$("drivers-list").children].find(row=>row.dataset.dirId===priorityDriverId)?.focus({preventScroll:true});
+ });
+});
+function showDriverPriority(row){
+ if(driverPriorityDialog.open)return;
+ priorityDriverId=row.dataset.dirId;
+ $("driver-priority-title").textContent=row.querySelector("strong").textContent;
+ driverPriorityDialog.showModal();
+}
+function enableDriverGesture(badge,row,list,manual){
+ if(manual){
+  badge.style.touchAction="none";
+  badge.title="Maintenir puis glisser pour déplacer le chauffeur";
+ }
+ row.setAttribute("aria-description","Appui long pour modifier la priorité");
+ row.addEventListener("keydown",event=>{
+  if(event.key!=="ContextMenu"&&!(event.shiftKey&&event.key==="F10"))return;
+  event.preventDefault();showDriverPriority(row);
+ });
+ let timer=null,held=false,pointer=null,startX=0,startY=0,target=null,drag=false;
  function highlight(next){
   if(target)target.style.outline="";
   target=next;
@@ -691,33 +737,35 @@ function enableDriverDrag(badge,row,list){
  function clear(){
   clearTimeout(timer);timer=null;highlight(null);pointer=null;held=false;
  }
- badge.addEventListener("pointerdown",e=>{
+ row.addEventListener("pointerdown",e=>{
   if(!e.isPrimary||e.button!==0)return;
-  clear();pointer=e.pointerId;startY=e.clientY;
-  badge.setPointerCapture(pointer);
-  timer=setTimeout(()=>{held=true;highlight(row);},420);
+  clear();pointer=e.pointerId;startX=e.clientX;startY=e.clientY;
+  drag=manual&&badge.contains(e.target);
+  if(drag)row.setPointerCapture(pointer);
+  timer=setTimeout(()=>{held=true;if(drag)highlight(row);},420);
  });
- badge.addEventListener("pointermove",e=>{
+ row.addEventListener("pointermove",e=>{
   if(e.pointerId!==pointer)return;
-  if(!held){if(Math.abs(e.clientY-startY)>8)clear();return;}
+  if(!held||!drag){if(Math.hypot(e.clientX-startX,e.clientY-startY)>8)clear();return;}
   const over=document.elementFromPoint(e.clientX,e.clientY)?.closest("[data-dir-id]");
   highlight(over?.parentElement===list?over:null);
  });
- badge.addEventListener("pointerup",e=>{
+ row.addEventListener("pointerup",e=>{
   if(e.pointerId!==pointer)return;
-  const destination=target,dragged=held;
+  const destination=target,trigger=held;
   clear();
-  if(!dragged)return;
+  if(!trigger)return;
   const suppress=event=>{event.preventDefault();event.stopPropagation();};
   row.addEventListener("click",suppress,{once:true,capture:true});
   setTimeout(()=>row.removeEventListener("click",suppress,true),0);
-  if(destination&&destination!==row)safe(()=>{
+  if(!drag||destination===row){showDriverPriority(row);return;}
+  if(destination)safe(()=>{
    controller.reorderVisibleDrivers([...list.children].map(el=>el.dataset.dirId),row.dataset.dirId,destination.dataset.dirId);
    renderDirectory();
   });
  });
- for(const event of ["pointercancel","lostpointercapture"])badge.addEventListener(event,clear);
- badge.addEventListener("contextmenu",e=>e.preventDefault());
+ for(const event of ["pointercancel","lostpointercapture","pointerleave"])row.addEventListener(event,clear);
+ row.addEventListener("contextmenu",e=>e.preventDefault());
 }
 // Import isolé : aucune écriture Samsung, aucune modification avant confirmation.
 const standardNames=["Fal","Moncef","Djo","Younes","Yaguy","Adelia","Diego","Soumira","Aline","Sophia","Élisa","Estella"];
@@ -786,14 +834,13 @@ function renderDirectory(){
   $("directory-"+kind).hidden=kind!==directoryTab;
   const mode=$(kind+"-sort").value,query=$(kind+"-search").value;
   const items=(kind==="drivers"?s.drivers.filter(d=>matchesDriverService(d,($("driver-van-only").checked?"van":""),$("shift-filter").value)):kind==="contacts"&&hotelId?s.contacts.filter(p=>p.hotelId===hotelId):s[kind].slice()).filter(item=>directorySearchMatch(item,query,s.hotels.find(h=>h.id===item.hotelId)?.name));
-  if(kind==="drivers"&&mode==="level")items.sort((a,b)=>driverRank(a,s.contacts)-driverRank(b,s.contacts));
-  else if(mode!=="priority")items.sort((a,b)=>(mode==="az"?1:-1)*a.name.localeCompare(b.name,"fr",{sensitivity:"base"}));
+  sortDirectoryItems(items,mode,s.contacts);
   const root=$(kind+'-list');root.replaceChildren();
   $(kind+'-empty').hidden=items.length>0;
   $(kind+'-empty').textContent=query?"Aucun résultat.":kind==="contacts"&&hotel?"Aucun contact enregistré pour "+hotel.name+".":kind==="hotels"?"Aucun hôtel enregistré.":kind==="drivers"?"Aucun chauffeur correspondant.":"Aucun contact enregistré.";
   for(const item of items){
    const row=localButton("","open",kind,item.id);row.className="directory-name";
-   if(kind==="drivers"){const badge=document.createElement("span");badge.className="directory-priority";badge.dataset.rank=String(driverRank(item,s.contacts));badge.textContent=badge.dataset.rank+" "+driverPriorityLabel(Number(badge.dataset.rank));badge.setAttribute("aria-label","Priorité "+badge.textContent);row.append(badge);if(mode==="priority")enableDriverDrag(badge,row,root);}
+   if(kind==="drivers"){const badge=document.createElement("span");badge.className="directory-priority";badge.dataset.rank=String(driverRank(item,s.contacts));badge.textContent=badge.dataset.rank+" "+driverPriorityLabel(Number(badge.dataset.rank));badge.setAttribute("aria-label","Priorité "+badge.textContent);row.append(badge);enableDriverGesture(badge,row,root,mode==="priority");}
    const info=document.createElement("span"),name=document.createElement("strong");name.textContent=item.name;info.append(name);
    if(kind!=="hotels"){const meta=document.createElement("small");meta.textContent=kind==="contacts"?(s.hotels.find(h=>h.id===item.hotelId)?.name||""):(driverService(item).category==="van"?"Van":"Voiture")+" · "+(driverService(item).availability.day&&driverService(item).availability.night?"Jour et nuit":driverService(item).availability.day?"Jour":"Nuit");info.append(meta);}
    row.append(info);root.append(row);
@@ -852,13 +899,13 @@ function editPerson(kind,item){
  }
  $("driver-level-field").hidden=kind!=="drivers";$("driver-level").value=String(item.priorityClass||0);$('person-form').querySelector('[data-review]')?.remove();personDraft={kind,...item};$('person-title').textContent=kind==="drivers"?"Chauffeur dans Mon Taxi Pro":"Contact — "+(controller.snapshot().hotels.find(h=>h.id===item.hotelId)?.name||"Hôtel");$('person-name').value=item.name;$('person-phone').value=item.phone;$('person-form').hidden=false;$('person-form').scrollIntoView({block:"nearest"});}
 function clearDelete(){deleteDraft=null;$('directory-delete').hidden=true;}
-for(const kind of ["hotels","contacts","drivers"]){
+for(const kind of ["hotels","contacts","drivers","dispatch"]){
  const select=$(kind+"-sort");
  const key=storeKey+":sort:"+kind;
  const saved=localStorage.getItem(key);
- if(["priority","az","za"].includes(saved)||(kind==="drivers"&&saved==="level"))select.value=saved;
+ if(["priority","az","za"].includes(saved)||(["drivers","dispatch"].includes(kind)&&saved==="level"))select.value=saved;
  select.addEventListener("change",()=>safe(()=>{
-  renderDirectory();
+  if(kind==="dispatch")renderDispatchDrivers();else renderDirectory();
   localStorage.setItem(key,select.value);
  }));
 }
@@ -1745,7 +1792,7 @@ function show(id){
   if(!$("commission-month").value)$("commission-month").value=localDate(new Date()).slice(0,7);
   renderCommissions();
  }
- if(id==="dispatch")selectOptions($("dispatch-driver"),controller.snapshot().drivers,"Choisir un chauffeur");
+ if(id==="dispatch")renderDispatchDrivers();
  if(id==="reservation"){
   const now=new Date();
   if(!$("reservation-date").value)$("reservation-date").value=localDate(now);
@@ -1837,6 +1884,7 @@ function show(id){
  window.scrollTo(0,0);
 }
 window.taxiSystemNavigateBack=function(){
+ if(driverPriorityDialog.open){driverPriorityDialog.close();return true;}
  if(!$("main-menu").hidden){closeMenu();return true;}
  if(receiptInput){closeReceiptKeyboard();return true;}
  if(!moneyPad.hidden){closeMoneyPad();return true;}
