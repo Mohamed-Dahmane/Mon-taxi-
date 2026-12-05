@@ -582,7 +582,10 @@ $('driversSave').onclick=()=>{
  const old=state.drivers.find(x=>x.id===editing);
  if(state.drivers.some(x=>x.id!==editing&&phone(x.phone)===number)&&!confirm('Ce numéro existe déjà. Ajouter / conserver une autre fiche avec ce numéro ?'))return;
  const record=normalizeDriver({...old,id:old?.id||id(),name,phone:number,category:cat,priorityClass:Number($('driversEditPriority').value)||null,acceptsCar:$('driversCarEligible').checked,availability:times,source:old?.source||'manual',manualCategory:true,manualServices:true,manualAvailability:true,localName:old?.localName||!!old&&old.name!==name,localPhone:old?.localPhone||!!old&&old.phone!==number});
- if(commit(old?state.drivers.map(x=>x.id===old.id?record:x):[...state.drivers,record])){selectedDriver=record.id;$('driversEditor').hidden=true;render();status('Fiche enregistrée dans Mon Taxi.');}
+ if(commit(old?state.drivers.map(x=>x.id===old.id?record:x):[...state.drivers,record])){
+  if(old&&old.name!==record.name)root.syncTaxiDriverLinks?.([record],state.drivers);
+  selectedDriver=record.id;$('driversEditor').hidden=true;render();status('Fiche enregistrée dans Mon Taxi.');
+ }
 };
 $('driversDelete').onclick=()=>{const d=state.drivers.find(x=>x.id===editing);if(d)deleteDriver(d);};
 $('driversPhoneEdit').onclick=()=>{const d=state.drivers.find(x=>x.id===editing);if(d?.nativeId&&root.TaxiContacts)root.TaxiContacts.edit(d.nativeId);};
