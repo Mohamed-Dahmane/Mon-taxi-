@@ -52,7 +52,7 @@ core.validateState(fixture);
  const s=await page.evaluate(()=>JSON.parse(localStorage.getItem("mon-taxi-android-refonte:v1")).state);
  assert.equal(s.courses.find(c=>c.id==="demo").refund.amountCents,3500);assert.deepEqual(s.ledger.filter(x=>x.courseId!=="pending-demo"),fixture.ledger);assert.equal(core.dayTotals(s,day).cardNet,-59);
  await page.screenshot({path:"refund-preview/"+width+"-remboursee.png",fullPage:true});
- const cashCard=page.locator("#archive-list article").filter({has:page.getByRole("heading",{name:"Client espèces fictif",exact:true})});
+ const cashCard=page.locator("#archive-list article").filter({has:page.getByText("Client espèces fictif",{exact:true})});
  await cashCard.getByRole("button",{name:"Remboursement",exact:true}).click();assert.match(await cashCard.innerText(),/Espèces/);
  const ca=cashCard.getByLabel("Montant remboursé (€)");assert.equal(await ca.inputValue(),"15,00");await enterAmount(ca,"5");assert.equal(await ca.inputValue(),"5,00");await cashCard.getByRole("button",{name:"Confirmer le remboursement effectué",exact:true}).click();assert.match(await cashCard.innerText(),/Remboursée partiellement/);
  const cs=await page.evaluate(()=>JSON.parse(localStorage.getItem("mon-taxi-android-refonte:v1")).state);assert.equal(core.dayTotals(cs,day).cash,4000);assert.deepEqual(cs.ledger.filter(x=>x.courseId!=="pending-demo"),fixture.ledger);
