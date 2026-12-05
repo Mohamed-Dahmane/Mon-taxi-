@@ -18,7 +18,7 @@ await page.locator("#reservation-time").fill("14:35");await geometry("Reservatio
 assert.ok(await page.locator("#reservation").isVisible());assert.equal(await page.locator("#reservation-time").inputValue(),"14:35");
 await back();assert.ok(await page.locator("#home").isVisible());
 await page.locator("[data-go=reservation]:not([data-jump])").click();assert.equal(await page.locator("#reservation-time").inputValue(),"14:35");await back();
-await page.locator("#menu-toggle").click();await page.locator("#main-menu [data-go=archives]").click();await page.locator("[data-receipt-course=demo]").click();
+await page.locator("#menu-toggle").click();if(!(await page.locator("#main-menu [data-go=archives]").isVisible()))await page.locator("#main-menu summary").filter({hasText:"Historique"}).click();await page.locator("#main-menu [data-go=archives]").click();await page.locator("[data-receipt-course=demo]").click();
 assert.ok(await page.locator("#receipt").isVisible());
 await page.locator("#receipt-pdf-preview").waitFor({state:"visible"});assert.equal(await page.locator("#receipt-summary").isVisible(),false);
 assert.equal(await page.evaluate(()=>pdf[0].reference),"TEST-RECEIPT");assert.equal(await page.evaluate(()=>pdf[0].verified),false);
