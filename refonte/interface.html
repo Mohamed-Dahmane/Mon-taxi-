@@ -97,6 +97,13 @@ main:has(#main-menu:not([hidden])) > :not(header):not(#main-menu){display:none}
 #main-menu button,#main-menu summary{min-height:48px;box-sizing:border-box;width:100%;margin:0;border:0;border-radius:0;background:transparent;text-align:start;padding:8px 12px}
 #main-menu button::after{content:none}
 .nav [data-page="accounts"],.nav [data-page="directory"]{display:none}
+/* Intrinsic vertical flow: expanded fields must reserve their full height. */
+:is(#reservation,#direct,#free-ride) form.card{grid-auto-rows:max-content;align-content:start}
+:is(#reservation,#direct,#free-ride) form.card > details{display:block;height:auto;min-height:0;max-height:none;overflow:visible}
+:is(#reservation,#direct,#free-ride) form.card > details[open]{display:flex;flex-direction:column;align-items:stretch;gap:4px}
+:is(#reservation,#direct,#free-ride) form.card > details:not([open]) > :not(summary){display:none!important}
+:is(#reservation,#direct,#free-ride) form.card > details > *{flex:none}
+@container (max-width:350px){#home>.overview{grid-template-columns:minmax(0,1fr)}}
 </style>
 <style>
 select{font:inherit;color:inherit;min-height:48px;width:100%;min-width:0;background:#191919;border:1px solid var(--line);border-radius:10px;padding:10px}
