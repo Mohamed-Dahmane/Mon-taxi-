@@ -1,10 +1,10 @@
-name: Mon Taxi Pro 2237 - preflight et APK signé
+name: Mon Taxi Pro 2238 - preflight et APK signé
 on:
   push:
     branches: [prepare/pro-2234-remasterisation]
     paths:
       - app/build.gradle
-      - .github/workflows/android-apk-2237-validation.yml
+      - .github/workflows/android-apk-2238-validation.yml
 
 permissions:
   contents: read
@@ -55,6 +55,7 @@ jobs:
           node tests/refonte-conformite-2233.cjs --browser
           node tests/refonte-signature-lock-browser.cjs
           node tests/refonte-course-calendar-browser.cjs
+          node tests/refonte-course-dictation-browser.cjs
           node tests/refonte-system-back-browser.cjs
           node tests/refonte-portrait-browser.cjs
           node tests/refonte-planning-waze-browser.cjs
@@ -178,16 +179,16 @@ jobs:
           test -n "$expected" && test "$actual" = "$expected" || { echo "Certificat stable absent ou différent : publication bloquée"; exit 1; }
           echo "Certificat de signature identique à la référence installée : OK"
           badging=$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging app/build/outputs/apk/release/app-release.apk)
-          printf '%s\n' "$badging" | grep -F "package: name='be.montaxi.pro' versionCode='2237' versionName='Mon Taxi Pro 2237'" >/dev/null
+          printf '%s\n' "$badging" | grep -F "package: name='be.montaxi.pro' versionCode='2238' versionName='Mon Taxi Pro 2238'" >/dev/null
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/Mon-Taxi-Pro-2237.apk
-          (cd dist && sha256sum Mon-Taxi-Pro-2237.apk > Mon-Taxi-Pro-2237.sha256)
+          cp app/build/outputs/apk/release/app-release.apk dist/Mon-Taxi-Pro-2238.apk
+          (cd dist && sha256sum Mon-Taxi-Pro-2238.apk > Mon-Taxi-Pro-2238.sha256)
       - name: Vérifier le contenu réellement embarqué dans l'APK
         run: |
           python3 - <<'PY'
           import zipfile
           from pathlib import Path
-          apk=Path('dist/Mon-Taxi-Pro-2237.apk')
+          apk=Path('dist/Mon-Taxi-Pro-2238.apk')
           expected={'index.html','clean-core.js','course-controller.js','sumup-course-payment.js','course-ui.js'}
           with zipfile.ZipFile(apk) as z:
               app_sources={n.removeprefix('assets/') for n in z.namelist() if n.startswith('assets/') and n.endswith(('.html','.js','.css')) and '/' not in n.removeprefix('assets/')}
@@ -218,7 +219,7 @@ jobs:
           retention-days: 7
       - uses: actions/upload-artifact@v6
         with:
-          name: Mon-Taxi-Pro-2237-signe
+          name: Mon-Taxi-Pro-2238-signe
           path: dist/
           if-no-files-found: error
           retention-days: 14
@@ -227,9 +228,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag=mon-taxi-pro-2237-validation-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}
+          tag=mon-taxi-pro-2238-validation-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "La release existe déjà : publication arrêtée pour éviter un remplacement."
             exit 1
           fi
-          gh release create "$tag" --target "$GITHUB_SHA" --draft --prerelease --title "Mon Taxi Pro 2237 — validation sur Fold" --notes "APK 2237 de validation interne signée, à valider sur Fold avec des données fictives. Installer par-dessus la version existante pour conserver la base locale. Aucune remise à zéro automatique." dist/Mon-Taxi-Pro-2237.apk dist/Mon-Taxi-Pro-2237.sha256
+          gh release create "$tag" --target "$GITHUB_SHA" --draft --prerelease --title "Mon Taxi Pro 2238 — validation sur Fold" --notes "APK 2238 de validation interne signée, à valider sur Fold avec des données fictives. Installer par-dessus la version existante pour conserver la base locale. Aucune remise à zéro automatique." dist/Mon-Taxi-Pro-2238.apk dist/Mon-Taxi-Pro-2238.sha256

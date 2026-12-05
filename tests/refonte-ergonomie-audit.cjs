@@ -18,7 +18,7 @@ function check(label,fn){try{fn()}catch(e){failures.push(label+": "+e.message)}}
    if(u.origin!=="http://taxi.test"||!["interface.html","clean-core.js","course-controller.js","course-ui.js","sumup-course-payment.js"].includes(f))return r.abort();
    return r.fulfill({contentType:f.endsWith(".js")?"application/javascript":"text/html",body:fs.readFileSync("refonte/"+f)});
   });
-  await context.addInitScript(state=>{localStorage.setItem("mon-taxi-android-refonte:v1",JSON.stringify({version:1,state}));},c.snapshot());
+  await context.addInitScript(state=>{localStorage.setItem("mon-taxi-android-refonte:v1",JSON.stringify({version:1,state}));window.TaxiCourseVoice={start:()=>{}};},c.snapshot());
   const p=await context.newPage(),errors=[];p.on("pageerror",e=>errors.push(e.message));await p.goto("http://taxi.test/");
   async function metric(screen,selectors=[]){
    let r=await p.evaluate(({screen,selectors})=>{

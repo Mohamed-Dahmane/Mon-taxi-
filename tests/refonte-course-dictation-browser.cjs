@@ -1,0 +1,93 @@
+"use strict";
+const assert=require("node:assert/strict"),fs=require("node:fs"),{chromium}=require("playwright");
+const create=require("../refonte/course-controller");
+
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,args:["--no-sandbox"]});
+ try{
+  for(const width of require("./refonte-browser-widths.cjs")){
+   const context=await browser.newContext({viewport:{width,height:780},isMobile:true,hasTouch:true,timezoneId:"Europe/Brussels"});
+   const fixture=create();
+   fixture.saveDirectory("hotels",{id:"doubletree",name:"DoubleTree"});
+   fixture.saveDirectory("hotels",{id:"thon",name:"Thon Rogier"});
+   for(const [id,name,phone] of [["day","Day","+32470000011"],["night","Night","+32470000012"],["papa","Papa","+32470000013"]]){
+    fixture.saveDirectory("contacts",{id,name,hotelId:"doubletree",phone});
+   }
+   await context.addInitScript(state=>{
+    const key="mon-taxi-android-refonte:v1";
+    if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({version:1,state}));
+    window.TaxiCourseVoice={start:token=>{window.voiceToken=token;}};
+    window.TaxiContacts={navigateWaze:()=>{},activateCourseBubble:()=>{}};
+   },fixture.snapshot());
+   await context.route("**/*",route=>{
+    const url=new URL(route.request().url()),file=url.pathname.slice(1)||"interface.html";
+    if(url.origin!=="http://taxi.test"||!["interface.html","course-ui.js","clean-core.js","course-controller.js","sumup-course-payment.js"].includes(file))return route.abort();
+    return route.fulfill({contentType:file.endsWith(".js")?"application/javascript":"text/html",body:fs.readFileSync("refonte/"+file)});
+   });
+   const page=await context.newPage(),errors=[];
+   page.on("pageerror",error=>errors.push(error.message));
+   await page.clock.setFixedTime(new Date("2026-12-05T11:00:00Z"));
+   await page.goto("http://taxi.test/");
+   await page.locator('#home [data-go=reservation]').click();
+   await page.locator("#reservation-room").fill("204");
+   const dictation=page.locator("#reservation-dictate");
+   const receive=transcript=>page.evaluate(transcript=>window.dispatchEvent(new CustomEvent("taxi-course-dictation",{detail:{token:window.voiceToken,transcript}})),transcript);
+   const fields=names=>Promise.all(names.map(name=>page.locator("#reservation-"+name).inputValue()));
+   const courses=()=>page.evaluate(()=>JSON.parse(localStorage.getItem("mon-taxi-android-refonte:v1")).state.courses);
+   await dictation.tap();
+   await receive("Nous sommes le 5. Demain réservation au DoubleTree 5h15 un van pour l'aéroport de Bruxelles international. Il y a une commission de 10 euros.");
+   assert.deepEqual(await fields(["from","to","date","time","vehicle","commission","room","hotel"]),["DoubleTree","Aéroport de Bruxelles","2026-12-06","05:15","van","10","204","doubletree"]);
+   assert.deepEqual(await courses(),[]);
+   assert.equal(await page.locator("#reservation-contact").inputValue(),"night");
+
+   await dictation.tap();
+   await receive("Quatorze heures vingt-cinq, commission de douze euros. Deux valises, trois personnes. Aider la cliente. Chambre 305. Client Jean Dupont. Prix fixe 70,50 euros.");
+   assert.deepEqual(await fields(["from","time","commission","room","client","fixed-price"]),["DoubleTree","14:25","12","305","Jean Dupont","70,50"]);
+   assert.match((await fields(["notes"]))[0],/2 valises.*3 personnes.*Aider la cliente/);
+   assert.equal(await page.locator("#reservation-contact").inputValue(),"day");
+   await dictation.tap();
+   await receive("Papa est là.");
+   assert.equal(await page.locator("#reservation-contact").inputValue(),"papa");
+
+   await dictation.tap();
+   await receive(null);
+   assert.deepEqual(await fields(["time","commission"]),["14:25","12"]);
+   assert.deepEqual(errors,[]);
+   await page.locator("#reservation form button[type=submit]").click();
+   const [course]=await courses();
+   assert.equal(course.scheduledAt,"2026-12-06T14:25");
+   assert.equal(course.commissionCents,1200);
+   assert.equal(course.room,"305");
+   assert.equal(course.contactId,"papa");
+   assert.equal(course.fixedPriceCents,7050);
+
+   await page.locator('#home [data-go=direct]').click();
+   await page.locator("#direct-dictate").tap();
+   await receive("Départ du Thon Rogier vers Gare Centrale. Prix fixe 35 euros. Arrêt à Rue Neuve.");
+   assert.equal(await page.locator("#direct-from").inputValue(),"Thon Rogier");
+   assert.equal(await page.locator("#direct-to").inputValue(),"Gare Centrale");
+   assert.equal(await page.locator("#direct-fixed-price").inputValue(),"35,00");
+   assert.equal(await page.locator("#direct [data-stop-address]").inputValue(),"Rue Neuve");
+   await page.locator("#direct form button[type=submit]").click();
+   assert.equal((await courses()).at(-1).fixedPriceCents,3500);
+
+   await page.locator('#home [data-go=free-ride]').click();
+   await page.locator("#free-dictate").tap();
+   await receive("Je suis devant l'hôtel Ton Roger et je vais pour l'aéroport. Prépare-moi un prix de 64,80 euros.");
+   const free=page.locator("#free-ride-form");
+   assert.equal(await free.locator('[name=from]').inputValue(),"Thon Rogier");
+   assert.equal(await free.locator('[name=to]').inputValue(),"l'aéroport");
+   assert.equal(await free.locator('[name=fixedPrice]').inputValue(),"64,80");
+   assert.equal((await courses()).length,2);
+   await free.locator('[name=fixedPrice]').fill("65,00");
+   await free.locator("[type=submit]").click();
+   assert.equal((await courses()).at(-1).fixedPriceCents,6500);
+   assert.ok(await page.locator("#ride").isVisible());
+   await page.locator("#ride-amount-open").click();
+   assert.equal(await page.locator("#ride-amount-value").inputValue(),"65,00");
+   assert.deepEqual(errors,[]);
+   await context.close();
+   console.log("Dictée des champs, brouillon et enregistrement volontaire : "+width+" px");
+  }
+ }finally{await browser.close();}
+})().catch(error=>{console.error(error);process.exitCode=1;});
