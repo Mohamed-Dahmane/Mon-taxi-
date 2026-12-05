@@ -1934,13 +1934,20 @@ function placeSuggestions(state){
    if(key&&!seen.has(key)){seen.add(key);choices.push({label,placeId,source:"personal"});}
   }
  }
+ const frequency=new Map();
+ for(const course of state.courses){
+  for(const label of [!course.placeRefs?.from?course.from:null,!course.placeRefs?.to?course.to:null,...(course.stops||[]).filter((_,i)=>!course.placeRefs?.stops?.[i])]){
+   if(!isReadablePlaceLabel(label))continue;
+   const key=words(label).join(" ");frequency.set(key,(frequency.get(key)||0)+1);
+  }
+ }
  for(const course of [...state.courses].reverse()){
   // A Google-selected address is not reused as an autocomplete catalogue.
   if(!course.placeRefs?.from)add(course.from,"history");
   if(!course.placeRefs?.to)add(course.to,"history");
   (course.stops||[]).forEach((label,i)=>{if(!course.placeRefs?.stops?.[i])add(label,"history");});
  }
- return choices;
+ return choices.sort((a,b)=>Number(b.source==="directory")-Number(a.source==="directory")||(frequency.get(words(b.label).join(" "))||0)-(frequency.get(words(a.label).join(" "))||0));
 }
 function placeKind(types){
  const set=new Set(Array.isArray(types)?types:[]);
