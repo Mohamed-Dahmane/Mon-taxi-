@@ -34,12 +34,27 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),{chromium}=requ
     await field.fill(time);
    }
 
+   async function checkFieldSpacing(kind){
+    const options=page.locator("#"+kind+" form > details");
+    await options.locator("summary").click();
+    const contact=page.locator("#"+kind+"-contact");
+    assert.equal(await contact.locator("..").locator("input,select").count(),1);
+    const commission=await page.locator("#"+kind+"-commission").boundingBox();
+    const payment=await page.locator("#"+kind+"-commission-payment").boundingBox();
+    assert.ok(commission&&payment&&payment.y>=commission.y+commission.height+10);
+    const direction=await page.locator("#"+kind+"-direction").boundingBox();
+    const vehicle=await page.locator("#"+kind+"-vehicle").boundingBox();
+    assert.ok(direction&&vehicle&&vehicle.x>=direction.x+direction.width+8);
+    await options.locator("summary").click();
+   }
    await open("reservation");
+   await checkFieldSpacing("reservation");
    await choose("reservation","jeudi 10 décembre 2026","2026-12-10");
    assert.deepEqual(await courses(),[]);
    await fill("reservation","Hôtel fictif","715");
    await submit("reservation");
    await open("direct");
+   await checkFieldSpacing("direct");
    await page.locator("#direct-date-open").tap();
    await calendar.getByRole("button",{name:"Mois suivant"}).click();
    assert.equal(await calendar.locator("#course-calendar-month").innerText(),"janvier 2027");

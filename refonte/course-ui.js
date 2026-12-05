@@ -2523,7 +2523,7 @@ function suggest(input,choices,accept,addressSearch=false){
  input.parentElement.addEventListener("focusout",e=>{if(!input.parentElement.contains(e.relatedTarget))close();});
  input.form?.addEventListener("reset",close);
 }
-for(const select of document.querySelectorAll("select[name=hotelId]:not([hidden]),select[name=contactId],select[name=driverId],#contact-hotel")){
+for(const select of document.querySelectorAll("select[name=hotelId]:not([hidden]),select[name=driverId],#contact-hotel")){
  const search=document.createElement("input");
  search.type="search";search.placeholder="Rechercher : "+select.labels[0].textContent;
  search.setAttribute("aria-label",search.placeholder);

@@ -641,6 +641,15 @@ main:has(#apps:not([hidden]))>.nav [data-page="directory"]{display:none}
 .money-pad button{min-height:48px;padding:3px 4px;line-height:1.1}
 .money-pad .money-pad-action{grid-column:span 2;font-size:.9rem}
 input,textarea,select{scroll-margin-block:12px}
+:is(#reservation,#direct) form.card{gap:8px}
+:is(#reservation,#direct) form.card .reservation-pair{gap:10px;align-items:end}
+:is(#reservation,#direct) form.card .course-options{gap:14px}
+:is(#reservation,#direct) form.card .course-options .field{gap:6px}
+:is(#reservation,#direct) form.card .field > :is(input,select,textarea,button){min-width:0;max-width:100%}
+#directory-contacts > .field,#link-driver-contact-form{display:grid;gap:8px;margin-block:10px}
+#hotel-contact-actions{display:flex;flex-wrap:wrap;gap:8px}
+#hotel-contact-actions button{flex:1 1 130px}
+
 </style>
 </head>
 <body><main>
@@ -683,7 +692,8 @@ input,textarea,select{scroll-margin-block:12px}
 <div class="field"><label for="reservation-fixed-price">Prix fixe (€) — facultatif</label><input id="reservation-fixed-price" name="fixedPrice" inputmode="none" data-money placeholder="Sans prix fixe"></div><div class="field"><label for="reservation-notes">Remarques / infos complémentaires</label><textarea id="reservation-notes" name="notes" maxlength="500" rows="2" placeholder="Bagages, personnes…"></textarea></div><div class="field"><label for="reservation-phone">Téléphone</label><input id="reservation-phone" name="phone" type="tel" autocomplete="off" maxlength="40"></div>
 
 <div class="field"><label for="reservation-driver">Chauffeur</label><select id="reservation-driver" name="driverId"><option value="">Moi</option></select></div>
-<div class="field"><label for="reservation-commission">Commission annoncée (€ entiers)</label><input id="reservation-commission" name="commission" inputmode="numeric" pattern="[0-9]{0,9}" placeholder="Aucune"><label for="reservation-commission-payment">Règlement de la commission</label><select id="reservation-commission-payment" name="commissionPayment"><option value="">À régler</option><option value="on-site">Payée sur place</option></select><input name="commissionMode" type="hidden" value="auto"><button type="button" id="reservation-commission-default" hidden>Reprendre la commission par défaut</button></div>
+<div class="field"><label for="reservation-commission">Commission annoncée (€ entiers)</label><input id="reservation-commission" name="commission" inputmode="numeric" pattern="[0-9]{0,9}" placeholder="Aucune"><input name="commissionMode" type="hidden" value="auto"><button type="button" id="reservation-commission-default" hidden>Reprendre la commission par défaut</button></div>
+<div class="field"><label for="reservation-commission-payment">Règlement de la commission</label><select id="reservation-commission-payment" name="commissionPayment"><option value="">À régler</option><option value="on-site">Payée sur place</option></select></div>
 </div></details>
 <button class="primary" type="submit">Enregistrer</button>
 </form></section>
@@ -699,7 +709,8 @@ input,textarea,select{scroll-margin-block:12px}
 <details><summary>Options de la course</summary><div class="course-options"><div class="field"><label for="direct-hotel">Hôtel (facultatif)</label><select id="direct-hotel" name="hotelId"><option value="">Autre / aucun</option></select></div>
 <div class="field"><label for="direct-contact">Contact de l'hôtel</label><select id="direct-contact" name="contactId"><option value="">Aucun</option></select></div>
 <div class="field"><label for="direct-driver">Chauffeur</label><select id="direct-driver" name="driverId"><option value="">Moi</option></select></div>
-<div class="field"><label for="direct-commission">Commission annoncée (€ entiers)</label><input id="direct-commission" name="commission" inputmode="numeric" pattern="[0-9]{0,9}" placeholder="Aucune"><label for="direct-commission-payment">Règlement de la commission</label><select id="direct-commission-payment" name="commissionPayment"><option value="">À régler</option><option value="on-site">Payée sur place</option></select><input name="commissionMode" type="hidden" value="auto"><button type="button" id="direct-commission-default" hidden>Reprendre la commission par défaut</button></div>
+<div class="field"><label for="direct-commission">Commission annoncée (€ entiers)</label><input id="direct-commission" name="commission" inputmode="numeric" pattern="[0-9]{0,9}" placeholder="Aucune"><input name="commissionMode" type="hidden" value="auto"><button type="button" id="direct-commission-default" hidden>Reprendre la commission par défaut</button></div>
+<div class="field"><label for="direct-commission-payment">Règlement de la commission</label><select id="direct-commission-payment" name="commissionPayment"><option value="">À régler</option><option value="on-site">Payée sur place</option></select></div>
 <div class="field"><label for="direct-client">Nom du client</label><input id="direct-client" name="client" autocomplete="off" maxlength="160"></div>
 <div class="field"><label for="direct-fixed-price">Prix fixe (€) — facultatif</label><input id="direct-fixed-price" name="fixedPrice" inputmode="none" data-money placeholder="Sans prix fixe"></div><div class="field"><label for="direct-notes">Remarques / infos complémentaires</label><textarea id="direct-notes" name="notes" maxlength="500" rows="2" placeholder="Bagages, personnes…"></textarea></div><div class="field"><label for="direct-phone">Téléphone</label><input id="direct-phone" name="phone" type="tel" autocomplete="off" maxlength="40"></div>
 </div></details>
