@@ -239,7 +239,7 @@ document.addEventListener("paste",e=>{
  if(!/^\d{1,9}(?:[,.]\d{1,2})?$/.test(v)){message("Montant collé invalide : utilise des euros et deux décimales au maximum.",true);return;}
  e.target.value=v.replace(".",",");normalizeMoneyField(e.target);e.target.dispatchEvent(new Event("input",{bubbles:true}));
 });
-let moneyTarget=null,rideAmountFresh=false;
+let moneyTarget=null,moneyFresh=false;
 const moneyPad=document.createElement("div");
 moneyPad.className="money-pad";moneyPad.hidden=true;moneyPad.setAttribute("role","group");moneyPad.setAttribute("aria-label","Clavier des montants");
 const moneyCurrency=document.createElement("div");moneyCurrency.className="money-pad-currency";moneyCurrency.textContent="EUR · €";moneyPad.append(moneyCurrency);
@@ -261,8 +261,8 @@ function openMoneyPad(el){
  if(moneyTarget===el)return;
  if(moneyTarget)closeMoneyPad();
  moneyTarget=el;
- rideAmountFresh=el.id==="ride-amount-value";
- if(!rideAmountFresh&&/^\d+,00$/.test(el.value))el.value=el.value.slice(0,-3);
+ moneyFresh=el.id==="ride-amount-value"||el.hasAttribute("data-replace-money");
+ if(!moneyFresh&&/^\d+,00$/.test(el.value))el.value=el.value.slice(0,-3);
  const field=el.closest(".field")||el;
  field.after(moneyPad);moneyPad.hidden=false;
  requestAnimationFrame(()=>{if(moneyTarget===el&&el.isConnected)field.scrollIntoView({block:"start",inline:"nearest"});});
@@ -288,8 +288,8 @@ moneyPad.addEventListener("click",e=>{
  const key=b.dataset.moneyKey;if(key==="done"){closeMoneyPad();return;}
  try{
   // Effacer is also available when a pasted amount was malformed.
-  const replace=el.id==="ride-amount-value"&&rideAmountFresh&&key!=="back";
-  rideAmountFresh=false;
+  const replace=moneyFresh&&key!=="back";
+  moneyFresh=false;
   el.value=key==="clear"?"":moneyKeyValue(replace?"":el.value,key);
   el.setSelectionRange(el.value.length,el.value.length);
   el.dispatchEvent(new Event("input",{bubbles:true}));
@@ -394,7 +394,7 @@ function persistRideAmount(){
  if((c.paymentDraftCents||0)!==cents)controller.saveRideAmount(c.id,cents);
  $("amount").value=cents?(cents/100).toFixed(2).replace(".",","):"";
 }
-$("ride-amount-value").addEventListener("input",()=>{rideAmountFresh=false;safe(persistRideAmount);});
+$("ride-amount-value").addEventListener("input",()=>{moneyFresh=false;safe(persistRideAmount);});
 function returnFromRideAmount(){
  persistRideAmount();
  if(backTrail[backTrail.length-1]==="ride")backTrail.pop();
@@ -1470,7 +1470,7 @@ function card(c,archived=false){
   }
   if(editableCash){
    const panel=document.createElement("div");panel.className="card";panel.hidden=true;const label=document.createElement("label");label.className="field";label.textContent="Montant réellement encaissé (€)";
-   const amount=document.createElement("input");amount.type="text";amount.inputMode="none";amount.setAttribute("data-money","");amount.value=(actual.amountCents/100).toFixed(2).replace(".",",");label.append(amount);
+   const amount=document.createElement("input");amount.type="text";amount.inputMode="none";amount.setAttribute("data-money","");amount.value=(actual.amountCents/100).toFixed(2).replace(".",",");amount.setAttribute("data-replace-money","");label.append(amount);
    const note=document.createElement("p");note.textContent="Correction locale : aucun nouveau paiement ni nouveau reçu automatique. Le tarif initial reste conservé ; tout supplément est compté en pourboire.";
    const yes=document.createElement("button");yes.type="button";yes.textContent="Enregistrer la correction espèces";const no=document.createElement("button");no.type="button";no.textContent="Annuler la correction";
    panel.append(label,note,yes,no);box.append(panel);
