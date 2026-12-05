@@ -42,7 +42,7 @@ jobs:
           node tests/sumup-oauth-payment-lookup.mjs
           node tests/sumup-oauth-integration.mjs
           node tests/refonte-receipt-credential.cjs
-      - name: Vérifier la dictée, le calendrier, le Planning et le Fold avant compilation
+      - name: Vérifier la dictée des trajets et des chauffeurs, le Planning et le Fold
         run: |
           npm install --no-save playwright
           command -v google-chrome || npx playwright install --with-deps chromium

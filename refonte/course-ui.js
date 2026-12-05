@@ -2680,7 +2680,7 @@ function courseFromDictation(text,referenceDay){
   if(!cue)return "";
   const start=cue.index+cue[0].length;
   const end=Math.min(text.length,...boundaries.filter(index=>index>=start));
-  return text.slice(start,end).trim().split(/[;.!?](?:\s|$)/u)[0].replace(/[\s,:;.!?-]+$/g,"").replace(/\s+(?:et|avec|il y a)$/iu,"").trim().slice(0,limit);
+  return text.slice(start,end).trim().split(/[;.!?](?:\s|$)/u)[0].replace(/[\s,:;.!?-]+$/g,"").replace(/\s+(?:à|et|avec|il y a)$/iu,"").trim().slice(0,limit);
  }
  for(const name of ["from","to","client","room","driver","contact"]){
   const value=readPhrase(cues[name],name==="room"?40:name==="from"||name==="to"?250:160);

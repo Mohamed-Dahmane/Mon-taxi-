@@ -52,7 +52,7 @@ const create=require("../refonte/course-controller");
    const fields=names=>Promise.all(names.map(name=>page.locator("#reservation-"+name).inputValue()));
    const courses=()=>page.evaluate(()=>JSON.parse(localStorage.getItem("mon-taxi-android-refonte:v1")).state.courses);
    assert.ok(await dictation.isDisabled());
-   await receive("Nous sommes le 5. Demain réservation au double tri 5h15 un van pour aller à Charleroi. La chambre numéro deux cent quatre. Il y a une commission de 10 euros.");
+   await receive("Nous sommes le 5. Demain réservation au double tri à 5h15 un van pour aller à Charleroi. La chambre numéro deux cent quatre. Il y a une commission de 10 euros.");
    assert.deepEqual(await fields(["from","to","date","time","vehicle","commission","room","hotel"]),["DoubleTree","Aéroport de Charleroi","2026-12-06","05:15","van","10","204","doubletree"]);
    assert.deepEqual(await courses(),[]);
    assert.equal(await page.locator("#reservation-contact").inputValue(),"night");
