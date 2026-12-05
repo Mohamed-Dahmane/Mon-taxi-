@@ -116,7 +116,7 @@ if(process.argv.includes("--browser"))(async()=>{
   assert.equal(await page.locator("#reservation [data-stop-address]").inputValue(),draft.stops[0]);
   await page.locator("[data-page=planning]").click();
   for(const id of ["planned","loaded","active","pending"])assert.equal(await page.locator('#course-list [data-course="'+id+'"]').isVisible(),true);
-  await page.locator("#menu-toggle").click();await page.locator("#main-menu [data-go=archives]").click();
+  await page.locator("#menu-toggle").click();if(!(await page.locator("#main-menu [data-go=archives]").isVisible()))await page.locator("#main-menu summary").filter({hasText:"Historique"}).click();await page.locator("#main-menu [data-go=archives]").click();
   for(const id of ["cash","card"])assert.equal(await page.locator('#archive-list [data-receipt-course="'+id+'"]').isVisible(),true);
   assert.equal(await page.locator('#archive-list [data-course="deferred"]').isVisible(),true);
   assert.deepEqual(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key),beforeUpgrade);
