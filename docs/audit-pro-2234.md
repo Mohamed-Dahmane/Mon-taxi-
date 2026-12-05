@@ -20,6 +20,8 @@ L’échéance est le **1er janvier 2027 à 00 h 00, heure de Bruxelles**. Prép
 3. Vérifier sur la copie les cas frontière à 23 h 59 et 00 h 00, un paiement de décembre rapproché en janvier, un remboursement intermois, une réservation future, une charge fixe qui traverse la date et une restauration. Comparer les totaux et vérifier l’absence de doublon après relance. La date comptable locale de la course reste la référence pour la recette initiale et le remboursement garde sa propre date.
 4. Après l’échéance, faire confirmer par le propriétaire le périmètre opérationnel et le traitement des opérations en cours avant toute bascule sur l’installation réelle. Conserver l’export avant intervention et le chemin de retour vérifié.
 
-## Avant l’APK signée
+## APK signée de validation
 
-Exécuter les contrôles de la branche sur données fictives, compiler les sources Android puis vérifier les parcours sur le Fold cible, notamment Google Places avec sa configuration autorisée et l’ouverture de l’écran de paiement à l’arrivée. Réserver le passage au code version 2234 au flux de validation de livraison, avec le même package et le certificat de l’installation existante. Faire contrôler l’audit final avant compilation signée et vérifier l’APK et son certificat avant livraison.
+La compilation des sources du commit `3baefab` a réussi dans [GitHub Actions](https://github.com/Mohamed-Dahmane/Mon-taxi-/actions/runs/47504151232). Le flux 2234 relance les tests de migration, de comptabilité et d’ergonomie avant signature. Il vérifie le package `be.montaxi.pro`, le code version 2234, le certificat de l’installation existante et le contenu embarqué. Il dépose l’APK directe dans un brouillon GitHub réservé à la validation.
+
+Sur le Fold cible, installer par-dessus la version existante et vérifier les parcours avec des données fictives, notamment Google Places avec sa configuration autorisée et l’ouverture de l’écran de paiement à l’arrivée. L’APK de validation précède la validation sur appareil et toute décision de déploiement.
