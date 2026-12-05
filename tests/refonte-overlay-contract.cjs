@@ -28,7 +28,7 @@ assert.match(sync,/\}\s*else\s+overlay\.show\(active\)\s*;/,"Une course encore a
 // The archive biometric cancellation adds a nested block before overlay cleanup.
 const destroy=main.slice(main.indexOf("protected void onDestroy(){"),main.indexOf("@Override public void onBackPressed()"));
 assert.match(destroy,/if\(archivePurgeAuth!=null\)\{[^}]*signal\.cancel\(\);\}/);
-assert.match(destroy,/stopTaxiArrivalListener\(\);if\(taxiContacts!=null\)taxiContacts\.detachOverlay\(\);super\.onDestroy\(\);/);
+assert.match(destroy,/stopTaxiArrivalListener\(\);\s*if\(taxiContacts!=null\)taxiContacts\.detachOverlay\(\);\s*super\.onDestroy\(\);/);
 assert.doesNotMatch(main,/onDestroy\(\)[^\n]*hideBubble/);
 assert.match(overlay,/detach\(TaxiContactsBridge owner\)\{if\(bridge\.get\(\)==owner\)bridge\.clear\(\);\}/);
 const html=fs.readFileSync("refonte/interface.html","utf8");

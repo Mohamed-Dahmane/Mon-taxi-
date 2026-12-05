@@ -1884,16 +1884,25 @@ function show(id){
  document.querySelectorAll('[data-page]').forEach(e=>{if(e.dataset.page===id)e.setAttribute('aria-current','page');else e.removeAttribute('aria-current')});
  window.scrollTo(0,0);
 }
-window.taxiSystemNavigateBack=function(){
+window.taxiSystemNavigateBack=function(nativeKeyboardHandled=false){
  if(courseCalendar.open){courseCalendar.close();return true;}
  if(driverPriorityDialog.open){driverPriorityDialog.close();return true;}
  if(!$("main-menu").hidden){closeMenu();return true;}
  if(receiptInput){closeReceiptKeyboard();return true;}
  if(!moneyPad.hidden){closeMoneyPad();return true;}
  const active=document.activeElement;
- if(active&&active.matches("input,textarea,[contenteditable=true]")){active.blur();return true;}
+ if(active&&active.matches("input,textarea,[contenteditable=true]")){
+  active.blur();
+  if(!nativeKeyboardHandled)return true;
+ }
  const page=screens.find(e=>!e.hidden)?.id;
- if(!page||page==="home")return true;
+ if(!page)return true;
+ if(page==="home")return "launcher";
+ if(page==="directory"){
+  if(!$("directory-delete").hidden){clearDelete();return true;}
+  if(!$("person-form").hidden){clearPerson();return true;}
+  if(directorySelected){returnDirectoryList();return true;}
+ }
  if(page==="ride-amount"){safe(returnFromRideAmount);return true;}
  // Never revisit a completed payment or trigger a course transition.
  const course=current();
@@ -1901,8 +1910,11 @@ window.taxiSystemNavigateBack=function(){
   backTrail.length=0;navigatingBack=true;
   try{show("planning");return true;}finally{navigatingBack=false;}
  }
- let target=page==="receipt"?receiptReturn:backTrail.pop();
- if(page==="receipt")backTrail.length=0;
+ let target;
+ if(page==="receipt"){
+  target=receiptReturn;
+  if(backTrail.at(-1)===target)backTrail.pop();
+ }else target=backTrail.pop();
  navigatingBack=true;
  try{
   while(target){

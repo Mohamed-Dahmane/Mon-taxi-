@@ -43,6 +43,8 @@ import android.util.Base64;
 
 public class MainActivity extends Activity {
  private WebView web;
+ private android.window.OnBackInvokedCallback androidBackCallback;
+ private boolean backInProgress;
  private TaxiContactsBridge taxiContacts;
  private boolean recoveryShown=false;
  private final Handler webHealthHandler=new Handler(Looper.getMainLooper());
@@ -975,6 +977,11 @@ public class MainActivity extends Activity {
  }
  @Override public void onCreate(Bundle state) {
   super.onCreate(state);
+  if(Build.VERSION.SDK_INT>=33){
+   androidBackCallback=this::handleSystemBack;
+   getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+    android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,androidBackCallback);
+  }
   // A recreated Activity must not expose the previous course before authentication.
   TaxiCourseOverlay.get(this).hide();
   // Autoriser les captures d'écran demandées par l'utilisateur.
@@ -1868,19 +1875,36 @@ public class MainActivity extends Activity {
    attempt.cancel();
   }
  }
- @Override protected void onDestroy(){if(archivePurgeAuth!=null){CancellationSignal signal=archivePurgeAuth;archivePurgeAuth=null;signal.cancel();}++arrivalSequence;stopTaxiArrivalListener();if(taxiContacts!=null)taxiContacts.detachOverlay();super.onDestroy();}
- @Override public void onBackPressed(){
-  if(!unlocked){super.onBackPressed();return;}
-  if(web==null)return;
-  if(android.os.Build.VERSION.SDK_INT>=30){
+ @Override protected void onDestroy(){
+  if(Build.VERSION.SDK_INT>=33&&androidBackCallback!=null){
+   getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(androidBackCallback);
+   androidBackCallback=null;
+  }
+  if(archivePurgeAuth!=null){CancellationSignal signal=archivePurgeAuth;archivePurgeAuth=null;signal.cancel();}
+  ++arrivalSequence;stopTaxiArrivalListener();
+  if(taxiContacts!=null)taxiContacts.detachOverlay();
+  super.onDestroy();
+ }
+ @Override public void onBackPressed(){handleSystemBack();}
+ private void handleSystemBack(){
+  if(!unlocked||web==null||!isLocalAppPage(web.getUrl())){super.onBackPressed();return;}
+  if(backInProgress)return;
+  if(Build.VERSION.SDK_INT>=30){
    WindowInsets insets=web.getRootWindowInsets();
    if(insets!=null&&insets.isVisible(WindowInsets.Type.ime())){
     android.view.WindowInsetsController controller=web.getWindowInsetsController();
     if(controller!=null){controller.hide(WindowInsets.Type.ime());return;}
    }
   }
-  if(isLocalAppPage(web.getUrl())){
-   web.evaluateJavascript("typeof window.taxiSystemNavigateBack==='function' && window.taxiSystemNavigateBack()",null);
-  }
+  WebView activeWeb=web;
+  backInProgress=true;
+  activeWeb.evaluateJavascript("typeof window.taxiSystemNavigateBack==='function' && window.taxiSystemNavigateBack(true)",result->{
+   backInProgress=false;
+   // Only the explicit home-screen response can leave the app.
+   if(!"\"launcher\"".equals(result)||!resumed||isFinishing()||isDestroyed()
+    ||web!=activeWeb||!unlocked||!isLocalAppPage(activeWeb.getUrl()))return;
+   Intent home=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+   startActivity(home);
+  });
  }
 }
