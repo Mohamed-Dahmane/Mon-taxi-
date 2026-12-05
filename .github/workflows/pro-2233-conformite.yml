@@ -21,6 +21,7 @@ jobs:
           node tests/refonte-tip.cjs
           node tests/refonte-reliability.cjs
           node tests/refonte-fixed-costs.cjs
+          node tests/pro-airport-commission.cjs
           node tests/refonte-app-receipts.cjs
           node tests/refonte-refund.cjs
           node tests/refonte-google-places-contract.cjs

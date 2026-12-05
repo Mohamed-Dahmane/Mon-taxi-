@@ -160,10 +160,39 @@ function makeCore(){
  // nouvelles s'appliquent aux mois complets choisis, sans rétroactivité implicite.
  function validateRecurring(rows){
   if(!Array.isArray(rows)||new Set(rows.map(r=>r?.id)).size!==rows.length||rows.some(r=>!r||!validId(r.id)||typeof r.label!=="string"||!r.label.trim()||r.label.length>160||!validAmount(r.amountCents)||!r.amountCents||!validMonth(r.from)||r.to!==null&&(!validMonth(r.to)||r.to<r.from)))throw Error("Charge récurrente invalide");
+  const groups=new Map();
+  for(const row of rows){const id=row.seriesId??row.id;if(!validId(id))throw Error("Référence de charge invalide");if(!groups.has(id))groups.set(id,[]);groups.get(id).push(row);}
+  for(const group of groups.values()){group.sort((a,b)=>a.from.localeCompare(b.from));for(let i=1;i<group.length;i++)if(!group[i-1].to||group[i-1].to>=group[i].from)throw Error("Périodes de charge superposées");}
  }
  function saveRecurring(s,row){
-  const next={id:row.id,label:String(row.label||"").trim(),amountCents:row.amountCents,from:row.from,to:row.to||null};
+  const next={id:row.id,label:String(row.label||"").trim(),amountCents:row.amountCents,from:row.from,to:row.to||null,...(row.seriesId?{seriesId:row.seriesId}:{})};
   const rows=[...(s.recurringFixed||[]).filter(r=>r.id!==next.id),next];validateRecurring(rows);return {...s,recurringFixed:rows};
+ }
+ function previousMonth(month){
+  if(!validMonth(month))throw Error("Mois invalide");
+  const [y,m]=month.split("-").map(Number);if(y<1)throw Error("Mois invalide");
+  return m>1?String(y).padStart(4,"0")+"-"+String(m-1).padStart(2,"0"):String(y-1).padStart(4,"0")+"-12";
+ }
+ function latestRecurring(s,id){
+  const rows=s.recurringFixed||[],row=rows.find(r=>r.id===id);if(!row)throw Error("Charge introuvable");
+  const seriesId=row.seriesId??row.id;
+  if(rows.some(r=>(r.seriesId??r.id)===seriesId&&r.from>row.from))throw Error("Cette version est archivée. Modifie la dernière version.");
+  return {row,seriesId,rows};
+ }
+ function reviseRecurring(s,id,revision){
+  const {row,seriesId,rows}=latestRecurring(s,id);
+  if(!validMonth(revision.from)||revision.from<row.from)throw Error("Mois d’application antérieur à la charge.");
+  if(revision.from===row.from)return saveRecurring(s,{...revision,id,seriesId});
+  if(!validId(revision.id)||rows.some(r=>r.id===revision.id))throw Error("Identifiant de version invalide.");
+  const history=rows.map(r=>r.id===id?{...r,seriesId,to:r.to&&r.to<revision.from?r.to:previousMonth(revision.from)}:r);
+  return saveRecurring({...s,recurringFixed:history},{...revision,seriesId});
+ }
+ function suspendRecurring(s,id,from){
+  const {row,rows}=latestRecurring(s,id);
+  if(!validMonth(from))throw Error("Mois de suspension invalide");
+  if(row.to&&row.to<from)return s;
+  const next=from<=row.from?rows.filter(r=>r.id!==id):rows.map(r=>r.id===id?{...r,to:previousMonth(from)}:r);
+  validateRecurring(next);return {...s,recurringFixed:next};
  }
  function removeRecurring(s,id){return {...s,recurringFixed:(s.recurringFixed||[]).filter(r=>r.id!==id)};}
  function recurringTotal(s,month){return (s.recurringFixed||[]).filter(r=>r.from<=month&&(!r.to||month<=r.to)).reduce((n,r)=>n+r.amountCents,0);}
@@ -566,7 +595,7 @@ function makeCore(){
   if(s.courses.some(c=>c.status==="payment_pending"||c.refundPending))throw Error("Sauvegarde contenant un paiement incertain : restauration interdite.");
   return s;
  }
- return {cashActual,correctCash,saveRecurring,removeRecurring,recurringTotal,saveExpense,removeExpense,periodTotals,savePersonalPlace,importPersonalPlaces,removePersonalPlace,nearbyPersonalPlaces,archivedMatches,validPlaceId,withPlaceRefs,defaultAirportCommission,commissionMessage,doubleTreeOrder,doubleTreePot,saveFreeCommission,removeFreeCommission,directoryMatches,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,saveRideAmount,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,addAppReceipt,appReceiptTotals,setFixed,fixedRows,saveFixedRow,removeFixedRow,dayTotals,monthTotals,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory};
+ return {cashActual,correctCash,saveRecurring,reviseRecurring,suspendRecurring,removeRecurring,recurringTotal,saveExpense,removeExpense,periodTotals,savePersonalPlace,importPersonalPlaces,removePersonalPlace,nearbyPersonalPlaces,archivedMatches,validPlaceId,withPlaceRefs,defaultAirportCommission,commissionMessage,doubleTreeOrder,doubleTreePot,saveFreeCommission,removeFreeCommission,directoryMatches,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,saveRideAmount,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,addAppReceipt,appReceiptTotals,setFixed,fixedRows,saveFixedRow,removeFixedRow,dayTotals,monthTotals,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory};
 }
 if(typeof module==='object'&&module.exports)module.exports=makeCore();
 else if(typeof window!=='undefined')window.TaxiCleanCore=makeCore();

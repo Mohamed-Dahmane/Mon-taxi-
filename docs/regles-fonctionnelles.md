@@ -25,7 +25,7 @@ Inventaire des exigences connues, à compléter avec les décisions historiques 
 - Priorités: chauffeur de confiance vert, hôtel bleu, standard gris, avec libellés lisibles.
 - Attribution ouvre SMS du chauffeur avec course préremplie, option Payer directement décochée, envoi manuel.
 - Chauffeur tiers: validation Chargé clôture la course et applique commission; utilisateur lui-même: déroulement normal.
-- Commission au montant du champ lors de clôture, sans décimales. BRU voiture 10 €, van 15 €; CRL voiture 20 €, van 25 €; exceptions DoubleTree CRL 20 €, Marriott Bourse BRU 10 €. Commissions libres incluses au total.
+- Commission au montant du champ lors de clôture, sans décimales. BRU voiture 10 €, van 15 €; DoubleTree et Marriott Bourse/Grand Place 10 €/10 €. CRL : DoubleTree, Marriott Brussels et Thon Rogier 20 €/20 € ; The Standard 25 €/25 € ; autres hôtels (dont Marriott Bourse hors Marriott Brussels) 30 €/30 €. Barème confirmé le 02/12/2026, chaque montant reste modifiable avant clôture. Commissions libres incluses au total.
 - DoubleTree pots Day/Night/Papa selon règle horaire et sélection Papa prioritaire. Standard: WhatsApp par défaut. Répertoire hôtels et contacts modifiable/importable.
 
 ## Encaissement, reçus et historique

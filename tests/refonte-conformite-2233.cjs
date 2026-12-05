@@ -84,6 +84,12 @@ if(process.argv.includes("--browser"))(async()=>{
   await page.locator("#revenue-period").selectOption("week");assert.match(await page.locator("#revenue-range").innerText(),/\d{4}-\d{2}-\d{2} → \d{4}-\d{2}-\d{2}/);
   await page.locator("#revenue-period").selectOption("custom");assert.ok(await page.locator("#revenue-custom").isVisible());
   await page.locator("#revenue-from").fill("2026-12-03");await page.locator("#revenue-to").fill("2026-12-02");assert.match(await page.locator("#revenue-range").innerText(),/Période invalide/);
+  await page.locator("#recurring-add").click();await page.locator("#recurring-name").fill("Assurance Fictive");await page.locator("#recurring-amount").fill("100,00");await page.locator("#recurring-from").fill("2026-01");await page.locator("#recurring-form button[type=submit]").click();
+  const recurring=page.locator("#recurring-list article").filter({hasText:"Assurance Fictive"});await recurring.getByRole("button",{name:"Modifier",exact:true}).click();
+  await page.locator("#recurring-amount").fill("130,00");await page.locator("#recurring-from").fill("2026-04");await page.locator("#recurring-form button[type=submit]").click();
+  assert.equal(await recurring.count(),2);
+  const stateAfter=await page.evaluate(()=>JSON.parse(localStorage.getItem("mon-taxi-android-refonte:v1")).state);
+  assert.equal(core.recurringTotal(stateAfter,"2026-03"),10000);assert.equal(core.recurringTotal(stateAfter,"2026-04"),13000);
   await page.locator("#menu-toggle").click();await page.locator('#main-menu [data-go=trash]').click();
   const purgeButton=page.locator("#trash").getByRole("button",{name:"Supprimer définitivement"});
   await purgeButton.click();assert.equal(await purgeButton.count(),1);

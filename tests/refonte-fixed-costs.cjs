@@ -16,3 +16,17 @@ assert.throws(()=>copy.saveFixedRow(month,{id:"bad",label:"",amountCents:500}));
 assert.throws(()=>copy.saveFixedRow(month,{id:"bad",label:"Assurance",amountCents:-500}));
 assert.throws(()=>core.validateState({...c.snapshot(),fixed:{[month]:100,[other]:12000}}));
 console.log("Frais fixes : ancien montant préservé, ajout, modification, suppression, mois indépendant, comptabilité et restauration OK.");
+{
+ const core=require("../refonte/clean-core"),create=require("../refonte/course-controller"),assert=require("node:assert/strict"),c=create();
+ c.saveRecurring({id:"assurance-v1",label:"Assurance",amountCents:10000,from:"2026-01",to:null});
+ const jan=c.monthly("2026-01").fixed;
+ c.reviseRecurring("assurance-v1",{id:"assurance-v2",label:"Assurance actualisée",amountCents:13000,from:"2026-04",to:null});
+ assert.equal(c.monthly("2026-01").fixed,jan);assert.equal(c.monthly("2026-03").fixed,10000);assert.equal(c.monthly("2026-04").fixed,13000);
+ assert.throws(()=>c.reviseRecurring("assurance-v1",{id:"assurance-v3",label:"Erreur",amountCents:40000,from:"2026-02"}));
+ c.suspendRecurring("assurance-v2","2026-06");assert.equal(c.monthly("2026-05").fixed,13000);assert.equal(c.monthly("2026-06").fixed,0);
+ c.reviseRecurring("assurance-v2",{id:"assurance-v3",label:"Assurance reprise",amountCents:14000,from:"2026-08",to:null});
+ assert.equal(c.monthly("2026-05").fixed,13000);assert.equal(c.monthly("2026-07").fixed,0);assert.equal(c.monthly("2026-08").fixed,14000);
+ const copy=create();copy.restore(c.backup());assert.deepEqual(copy.snapshot(),c.snapshot());
+ assert.throws(()=>core.saveRecurring(c.snapshot(),{id:"overlap",seriesId:"assurance-v1",label:"Doublon",amountCents:1,from:"2026-03"}));
+ console.log("Charges récurrentes : évolution datée, anciens mois préservés, suspension et reprise sans superposition, sauvegarde OK.");
+}

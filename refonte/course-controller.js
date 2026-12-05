@@ -109,6 +109,8 @@ function create(core,sumupEvent,storage){
     monthly:month=>core.monthTotals(state,month),
     period:(from,to)=>core.periodTotals(state,from,to),
     saveRecurring(row){commit(core.saveRecurring(state,clone(row)));},
+    reviseRecurring(id,row){commit(core.reviseRecurring(state,id,clone(row)));},
+    suspendRecurring(id,from){commit(core.suspendRecurring(state,id,from));},
     removeRecurring(id){commit(core.removeRecurring(state,id));},
     recurringTotal:month=>core.recurringTotal(state,month),
     saveExpense(row){commit(core.saveExpense(state,clone(row)));},

@@ -542,9 +542,9 @@ function resetCostEditor(kind){
  costEdits[kind]=null;$(kind+"-form").reset();$(kind+"-form").hidden=true;$(kind+"-add").hidden=false;
 }
 function openCostEditor(kind,row){
- costEdits[kind]={id:row?.id||newId(),day:$("account-day").value||today()};
+ costEdits[kind]={id:row?.id||newId(),existing:row?.id||null,day:$("account-day").value||today()};
  $(kind+"-name").value=row?.label||"";$(kind+"-amount").value=row?(row.amountCents/100).toFixed(2).replace(".",","):"";
- if(kind==="recurring"){$("recurring-from").value=row?.from||fixedMonth();$("recurring-to").value=row?.to||"";}
+ if(kind==="recurring"){const current=today().slice(0,7);const from=row?(row.from>current?row.from:current):fixedMonth();$("recurring-from").value=from;$("recurring-from").min=row?.from||"";$("recurring-to").value=row?.to&&row.to>=from?row.to:"";}
  else $("expense-category").value=row?.category||"expense";
  $(kind+"-form").hidden=false;$(kind+"-add").hidden=true;$(kind+"-form").scrollIntoView({block:"nearest"});
 }
@@ -557,9 +557,12 @@ function renderCostRegisters(){
    const title=document.createElement("strong");title.textContent=row.label+" · "+euros(row.amountCents);
    const detail=document.createElement("small");detail.className="muted";detail.textContent=kind==="recurring"?row.from+" → "+(row.to||"sans fin"):row.category==="fuel"?"Carburant":"Dépense";
    const edit=document.createElement("button"),remove=document.createElement("button");edit.type=remove.type="button";edit.textContent="Modifier";remove.textContent="Supprimer";remove.className="danger-action";
-   edit.onclick=()=>openCostEditor(kind,row);
-   remove.onclick=()=>safe(()=>{if(!confirm("Supprimer « "+row.label+" » ? Les écritures historiques distinctes sont conservées."))return;if(kind==="recurring")controller.removeRecurring(row.id);else controller.removeExpense(row.id);resetCostEditor(kind);renderCostRegisters();renderFixedRows();renderCashTotals();});
-   card.append(title,detail,edit,remove);root.append(card);
+   const oldVersion=kind==="recurring"&&rows.some(r=>(r.seriesId??r.id)===(row.seriesId??row.id)&&r.from>row.from);
+   edit.hidden=oldVersion;edit.onclick=()=>openCostEditor(kind,row);
+   remove.onclick=()=>safe(()=>{if(!confirm(kind==="recurring"?"Supprimer définitivement cette version « "+row.label+" » ? Les bilans de ses mois seront recalculés. Pour ne plus la compter à l’avenir, utilise Suspendre.":"Supprimer « "+row.label+" » ?"))return;if(kind==="recurring")controller.removeRecurring(row.id);else controller.removeExpense(row.id);resetCostEditor(kind);renderCostRegisters();renderFixedRows();renderCashTotals();});
+   card.append(title,detail,edit);
+   if(kind==="recurring"&&!oldVersion){const stop=document.createElement("button");stop.type="button";stop.textContent="Suspendre";stop.onclick=()=>safe(()=>{const month=prompt("Suspendre à partir de quel mois ? (AAAA-MM)",today().slice(0,7));if(month===null)return;if(!confirm("Suspendre à partir de "+month+" ? Les mois précédents restent inchangés."))return;controller.suspendRecurring(row.id,month.trim());resetCostEditor(kind);renderCostRegisters();renderFixedRows();renderCashTotals();});card.append(stop);}
+   card.append(remove);root.append(card);
   }
   if(!root.children.length)root.textContent="Aucune fiche enregistrée.";
  }
@@ -570,7 +573,11 @@ for(const kind of ["recurring","expense"]){
  $(kind+"-form").addEventListener("submit",e=>{e.preventDefault();safe(()=>{
   const draft=costEdits[kind];if(!draft||draft.day!==($("account-day").value||today()))throw Error("La date comptable a changé.");
   const row={id:draft.id,label:$(kind+"-name").value,amountCents:entryCents($(kind+"-amount").value)};
-  if(kind==="recurring")controller.saveRecurring({...row,from:$("recurring-from").value,to:$("recurring-to").value||null});
+  if(kind==="recurring"){
+   const next={...row,from:$("recurring-from").value,to:$("recurring-to").value||null};
+   if(draft.existing){if(!confirm("Appliquer les modifications à partir de "+next.from+" ? Les mois précédents sont conservés."))return;controller.reviseRecurring(draft.existing,{...next,id:newId()});}
+   else controller.saveRecurring(next);
+  }
   else controller.saveExpense({...row,day:draft.day,category:$("expense-category").value});
   closeMoneyPad();resetCostEditor(kind);renderCostRegisters();renderFixedRows();renderCashTotals();message("Enregistré.");
  });});
