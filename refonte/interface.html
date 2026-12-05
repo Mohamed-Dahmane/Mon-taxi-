@@ -395,9 +395,9 @@ main:has(#apps:not([hidden]))>.nav [data-page="directory"]{display:none}
  main:has(#direct:not([hidden])) header .taxi-header-identity{display:flex;align-items:center;flex-wrap:wrap;gap:2px}
  main:has(#direct:not([hidden])) .taxi-header-time{height:auto}
  #direct .reservation-heading h2{font-size:1.05rem;line-height:1.2}
- #direct form.card{gap:4px;padding:8px}
+ #direct form.card{gap:3px;padding:6px 8px}
  #direct form .field{gap:2px}
- #direct form .field label{font-size:.84rem;line-height:1.15}
+ #direct form .field :is(label,#direct-date-label){font-size:.84rem;line-height:1.15}
  #direct .reservation-pair{gap:5px}
  #direct form>details>summary{padding-block:0}
 
