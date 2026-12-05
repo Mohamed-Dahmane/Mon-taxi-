@@ -55,9 +55,10 @@ function create(core,sumupEvent,storage){
       let next=state,added=0,duplicates=0,invalid=0;
       for(const row of items){
         const item={...row,hotelId};
-        if(next.contacts.some(c=>c.id===item.id)||core.directoryMatches(next,"contacts",item).length){duplicates++;continue;}
+        const matches=core.directoryMatches(next,"contacts",item);
+        if(next.contacts.some(c=>c.id===item.id)||matches.some(c=>c.hotelId===hotelId)){duplicates++;continue;}
         try{
-          const candidate=core.saveDirectory(next,"contacts",item);
+          const candidate=core.saveDirectory(next,"contacts",item,matches.length?"keep":undefined);
           core.validateState(candidate);next=candidate;added++;
         }catch(error){invalid++;}
       }

@@ -34,12 +34,27 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),{chromium}=requ
     await field.fill(time);
    }
 
+   async function checkFieldSpacing(kind){
+    const options=page.locator("#"+kind+" form > details");
+    await options.locator("summary").click();
+    const contact=page.locator("#"+kind+"-contact");
+    assert.equal(await contact.locator("..").locator("input,select").count(),1);
+    const commission=await page.locator("#"+kind+"-commission").boundingBox();
+    const payment=await page.locator("#"+kind+"-commission-payment").boundingBox();
+    assert.ok(commission&&payment&&payment.y>=commission.y+commission.height+10);
+    const direction=await page.locator("#"+kind+"-direction").boundingBox();
+    const vehicle=await page.locator("#"+kind+"-vehicle").boundingBox();
+    assert.ok(direction&&vehicle&&vehicle.x>=direction.x+direction.width+8);
+    await options.locator("summary").click();
+   }
    await open("reservation");
+   await checkFieldSpacing("reservation");
    await choose("reservation","jeudi 10 décembre 2026","2026-12-10");
    assert.deepEqual(await courses(),[]);
    await fill("reservation","Hôtel fictif","715");
    await submit("reservation");
    await open("direct");
+   await checkFieldSpacing("direct");
    await page.locator("#direct-date-open").tap();
    await calendar.getByRole("button",{name:"Mois suivant"}).click();
    assert.equal(await calendar.locator("#course-calendar-month").innerText(),"janvier 2027");
@@ -60,6 +75,28 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),{chromium}=requ
     ["direct","2027-01-02T07:15",true],
     ["direct","2026-12-05T12:00",false]
    ]);
+   await open("reservation");
+   await page.locator("#reservation-date-open").tap();
+   assert.ok(await calendar.getByRole("button",{name:"vendredi 4 décembre 2026",exact:true}).isDisabled());
+   await calendar.getByRole("button",{name:"samedi 5 décembre 2026",exact:true}).click();
+   await fill("reservation","Départ de nuit","315");
+   await submit("reservation");
+   assert.equal((await courses()).at(-1).scheduledAt,"2026-12-06T03:15");
+   assert.match(await page.locator("#status").innerText(),/demain à 03:15/);
+   await open("direct");
+   await fill("direct","Départ de nuit","0315");
+   await submit("direct");
+   assert.equal((await courses()).at(-1).scheduledAt,"2026-12-06T03:15");
+   await open("direct");
+   await fill("direct","Départ cet après-midi","1515");
+   await submit("direct");
+   assert.equal((await courses()).at(-1).scheduledAt,"2026-12-05T15:15");
+   await open("reservation");
+   await fill("reservation","Brouillon périmé","1500");
+   await page.locator("#reservation-date").evaluate(field=>{field.value="2026-12-04";});
+   await submit("reservation");
+   assert.equal((await courses()).length,6);
+   assert.match(await page.locator("#status").innerText(),/date à venir/);
    assert.deepEqual(errors,[]);
    console.log("Calendrier et heures de réservation / Direct : "+width+" px OK");
    await context.close();
