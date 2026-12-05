@@ -350,7 +350,7 @@ main:has(#apps:not([hidden]))>.nav [data-page="directory"]{display:none}
 #signature-status{font-weight:650}
 
 /* Compact reservation only: keep the save action visible on the closed Fold. */
-@media (max-width:412px){
+@container (max-width:412px){
  main:has(#free-ride:not([hidden])){gap:4px;padding-top:6px}
  main:has(#free-ride:not([hidden])) header .taxi-header-identity{display:flex;align-items:center;flex-wrap:wrap;gap:2px}
  main:has(#free-ride:not([hidden])) .taxi-header-time{height:auto}
