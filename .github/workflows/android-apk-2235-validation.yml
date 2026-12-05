@@ -56,6 +56,7 @@ jobs:
           node tests/refonte-portrait-browser.cjs
           node tests/refonte-planning-waze-browser.cjs
           node tests/refonte-ride-amount-driver-browser.cjs
+          node tests/refonte-refund-browser.cjs
           node tests/refonte-position-name-browser.cjs
           node tests/refonte-upgrade-2208.cjs --browser
           node tests/refonte-upgrade-2228.cjs --browser
