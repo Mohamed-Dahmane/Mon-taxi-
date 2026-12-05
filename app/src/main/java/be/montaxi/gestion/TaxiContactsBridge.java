@@ -128,6 +128,13 @@ public final class TaxiContactsBridge {
   boolean overlayVisible=false;
   try{
    overlayVisible=overlay.isShowing(courseId);
+   activity.stopService(new Intent(activity,TaxiArrivalService.class));
+   String ll=uri.getQueryParameter("ll");
+   if(ll!=null)try{
+    String[] xy=ll.split(",");
+    Intent monitor=new Intent(activity,TaxiArrivalService.class).putExtra("course",courseId).putExtra("lat",Double.parseDouble(xy[0])).putExtra("lon",Double.parseDouble(xy[1]));
+    activity.startForegroundService(monitor);
+   }catch(Exception ignored){}
    activity.startActivity(intent);
    if(!overlayVisible)android.widget.Toast.makeText(activity,"Retour manuel à Mon Taxi Pro possible. Autorise le bouton flottant pour la prochaine navigation.",android.widget.Toast.LENGTH_LONG).show();
    wazeResult(courseId,"opened",overlayVisible,null);
