@@ -25,7 +25,10 @@ for(const key of ["activeCourse","returnCourse","arrivalCourse"]){
 }
 assert.match(missing,/overlay\.hide\(\)\s*;/,"Le bouton flottant doit disparaître.");
 assert.match(sync,/\}\s*else\s+overlay\.show\(active\)\s*;/,"Une course encore active conserve son bouton flottant.");
-assert.match(main,/onDestroy\(\)\{[^}]*stopTaxiArrivalListener\(\);if\(taxiContacts!=null\)taxiContacts\.detachOverlay\(\)/);
+// The archive biometric cancellation adds a nested block before overlay cleanup.
+const destroy=main.slice(main.indexOf("protected void onDestroy(){"),main.indexOf("@Override public void onBackPressed()"));
+assert.match(destroy,/if\(archivePurgeAuth!=null\)\{[^}]*signal\.cancel\(\);\}/);
+assert.match(destroy,/stopTaxiArrivalListener\(\);if\(taxiContacts!=null\)taxiContacts\.detachOverlay\(\);super\.onDestroy\(\);/);
 assert.doesNotMatch(main,/onDestroy\(\)[^\n]*hideBubble/);
 assert.match(overlay,/detach\(TaxiContactsBridge owner\)\{if\(bridge\.get\(\)==owner\)bridge\.clear\(\);\}/);
 const html=fs.readFileSync("refonte/interface.html","utf8");
