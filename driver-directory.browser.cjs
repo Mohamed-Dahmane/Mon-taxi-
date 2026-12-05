@@ -886,24 +886,31 @@ async function checkBookingRoom(frame,id){
   await row.getByText('Contact · '+course.contact,{exact:true}).waitFor();
   assert.equal((await storedCourse(course.id)).contact,course.contact);
  }
- const referrerSms=earlyRow.getByRole('button',{name:'SMS au contact',exact:true});
- await referrerSms.click();
+ // DoubleTree pays into monthly pots, not by opening a contact or commission message.
  const referrerPhone=frame.getByRole('dialog',{name:'Téléphone du contact'});
- await referrerPhone.getByRole('textbox',{name:/Papas/}).fill('0470 00 00 22');
- await referrerPhone.getByRole('button',{name:'Enregistrer et ouvrir le SMS'}).click();
- assert.equal(await integrated.evaluate(()=>externalActions.at(-1).url),'sms:+32470000022');
+ const doubleTreeMessageCount=await integrated.evaluate(()=>externalActions.length);
+ const noDoubleTreeMessage=async row=>{
+  await row.waitFor();
+  assert.equal(await row.getByRole('button',{name:/^(SMS|WhatsApp) au contact$|^Message de commission$/}).count(),0);
+  assert.equal(await referrerPhone.isVisible(),false);
+  assert.equal(await integrated.evaluate(()=>externalActions.length),doubleTreeMessageCount);
+ };
+ await noDoubleTreeMessage(earlyRow);
+ await earlyPapa.click();
+ await earlyRow.getByText('Contact · Night',{exact:true}).waitFor();
+ await noDoubleTreeMessage(earlyRow);
+ await earlyPapa.click();
+ await earlyRow.getByText('Contact · Papas',{exact:true}).waitFor();
  for(const course of papaVariants){
   const row=frame.locator('.reservation-card[data-entry-id="'+course.id+'"]');
+  await noDoubleTreeMessage(row);
   await row.getByRole('button',{name:'Papa',exact:true}).click();
-  await row.getByRole('button',{name:'SMS au contact',exact:true}).click();
-  assert.equal(await referrerPhone.isVisible(),false);
-  assert.equal(await integrated.evaluate(()=>externalActions.at(-1).url),'sms:+32470000022');
+  await row.getByText('Contact · Papas',{exact:true}).waitFor();
+  await noDoubleTreeMessage(row);
  }
- await earlyPapa.click();
- await referrerSms.click();
- assert.equal(await referrerPhone.getByRole('textbox',{name:/Night/}).inputValue(),'');
- await referrerPhone.getByRole('button',{name:'Annuler'}).click();
- await earlyPapa.click();
+ await frame.evaluate(id=>contactPlanningReferrer(data.find(course=>course.id===id),'Papas','contact'),earlyDoubleTree.id);
+ assert.match(await frame.locator('#reservationBoardMessage').textContent(),/DoubleTree.*Aucun message envoyé/);
+ await noDoubleTreeMessage(earlyRow);
  // The unified lifecycle no longer has legacy 'Chargé' validation buttons.
  // Starting navigation must preserve the pending status until payment and confirmation.
  assert.equal(await earlyRow.getByRole('button',{name:'Chargé',exact:true}).count(),0);
@@ -957,6 +964,12 @@ async function checkBookingRoom(frame,id){
  const otherRow=frame.locator('[data-entry-id="planning-charge-other"]');
  const commissionOnDay=async()=>Math.round(Number((await integrated.locator('#commissionMonthCard').textContent())
   .replace(/[^\d,\-]/g,'').replace(',','.'))*100);
+ // A non-DoubleTree hotel still opens the contact SMS for its own saved number.
+ const contactSmsCount=await integrated.evaluate(()=>externalActions.length);
+ await otherRow.getByRole('button',{name:'SMS au contact',exact:true}).click();
+ assert.equal(await integrated.evaluate(()=>externalActions.length),contactSmsCount+1);
+ assert.equal(await integrated.evaluate(()=>externalActions.at(-1).url),'sms:+32470101010');
+ assert.equal(await referrerPhone.isVisible(),false);
  const commissionBeforeCharging=await commissionOnDay();
  await otherRow.getByRole('button',{name:'Commission · SMS',exact:true}).click();
  assert.equal(await referrerPhone.isVisible(),false);
@@ -1048,7 +1061,16 @@ async function checkBookingRoom(frame,id){
   window.dispatchEvent(new StorageEvent('storage',{key}));
  },{key:KEY,originalDirectory});
  await select(integrated,'Test intégré');
+ const beforeAssignmentSms=await integrated.evaluate(()=>externalActions.length);
  await details(integrated).getByRole('button',{name:'Choisir ce chauffeur',exact:true}).click();
+ assert.equal(await integrated.evaluate(()=>externalActions.length),beforeAssignmentSms+1);
+ const assignmentSms=await integrated.evaluate(()=>externalActions.at(-1));
+ assert.ok(assignmentSms.url.startsWith('sms:0470123456?body='));
+ assert.match(decodeURIComponent(assignmentSms.url.split('?body=')[1]),/Client : Client lié\nTéléphone : \+32470000011/);
+ assert.equal(assignmentSms.directoryClosed,true);
+ assert.equal(assignmentSms.planningClosed,true);
+ await integrated.evaluate(()=>openHotelModule('planning'));
+ await carRow.waitFor({state:'visible'});
  assert.equal(await carRow.locator('.planning-quick-driver option:checked').textContent(),'Test intégré');
  assert.deepEqual(await storedCourse('linked-car'),{...linked.car,driver:'other',driverName:'Test intégré',driverDirectoryId:driverIds['0470123456']});
  await carRow.locator('.course-options summary').click();
