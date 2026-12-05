@@ -463,14 +463,16 @@ function render(){
   const times=checkboxGroup('Disponibilité');times.append(check('Jour',selected.availability.day,false,value=>editOptions(selected,{availability:{...selected.availability,day:value},manualAvailability:true})),check('Nuit',selected.availability.night,false,value=>editOptions(selected,{availability:{...selected.availability,night:value},manualAvailability:true})));
   details.append(back,name,callLine);
   if(isPendingPlanningCourse(linkedCourse)){
+   const directPay=doc.createElement('input');directPay.type='checkbox';directPay.id='driversDirectPay';directPay.checked=false;
+   const directPayLabel=doc.createElement('label');directPayLabel.append(directPay,doc.createTextNode(' Payer directement'));
    const assign=action(changeDriver?'Choisir ce chauffeur':'Attribuer cette course',()=>{
     if(!validPhone(selected.phone)){status('Numéro de téléphone invalide. Corrige la fiche du chauffeur.');return;}
     const current=courses().find(item=>String(item.id)===String(linkedCourse.id));
     if(!isPendingPlanningCourse(current)){status('Cette course n’est plus en attente dans le Planning.');return;}
-    openSms(selected,courseText(current),current);
+    openSms(selected,courseText(current)+(directPay.checked?'\nPayer directement':''),current);
    });
    assign.id='driversAssignCourse';
-   details.append(assign);
+   details.append(directPayLabel,assign);
   }
   details.append(kind,priorityBadge(driverPriority(selected,hotelContacts),true),actions,services,times);return;
  }
