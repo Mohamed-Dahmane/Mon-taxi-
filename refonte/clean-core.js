@@ -303,7 +303,7 @@ function makeCore(){
   return 30;
  }
  function commissionMessage(c){
-  if(!c||c.closureType==="false"||!c.hotelName||!validAmount(c.commissionCents)||!c.commissionCents||doubleTreePot(c)||!c.contactName)return null;
+  if(!c||c.commissionPaidOnSite||c.closureType==="false"||!c.hotelName||!validAmount(c.commissionCents)||!c.commissionCents||doubleTreePot(c)||!c.contactName)return null;
   const initial=c.initialScheduledAt||c.scheduledAt||((c.date&&c.time)?c.date+"T"+c.time:"");
   const actual=c.startedAt?new Intl.DateTimeFormat("fr-BE",{timeZone:"Europe/Brussels",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(c.startedAt)):initial.slice(11,16);
   const channel=/standard/i.test(c.hotelName)?"whatsapp":"sms";
@@ -580,6 +580,7 @@ function makeCore(){
    if(c.stopIndex!==undefined&&(!Number.isSafeInteger(c.stopIndex)||c.stopIndex<0||c.stopIndex>(c.stops||[]).length))throw Error("Progression des arrêts invalide");
    validateCashCorrections(c);
    if(c.receiptIdentity!==undefined){if(c.status!=="archived"||c.payment?.method!=="cash")throw Error("Identité de reçu incompatible");validateReceiptProfile(c.receiptIdentity);}
+   if(c.commissionPaidOnSite!==undefined&&typeof c.commissionPaidOnSite!=="boolean")throw Error("Règlement de commission invalide");
    if(c.commissionCents!==undefined&&!validAmount(c.commissionCents))throw Error("Commission invalide");
    if(c.tipCents!==undefined&&(!validAmount(c.tipCents)||(c.tipCents>0&&(!["awaiting_payment","payment_pending","archived"].includes(c.status)||c.tipCents>=(c.payment?.amountCents??c.paymentDraftCents??0)))))throw Error("Pourboire incohérent");
    if(c.paymentDraftCents!==undefined&&(!validAmount(c.paymentDraftCents)||(c.paymentDraftCents===0&&!(c.status==="awaiting_payment"&&c.unpaidExplicit===true))))throw Error("Montant à payer invalide");

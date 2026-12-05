@@ -683,7 +683,7 @@ input,textarea,select{scroll-margin-block:12px}
 <div class="field"><label for="reservation-fixed-price">Prix fixe (€) — facultatif</label><input id="reservation-fixed-price" name="fixedPrice" inputmode="none" data-money placeholder="Sans prix fixe"></div><div class="field"><label for="reservation-notes">Remarques / infos complémentaires</label><textarea id="reservation-notes" name="notes" maxlength="500" rows="2" placeholder="Bagages, personnes…"></textarea></div><div class="field"><label for="reservation-phone">Téléphone</label><input id="reservation-phone" name="phone" type="tel" autocomplete="off" maxlength="40"></div>
 
 <div class="field"><label for="reservation-driver">Chauffeur</label><select id="reservation-driver" name="driverId"><option value="">Moi</option></select></div>
-<div class="field"><label for="reservation-commission">Commission annoncée (€ entiers)</label><input id="reservation-commission" name="commission" inputmode="numeric" pattern="[0-9]{0,9}" placeholder="Aucune"><input name="commissionMode" type="hidden" value="auto"><button type="button" id="reservation-commission-default" hidden>Reprendre la commission par défaut</button></div>
+<div class="field"><label for="reservation-commission">Commission annoncée (€ entiers)</label><input id="reservation-commission" name="commission" inputmode="numeric" pattern="[0-9]{0,9}" placeholder="Aucune"><label for="reservation-commission-payment">Règlement de la commission</label><select id="reservation-commission-payment" name="commissionPayment"><option value="">À régler</option><option value="on-site">Payée sur place</option></select><input name="commissionMode" type="hidden" value="auto"><button type="button" id="reservation-commission-default" hidden>Reprendre la commission par défaut</button></div>
 </div></details>
 <button class="primary" type="submit">Enregistrer</button>
 </form></section>
@@ -699,7 +699,7 @@ input,textarea,select{scroll-margin-block:12px}
 <details><summary>Options de la course</summary><div class="course-options"><div class="field"><label for="direct-hotel">Hôtel (facultatif)</label><select id="direct-hotel" name="hotelId"><option value="">Autre / aucun</option></select></div>
 <div class="field"><label for="direct-contact">Contact de l'hôtel</label><select id="direct-contact" name="contactId"><option value="">Aucun</option></select></div>
 <div class="field"><label for="direct-driver">Chauffeur</label><select id="direct-driver" name="driverId"><option value="">Moi</option></select></div>
-<div class="field"><label for="direct-commission">Commission annoncée (€ entiers)</label><input id="direct-commission" name="commission" inputmode="numeric" pattern="[0-9]{0,9}" placeholder="Aucune"><input name="commissionMode" type="hidden" value="auto"><button type="button" id="direct-commission-default" hidden>Reprendre la commission par défaut</button></div>
+<div class="field"><label for="direct-commission">Commission annoncée (€ entiers)</label><input id="direct-commission" name="commission" inputmode="numeric" pattern="[0-9]{0,9}" placeholder="Aucune"><label for="direct-commission-payment">Règlement de la commission</label><select id="direct-commission-payment" name="commissionPayment"><option value="">À régler</option><option value="on-site">Payée sur place</option></select><input name="commissionMode" type="hidden" value="auto"><button type="button" id="direct-commission-default" hidden>Reprendre la commission par défaut</button></div>
 <div class="field"><label for="direct-client">Nom du client</label><input id="direct-client" name="client" autocomplete="off" maxlength="160"></div>
 <div class="field"><label for="direct-fixed-price">Prix fixe (€) — facultatif</label><input id="direct-fixed-price" name="fixedPrice" inputmode="none" data-money placeholder="Sans prix fixe"></div><div class="field"><label for="direct-notes">Remarques / infos complémentaires</label><textarea id="direct-notes" name="notes" maxlength="500" rows="2" placeholder="Bagages, personnes…"></textarea></div><div class="field"><label for="direct-phone">Téléphone</label><input id="direct-phone" name="phone" type="tel" autocomplete="off" maxlength="40"></div>
 </div></details>
@@ -769,16 +769,17 @@ input,textarea,select{scroll-margin-block:12px}
 <section id="directory-contacts" hidden><h3>Personnes de contact (hôtel)</h3><input type="search" id="contacts-search" aria-label="Rechercher un contact" placeholder="Nom ou téléphone" autocomplete="off">
 <div class="field"><label for="contact-hotel">Hôtel associé</label><select id="contact-hotel"></select></div>
 <div id="hotel-contact-actions" class="actions">
-<button type="button" id="link-driver-contact">Ajouter un chauffeur</button>
+<button type="button" id="link-driver-contact">Choisir un chauffeur</button>
+<button type="button" id="pick-contact">Importer depuis Samsung</button>
 <button type="button" id="add-contact" class="primary">Ajouter une autre personne</button>
 </div>
 <form id="link-driver-contact-form" hidden>
 <label for="hotel-driver-query">Rechercher un chauffeur</label><input type="search" id="hotel-driver-query" autocomplete="off">
 <label for="hotel-driver-choice">Chauffeur du répertoire</label><select id="hotel-driver-choice" required></select>
 <button type="submit" id="confirm-driver-contact">Associer à cet hôtel</button>
-<button type="button" id="cancel-driver-contact">Annuler</button>
+<button type="button" id="cancel-driver-contact">Fermer</button>
 </form>
-<details class="directory-options"><summary>Options</summary><label for="contacts-sort">Classement</label><select id="contacts-sort"><option value="priority">Prioritaire (manuel)</option><option value="az">Alphabétique A → Z</option><option value="za">Alphabétique Z → A</option></select><div class="actions"><button id="pick-contact" type="button">Importer un contact Samsung</button></div><p class="muted">Les contacts restent associés à leur hôtel.</p></details><p id="contact-list-title" class="muted">Tous les contacts des hôtels</p><p id="contacts-empty">Aucun contact enregistré.</p><div id="contacts-list" class="directory-names"></div></section>
+<details class="directory-options"><summary>Options</summary><label for="contacts-sort">Classement</label><select id="contacts-sort"><option value="priority">Prioritaire (manuel)</option><option value="az">Alphabétique A → Z</option><option value="za">Alphabétique Z → A</option></select></details><p id="contact-list-title" class="muted">Tous les contacts des hôtels</p><p id="contacts-empty">Aucun contact enregistré.</p><div id="contacts-list" class="directory-names"></div></section>
 <section id="directory-drivers" hidden><h3>Chauffeurs</h3><input type="search" id="drivers-search" aria-label="Rechercher un chauffeur" placeholder="Nom ou téléphone" autocomplete="off">
 <div class="directory-filters"><label class="directory-van"><input type="checkbox" id="driver-van-only"> Van uniquement</label><div class="directory-periods" aria-label="Disponibilité"><button type="button" data-driver-period="">Tous</button><button type="button" data-driver-period="day">Jour</button><button type="button" data-driver-period="night">Nuit</button></div></div>
 <select id="vehicle-filter" hidden aria-label="Véhicule demandé"><option value="">Tous</option><option value="van">Van</option></select><select id="shift-filter" hidden aria-label="Disponibilité"><option value="">Toutes</option><option value="day">Jour</option><option value="night">Nuit</option></select>
