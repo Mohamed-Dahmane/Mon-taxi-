@@ -7,16 +7,16 @@ import android.os.*;
 
 public final class TaxiArrivalService extends Service implements LocationListener {
  private LocationManager manager;
- private String course;
+ private String course,leg,session;
  private double lat,lon;
  private Location previous;
  private static final String CHANNEL="taxi_arrival";
  @Override public IBinder onBind(Intent intent){return null;}
  @Override public int onStartCommand(Intent intent,int flags,int id){
   if(intent==null){stopSelf();return START_NOT_STICKY;}
-  course=intent.getStringExtra("course");
+  course=intent.getStringExtra("course");leg=intent.getStringExtra("leg");session=intent.getStringExtra("session");
   lat=intent.getDoubleExtra("lat",Double.NaN);lon=intent.getDoubleExtra("lon",Double.NaN);previous=null;
-  if(course==null||!Double.isFinite(lat)||!Double.isFinite(lon)){stopSelf();return START_NOT_STICKY;}
+  if(course==null||leg==null||session==null||!Double.isFinite(lat)||!Double.isFinite(lon)){stopSelf();return START_NOT_STICKY;}
   NotificationManager nm=getSystemService(NotificationManager.class);
   nm.createNotificationChannel(new NotificationChannel(CHANNEL,"Navigation taxi",NotificationManager.IMPORTANCE_LOW));
   PendingIntent back=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
@@ -29,7 +29,8 @@ public final class TaxiArrivalService extends Service implements LocationListene
   return START_NOT_STICKY;
  }
  @Override public void onLocationChanged(Location fix){
-  if(course==null||!course.equals(getSharedPreferences("taxi_waze_refonte",MODE_PRIVATE).getString("activeCourse",null))){stopSelf();return;}
+  SharedPreferences prefs=getSharedPreferences("taxi_waze_refonte",MODE_PRIVATE);
+  if(course==null||session==null||!course.equals(prefs.getString("activeCourse",null))||!session.equals(prefs.getString("arrivalSession",null))){stopSelf();return;}
   float[] distance=new float[1];Location.distanceBetween(fix.getLatitude(),fix.getLongitude(),lat,lon,distance);
   long age=SystemClock.elapsedRealtimeNanos()-fix.getElapsedRealtimeNanos();
   if(age<0||age>10000000000L||!fix.hasAccuracy()||fix.getAccuracy()>15||distance[0]>Math.min(15,Math.max(10,fix.getAccuracy()))||!fix.hasSpeed()||fix.getSpeed()>=5f/3.6f){previous=null;return;}
@@ -37,7 +38,7 @@ public final class TaxiArrivalService extends Service implements LocationListene
   long delta=fix.getElapsedRealtimeNanos()-previous.getElapsedRealtimeNanos();
   if(delta<2000000000L)return;
   if(delta>10000000000L||previous.distanceTo(fix)>15){previous=new Location(fix);return;}
-  getSharedPreferences("taxi_waze_refonte",MODE_PRIVATE).edit().putString("arrivalCourse",course).apply();
+  prefs.edit().putString("arrivalCourse",course).putString("arrivalLeg",leg).putLong("arrivalAt",SystemClock.elapsedRealtime()).remove("arrivalSession").apply();
   TaxiCourseOverlay overlay=TaxiCourseOverlay.get(this);
   if(overlay.isShowing(course))overlay.returnToCourse();
   stopSelf();

@@ -394,6 +394,13 @@ main:has(#apps:not([hidden]))>.nav [data-page="directory"]{display:none}
  #reservation .reservation-pair{gap:5px}
  #reservation form>details>summary{padding-block:0}
 }
+
+/* 2232: compact keypad, preserve 48px touch targets and normal action spacing. */
+.money-pad{gap:4px;padding:0;margin:0 auto}
+.money-pad-currency{padding:0;font-size:.85rem;line-height:1.1}
+.money-pad button{min-height:48px;padding:3px 4px;line-height:1.1}
+.money-pad .money-pad-action{grid-column:span 2;font-size:.9rem}
+input,textarea,select{scroll-margin-block:12px}
 </style>
 </head>
 <body><main>

@@ -44,6 +44,21 @@ try{for(const width of require("./refonte-browser-widths.cjs")){
   await page.locator('[data-page=home]').click();
  }
  await page.locator('[data-go=free-ride]').click();await page.locator('#free-ride-form summary').click();
+ const dou=page.locator('#free-ride-form [name=from]');
+ const douMenu=dou.locator('xpath=following-sibling::div[@data-address-suggestions][1]');
+ const firstDoubleTree={placeId:"hotel-doubletree-unique",label:"DoubleTree by Hilton Brussels City",types:["lodging","establishment"]};
+ await page.evaluate(one=>googleSearchResponse={results:[one],ok:true},firstDoubleTree);
+ await dou.fill("DOU");await douMenu.locator('[data-place-provider="google-places"]').waitFor();
+ assert.deepEqual(await douMenu.locator("button").allTextContents(),["DoubleTree"]);
+ await douMenu.locator("button").click();
+ assert.equal(await dou.inputValue(),"DoubleTree");
+ const selectedAddress=await page.evaluate(()=>JSON.parse(localStorage.getItem("mon-taxi-pro:draft:v1:free")));
+ assert.equal(selectedAddress.placeRefs.from,"hotel-doubletree-unique");
+ await page.evaluate(one=>googleSearchResponse={results:[one,{...one,placeId:"other-doubletree",label:"DoubleTree by Hilton Liège"}],ok:true},firstDoubleTree);
+ await dou.fill("DOU");await douMenu.locator('[data-place-provider="google-places"]').last().waitFor();
+ assert.deepEqual(await douMenu.locator("button").allTextContents(),["DoubleTree",firstDoubleTree.label,"DoubleTree by Hilton Liège"]);
+ await dou.fill("");await dou.press("Escape");
+ await page.evaluate(results=>googleSearchResponse={results,ok:true},placeResults);
  await assertSearch(page.locator('#free-ride-form [name=from]'));
  await assertSearch(page.locator('#free-ride-form [name=to]'),true);
  await page.evaluate(()=>googleSearchResponse={results:[{label:"50.85, 4.35"},{placeId:"street-test",label:"Rue de la Loi 16, Bruxelles",types:["street_address"]}],ok:true});

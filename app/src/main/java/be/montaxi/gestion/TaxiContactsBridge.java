@@ -72,6 +72,14 @@ public final class TaxiContactsBridge {
  private final TaxiCourseOverlay overlay;
  private TaxiGooglePlaces places;
  private int navigationSequence=0;
+ private String armedCourse,armedLeg;
+ @JavascriptInterface public void armWazeArrival(String id,String leg){activity.runOnUiThread(()->{
+  armedCourse=null;armedLeg=null;
+  if(trusted()&&validCourseId(id)&&leg!=null&&!leg.isEmpty()&&leg.length()<=1100){armedCourse=id;armedLeg=leg;}
+ });}
+ private void clearWazeArrival(){
+  wazeState().edit().remove("arrivalCourse").remove("arrivalLeg").remove("arrivalAt").remove("arrivalSession").apply();
+ }
  private android.content.SharedPreferences wazeState(){return activity.getSharedPreferences("taxi_waze_refonte",Activity.MODE_PRIVATE);}
  private boolean validCourseId(String id){return id!=null&&id.matches("[a-zA-Z0-9_-]{1,80}");}
  private void dispatch(String event,JSONObject detail){
@@ -129,17 +137,24 @@ public final class TaxiContactsBridge {
   try{
    overlayVisible=overlay.isShowing(courseId);
    activity.stopService(new Intent(activity,TaxiArrivalService.class));
-   wazeState().edit().remove("arrivalCourse").apply();
+   clearWazeArrival();
+   String leg=courseId.equals(armedCourse)?armedLeg:null;
+   armedCourse=null;armedLeg=null;
    String ll=uri.getQueryParameter("ll");
-   if(ll!=null)try{
+   if(ll!=null&&leg!=null)try{
     String[] xy=ll.split(",");
-    Intent monitor=new Intent(activity,TaxiArrivalService.class).putExtra("course",courseId).putExtra("lat",Double.parseDouble(xy[0])).putExtra("lon",Double.parseDouble(xy[1]));
+    String session=java.util.UUID.randomUUID().toString();
+    wazeState().edit().putString("arrivalSession",session).apply();
+    Intent monitor=new Intent(activity,TaxiArrivalService.class).putExtra("course",courseId).putExtra("lat",Double.parseDouble(xy[0])).putExtra("lon",Double.parseDouble(xy[1])).putExtra("leg",leg).putExtra("session",session);
     activity.startForegroundService(monitor);
    }catch(Exception ignored){}
    activity.startActivity(intent);
    if(!overlayVisible)android.widget.Toast.makeText(activity,"Retour manuel à Mon Taxi Pro possible. Autorise le bouton flottant pour la prochaine navigation.",android.widget.Toast.LENGTH_LONG).show();
    wazeResult(courseId,"opened",overlayVisible,null);
-  }catch(Exception e){wazeResult(courseId,"error",overlay.isShowing(courseId),"Waze indisponible. La course reste en cours.");}
+  }catch(Exception e){
+   activity.stopService(new Intent(activity,TaxiArrivalService.class));clearWazeArrival();
+   wazeResult(courseId,"error",overlay.isShowing(courseId),"Waze indisponible. La course reste en cours.");
+  }
  }
  // Navigation Appli : indépendante des courses Pro, préserve une éventuelle course active.
  private void appWazeResult(String error){
@@ -178,11 +193,27 @@ public final class TaxiContactsBridge {
   catch(Exception e){android.widget.Toast.makeText(activity,"Autorisation du bouton flottant indisponible.",android.widget.Toast.LENGTH_LONG).show();}
  });}
  @JavascriptInterface public void requestWazeReturn(){activity.runOnUiThread(()->{
-  if(!trusted())return;String id=wazeState().getString("returnCourse",null);
-  if(validCourseId(id))try{JSONObject d=new JSONObject();d.put("courseId",id);dispatch("taxi-return-active-course",d);}catch(Exception ignored){}
+  if(!trusted())return;
+  android.content.SharedPreferences prefs=wazeState();
+  String id=prefs.getString("returnCourse",null),arrived=prefs.getString("arrivalCourse",null);
+  String leg=prefs.getString("arrivalLeg",null);
+  long age=android.os.SystemClock.elapsedRealtime()-prefs.getLong("arrivalAt",0);
+  boolean fresh=validCourseId(arrived)&&arrived.equals(prefs.getString("activeCourse",null))&&leg!=null&&age>=0&&age<=120000;
+  if(arrived!=null&&!fresh)prefs.edit().remove("arrivalCourse").remove("arrivalLeg").remove("arrivalAt").apply();
+  if(!validCourseId(id)&&fresh)id=arrived;
+  if(validCourseId(id))try{
+   JSONObject d=new JSONObject();d.put("courseId",id);
+   if(fresh&&id.equals(arrived))d.put("arrivalLeg",leg);
+   dispatch("taxi-return-active-course",d);
+  }catch(Exception ignored){}
  });}
  @JavascriptInterface public void ackWazeReturn(String id){activity.runOnUiThread(()->{
-  if(trusted()&&validCourseId(id)&&id.equals(wazeState().getString("returnCourse",null)))wazeState().edit().remove("returnCourse").commit();
+  if(!trusted()||!validCourseId(id))return;
+  android.content.SharedPreferences prefs=wazeState();
+  android.content.SharedPreferences.Editor edit=prefs.edit();
+  if(id.equals(prefs.getString("returnCourse",null)))edit.remove("returnCourse");
+  if(id.equals(prefs.getString("arrivalCourse",null)))edit.remove("arrivalCourse").remove("arrivalLeg").remove("arrivalAt");
+  edit.apply();
  });}
  private void activateBubble(String id){
   if(!validCourseId(id))return;
@@ -203,7 +234,7 @@ public final class TaxiContactsBridge {
    for(int i=0;i<ids.length();i++)if(active.equals(ids.optString(i))){found=true;break;}
    if(!found){
     activity.stopService(new Intent(activity,TaxiArrivalService.class));
-    wazeState().edit().remove("activeCourse").remove("returnCourse").remove("arrivalCourse").apply();
+    wazeState().edit().remove("activeCourse").remove("returnCourse").remove("arrivalCourse").remove("arrivalLeg").remove("arrivalAt").remove("arrivalSession").apply();
     overlay.hide();
    }else overlay.show(active);
   }catch(Exception ignored){}
