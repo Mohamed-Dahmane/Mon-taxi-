@@ -2620,7 +2620,7 @@ function nearDictatedName(a,b){
   ||(shorter[mismatch]===longer[mismatch+1]&&shorter[mismatch+1]===longer[mismatch]&&shorter.slice(mismatch+2)===longer.slice(mismatch+2));
 }
 function findDictatedDrivers(query,drivers,vehicle){
- const aliases={yacine:"yassine",yasin:"yassine",yassin:"yassine",yassine:"yassine",apit:"calipit",redwane:"redouane",ridouane:"redouane",bak:"back",bac:"back"};
+ const aliases={yacine:"yassine",yasin:"yassine",yassin:"yassine",yassine:"yassine",nui:"nuit",apit:"calipit",redwane:"redouane",ridouane:"redouane",bak:"back",bac:"back"};
  const keys=name=>words(name).join(" ").replace(/\bt x\b/g,"tx").split(" ").filter(token=>token&&token!=="tx"&&token!=="taxi").map(token=>Object.hasOwn(aliases,token)?aliases[token]:token);
  const requested=keys(query);
  if(!requested.length)return {drivers:[],approximate:false};
@@ -2643,8 +2643,15 @@ function findDictatedDrivers(query,drivers,vehicle){
 function dictatedFieldValue(text){
  return text.trim().replace(/^(?:(?:il|elle)\s+)?(?:c['’]est|ce\s+sera|est|sera|s['’]appelle)\s+(?:(?:de|du|au|chez|[àa])\s+|d['’]\s*)?/iu,"");
 }
-function courseFromDictation(text,referenceDay){
- text=text.replace(/\bdouble[\s.,–-]+(?:et\s+puis\s+)?(?:tri(?:e)?|tree)\b/giu,"DoubleTree");
+function dictatedAirport(label){
+ if(/^(?:(?:l['’]|le\s+|la\s+))?(?:a[ée]roport(?:\s+international)?\s+de\s+bruxelles(?:[- ](?:international|national|zaventem))?|brussels airport|bru)$/iu.test(label))return "Aéroport de Bruxelles";
+ if(/^(?:(?:l['’]|le\s+))?(?:a[ée]roport(?:\s+(?:de|du))?\s+charleroi|charleroi(?:\s+(?:a[ée]roport|airport))?|brussels south charleroi airport|crl)$/iu.test(label))return "Aéroport de Charleroi";
+ return null;
+}
+function courseFromDictation(text,referenceDay,allowImplicitRoom=false){
+ text=text.replace(/\bdouble[\s.,–-]+(?:et\s+puis\s+)?(?:tri(?:e)?|tree)\b/giu,"DoubleTree")
+  .replace(/\b(?:surfeu?r|chauffeur)[\s’-]*(?:c['’]est|ci|si|c[eé]|s[eé])[\s’-]*(?:y|i)?assin(?:e)?\b/giu,"chauffeur c’est Yassine")
+  .replace(/\bsurfeu?r(?=\s+(?:c['’]est|ce sera|sera|est)\s+)/giu,"chauffeur");
  const fields={};
  const driverAtEnd=/\bpour\s+((?:(?!\bpour\b)[^.!?;])+?)\s+comme\s+chauffeur\b/iu.exec(text);
  const departures=[...text.matchAll(/\b(?:d[ée]part(?:\s+(?:de|du|des|chez)|\s*:)?|depuis|je suis\s+(?:devant|chez|au|[àa]))\s+/giu)];
@@ -2713,8 +2720,14 @@ function courseFromDictation(text,referenceDay){
  if(price)fields.fixedPrice=price.euros+","+String(price.cents).padStart(2,"0");
  const commission=cues.commission&&dictatedMoney(readPhrase(cues.commission,100));
  if(commission?.cents===0)fields.commission=String(commission.euros);
- if(fields.to&&/^(?:(?:l['’]|le\s+|la\s+))?(?:a[ée]roport(?:\s+international)?\s+de\s+bruxelles(?:[- ](?:international|national|zaventem))?|brussels airport|bru)$/iu.test(fields.to))fields.to="Aéroport de Bruxelles";
- if(fields.to&&/^(?:(?:l['’]|le\s+))?(?:a[ée]roport(?:\s+(?:de|du))?\s+charleroi|charleroi(?:\s+(?:a[ée]roport|airport))?|brussels south charleroi airport|crl)$/iu.test(fields.to))fields.to="Aéroport de Charleroi";
+ if(fields.to){
+  const suffix=allowImplicitRoom&&!cues.room?/^(.+?)\s+la\s+(\d{3,4})$/iu.exec(fields.to):null;
+  const airport=suffix&&dictatedAirport(suffix[1].replace(/[,;]$/u,"").trim());
+  if(airport){
+   fields.to=airport;
+   fields.room=suffix[2];
+  }else fields.to=dictatedAirport(fields.to)||fields.to;
+ }
  const notes=[readPhrase(cues.notes,500),...quantities.map(match=>{
   const count=dictatedNumber(match[1]),kind=match[2].toLowerCase();
   return Number.isInteger(count)?count+" "+kind:"";
@@ -2757,7 +2770,10 @@ function selectDictatedDriver(form,name,composeSms=false){
    button.onclick=()=>safe(()=>choose(driver));list.append(button);
   }
   container.append(list);
- }else if(name)message("Aucun chauffeur correspondant à « "+name+" ». Choisis-le dans la liste.",true);
+ }else if(name){
+  const incompatible=form.elements.vehicle.value==="van"&&findDictatedDrivers(name,controller.snapshot().drivers,"car").drivers.length;
+  message(incompatible?"Un chauffeur correspond à « "+name+" », mais sa fiche n’est pas compatible avec le véhicule Van.":"Aucun chauffeur correspondant à « "+name+" ». Choisis-le dans la liste.",true);
+ }
  container.scrollIntoView({block:"start"});
 }
 let courseDictationRequest=null;
@@ -2819,7 +2835,14 @@ window.addEventListener("taxi-course-dictation",event=>safe(()=>{
  const transcript=detail.transcript.trim();
  const send=/^(?:s'il te pla[iî]t[ ,]+)?(?:envoie|envoyer)\s+(?:(?:la|cette)\s+(?:course|r[ée]servation)|un\s+(?:message|sms))\s+(?:[àa]|au)\s+([^.!?]+)[.!?]*$/iu.exec(transcript);
  if(send&&(kind==="reservation"||kind==="direct")){selectDictatedDriver(form,send[1].trim(),true);return;}
- const recognized=courseFromDictation(transcript,today());
+ const recognized=courseFromDictation(transcript,today(),kind==="reservation");
+ if((kind==="reservation"||kind==="direct")&&!Object.keys(recognized).length){
+  const name=/^(?:c['’]est|ce sera)\s+([^.!?]+)[.!?]*$/iu.exec(transcript)?.[1]?.trim();
+  if(name&&findDictatedDrivers(name,controller.snapshot().drivers,"car").drivers.length){
+   selectDictatedDriver(form,name);
+   return;
+  }
+ }
  const state=controller.snapshot(),warnings=[];
  const previousContact=form.elements.namedItem("contactId")?.value;
  for(const point of ["from","to"]){

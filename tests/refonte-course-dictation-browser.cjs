@@ -15,7 +15,8 @@ const create=require("../refonte/course-controller");
     fixture.saveDirectory("contacts",{id,name,hotelId:"doubletree",phone});
    }
    for(const [id,name,phone,category] of [
-    ["yassine","Yassine Bekay","+32470000021","van"],
+    ["yassine","TX Van Yassine Bekay","+32470000021","van"],
+    ["mohamed","TX Mohamed Nuit","+32470000027","van"],
     ["alex","TX Alexy Hybride","+32470000022","car"],
     ["marc","Marc TX","+32470000023","car"],
     ["apit","TX Calipit","+32470000024","car"],
@@ -70,6 +71,23 @@ const create=require("../refonte/course-controller");
    await receive("Départ DoubleTree destination Charleroi Airport pour le DoubleTree.");
    assert.deepEqual(await fields(["from","to","room","driver"]),["DoubleTree","Aéroport de Charleroi","4015",""]);
    assert.deepEqual(await courses(),[]);
+
+   await dictation.tap();
+   await receive("C’est pour Charleroi Airport la 2016.");
+   assert.deepEqual(await fields(["to","room"]),["Aéroport de Charleroi","2016"]);
+   await dictation.tap();
+   await receive("Destination rue de Charleroi 2016");
+   assert.deepEqual(await fields(["to","room"]),["rue de Charleroi 2016","2016"]);
+   await dictation.tap();
+   await receive("C’est pour Charleroi Airport, la 4015 à 4h15.");
+   assert.deepEqual(await fields(["to","room","time"]),["Aéroport de Charleroi","4015","04:15"]);
+   for(const [phrase,id] of [["c’est Mohamed Nui","mohamed"],["surferciassin","yassine"],["surfeur c’est Yassin","yassine"]]){
+    await page.locator("#reservation-driver").selectOption("");
+    await dictation.tap();
+    await receive(phrase);
+    assert.equal(await page.locator("#reservation-driver").inputValue(),id);
+    assert.deepEqual(await page.evaluate(()=>window.smsLinks),[]);
+   }
 
    await dictation.tap();
    await receive("Quatorze heures vingt-cinq, commission de douze euros. Deux valises, trois personnes. Aider la cliente. Chambre 305. Client Jean Dupont. Prix fixe 70,50 euros.");
