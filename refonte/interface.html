@@ -436,7 +436,7 @@ input,textarea,select{scroll-margin-block:12px}
 <div class="list-heading"><h2>Accueil</h2><button type="button" id="home-reminders" aria-pressed="true" aria-label="Rappels de réservation activés">🔔 Rappels</button></div><div class="card overview grid"><div class="balance"><span class="muted">Recette nette du jour</span><strong class="amount" id="home-receipts">0,00 €</strong></div><div class="line"><span class="muted">Espèces</span><strong id="home-cash">0,00 €</strong></div><div class="line"><span class="muted">Carte brute</span><strong id="home-card">0,00 €</strong></div></div>
 <div class="actions"><button class="primary" data-go="reservation">Réservation</button><button class="primary" data-go="direct">Direct</button><button data-go="free-ride">Immédiate</button><button type="button" data-go="apps" aria-label="Appli : Uber ou Bolt">Appli</button></div>
 </section>
-<section class="screen" id="apps" hidden><h2>Course Appli</h2>
+<section class="screen" id="apps" hidden><div class="reservation-heading"><h2>Course Appli</h2><button type="button" id="apps-dictate" data-dictate-course hidden>🎙 Dicter</button></div>
 <form class="card" id="apps-entry">
 <div id="apps-platform-buttons" role="group" aria-label="Application">
 <button type="button" data-app-platform="uber" aria-pressed="true">Uber</button>
@@ -445,7 +445,7 @@ input,textarea,select{scroll-margin-block:12px}
 <input type="hidden" id="apps-platform" value="uber">
 <div class="field apps-departure"><label for="apps-from">Départ (GPS)</label><input id="apps-from" name="from" maxlength="250" placeholder="Position actuelle"></div>
 <div class="field"><label for="apps-to">Destination (facultative)</label><input id="apps-to" name="to" maxlength="250" placeholder="Adresse ou établissement"></div>
-<label class="field">Montant (€)<input id="apps-amount" inputmode="none" data-money required placeholder="0,00"></label>
+<label class="field">Montant (€)<input id="apps-amount" name="amount" inputmode="none" data-money required placeholder="0,00"></label>
 <button type="button" id="apps-waze">Waze</button>
 <button class="primary" type="submit">Terminer</button>
 </form></section>
