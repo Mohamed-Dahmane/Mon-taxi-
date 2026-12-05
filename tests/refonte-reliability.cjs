@@ -139,6 +139,35 @@ assert.equal(core.monthTotals(refundState,"2026-10").revenue,6000);
 assert.equal(core.monthTotals(refundState,"2026-11").revenue,-2000);
 console.log("Comptabilité : remboursement du mois suivant sans déplacement de la recette initiale OK.");
 
+// Répétition du changement d’exercice sur une sauvegarde fictive.
+{
+ const c=create();
+ c.plan({id:"old-year",kind:"reservation",from:"Départ",to:"Arrivée",date:"2026-12-31",time:"23:50"});
+ c.load("old-year");c.start("old-year");c.finish("old-year");c.cash("old-year",6000);
+ c.plan({id:"next-booking",kind:"reservation",from:"Hôtel",to:"Gare",date:"2027-01-01",time:"06:00"});
+ c.saveRecurring({id:"insurance",label:"Assurance",amountCents:10000,from:"2026-12",to:null});
+ const fixture=c.snapshot();
+ const old=fixture.courses.find(ride=>ride.id==="old-year");
+ old.startedAt="2026-12-31T22:50:00Z";
+ old.finishedAt="2026-12-31T22:59:00Z";
+ old.payment.paidAt=fixture.ledger[0].paidAt="2026-12-31T23:00:00Z";
+ old.refund={amountCents:2000,day:"2027-01-02",recordedAt:"2027-01-02T09:00:00Z"};
+ const copy=create();
+ copy.restore(core.backup(fixture));
+ const original=copy.snapshot();
+ assert.equal(core.paymentDay(old.finishedAt),"2026-12-31");
+ assert.equal(core.paymentDay(old.payment.paidAt),"2027-01-01");
+ assert.equal(copy.period("2026-12-01","2026-12-31").cash,6000);
+ assert.equal(copy.period("2027-01-01","2027-01-01").paidCourses,0);
+ assert.equal(copy.period("2027-01-01","2027-01-31").cash,-2000);
+ assert.equal(copy.period("2027-01-01","2027-01-31").fixed,10000);
+ assert.equal(original.courses.find(ride=>ride.id==="next-booking").status,"planned");
+ assert.deepEqual(copy.snapshot(),original);
+ const restarted=create();restarted.restore(copy.backup());
+ assert.deepEqual(restarted.snapshot(),original);
+}
+console.log("Passage 2026–2027 : minuit Bruxelles, recette différée, remboursement, réservation future et frais préservés.");
+
 
  // Regression: unpaid closure, delayed payment, and repeated commission amount edits.
 {

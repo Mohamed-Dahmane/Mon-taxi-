@@ -16,6 +16,10 @@ c.assignDriver("standard-external","van");
 c.plan({id:"doubletree-external",kind:"direct",client:"doubletree-external",from:"DoubleTree",to:"BRU",hotelId:"dt",hotelName:"DoubleTree",contactId:"dt-day",contactName:"Day",commissionCents:1500,driverIsMe:true});
 c.assignDriver("doubletree-external","van");
 c.load("active");c.start("active");
+c.saveDirectory("hotels",{id:"legacy",name:"Hôtel fictif"});
+c.saveDirectory("contacts",{id:"legacy-person",hotelId:"legacy",name:"Contact SMS historique",phone:"+32470000007"});
+c.plan({id:"legacy-sms",kind:"direct",client:"legacy-sms",from:"Hôtel fictif",to:"BRU",hotelId:"legacy",hotelName:"Hôtel fictif",contactId:"legacy-person",contactName:"Contact SMS historique",commissionCents:500,driverIsMe:true});
+c.assignDriver("legacy-sms","van");c.load("legacy-sms");
 const fixture=c.snapshot();
 assert.throws(()=>c.assignDriver("planned-van","car"),/Van/);
 assert.throws(()=>c.assignDriver("active","van"),/déjà commencé/);
@@ -25,7 +29,7 @@ assert.equal(c.snapshot().courses.find(x=>x.id==="active").status,"in_progress")
 c.saveRideAmount("active",0);assert.deepEqual(c.snapshot(),fixture);
 const unit=create({load:()=>fixture,save:()=>{}});
 const archived=unit.load("standard-external");assert.equal(archived.status,"archived");assert.equal(archived.payment,null);assert.equal(archived.commissionCents,1000);
-assert.deepEqual(unit.snapshot().ledger,[]);assert.equal(unit.daily(core.paymentDay(archived.loadedAt)).commission,1000);
+assert.deepEqual(unit.snapshot().ledger,[]);assert.equal(unit.daily(core.paymentDay(archived.loadedAt)).commission,1500);
 assert.throws(()=>unit.load(archived.id));assert.throws(()=>unit.assignDriver(archived.id,"car"));assert.throws(()=>unit.cash(archived.id,1000));
 assert.deepEqual(core.readBackup(unit.backup()),unit.snapshot());
 const bad=unit.snapshot();delete bad.courses.find(x=>x.id===archived.id).chargedByOtherAt;assert.throws(()=>core.validateState(bad),/Archive sans encaissement/);
@@ -87,9 +91,12 @@ const bad=unit.snapshot();delete bad.courses.find(x=>x.id===archived.id).charged
   assert.ok(await p.locator("#planning").isVisible());assert.equal((await course("planned-car")).status,"planned");
   await card("planned-car").getByRole("button",{name:"Charger",exact:true}).click();assert.equal((await course("planned-car")).status,"loaded");
   await p.locator("#menu-toggle").click();await p.locator("#main-menu summary").filter({hasText:"Historique"}).click();await p.locator("#main-menu [data-go=archives]").click();
-  assert.equal(await p.locator("#archive-list article").filter({hasText:"Chargé par Chauffeur van"}).count(),2);
+  assert.equal(await p.locator("#archive-list article").filter({hasText:"Chargé par Chauffeur van"}).count(),3);
+  const legacy=p.locator("#archive-list article").filter({hasText:"legacy-sms"});
+  assert.ok(await legacy.getByText("Commission · Contact SMS historique · Suivi interne").isVisible());
+  assert.equal(await legacy.getByRole("button",{name:"Ouvrir SMS",exact:true}).count(),0);
   const history=p.locator("#archive-list article").filter({hasText:"standard-external"});assert.equal(await history.getByRole("button",{name:"Ouvrir le paiement"}).count(),0);
-  assert.equal(core.dayTotals(await state(),core.paymentDay((await course("standard-external")).loadedAt)).commission,2500);
+  assert.equal(core.dayTotals(await state(),core.paymentDay((await course("standard-external")).loadedAt)).commission,3000);
   assert.deepEqual((await state()).ledger,[]);assert.deepEqual(errors,[]);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await ctx.close();
   console.log("Saisie anticipée, reprise Waze, attribution Van/Voiture et absence d’encaissement : "+width+" px OK");
  }}finally{await browser.close();}

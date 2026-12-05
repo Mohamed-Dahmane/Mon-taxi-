@@ -1455,15 +1455,18 @@ function card(c,archived=false){
   const msg=window.TaxiCleanCore.commissionMessage(c),sent=c.commissionMessagesSent||[];
   const messages=[...(c.commissionCorrections||[]),...(msg?[{...msg,id:c.contactId,name:c.contactName,key:"commission:"+JSON.stringify([c.contactId,c.commissionCents,...(c.commissionRevision?[c.commissionRevision]:[])])}]:[])];
   for(const item of messages){
-   const line=document.createElement("p");line.textContent=(item.key.startsWith("correction:")?"Rectificatif · ":"Commission · ")+item.name+(sent.includes(item.key)?" · Envoi confirmé":" · À envoyer");box.append(line);
-   if(sent.includes(item.key))continue;
-   const send=document.createElement("button");send.type="button";send.textContent=item.channel==="whatsapp"?"Ouvrir WhatsApp":"Ouvrir SMS";
+   const delivered=sent.includes(item.key);
+   const line=document.createElement("p");
+   line.textContent=(item.key.startsWith("correction:")?"Rectificatif · ":"Commission · ")+item.name
+    +(delivered?" · Envoi confirmé":item.channel==="whatsapp"?" · À envoyer":" · Suivi interne");
+   box.append(line);
+   if(delivered||item.channel!=="whatsapp")continue;
+   const send=document.createElement("button");send.type="button";send.textContent="Ouvrir WhatsApp";
    send.onclick=()=>safe(()=>{
     const contact=controller.snapshot().contacts.find(x=>x.id===item.id);
-    const phone=String(contact?.phone||"").replace(/[^+0-9]/g,"");
-    if(!/^\+?[0-9]{3,20}$/.test(phone))throw Error("Numéro du bénéficiaire indisponible.");
+    const phone=commissionWhatsAppPhone(contact?.phone);
     if(typeof window.TaxiContacts?.open!=="function")throw Error("Envoi disponible sur Android.");
-    window.TaxiContacts.open(item.channel==="whatsapp"?"https://wa.me/"+commissionWhatsAppPhone(contact?.phone)+"?text="+encodeURIComponent(item.text):"sms:"+phone+"?body="+encodeURIComponent(item.text));
+    window.TaxiContacts.open("https://wa.me/"+phone+"?text="+encodeURIComponent(item.text));
    });
    const mark=document.createElement("button");mark.type="button";mark.textContent="Confirmer l’envoi effectué";
    mark.onclick=()=>safe(()=>{if(confirm("Confirmer que le message a bien été envoyé ?")){controller.markCommissionMessage(c.id,item.key);renderLists();}});
