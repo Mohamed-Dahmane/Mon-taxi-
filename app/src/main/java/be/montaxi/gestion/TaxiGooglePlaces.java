@@ -67,7 +67,8 @@ final class TaxiGooglePlaces {
    SearchNearbyRequest request=SearchNearbyRequest.builder(
     CircularBounds.newInstance(new LatLng(lat,lon),150),
     Arrays.asList(Place.Field.ID,Place.Field.DISPLAY_NAME,Place.Field.LOCATION,Place.Field.TYPES))
-    .setRankPreference(SearchNearbyRequest.RankPreference.DISTANCE)
+    .setIncludedTypes(Arrays.asList("lodging","hotel","hospital","train_station","transit_station","airport","tourist_attraction","convention_center","government_office","restaurant","shopping_mall"))
+    .setRankPreference(SearchNearbyRequest.RankPreference.POPULARITY)
     .setMaxResultCount(20)
     .build();
    if(!configured()||!reserveRequest()){done.complete(new JSONArray(),false);return;}
