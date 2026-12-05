@@ -2072,10 +2072,19 @@ function readPlannedCourse(form){
  const from=String(fields.from||"").trim(),to=String(fields.to||"").trim();
  if(!from||!to)throw Error("Renseigne le départ et la destination.");
  if(kind==="direct"&&fields.date&&!fields.time)throw Error("Renseigne l’heure prévue pour ce jour.");
- const date=fields.date||(kind==="direct"?localDate(now):""),time=fields.time||(kind==="direct"?localTime(now):"");
+ const currentDay=localDate(now),currentTime=localTime(now);
+ let date=fields.date||(kind==="direct"?currentDay:"");
+ const time=fields.time||(kind==="direct"?currentTime:"");
  if(!date||!time)throw Error("Renseigne la date et l’heure.");
+ if(date<currentDay)throw Error("Choisis aujourd’hui ou une date à venir.");
+ const movedToTomorrow=date===currentDay&&time<currentTime;
+ if(movedToTomorrow){
+  date=localDate(new Date(now.getFullYear(),now.getMonth(),now.getDate()+1,12));
+  form.elements.date.value=date;
+  form.elements.date.dispatchEvent(new Event("change",{bubbles:true}));
+ }
  return {
-  fields,
+  fields,movedToTomorrow,
   course:{kind,...(kind==="direct"?{directScheduled:!!fields.time}:{}),from,to,date,time,
    fixedPriceCents:entryCents(fields.fixedPrice||""),notes:String(fields.notes||"").trim().slice(0,500),
    commissionCents:Number(fields.commission||0)*100,
@@ -2102,7 +2111,8 @@ document.addEventListener("submit",e=>{
   const s=controller.snapshot(),hotel=s.hotels.find(x=>x.id===fields.hotelId),contact=s.contacts.find(x=>x.id===fields.contactId&&x.hotelId===hotel?.id),driver=s.drivers.find(x=>x.id===fields.driverId);
   if((fields.hotelId&&!hotel)||(fields.contactId&&!contact)||(fields.driverId&&!driver))throw Error("Répertoire modifié : vérifier la sélection.");
   controller.plan({id:newId(),...course,...formPlaceRefs(form),hotelId:hotel?.id||null,hotelName:hotel?.name||"",contactId:contact?.id||null,contactName:contact?.name||"",driverId:driver?.id||null,driverName:driver?.name||"Moi",driverPhone:driver?.phone||"",driverIsMe:!driver});
-  clearCourseDraft(form);form.reset();show("home");message("Course enregistrée dans le planning.");
+  clearCourseDraft(form);form.reset();show("home");
+  message(draft.movedToTomorrow?"Course enregistrée pour demain à "+course.time+".":"Course enregistrée dans le planning.");
  });
 });
 document.addEventListener("click",e=>{
@@ -2611,14 +2621,15 @@ function renderCourseCalendar(){
  $("course-calendar-month").textContent=calendarMonthLabel.format(calendarMonth);
  days.replaceChildren();
  const offset=(calendarMonth.getDay()+6)%7;
- const last=new Date(year,month+1,0).getDate();
+ const last=new Date(year,month+1,0).getDate(),currentDay=localDate(new Date());
  for(let day=1;day<=last;day++){
   const date=new Date(year,month,day,12),value=localDate(date),button=document.createElement("button");
   button.type="button";button.textContent=String(day);
   if(day===1)button.style.gridColumnStart=String(offset+1);
   button.setAttribute("aria-label",calendarDayLabel.format(date));
   button.setAttribute("aria-pressed",String(value===courseDateField.value));
-  if(value===today())button.setAttribute("aria-current","date");
+   button.disabled=value<currentDay;
+  if(value===currentDay)button.setAttribute("aria-current","date");
   button.onclick=()=>chooseCourseDate(value);
   days.append(button);
  }
@@ -2641,13 +2652,14 @@ for(const button of document.querySelectorAll("[data-open-course-date]")){
  field.form.addEventListener("reset",()=>queueMicrotask(()=>renderCourseDateButton(field)));
  button.addEventListener("click",()=>{
   courseDateField=field;
-  const selected=field.value?new Date(field.value+"T12:00:00"):new Date();
+  const now=new Date();
+  const selected=field.value>=localDate(now)?new Date(field.value+"T12:00:00"):now;
   calendarMonth=new Date(selected.getFullYear(),selected.getMonth(),1,12);
   $("course-calendar-clear").hidden=field.id==="reservation-date"||!field.value;
   renderCourseCalendar();
   courseCalendar.showModal();
   const days=$("course-calendar-days");
-  (days.querySelector('[aria-pressed="true"]')||days.querySelector('[aria-current="date"]')||days.firstElementChild)?.focus();
+  (days.querySelector('[aria-pressed="true"]:enabled')||days.querySelector('[aria-current="date"]')||days.querySelector("button:enabled"))?.focus();
  });
 }
 function normalizeCourseTime(field){
