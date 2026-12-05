@@ -84,7 +84,8 @@ button[data-go="free-ride"]{background:#8ed69b;border-color:#bdebc5;color:#14251
 
 /* Compact Material-inspired dropdown, anchored to the phone-width shell. */
 main{position:relative}
-#main-menu:not([hidden]){position:absolute;z-index:40;inset-inline:12px;top:64px;max-height:calc(100dvh - 80px);overflow-y:auto;overscroll-behavior:contain;border-radius:12px;box-shadow:0 8px 24px #0005}
+#main-menu:not([hidden]){position:relative;z-index:40;min-width:0;max-height:calc(100dvh - 100px);overflow-y:auto;overscroll-behavior:contain;border-radius:12px;box-shadow:0 8px 24px #0005}
+main:has(#main-menu:not([hidden])) > :not(header):not(#main-menu){display:none}
 #main-menu .card{gap:4px;padding:8px 12px}
 #main-menu .menu-group{gap:0}
 #main-menu .management-links[open]{gap:0}
