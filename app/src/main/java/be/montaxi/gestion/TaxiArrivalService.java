@@ -38,6 +38,8 @@ public final class TaxiArrivalService extends Service implements LocationListene
   if(delta<2000000000L)return;
   if(delta>10000000000L||previous.distanceTo(fix)>15){previous=new Location(fix);return;}
   getSharedPreferences("taxi_waze_refonte",MODE_PRIVATE).edit().putString("arrivalCourse",course).apply();
+  TaxiCourseOverlay overlay=TaxiCourseOverlay.get(this);
+  if(overlay.isShowing(course))overlay.returnToCourse();
   stopSelf();
  }
  @Override public void onProviderEnabled(String provider){}
