@@ -6,7 +6,7 @@ assert.match(gradle,/System\.getenv\('TAXI_GOOGLE_PLACES_ANDROID_KEY'\)/);
 assert.match(workflow,/secrets\.TAXI_GOOGLE_PLACES_ANDROID_KEY/);
 assert.match(adapter,/initializeWithNewPlacesApiEnabled/);
 assert.match(adapter,/CircularBounds\.newInstance\(new LatLng\(lat,lon\),150\)/);
-assert.match(adapter,/RankPreference\.DISTANCE/);
+assert.match(adapter,/RankPreference\.POPULARITY/);
 assert.match(adapter,/getPlaceTypes\(\)/);
 assert.match(adapter,/findAutocompletePredictions\(request\)/);
 assert.match(adapter,/prediction\.getTypes\(\)/);
@@ -38,7 +38,7 @@ assert.equal(vm.runInContext('placeKind(["lodging","establishment"])',labels),"H
 assert.equal(vm.runInContext('placeKind(["embassy","establishment"])',labels),"Institution");
 assert.equal(vm.runInContext('placeKind(["store","establishment"])',labels),"Établissement / enseigne");
 assert.equal(vm.runInContext('placeKind(["street_address"])',labels),"Adresse");
-assert.match(ui,/preferred\.slice\(0,remote\.length\?7:12\)/);
+assert.match(ui,/preferred\.slice\(0,7\)/);
 assert.match(ui,/if\(\["from","to"\]\.includes\(field\.name\)\)attachAddressSuggestions\(field\)/);
 const helpers=ui.slice(ui.indexOf("function positionDistance("),ui.indexOf("function receiveTaxiLocation("));
 const context=vm.createContext({});
