@@ -852,6 +852,32 @@ public class MainActivity extends Activity {
   }catch(Exception e){recordPaymentError("Lecture du résultat SumUp",e);finishSumUp("uncertain",null,null,null);}
  }
  private static final int BACKUP_PICK=704, BACKUP_MAX_BYTES=16*1024*1024;
+ private CancellationSignal archivePurgeAuth;
+ private void archivePurgeResult(String id,String token,boolean approved){
+  if(!backupTrusted())return;
+  try{org.json.JSONObject d=new org.json.JSONObject().put("id",id).put("token",token).put("approved",approved);
+   web.evaluateJavascript("window.dispatchEvent(new CustomEvent('taxi-trash-auth',{detail:"+d.toString()+"}))",null);
+  }catch(Exception ignored){}
+ }
+ private void authorizeArchivePurge(String id,String token){
+  if(!backupTrusted()||id==null||!id.matches("[A-Za-z0-9_-]{1,80}")||token==null||!token.matches("[A-Za-z0-9_-]{1,80}"))return;
+  if(archivePurgeAuth!=null||!canUseFingerprint()){archivePurgeResult(id,token,false);return;}
+  CancellationSignal signal=new CancellationSignal();archivePurgeAuth=signal;
+  try{
+   new BiometricPrompt.Builder(this).setTitle("Suppression définitive").setSubtitle("Confirme avec ton empreinte")
+    .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+    .setNegativeButton("Annuler",getMainExecutor(),(dialog,which)->{if(archivePurgeAuth==signal){archivePurgeAuth=null;archivePurgeResult(id,token,false);}})
+    .build().authenticate(signal,getMainExecutor(),new BiometricPrompt.AuthenticationCallback(){
+     @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result){
+      if(archivePurgeAuth!=signal)return;archivePurgeAuth=null;
+      archivePurgeResult(id,token,true);
+     }
+     @Override public void onAuthenticationError(int code,CharSequence message){
+      if(archivePurgeAuth!=signal)return;archivePurgeAuth=null;archivePurgeResult(id,token,false);
+     }
+    });
+  }catch(Exception ignored){archivePurgeAuth=null;archivePurgeResult(id,token,false);}
+ }
  private boolean backupTrusted(){return unlocked&&web!=null&&isLocalAppPage(web.getUrl());}
  private void backupEvent(String action,String content,String error){
   if(!backupTrusted())return;
@@ -1286,6 +1312,9 @@ public class MainActivity extends Activity {
      catch(Exception e){backupEvent(null,null,"Journal SumUp à vérifier.");}
     });}
    },"TaxiBackup");
+   web.addJavascriptInterface(new Object(){
+    @android.webkit.JavascriptInterface public void authorizePurge(String id,String token){runOnUiThread(()->authorizeArchivePurge(id,token));}
+   },"TaxiArchive");
    web.addJavascriptInterface(new Object(){
     @android.webkit.JavascriptInterface public void schedule(String json){
      runOnUiThread(()->{
@@ -1914,7 +1943,7 @@ public class MainActivity extends Activity {
    attempt.cancel();
   }
  }
- @Override protected void onDestroy(){++arrivalSequence;stopTaxiArrivalListener();if(taxiContacts!=null)taxiContacts.detachOverlay();super.onDestroy();}
+ @Override protected void onDestroy(){if(archivePurgeAuth!=null){CancellationSignal signal=archivePurgeAuth;archivePurgeAuth=null;signal.cancel();}++arrivalSequence;stopTaxiArrivalListener();if(taxiContacts!=null)taxiContacts.detachOverlay();super.onDestroy();}
  @Override public void onBackPressed(){
   if(!unlocked){super.onBackPressed();return;}
   if(web==null)return;

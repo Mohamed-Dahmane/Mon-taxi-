@@ -54,7 +54,24 @@ function isBrusselsAirport(label){
 
 const route=c=>[c.from,...(c.stops||[]),c.to].filter(x=>typeof x==="string"&&x.trim()).join(" → ")||"Course libre";
 const soundPreference=$("taxi-confirmation-sounds");
-$("enable-reminders").addEventListener("click",()=>{if(typeof window.TaxiReminder?.enable==="function"){window.TaxiReminder.enable();}else{message("Les rappels Android sont disponibles dans l’application installée.");}});
+const remindersKey="taxi:reservation-reminders:v1";
+function remindersEnabled(){return localStorage.getItem(remindersKey)!=="off";}
+function renderReminderControl(){
+ const enabled=remindersEnabled();
+ for(const id of ["home-reminders","enable-reminders"]){
+  const b=$(id);b.setAttribute("aria-pressed",String(enabled));b.setAttribute("aria-label","Rappels de réservation "+(enabled?"activés":"désactivés"));
+  b.textContent=id==="home-reminders"?(enabled?"🔔 Rappels":"🔕 Rappels"):"Rappels de réservation "+(enabled?"activés":"désactivés");
+ }
+}
+function toggleReminders(){safe(()=>{
+ const enabled=!remindersEnabled();localStorage.setItem(remindersKey,enabled?"on":"off");
+ renderReminderControl();renderLists();
+ if(enabled&&typeof window.TaxiReminder?.enable==="function")window.TaxiReminder.enable();
+ message(enabled?"Rappels activés. Vérifie les autorisations Android.":"Rappels désactivés.");
+});}
+for(const id of ["home-reminders","enable-reminders"])$(id).addEventListener("click",toggleReminders);
+renderReminderControl();
+$("reminder-permissions").onclick=()=>safe(()=>{if(typeof window.TaxiReminder?.enable==="function")window.TaxiReminder.enable();else message("Les autorisations sont disponibles sur Android.");});
 if(soundPreference){
  const renderSound=()=>{
   const enabled=localStorage.getItem("taxiQuietSounds")!=="off";
@@ -403,17 +420,47 @@ function renderCashTotals(){
  $('home-card').textContent=euros(daily.cardGross);
  $('home-receipts').textContent=euros(daily.revenue);
  const day=$('account-day').value||today();
- const row=controller.daily(day),month=controller.monthly(day.slice(0,7));
+ const row=controller.daily(day);
  for(const [id,key] of Object.entries({cash:"cash",fareGross:"courseFareGross",tips:"tips",paidCourseGross:"paidCourseGross",commission:"commission",cashReal:"cashReal",card:"cardGross",fee:"fee",cardNet:"cardNet",appli:"appli",invoiceTtc:"invoiceTtc",revenue:"revenue",fuel:"fuel",expense:"expense",fixed:"fixed",result:"result"}))$('accounts-'+id).textContent=euros(row[key]);
- $('month-label').textContent="Bilan "+day.slice(0,7);
- for(const id of ["revenue","costs","result","average"])$('month-'+id).textContent=euros(month[id]);
- $('month-workedDays').textContent=String(month.workedDays);
+ renderRevenuePeriod(day);
 }
+function renderRevenuePeriod(day){
+ const kind=$("revenue-period").value,base=new Date(day+"T12:00:00"),y=base.getFullYear(),m=base.getMonth();
+ let from=day,to=day;
+ const date=(year,month,d)=>localDate(new Date(year,month,d,12));
+ $("revenue-custom").hidden=kind!=="custom";
+ if(kind==="yesterday"){from=to=date(y,m,base.getDate()-1);}
+ if(kind==="week"){const start=base.getDate()-(base.getDay()+6)%7;from=date(y,m,start);to=date(y,m,start+6);}
+ if(kind==="month"){from=date(y,m,1);to=date(y,m+1,0);}
+ if(kind==="previous-month"){from=date(y,m-1,1);to=date(y,m,0);}
+ if(kind==="year"){from=date(y,0,1);to=date(y,11,31);}
+ if(kind==="custom"){from=$("revenue-from").value;to=$("revenue-to").value;}
+ $("month-label").textContent="Historique des revenus";
+ try{
+  const totals=controller.period(from,to);
+  $("revenue-range").textContent=from+" → "+to;
+  for(const id of ["revenue","costs","result","average"])$("month-"+id).textContent=euros(totals[id]);
+  $("month-workedDays").textContent=String(totals.workedDays);
+  $("period-paidCourses").textContent=String(totals.paidCourses);
+  for(const id of ["averageCourse","cash","commission","cardNet","fee","appli","invoiceTtc"])$("period-"+id).textContent=euros(totals[id]);
+ }catch(e){
+  $("revenue-range").textContent=e.message;
+  for(const node of $("month-label").closest(".card").querySelectorAll("strong"))node.textContent="—";
+ }
+}
+for(const id of ["revenue-period","revenue-from","revenue-to"])$(id).addEventListener("change",()=>{
+ if(id==="revenue-period"&&$("revenue-period").value==="custom"){
+  if(!$("revenue-from").value)$("revenue-from").value=$("account-day").value||today();
+  if(!$("revenue-to").value)$("revenue-to").value=$("account-day").value||today();
+ }
+ renderRevenuePeriod($("account-day").value||today());
+});
 function loadAccountFields(){
  const day=$('account-day').value||today();$('account-day').value=day;
  const state=controller.snapshot();
  for(const k of window.TaxiCleanCore.fields)$('entry-'+k).value="";
  resetFixedEditor();renderFixedRows();
+ resetCostEditor("recurring");resetCostEditor("expense");renderCostRegisters();
  renderCashTotals();
 }
 $('account-day').value=today();
@@ -467,7 +514,7 @@ function editFixedRow(row=null){
 function renderFixedRows(){
  const month=fixedMonth(),rows=controller.fixedRows(month),root=$("fixed-rows");
  $("fixed-month-label").textContent=new Date(month+"-15T12:00:00").toLocaleDateString("fr-BE",{month:"long",year:"numeric"});
- $("fixed-month-total").textContent=euros(rows.reduce((sum,row)=>sum+row.amountCents,0));
+ $("fixed-month-total").textContent=euros(rows.reduce((sum,row)=>sum+row.amountCents,0)+controller.recurringTotal(month));
  $("fixed-empty").hidden=rows.length>0;root.replaceChildren();
  for(const row of rows){
   const article=document.createElement("article"),line=document.createElement("div"),name=document.createElement("span"),amount=document.createElement("strong"),actions=document.createElement("div");
@@ -483,6 +530,44 @@ $("fixed-form").addEventListener("submit",e=>{e.preventDefault();safe(()=>{
  controller.saveFixedRow(fixedEdit.month,{id:fixedEdit.id,label:$("fixed-name").value,amountCents:entryCents($("monthly-fixed").value)});
  resetFixedEditor();renderFixedRows();renderCashTotals();message("Frais fixe enregistré.");
 });});
+const costEdits={recurring:null,expense:null};
+function resetCostEditor(kind){
+ costEdits[kind]=null;$(kind+"-form").reset();$(kind+"-form").hidden=true;$(kind+"-add").hidden=false;
+}
+function openCostEditor(kind,row){
+ costEdits[kind]={id:row?.id||newId(),day:$("account-day").value||today()};
+ $(kind+"-name").value=row?.label||"";$(kind+"-amount").value=row?(row.amountCents/100).toFixed(2).replace(".",","):"";
+ if(kind==="recurring"){$("recurring-from").value=row?.from||fixedMonth();$("recurring-to").value=row?.to||"";}
+ else $("expense-category").value=row?.category||"expense";
+ $(kind+"-form").hidden=false;$(kind+"-add").hidden=true;$(kind+"-form").scrollIntoView({block:"nearest"});
+}
+function renderCostRegisters(){
+ const state=controller.snapshot(),day=$("account-day").value||today();
+ for(const [kind,rows] of [["recurring",state.recurringFixed||[]],["expense",(state.expenseRows||[]).filter(r=>r.day===day)]]){
+  const root=$(kind+"-list");root.replaceChildren();
+  for(const row of rows){
+   const card=document.createElement("article");card.className="card";
+   const title=document.createElement("strong");title.textContent=row.label+" · "+euros(row.amountCents);
+   const detail=document.createElement("small");detail.className="muted";detail.textContent=kind==="recurring"?row.from+" → "+(row.to||"sans fin"):row.category==="fuel"?"Carburant":"Dépense";
+   const edit=document.createElement("button"),remove=document.createElement("button");edit.type=remove.type="button";edit.textContent="Modifier";remove.textContent="Supprimer";remove.className="danger-action";
+   edit.onclick=()=>openCostEditor(kind,row);
+   remove.onclick=()=>safe(()=>{if(!confirm("Supprimer « "+row.label+" » ? Les écritures historiques distinctes sont conservées."))return;if(kind==="recurring")controller.removeRecurring(row.id);else controller.removeExpense(row.id);resetCostEditor(kind);renderCostRegisters();renderFixedRows();renderCashTotals();});
+   card.append(title,detail,edit,remove);root.append(card);
+  }
+  if(!root.children.length)root.textContent="Aucune fiche enregistrée.";
+ }
+}
+for(const kind of ["recurring","expense"]){
+ $(kind+"-add").onclick=()=>openCostEditor(kind);
+ $(kind+"-cancel").onclick=()=>{closeMoneyPad();resetCostEditor(kind);};
+ $(kind+"-form").addEventListener("submit",e=>{e.preventDefault();safe(()=>{
+  const draft=costEdits[kind];if(!draft||draft.day!==($("account-day").value||today()))throw Error("La date comptable a changé.");
+  const row={id:draft.id,label:$(kind+"-name").value,amountCents:entryCents($(kind+"-amount").value)};
+  if(kind==="recurring")controller.saveRecurring({...row,from:$("recurring-from").value,to:$("recurring-to").value||null});
+  else controller.saveExpense({...row,day:draft.day,category:$("expense-category").value});
+  closeMoneyPad();resetCostEditor(kind);renderCostRegisters();renderFixedRows();renderCashTotals();message("Enregistré.");
+ });});
+}
 function clearRestore(){restoreDraft=null;$('backup-review').hidden=true;}
 window.addEventListener("taxi-backup-result",e=>safe(()=>{
  const d=e.detail;if(!d)return;
@@ -490,7 +575,7 @@ window.addEventListener("taxi-backup-result",e=>safe(()=>{
  if(d.action==="exported"){message("Sauvegarde enregistrée dans Téléchargements.");return;}
  if(d.action==="restore-approved"){
   if(!restoreDraft||$('accounts').hidden)throw Error("Restauration non confirmée.");
-  controller.restore(restoreDraft);clearRestore();selected=null;renderLists();loadAccountFields();message("Sauvegarde restaurée localement.");return;
+  controller.restore(restoreDraft);mirrorPersonalPlaceLabels();clearRestore();selected=null;renderLists();loadAccountFields();message("Sauvegarde restaurée localement.");return;
  }
  if(d.action==="imported"){
   clearRestore();const candidate=window.TaxiCleanCore.readBackup(d.content);
@@ -1445,7 +1530,7 @@ function renderLists(){
  const all=controller.snapshot().courses;
  if(typeof window.TaxiReminder?.schedule==="function"){
   const now=Date.now(), reminders=[];
-  for(const c of all){
+  for(const c of remindersEnabled()?all:[]){
    if(c.kind!=="reservation"||c.status!=="planned"||c.driverIsMe!==true)continue;
    const pickup=Date.parse(c.scheduledAt||(c.date+"T"+c.time));
    if(!Number.isFinite(pickup)||pickup<=now)continue;
@@ -1482,9 +1567,10 @@ function renderLists(){
   const option=document.createElement("option");option.value=month;option.textContent=month;archiveMonth.append(option);
  }
  archiveMonth.value=availableArchiveMonths.includes(selectedArchiveMonth)?selectedArchiveMonth:"all";
- const filteredArchived=archiveMonth.value==="all"?archived:archived.filter(c=>{
+ const filteredArchived=archived.filter(c=>{
   const date=executionTime(c);
-  return Number.isFinite(date)&&localDate(new Date(date)).slice(0,7)===archiveMonth.value;
+  if(archiveMonth.value!=="all"&&(!Number.isFinite(date)||localDate(new Date(date)).slice(0,7)!==archiveMonth.value))return false;
+  return window.TaxiCleanCore.archivedMatches(c,{query:$("archives-search").value,driver:$("archives-driver").value,status:$("archives-status").value});
  });
  if($("planning-reverse").getAttribute("aria-pressed")==="true")active.reverse();
  // Le tri stable conserve l'ordre choisi à l'intérieur de chaque groupe.
@@ -1499,7 +1585,9 @@ function renderLists(){
  $("planning-total").textContent=String(active.length);
  $('planning-empty').hidden=active.length>0;$('archives-empty').hidden=filteredArchived.length>0;
 }
-$("archives-month").addEventListener("change",renderLists);
+for(const id of ["archives-month","archives-driver","archives-status"])$(id).addEventListener("change",renderLists);
+$("archives-search").addEventListener("input",renderLists);
+for(const b of document.querySelectorAll("[data-planning-create]"))b.addEventListener("click",()=>safe(()=>{$("planning-create").open=false;show(b.dataset.planningCreate);}));
 function closeMenu(){
  $("main-menu").hidden=true;
  $("menu-toggle").setAttribute("aria-expanded","false");
@@ -1553,7 +1641,14 @@ function renderCommissions(){
 }
 $("commission-month").addEventListener("change",renderCommissions);
 const backTrail=[];
-let navigatingBack=false;
+let navigatingBack=false,trashPurgeRequest=null;
+window.addEventListener("taxi-trash-auth",e=>safe(()=>{
+ const d=e.detail,request=trashPurgeRequest;
+ if(!request||!d||d.token!==request.token||d.id!==request.id)return;
+ trashPurgeRequest=null;
+ if(!d.approved||$("trash").hidden||Date.now()>request.expires){message("Suppression définitive non autorisée.",true);return;}
+ controller.purgeTrashCourse(request.id);renderTrash();message("Course supprimée définitivement.");
+}));
 function renderTrash(){
  const list=$("trash-list");list.replaceChildren();
  const items=controller.trashItems();
@@ -1564,14 +1659,26 @@ function renderTrash(){
   const detail=document.createElement("p");detail.textContent="Supprimée le "+new Date(item.deletedAt).toLocaleDateString("fr-BE");
   const restore=document.createElement("button");restore.type="button";restore.textContent="Restaurer";
   restore.onclick=()=>safe(()=>{controller.restoreCourse(item.course.id);renderLists();renderCashTotals();renderTrash();message("Course restaurée.");});
-  card.append(title,detail,restore);list.append(card);
+  card.append(title,detail,restore);
+  if(item.course.status!=="payment_pending"){
+   const purge=document.createElement("button");purge.type="button";purge.textContent="Supprimer définitivement";purge.className="danger-action";
+   purge.onclick=()=>safe(()=>{
+    if(typeof window.TaxiArchive?.authorizePurge!=="function")throw Error("Authentification biométrique disponible uniquement sur Android.");
+    if(!confirm("Supprimer définitivement cette course et ses écritures de la corbeille ? Cette action est irréversible."))return;
+    const token=newId();trashPurgeRequest={id:item.course.id,token,expires:Date.now()+60000};
+    window.TaxiArchive.authorizePurge(item.course.id,token);
+   });card.append(purge);
+  }
+  list.append(card);
  }
 }
 function show(id){
  const previous=screens.find(e=>!e.hidden)?.id;
+ if(id!=="trash")trashPurgeRequest=null;
  if(previous!==id)window.TaxiContacts?.cancelWazeLookup?.();
  closeMenu();
  if(id==="trash")renderTrash();
+ if(id==="settings")renderPersonalPlaces();
  if(id==="commissions"){
   if(!$("commission-month").value)$("commission-month").value=localDate(new Date()).slice(0,7);
   renderCommissions();
@@ -1663,6 +1770,7 @@ function show(id){
  screens.forEach(e=>e.hidden=e.id!==id);
  if(previous!==id&&id==="apps"&&!$("apps-from").value.trim()&&typeof window.TaxiLocation?.requestPosition==="function"&&!locationTarget)$("apps-location")?.click();
  if(previous!==id&&id==="direct"&&!$("direct-from").value.trim()&&typeof window.TaxiLocation?.requestPosition==="function"&&!locationTarget)$("direct-location")?.click();
+ if(previous!==id&&id==="free-ride"&&!$("free-ride-form").elements.from.value.trim()&&typeof window.TaxiLocation?.requestPosition==="function"&&!locationTarget)$("free-location")?.click();
  document.querySelectorAll('[data-page]').forEach(e=>{if(e.dataset.page===id)e.setAttribute('aria-current','page');else e.removeAttribute('aria-current')});
  window.scrollTo(0,0);
 }
@@ -1905,13 +2013,41 @@ document.addEventListener("click",e=>{
 // Driver-authored short labels only: never persist Google's returned POI name.
 const personalPlaceLabelsKey="taxi:personal-place-labels:v1";
 function personalPlaceLabels(){
- try{const value=JSON.parse(localStorage.getItem(personalPlaceLabelsKey)||"{}");return value&&typeof value==="object"&&!Array.isArray(value)?value:{};}catch(_){return {};}
+ return Object.fromEntries((controller.snapshot().personalPlaces||[]).map(r=>[r.id,r.label]));
+}
+function mirrorPersonalPlaceLabels(){
+ const labels=personalPlaceLabels();
+ try{localStorage.setItem(personalPlaceLabelsKey,JSON.stringify(labels));}catch(_){}
+}
+function migratePersonalPlaces(){
+ if(controller.snapshot().personalPlaces!==undefined)return;
+ try{
+  const legacy=JSON.parse(localStorage.getItem(personalPlaceLabelsKey)||"{}");
+  if(legacy&&typeof legacy==="object"&&!Array.isArray(legacy)){
+   const rows=Object.entries(legacy).filter(([id,label])=>window.TaxiCleanCore.validPlaceId(id)&&isReadablePlaceLabel(label)&&label.length<=250).map(([id,label])=>({id,label}));
+   if(rows.length)controller.importPersonalPlaces(rows);
+  }
+ }catch(e){message("Noms personnalisés : migration à vérifier.",true);}
 }
 function personalPlaceLabel(id){const label=personalPlaceLabels()[id];return typeof label==="string"&&isReadablePlaceLabel(label)?label:null;}
-function savePersonalPlaceLabel(id,label){
+function savePersonalPlaceLabel(id,label,gps){
  if(!validPlaceRef(id)||!isReadablePlaceLabel(label)||label.length>250)return false;
- try{const labels=personalPlaceLabels();labels[id]=label.trim();localStorage.setItem(personalPlaceLabelsKey,JSON.stringify(labels));return true;}catch(_){message("Impossible de mémoriser le nom personnalisé.",true);return false;}
+ try{controller.savePersonalPlace({id,label,...(gps?{gps}:{})});mirrorPersonalPlaceLabels();return true;}catch(_){message("Impossible de mémoriser le nom personnalisé.",true);return false;}
 }
+function renderPersonalPlaces(){
+ const root=$("personal-places-list");root.replaceChildren();
+ for(const row of (controller.snapshot().personalPlaces||[]).sort((a,b)=>a.label.localeCompare(b.label,"fr"))){
+  const card=document.createElement("article");card.className="card";
+  const title=document.createElement("strong");title.textContent=row.label;
+  const state=document.createElement("small");state.className="muted";state.textContent=row.gps?"Position GPS mémorisée":"Nom mémorisé · position GPS à associer";
+  const rename=document.createElement("button"),remove=document.createElement("button");rename.type=remove.type="button";rename.textContent="Modifier le nom";remove.textContent="Supprimer";remove.className="danger-action";
+  rename.onclick=()=>safe(()=>{const label=prompt("Nom personnalisé :",row.label);if(label!==null&&savePersonalPlaceLabel(row.id,label))renderPersonalPlaces();});
+  remove.onclick=()=>safe(()=>{if(confirm("Supprimer uniquement ce nom personnalisé ? Les courses existantes restent intactes.")){controller.removePersonalPlace(row.id);mirrorPersonalPlaceLabels();renderPersonalPlaces();}});
+  card.append(title,state,rename,remove);root.append(card);
+ }
+ if(!root.children.length)root.textContent="Aucun nom personnalisé enregistré.";
+}
+migratePersonalPlaces();
 const fieldPlaceRefs=new WeakMap();
 const validPlaceRef=id=>window.TaxiCleanCore.validPlaceId(id);
 function setFieldPlaceRef(field,id){
@@ -2298,6 +2434,19 @@ function receiveTaxiLocation(d,request=locationTarget){
  if(!current())return;
  if(d?.error||!Number.isFinite(d?.latitude)||!Number.isFinite(d?.longitude)||Math.abs(d.latitude)>90||Math.abs(d.longitude)>180){target.result.textContent=d?.error||"Position indisponible. Saisis le départ manuellement.";return;}
  if(!Number.isFinite(d.accuracy)||d.accuracy>150){target.result.textContent="Position trop imprécise. Réessaie ou saisis le départ manuellement.";return;}
+ const fixAt=Date.now();
+ const personal=window.TaxiCleanCore.nearbyPersonalPlaces(controller.snapshot(),d);
+ if(personal.length){
+  target.result.replaceChildren();
+  const title=document.createElement("p");title.textContent="Choisis ton lieu enregistré à proximité.";
+  const choices=document.createElement("div");choices.className="actions";
+  for(const row of personal){
+   const b=document.createElement("button");b.type="button";b.textContent=row.label;
+   b.onclick=()=>{if(current()&&target.field.value===target.original&&assignAddress(target.field,row.label,row.id,false))target.result.hidden=true;};choices.append(b);
+  }
+  target.result.append(title,choices);
+  return;
+ }
  target.result.textContent="Recherche du lieu de départ…";
  const pos=d.latitude+","+d.longitude;
  const query=`[out:json][timeout:10];(nwr(around:150,${pos})["name"]["tourism"];nwr(around:150,${pos})["name"]["amenity"];nwr(around:150,${pos})["name"]["shop"];);out center;way(around:150,${pos})["highway"]["name"];out geom;`;
@@ -2331,17 +2480,31 @@ function receiveTaxiLocation(d,request=locationTarget){
   const seen=new Set(),places=[];
   if(street){seen.add(street.toLocaleLowerCase());places.push({label:street,placeId:null});}
   for(const item of candidates){const name=(item.registered||item.name).trim();if(!isReadablePlaceLabel(name))continue;const key=name.toLocaleLowerCase();if(seen.has(key))continue;seen.add(key);places.push({label:name,placeId:google?item.placeId:null,types:item.types,registered:!!item.registered});}
-  places.splice(street?7:6);
+  places.splice(5);
   if(!places.length){target.result.textContent="Aucun établissement ni rue identifiable. Saisis le départ manuellement.";return;}
+  function addMemoryButton(){
+   const id=fieldPlaceRef(target.field);
+   if(!id||d.accuracy>50)return false;
+   const save=document.createElement("button");save.type="button";save.textContent="Mémoriser ma position GPS ici";
+   save.onclick=()=>safe(()=>{
+    if(!current()||Date.now()-fixAt>60000||fieldPlaceRef(target.field)!==id)throw Error("Position ancienne ou lieu modifié : relance Position actuelle.");
+    const label=prompt("Nom personnel de cette position GPS :",personalPlaceLabel(id)||target.field.value);
+    if(label===null)return;
+    if(savePersonalPlaceLabel(id,label,{source:"driver-gps",latitude:d.latitude,longitude:d.longitude,accuracy:d.accuracy})){
+     assignAddress(target.field,label,id,false);target.result.hidden=true;message("Position personnelle mémorisée.");
+    }
+   });target.result.append(save);return true;
+  }
   function accept(place,close=false){
    const ok=google&&place.placeId&&!place.registered?acceptGoogleChoice(target.field,place,true):assignAddress(target.field,place.label,place.placeId,false);
-   if(ok&&close)target.result.hidden=true;return ok;
+   if(ok&&close){target.result.replaceChildren();if(!addMemoryButton())target.result.hidden=true;}return ok;
   }
   // Only an independently sourced label may be preselected and saved automatically.
   const first=street?places[0]:google?places.find(p=>p.registered||!p.placeId):places[0];
   if(first)accept(first);target.result.replaceChildren();
   const status=document.createElement("p");status.textContent=first?.registered?"Établissement du répertoire sélectionné.":google&&candidates.length?"Choisis l’établissement proche ou conserve la rue proposée.":candidates.length?"Établissement le plus proche sélectionné.":data.streetApproximate?"Adresse à proximité détectée — modifiable.":"Rue ou adresse détectée — modifiable.";target.result.append(status);
   if(places.length>1||!first){const list=document.createElement("div");list.className="actions";for(const place of places){const choice=document.createElement("button");choice.type="button";choice.textContent=place.label;choice.addEventListener("click",()=>accept(place,true));list.append(choice);}target.result.append(list);}
+  if(first&&places.length===1)addMemoryButton();
   const credit=document.createElement("small");credit.textContent=data.provider==="google-places"?(candidates.length?"Google Maps":"Adresse issue du service de localisation Android"):"© OpenStreetMap contributors (ODbL)";
   credit.translate=false;credit.className="muted";target.result.append(credit);
  }).catch(()=>{if(current())target.result.textContent="Lieu ou rue indisponible. Saisis le départ manuellement.";});

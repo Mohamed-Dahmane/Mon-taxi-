@@ -107,6 +107,15 @@ function create(core,sumupEvent,storage){
     removeFixedRow(month,id){commit(core.removeFixedRow(state,month,id));},
     daily:day=>core.dayTotals(state,day),
     monthly:month=>core.monthTotals(state,month),
+    period:(from,to)=>core.periodTotals(state,from,to),
+    saveRecurring(row){commit(core.saveRecurring(state,clone(row)));},
+    removeRecurring(id){commit(core.removeRecurring(state,id));},
+    recurringTotal:month=>core.recurringTotal(state,month),
+    saveExpense(row){commit(core.saveExpense(state,clone(row)));},
+    removeExpense(id){commit(core.removeExpense(state,id));},
+    importPersonalPlaces(rows){if(state.personalPlaces!==undefined)throw Error("Noms déjà migrés");commit(core.importPersonalPlaces(state,clone(rows)));},
+    savePersonalPlace(row){commit(core.savePersonalPlace(state,clone(row)));},
+    removePersonalPlace(id){commit(core.removePersonalPlace(state,id));},
     backup:()=>core.backup(state),
     cancelCourse(id){
       const c=get(id);
@@ -146,6 +155,12 @@ function create(core,sumupEvent,storage){
       if(!item)throw Error("Course absente ou délai de récupération dépassé.");
       commit({...state,trash:state.trash.filter(x=>x.course.id!==id),courses:[...state.courses,item.course],ledger:[...state.ledger,...item.ledger]});
     },
+    purgeTrashCourse(id){
+      const item=(state.trash||[]).find(x=>x.course.id===id);
+      if(!item)throw Error("Course absente de la corbeille.");
+      if(item.course.status==="payment_pending")throw Error("Paiement externe à tracer : conserve cette preuve pendant le délai de récupération.");
+      commit({...state,trash:state.trash.filter(x=>x.course.id!==id)});
+    },
     clearRideHistory(){
       if(state.courses.some(c=>c.status==="payment_pending"||c.refundPending))throw Error("Attends la confirmation du paiement ou du remboursement en cours.");
       const entries=Object.fromEntries(Object.entries(state.entries||{}).map(([day,row])=>[
@@ -155,7 +170,10 @@ function create(core,sumupEvent,storage){
     },
     restore(raw){
       if(state.courses.some(c=>c.status==="payment_pending"||c.refundPending))throw Error("Paiement en attente : restauration interdite.");
-      const next=core.readBackup(raw);commit(clone(next));
+      const next=core.readBackup(raw);
+      // Une sauvegarde ancienne ne contenait pas les noms personnels : conserver les noms actuels.
+      if(next.personalPlaces===undefined&&state.personalPlaces!==undefined)next.personalPlaces=clone(state.personalPlaces);
+      commit(clone(next));
     },
     markCommissionMessage(id,key){
       const c=get(id);

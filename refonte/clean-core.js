@@ -155,6 +155,25 @@ function makeCore(){
   if(!rows.some(row=>row.id===id))throw Error("Frais fixe introuvable.");
   return writeFixedRows(s,month,rows.filter(row=>row.id!==id));
  }
+ // Les anciennes charges mensuelles restent inchangées. Les récurrences
+ // nouvelles s'appliquent aux mois complets choisis, sans rétroactivité implicite.
+ function validateRecurring(rows){
+  if(!Array.isArray(rows)||new Set(rows.map(r=>r?.id)).size!==rows.length||rows.some(r=>!r||!validId(r.id)||typeof r.label!=="string"||!r.label.trim()||r.label.length>160||!validAmount(r.amountCents)||!r.amountCents||!validMonth(r.from)||r.to!==null&&(!validMonth(r.to)||r.to<r.from)))throw Error("Charge récurrente invalide");
+ }
+ function saveRecurring(s,row){
+  const next={id:row.id,label:String(row.label||"").trim(),amountCents:row.amountCents,from:row.from,to:row.to||null};
+  const rows=[...(s.recurringFixed||[]).filter(r=>r.id!==next.id),next];validateRecurring(rows);return {...s,recurringFixed:rows};
+ }
+ function removeRecurring(s,id){return {...s,recurringFixed:(s.recurringFixed||[]).filter(r=>r.id!==id)};}
+ function recurringTotal(s,month){return (s.recurringFixed||[]).filter(r=>r.from<=month&&(!r.to||month<=r.to)).reduce((n,r)=>n+r.amountCents,0);}
+ function validateExpenses(rows){
+  if(!Array.isArray(rows)||new Set(rows.map(r=>r?.id)).size!==rows.length||rows.some(r=>!r||!validId(r.id)||!validDay(r.day)||!["fuel","expense"].includes(r.category)||typeof r.label!=="string"||!r.label.trim()||r.label.length>160||!validAmount(r.amountCents)||!r.amountCents))throw Error("Dépense invalide");
+ }
+ function saveExpense(s,row){
+  const next={id:row.id,day:row.day,category:row.category,label:String(row.label||"").trim(),amountCents:row.amountCents};
+  const rows=[...(s.expenseRows||[]).filter(r=>r.id!==next.id),next];validateExpenses(rows);return {...s,expenseRows:rows};
+ }
+ function removeExpense(s,id){return {...s,expenseRows:(s.expenseRows||[]).filter(r=>r.id!==id)};}
  // Contre-écriture locale, uniquement après remboursement réellement effectué.
  function recordRefund(s,id,day,amountCents,proof){
   const c=s.courses.find(x=>x.id===id),p=s.ledger.find(x=>x.courseId===id);
@@ -215,9 +234,14 @@ function makeCore(){
   const channel=/standard/i.test(c.hotelName)?"whatsapp":"sms";
   return {channel,text:"Commission "+c.hotelName+" · "+(c.commissionCents/100)+" €"+(actual?" · "+actual:"")+(c.to?" · "+c.to:"")};
  }
+ function ledgerAccountingDay(c,p){
+   const executionTime=c?.finishedAt||c?.startedAt||(c?.date&&validDay(c.date)?c.date+"T"+(c.time&&/^([01]\d|2[0-3]):[0-5]\d$/.test(c.time)?c.time:"12:00")+":00":null);
+   return executionTime&&Number.isFinite(Date.parse(executionTime))?paymentDay(executionTime):paymentDay(p.paidAt);
+ }
  function dayTotals(s,day){
   if(!validDay(day))throw Error("Jour invalide");
   const e={...blank(),...(s.entries?.[day]||{})};
+  for(const r of s.expenseRows||[])if(r.day===day)e[r.category]+=r.amountCents;
   let cardGross=0,fee=0,cash=e.cash,hotelCommission=0,paidCourseGross=0,tips=0;
   const byId=new Map(s.courses.map(c=>[c.id,c]));
   for(const p of s.ledger){
@@ -225,8 +249,7 @@ function makeCore(){
    if(c?.refund?.day===day){if(p.method==="cash")cash-=c.refund.amountCents;else cardGross-=c.refund.amountCents;}
    // Une course effectuée lundi et encaissée mardi reste comptabilisée lundi.
    // Sans date d’exécution fiable, conserver la date du paiement.
-   const executionTime=c?.finishedAt||c?.startedAt||(c?.date&&validDay(c.date)?c.date+"T"+(c.time&&/^([01]\d|2[0-3]):[0-5]\d$/.test(c.time)?c.time:"12:00")+":00":null);
-   const accountingDay=executionTime&&Number.isFinite(Date.parse(executionTime))?paymentDay(executionTime):paymentDay(p.paidAt);
+   const accountingDay=ledgerAccountingDay(c,p);
    if(accountingDay!==day)continue;
    paidCourseGross+=p.amountCents;tips+=c?.tipCents||0;
    if(p.method==="cash")cash+=p.amountCents;
@@ -245,21 +268,35 @@ function makeCore(){
   // Facturation TTC comptée seulement si non comprise dans les autres encaissements.
   const revenue=cardNet+cashReal+e.appli+invoiceTtc;
   const [y,m,d]=day.split("-").map(Number);
-  const days=new Date(Date.UTC(y,m,0)).getUTCDate(),monthlyFixed=s.fixed?.[day.slice(0,7)]||0;
+  const days=new Date(Date.UTC(y,m,0)).getUTCDate(),monthlyFixed=(s.fixed?.[day.slice(0,7)]||0)+recurringTotal(s,day.slice(0,7));
   const fixed=Math.floor(monthlyFixed/days)+(d<=monthlyFixed%days?1:0);
   return {paidCourseGross,tips,courseFareGross:paidCourseGross-tips,cash,commission,hotelCommission,freeCommission,freeCommissionPaid,cashReal,cardGross,fee,cardNet,appli:e.appli,invoiceHt:e.invoiceHt,invoiceTtc,revenue,fuel:e.fuel,expense:e.expense,fixed,costs:e.fuel+fixed,result:revenue-e.fuel-fixed,worked:revenue>0};
  }
- function monthTotals(s,month){
-  if(!validMonth(month))throw Error("Mois invalide");
-  const [y,m]=month.split("-").map(Number),days=new Date(Date.UTC(y,m,0)).getUTCDate(),total={workedDays:0};
-  for(let d=1;d<=days;d++){
-   const row=dayTotals(s,month+"-"+String(d).padStart(2,"0"));
+ // Un seul moteur comptable : les périodes réutilisent strictement les écritures journalières.
+ function periodTotals(s,from,to){
+  if(!validDay(from)||!validDay(to)||from>to)throw Error("Période invalide");
+  const start=Date.parse(from+"T00:00:00Z"),end=Date.parse(to+"T00:00:00Z");
+  if(end-start>3660*86400000)throw Error("Choisis une période de dix ans maximum.");
+  const total={workedDays:0,paidCourses:0};
+  for(let t=start;t<=end;t+=86400000){
+   const row=dayTotals(s,new Date(t).toISOString().slice(0,10));
    for(const [k,v] of Object.entries(row))if(k!=="worked")total[k]=(total[k]||0)+v;
    if(row.worked)total.workedDays++;
   }
-  total.costs+=total.expense;
-  total.result-=total.expense;
+  const byId=new Map(s.courses.map(c=>[c.id,c]));
+  for(const p of s.ledger){
+   const day=ledgerAccountingDay(byId.get(p.courseId),p);
+   if(day>=from&&day<=to)total.paidCourses++;
+  }
+  total.costs+=total.expense;total.result-=total.expense;
   total.average=total.workedDays?Math.round(total.revenue/total.workedDays):0;
+  total.averageCourse=total.paidCourses?Math.round(total.paidCourseGross/total.paidCourses):0;
+  return total;
+ }
+ function monthTotals(s,month){
+  if(!validMonth(month))throw Error("Mois invalide");
+  const [y,m]=month.split("-").map(Number),days=new Date(Date.UTC(y,m,0)).getUTCDate();
+  const {paidCourses,averageCourse,...total}=periodTotals(s,month+"-01",month+"-"+String(days).padStart(2,"0"));
   return total;
  }
  const cleanName=n=>typeof n==="string"?n.trim():"";
@@ -368,9 +405,44 @@ function makeCore(){
   if(Object.keys(result).length)next.placeRefs=result;
   return next;
  }
+ function validatePersonalPlaces(rows){
+  if(!Array.isArray(rows)||rows.length>10000)throw Error("Noms personnalisés invalides");
+  const ids=new Set();
+  for(const r of rows){
+   if(!r||!validPlaceId(r.id)||ids.has(r.id)||typeof r.label!=="string"||!r.label.trim()||r.label.length>250||/^[-+]?\d{1,3}(?:[.,]\d+)?\s*[,;\s]\s*[-+]?\d{1,3}(?:[.,]\d+)?$/.test(r.label.trim()))throw Error("Nom personnalisé invalide");
+   ids.add(r.id);
+   if(r.gps!==undefined&&(!r.gps||r.gps.source!=="driver-gps"||!Number.isFinite(r.gps.latitude)||!Number.isFinite(r.gps.longitude)||Math.abs(r.gps.latitude)>90||Math.abs(r.gps.longitude)>180||!Number.isFinite(r.gps.accuracy)||r.gps.accuracy<0||r.gps.accuracy>50))throw Error("Position personnelle invalide");
+  }
+ }
+ function savePersonalPlace(s,row){
+  const old=(s.personalPlaces||[]).find(r=>r.id===row.id);
+  const next={id:row.id,label:row.label.trim(),...(row.gps?{gps:row.gps}:old?.gps?{gps:old.gps}:{})};
+  const rows=[...(s.personalPlaces||[]).filter(r=>r.id!==row.id),next];
+  validatePersonalPlaces(rows);return {...s,personalPlaces:rows};
+ }
+ function importPersonalPlaces(s,rows){validatePersonalPlaces(rows);return {...s,personalPlaces:rows};}
+ function removePersonalPlace(s,id){return {...s,personalPlaces:(s.personalPlaces||[]).filter(r=>r.id!==id)};}
+ function nearbyPersonalPlaces(s,position){
+  if(!position||!Number.isFinite(position.latitude)||!Number.isFinite(position.longitude))return [];
+  const rad=Math.PI/180,dist=g=>12742000*Math.asin(Math.sqrt(Math.min(1,Math.sin((g.latitude-position.latitude)*rad/2)**2+Math.cos(position.latitude*rad)*Math.cos(g.latitude*rad)*Math.sin((g.longitude-position.longitude)*rad/2)**2)));
+  return (s.personalPlaces||[]).filter(r=>r.gps).map(r=>({...r,distance:dist(r.gps)})).filter(r=>r.distance<=400).sort((a,b)=>a.distance-b.distance||a.id.localeCompare(b.id)).slice(0,5);
+ }
+ function archivedMatches(c,{query="",driver="all",status="all"}={}){
+  if(driver==="me"&&c.driverIsMe===false||driver==="other"&&c.driverIsMe!==false)return false;
+  const actual=c.cancelledAt?"cancelled":c.chargedByOtherAt||c.payment?"completed":"unpaid";
+  if(status!=="all"&&actual!==status)return false;
+  const key=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("fr").replace(/[^\p{L}\p{N}]+/gu," ").trim();
+  if(/^\+?[0-9 ().-]+$/.test(query.trim())&&query.replace(/\D/g,"").length>=3&&String(c.phone||"").replace(/\D/g,"").includes(query.replace(/\D/g,"")))return true;
+  const terms=key(query).split(/\s+/).filter(Boolean);
+  const hay=key([c.client,c.room,c.phone,c.from,c.to,c.hotelName,c.contactName,c.driverName,...(c.stops||[])].join(" "));
+  return terms.every(t=>hay.includes(t));
+ }
  function validateState(s){
   if(!s||typeof s!=="object"||!["hotels","contacts","drivers","courses","ledger"].every(k=>Array.isArray(s[k])))throw Error("Sauvegarde invalide");
   validateDirectory(s);
+  if(s.personalPlaces!==undefined)validatePersonalPlaces(s.personalPlaces);
+  if(s.recurringFixed!==undefined)validateRecurring(s.recurringFixed);
+  if(s.expenseRows!==undefined)validateExpenses(s.expenseRows);
   if(s.freeCommissions!==undefined)validateFreeCommissions(s.freeCommissions);
   if(s.receiptProfile!==undefined)validateReceiptProfile(s.receiptProfile);
   const ids=new Set(),ledgerIds=new Set(),attempts=new Set(),references=new Set(),statuses=new Set(["planned","loaded","in_progress","awaiting_payment","payment_pending","archived"]);
@@ -453,7 +525,7 @@ function makeCore(){
   if(s.courses.some(c=>c.status==="payment_pending"||c.refundPending))throw Error("Sauvegarde contenant un paiement incertain : restauration interdite.");
   return s;
  }
- return {validPlaceId,withPlaceRefs,defaultAirportCommission,commissionMessage,doubleTreeOrder,doubleTreePot,saveFreeCommission,removeFreeCommission,directoryMatches,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,saveRideAmount,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,addAppReceipt,appReceiptTotals,setFixed,fixedRows,saveFixedRow,removeFixedRow,dayTotals,monthTotals,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory};
+ return {saveRecurring,removeRecurring,recurringTotal,saveExpense,removeExpense,periodTotals,savePersonalPlace,importPersonalPlaces,removePersonalPlace,nearbyPersonalPlaces,archivedMatches,validPlaceId,withPlaceRefs,defaultAirportCommission,commissionMessage,doubleTreeOrder,doubleTreePot,saveFreeCommission,removeFreeCommission,directoryMatches,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,saveRideAmount,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,addAppReceipt,appReceiptTotals,setFixed,fixedRows,saveFixedRow,removeFixedRow,dayTotals,monthTotals,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory};
 }
 if(typeof module==='object'&&module.exports)module.exports=makeCore();
 else if(typeof window!=='undefined')window.TaxiCleanCore=makeCore();

@@ -29,8 +29,9 @@ function check(label,fn){try{fn()}catch(e){failures.push(label+": "+e.message)}}
    },{screen,selectors}); console.log("AUDIT "+JSON.stringify(r));check(screen+" horizontal "+width,()=>assert.equal(r.horizontalOverflow,false));return r;
   }
   const home=()=>p.locator('[data-page="home"]').click();
-  const homeMetrics=await metric("home",["header","main>.notice",".nav","#home>.overview","#home [data-go=reservation]","#home [data-go=direct]","#home [data-go=free-ride]","#home [data-go=apps]"]);
-  check("home "+width,()=>assert.equal(homeMetrics.horizontalOverflow,false));check("home actions "+width,()=>assert.deepEqual(homeMetrics.firstViewportButtons,["Réservation","Direct","Immédiate","Appli"]));
+  const homeMetrics=await metric("home",["header","main>.notice",".nav","#home>.overview","#home-reminders","#home [data-go=reservation]","#home [data-go=direct]","#home [data-go=free-ride]","#home [data-go=apps]"]);
+  check("home "+width,()=>assert.equal(homeMetrics.horizontalOverflow,false));check("home actions "+width,()=>assert.deepEqual(homeMetrics.firstViewportButtons,["🔔 Rappels","Réservation","Direct","Immédiate","Appli"]));
+  check("rappels tactiles "+width,()=>assert.ok(homeMetrics.sections["#home-reminders"].height>=48));
   for(const [id,fields] of [
    ["reservation",["#reservation-from","#reservation-to","#reservation-room","#reservation-client","#reservation-date","#reservation-time","#reservation-vehicle","#reservation form button[type=submit]"]],
    ["direct",["#direct-from","#direct-to","#direct-vehicle","#direct form button[type=submit]"]],

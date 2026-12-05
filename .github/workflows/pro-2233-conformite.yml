@@ -1,0 +1,70 @@
+name: Mon Taxi Pro - conformité 2233
+on:
+  push:
+    branches: [fix/pro-2233-conformite-audit]
+permissions:
+  contents: read
+jobs:
+  logic:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Vérifier les changements de conformité et les dépendances
+        run: |
+          node tests/refonte-conformite-2233.cjs
+          node tests/refonte-reliability.cjs
+          node tests/refonte-fixed-costs.cjs
+          node tests/refonte-app-receipts.cjs
+          node tests/refonte-refund.cjs
+          node tests/refonte-google-places-contract.cjs
+          node tests/refonte-upgrade-2208.cjs
+          node tests/refonte-upgrade-2228.cjs
+  browser:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright
+      - name: Vérifier parcours et géométrie sur écran téléphone et déplié
+        run: |
+          command -v google-chrome || npx playwright install --with-deps chromium
+          export CHROME_PATH="$(command -v google-chrome || true)"
+          export TAXI_BROWSER_WIDTHS=360,412
+          node tests/refonte-conformite-2233.cjs --browser
+          node tests/refonte-ergonomie-audit.cjs
+          node tests/refonte-position-name-browser.cjs
+          node tests/refonte-planning-waze-browser.cjs
+          node tests/refonte-directory-usability-browser.cjs
+          node tests/refonte-portrait-browser.cjs
+          node tests/refonte-ride-amount-driver-browser.cjs
+          node tests/refonte-action-spacing-browser.cjs
+          node tests/refonte-upgrade-2228.cjs --browser
+  android-source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '9.6.0'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-37.0 build-tools;36.0.0'
+      - name: Vérifier le nouveau pont biométrique sans assembler une APK
+        run: |
+          set -euo pipefail
+          gradle --no-daemon --console=plain --max-workers=2 :app:compileDebugJavaWithJavac
+          test ! -d app/build/outputs/apk
