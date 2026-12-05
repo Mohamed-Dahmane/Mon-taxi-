@@ -32,6 +32,7 @@ const widths=require("./refonte-browser-widths.cjs");
    await p.locator("#driver-batch").evaluate(e=>{e.hidden=false});await inspect("#driver-batch");
    await p.locator('[data-page="home"]').click();await p.locator('[data-go="direct"]').click();await inspect('#direct form');
    await p.locator('[data-page="home"]').click();await p.locator('[data-go="reservation"]').click();await inspect('#reservation form');
+   await p.locator('[data-page="home"]').click();await p.locator('[data-go="free-ride"]').click();await inspect('#free-ride form');
    // Validate the shared styling of sensitive receipt and payment actions without a real transaction.
    await p.evaluate(()=>{for(const x of document.querySelectorAll(".screen"))x.hidden=x.id!=="receipt";document.querySelector("#receipt-share-options").hidden=false});
    await p.locator("#receipt-tab-phone").click();await inspect("#receipt-share-options .grid");

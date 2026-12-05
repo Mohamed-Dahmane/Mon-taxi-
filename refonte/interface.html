@@ -104,7 +104,7 @@ main:has(#main-menu:not([hidden])) > :not(header):not(#main-menu){display:none}
 :is(#reservation,#direct,#free-ride) form.card > details:not([open]) > :not(summary){display:none!important}
 :is(#reservation,#direct,#free-ride) form.card > details > *{flex:none}
 
- #planning-create{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ #planning-create{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
  #planning-create button{min-height:48px;padding:8px 3px;font-size:.87rem}
 </style>
 <style>
@@ -395,6 +395,12 @@ main:has(#apps:not([hidden]))>.nav [data-page="directory"]{display:none}
  #reservation form .field label{font-size:.84rem;line-height:1.15}
  #reservation .reservation-pair{gap:5px}
  #reservation form>details>summary{padding-block:0}
+}
+
+/* Conserver les champs compacts tout en séparant les actions destructives.
+   Le gap des formulaires en portrait est de 4 px : compléter à 14 px. */
+@container (max-width:412px){
+ :is(#reservation,#direct,#free-ride) form>button+button{margin-block-start:calc(var(--taxi-action-gap) - 4px)}
 }
 
 /* 2232: compact keypad, preserve 48px touch targets and normal action spacing. */

@@ -48,6 +48,7 @@ jobs:
           node tests/refonte-ride-amount-driver-browser.cjs
           node tests/refonte-action-spacing-browser.cjs
           node tests/refonte-upgrade-2228.cjs --browser
+          node tests/refonte-refund-browser.cjs
   android-source:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
