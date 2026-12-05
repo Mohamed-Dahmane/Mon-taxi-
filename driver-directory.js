@@ -464,9 +464,10 @@ function render(){
   details.append(back,name,callLine);
   if(isPendingPlanningCourse(linkedCourse)){
    const assign=action(changeDriver?'Choisir ce chauffeur':'Attribuer cette course',()=>{
-    if(!assignPlanningCourse(linkedCourse,selected))return;
-    dialog.close();
-    if(!doc.getElementById('hotelCommissionsDialog')?.open)root.openHotelModule?.('planning');
+    if(!validPhone(selected.phone)){status('Numéro de téléphone invalide. Corrige la fiche du chauffeur.');return;}
+    const current=courses().find(item=>String(item.id)===String(linkedCourse.id));
+    if(!isPendingPlanningCourse(current)){status('Cette course n’est plus en attente dans le Planning.');return;}
+    openSms(selected,courseText(current),current);
    });
    assign.id='driversAssignCourse';
    details.append(assign);
