@@ -27,14 +27,14 @@ const widths=require("./refonte-browser-widths.cjs");
    }
    await inspect("#home>.actions");
    await p.locator("#menu-toggle").click();await inspect("#main-menu .menu-group:first-child");await p.locator("#menu-toggle").click();
-   await p.locator('[data-page="directory"]').click();
+   await p.locator("#menu-toggle").click();await p.locator('#main-menu [data-go=directory][data-jump=drivers-sort]').click();
    // Reproduce the visible batch review without accessing real Samsung contacts.
    await p.locator("#driver-batch").evaluate(e=>{e.hidden=false});await inspect("#driver-batch");
    await p.locator('[data-page="home"]').click();await p.locator('[data-go="direct"]').click();await inspect('#direct form');
    await p.locator('[data-page="home"]').click();await p.locator('[data-go="reservation"]').click();await inspect('#reservation form');
    // Validate the shared styling of sensitive receipt and payment actions without a real transaction.
    await p.evaluate(()=>{for(const x of document.querySelectorAll(".screen"))x.hidden=x.id!=="receipt";document.querySelector("#receipt-share-options").hidden=false});
-   await inspect("#receipt-share-options .grid");
+   await p.locator("#receipt-tab-phone").click();await inspect("#receipt-share-options .grid");
    await p.evaluate(()=>{for(const x of document.querySelectorAll(".screen"))x.hidden=x.id!=="payment"});
    await inspect("#payment .pay");
    console.log("PASS espacement "+width+" px");await ctx.close();

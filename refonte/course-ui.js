@@ -1587,7 +1587,7 @@ function renderLists(){
 }
 for(const id of ["archives-month","archives-driver","archives-status"])$(id).addEventListener("change",renderLists);
 $("archives-search").addEventListener("input",renderLists);
-for(const b of document.querySelectorAll("[data-planning-create]"))b.addEventListener("click",()=>safe(()=>{$("planning-create").open=false;show(b.dataset.planningCreate);}));
+for(const b of document.querySelectorAll("[data-planning-create]"))b.addEventListener("click",()=>safe(()=>{show(b.dataset.planningCreate);}));
 function closeMenu(){
  $("main-menu").hidden=true;
  $("menu-toggle").setAttribute("aria-expanded","false");

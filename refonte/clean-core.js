@@ -101,7 +101,8 @@ function makeCore(){
  const validAmount=n=>Number.isSafeInteger(n)&&n>=0&&n<=99999999999;
  const validDay=d=>typeof d==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&!Number.isNaN(Date.parse(d+"T12:00:00Z"))&&new Date(d+"T12:00:00Z").toISOString().slice(0,10)===d;
  const validMonth=m=>typeof m==="string"&&/^\d{4}-(0[1-9]|1[0-2])$/.test(m);
- const dayOf=t=>new Intl.DateTimeFormat("fr-CA",{timeZone:"Europe/Brussels",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date(t)).filter(p=>["year","month","day"].includes(p.type)).reduce((a,p)=>(a[p.type]=p.value,a),{});
+ const dayFormat=new Intl.DateTimeFormat("fr-CA",{timeZone:"Europe/Brussels",year:"numeric",month:"2-digit",day:"2-digit"});
+ const dayOf=t=>dayFormat.formatToParts(new Date(t)).filter(p=>["year","month","day"].includes(p.type)).reduce((a,p)=>(a[p.type]=p.value,a),{});
  const paymentDay=t=>{const d=dayOf(t);return d.year+"-"+d.month+"-"+d.day};
  const blank=()=>Object.fromEntries(fields.map(k=>[k,0]));
  function setDay(s,day,entry){
@@ -238,31 +239,41 @@ function makeCore(){
    const executionTime=c?.finishedAt||c?.startedAt||(c?.date&&validDay(c.date)?c.date+"T"+(c.time&&/^([01]\d|2[0-3]):[0-5]\d$/.test(c.time)?c.time:"12:00")+":00":null);
    return executionTime&&Number.isFinite(Date.parse(executionTime))?paymentDay(executionTime):paymentDay(p.paidAt);
  }
- function dayTotals(s,day){
-  if(!validDay(day))throw Error("Jour invalide");
-  const e={...blank(),...(s.entries?.[day]||{})};
-  for(const r of s.expenseRows||[])if(r.day===day)e[r.category]+=r.amountCents;
-  let cardGross=0,fee=0,cash=e.cash,hotelCommission=0,paidCourseGross=0,tips=0;
-  const byId=new Map(s.courses.map(c=>[c.id,c]));
+ // Indexer chaque écriture une seule fois : évite de reparcourir tout
+ // l'historique pour chaque jour d'un bilan annuel sur le téléphone.
+ function accountingIndex(s){
+  const byId=new Map(s.courses.map(c=>[c.id,c])),payments=new Map(s.ledger.map(p=>[p.courseId,p]));
+  const ledgerByDay=new Map(),days=new Map(),commissionByDay=new Map(),expensesByDay=new Map(),freeByDay=new Map();
+  const add=(map,key,value)=>{if(!map.has(key))map.set(key,[]);map.get(key).push(value);};
   for(const p of s.ledger){
-   const c=byId.get(p.courseId);
-   if(c?.refund?.day===day){if(p.method==="cash")cash-=c.refund.amountCents;else cardGross-=c.refund.amountCents;}
-   // Une course effectuée lundi et encaissée mardi reste comptabilisée lundi.
-   // Sans date d’exécution fiable, conserver la date du paiement.
-   const accountingDay=ledgerAccountingDay(c,p);
-   if(accountingDay!==day)continue;
-   paidCourseGross+=p.amountCents;tips+=c?.tipCents||0;
-   if(p.method==="cash")cash+=p.amountCents;
-   else if(p.method==="sumup"){cardGross+=p.amountCents;fee+=Math.round(p.amountCents*169/10000);}
-
+   const c=byId.get(p.courseId),day=ledgerAccountingDay(c,p);
+   days.set(p.courseId,day);add(ledgerByDay,day,p);
+   if(c?.refund?.day&&c.refund.day!==day)add(ledgerByDay,c.refund.day,p);
   }
   for(const c of s.courses){
    if((c.driverIsMe!==true&&!c.chargedByOtherAt)||!validAmount(c.commissionCents)||c.status==="planned"||(c.cancelledAt&&!c.loadedAt&&!c.startedAt))continue;
-   const p=s.ledger.find(x=>x.courseId===c.id);
-   const t=c.loadedAt||c.startedAt||c.finishedAt||p?.paidAt;
-   if(t&&Number.isFinite(Date.parse(t))&&paymentDay(t)===day)hotelCommission+=c.commissionCents;
+   const p=payments.get(c.id),t=c.loadedAt||c.startedAt||c.finishedAt||p?.paidAt;
+   if(t&&Number.isFinite(Date.parse(t)))add(commissionByDay,paymentDay(t),c.commissionCents);
   }
-  const freeRows=(s.freeCommissions||[]).filter(r=>r.day===day),freeCommission=freeRows.reduce((a,r)=>a+r.amountCents,0),freeCommissionPaid=freeRows.filter(r=>r.paidByMe).reduce((a,r)=>a+r.amountCents,0);
+  for(const r of s.expenseRows||[])add(expensesByDay,r.day,r);
+  for(const r of s.freeCommissions||[])add(freeByDay,r.day,r);
+  return {byId,ledgerByDay,days,commissionByDay,expensesByDay,freeByDay};
+ }
+ function dayTotals(s,day,index=accountingIndex(s)){
+  if(!validDay(day))throw Error("Jour invalide");
+  const e={...blank(),...(s.entries?.[day]||{})};
+  for(const r of index.expensesByDay.get(day)||[])e[r.category]+=r.amountCents;
+  let cardGross=0,fee=0,cash=e.cash,hotelCommission=0,paidCourseGross=0,tips=0;
+  for(const p of index.ledgerByDay.get(day)||[]){
+   const c=index.byId.get(p.courseId);
+   if(c?.refund?.day===day){if(p.method==="cash")cash-=c.refund.amountCents;else cardGross-=c.refund.amountCents;}
+   if(index.days.get(p.courseId)!==day)continue;
+   paidCourseGross+=p.amountCents;tips+=c?.tipCents||0;
+   if(p.method==="cash")cash+=p.amountCents;
+   else if(p.method==="sumup"){cardGross+=p.amountCents;fee+=Math.round(p.amountCents*169/10000);}
+  }
+  hotelCommission=(index.commissionByDay.get(day)||[]).reduce((n,v)=>n+v,0);
+  const freeRows=index.freeByDay.get(day)||[],freeCommission=freeRows.reduce((a,r)=>a+r.amountCents,0),freeCommissionPaid=freeRows.filter(r=>r.paidByMe).reduce((a,r)=>a+r.amountCents,0);
   const commission=e.commission+hotelCommission+freeCommissionPaid,cashReal=cash-commission,cardNet=cardGross-fee;
   const invoiceTtc=e.invoiceHt+Math.round(e.invoiceHt*6/100);
   // Facturation TTC comptée seulement si non comprise dans les autres encaissements.
@@ -277,17 +288,13 @@ function makeCore(){
   if(!validDay(from)||!validDay(to)||from>to)throw Error("Période invalide");
   const start=Date.parse(from+"T00:00:00Z"),end=Date.parse(to+"T00:00:00Z");
   if(end-start>3660*86400000)throw Error("Choisis une période de dix ans maximum.");
-  const total={workedDays:0,paidCourses:0};
+  const total={workedDays:0,paidCourses:0},index=accountingIndex(s);
   for(let t=start;t<=end;t+=86400000){
-   const row=dayTotals(s,new Date(t).toISOString().slice(0,10));
+   const row=dayTotals(s,new Date(t).toISOString().slice(0,10),index);
    for(const [k,v] of Object.entries(row))if(k!=="worked")total[k]=(total[k]||0)+v;
    if(row.worked)total.workedDays++;
   }
-  const byId=new Map(s.courses.map(c=>[c.id,c]));
-  for(const p of s.ledger){
-   const day=ledgerAccountingDay(byId.get(p.courseId),p);
-   if(day>=from&&day<=to)total.paidCourses++;
-  }
+  for(const day of index.days.values())if(day>=from&&day<=to)total.paidCourses++;
   total.costs+=total.expense;total.result-=total.expense;
   total.average=total.workedDays?Math.round(total.revenue/total.workedDays):0;
   total.averageCourse=total.paidCourses?Math.round(total.paidCourseGross/total.paidCourses):0;
