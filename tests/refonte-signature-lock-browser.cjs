@@ -10,7 +10,7 @@ c.setReceiptProfile(original);
   await ctx.addInitScript(state=>{localStorage.setItem("mon-taxi-android-refonte:v1",JSON.stringify({version:1,state}));},c.snapshot());
   const p=await ctx.newPage(),errors=[];p.on("pageerror",e=>errors.push(e.message));await p.goto("http://taxi.test/");
   const profile=()=>p.evaluate(k=>JSON.parse(localStorage.getItem(k)).state.receiptProfile,key);
-  await p.locator('[data-page="accounts"]').click();
+  await p.locator("#menu-toggle").click();await p.locator('#main-menu [data-go=accounts]').filter({hasText:"Comptabilité"}).click();
   assert.equal(await p.locator("#signature-enabled").isDisabled(),true);
   assert.equal(await p.locator("#receipt-driver").isDisabled(),true);
   assert.equal(await p.locator("#signature-clear").isVisible(),false);
@@ -28,7 +28,7 @@ c.setReceiptProfile(original);
   p.once("dialog",d=>d.accept());await p.locator("#receipt-profile-save").click();assert.deepEqual(await profile(),imported);
   assert.equal(await p.locator("#signature-enabled").isDisabled(),true);
   await p.locator("#signature-edit").click();await p.locator("#receipt-driver").fill("NON CONFIRME");
-  await p.locator('[data-page="home"]').click();await p.locator('[data-page="accounts"]').click();
+  await p.locator('[data-page="home"]').click();await p.locator("#menu-toggle").click();await p.locator('#main-menu [data-go=accounts]').filter({hasText:"Comptabilité"}).click();
   assert.equal(await p.locator("#receipt-driver").inputValue(),"AUTRE");assert.equal(await p.locator("#receipt-driver").isDisabled(),true);
   assert.deepEqual(errors,[]);console.log("Signature protégée : PASS "+width+" px");await ctx.close();
  }}finally{await browser.close();}
