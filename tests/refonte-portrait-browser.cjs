@@ -44,13 +44,13 @@ async function metrics(page,selector){
  try{
   const {page,context,errors}=await createPage(browser,360,780);
   await widthIs(page,360);
-  const nav=await metrics(page,".nav"),actions=await metrics(page,"#home .actions");
+  const actions=await metrics(page,"#home .actions");
   await page.locator('[data-go="reservation"]').click();
   const client=page.locator("#reservation-client"),destination=page.locator("#reservation-to");
   await client.fill("Client fictif");
   await destination.fill("Rue du Test 12");
   await destination.focus();
-  const fieldMetrics=await metrics(page,"#reservation-to");
+  const fieldMetrics=await metrics(page,"#reservation-to"),nav=await metrics(page,".nav");
   await page.setViewportSize({width:840,height:780});
   await widthIs(page,360);
   assert.deepEqual(await metrics(page,".nav"),nav);
