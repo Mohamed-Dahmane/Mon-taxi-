@@ -1980,11 +1980,13 @@ function suggest(input,choices,accept,addressSearch=false){
   const seen=new Set();let count=0,added=0;
   const put=(choice,provider="")=>{
    const key=words(choice.label).join(" ");
-   if(count>=12||!key||seen.has(key))return false;
+   if(count>=7||!key||seen.has(key))return false;
    seen.add(key);appendChoice(choice,provider);count++;return true;
   };
   const preferred=local.filter(choice=>choice.source==="directory");
-  for(const choice of preferred.slice(0,remote.length?7:12))put(choice);
+  const address=remote.find(choice=>placeKind(choice.types)==="Adresse");
+  if(address&&put(address,e.detail.provider))added++;
+  for(const choice of preferred)put(choice);
   for(const choice of remote)if(put(choice,e.detail.provider))added++;
   if(google&&added){
    const credit=document.createElement("small");
@@ -2004,7 +2006,7 @@ function suggest(input,choices,accept,addressSearch=false){
   const tokens=words(input.value);
   if(!tokens.length)return;
   const local=choices().filter(item=>tokens.every(t=>words(item.label).some(w=>w.startsWith(t))));
-  for(const choice of local.slice(0,12))appendChoice(choice);
+  for(const choice of local.slice(0,addressSearch?7:12))appendChoice(choice);
   if(addressSearch&&input.value.trim().length>=3&&typeof window.TaxiLocation?.searchAddress==="function"){
    const query=input.value;timer=setTimeout(()=>{if(input.value!==query||document.activeElement!==input)return;const token=String(++addressSearchToken);pending={token,query,local};activeAddressResponse=receiveAddress;window.TaxiLocation.searchAddress(token,query);},300);
   }
@@ -2252,15 +2254,16 @@ function receiveTaxiLocation(d,request=locationTarget){
   const road=elements.filter(e=>e.tags?.highway&&isReadablePlaceLabel(e.tags?.name)).map(e=>({name:e.tags.name,distance:roadDistance(e.geometry,d)})).filter(e=>e.distance<=150).sort((a,b)=>a.distance-b.distance)[0];
   const street=isReadablePlaceLabel(data.street)?data.street.trim():road?.name;
   const seen=new Set(),places=[];
+  if(street){seen.add(street.toLocaleLowerCase());places.push({label:street,placeId:null});}
   for(const item of candidates){const name=(item.registered||item.name).trim();if(!isReadablePlaceLabel(name))continue;const key=name.toLocaleLowerCase();if(seen.has(key))continue;seen.add(key);places.push({label:name,placeId:google?item.placeId:null,types:item.types,registered:!!item.registered});}
-  if(street&&!seen.has(street.toLocaleLowerCase()))places.push({label:street,placeId:null});
+  places.splice(street?7:6);
   if(!places.length){target.result.textContent="Aucun établissement ni rue identifiable. Saisis le départ manuellement.";return;}
   function accept(place,close=false){
    const ok=google&&place.placeId&&!place.registered?acceptGoogleChoice(target.field,place,true):assignAddress(target.field,place.label,place.placeId,false);
    if(ok&&close)target.result.hidden=true;return ok;
   }
   // Only an independently sourced label may be preselected and saved automatically.
-  const first=google?places.find(p=>p.registered||!p.placeId):places[0];
+  const first=street?places[0]:google?places.find(p=>p.registered||!p.placeId):places[0];
   if(first)accept(first);target.result.replaceChildren();
   const status=document.createElement("p");status.textContent=first?.registered?"Établissement du répertoire sélectionné.":google&&candidates.length?"Choisis l’établissement proche ou conserve la rue proposée.":candidates.length?"Établissement le plus proche sélectionné.":data.streetApproximate?"Adresse à proximité détectée — modifiable.":"Rue ou adresse détectée — modifiable.";target.result.append(status);
   if(places.length>1||!first){const list=document.createElement("div");list.className="actions";for(const place of places){const choice=document.createElement("button");choice.type="button";choice.textContent=place.label;choice.addEventListener("click",()=>accept(place,true));list.append(choice);}target.result.append(list);}
