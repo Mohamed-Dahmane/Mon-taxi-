@@ -84,9 +84,23 @@ public final class TaxiContactsBridge {
   if(!trusted()||!validCourseId(courseId))return;
   String address=destination==null?"":destination.trim();
   if(address.isEmpty()||address.length()>250){wazeResult(courseId,"error",false,"Destination invalide.");return;}
-  ++navigationSequence;
+  final int seq=++navigationSequence;
   activateBubble(courseId);
-  openWaze(courseId,new Uri.Builder().scheme("https").authority("waze.com").path("/ul").appendQueryParameter("q",address).appendQueryParameter("navigate","yes").build());
+  new Thread(()->{
+   android.location.Address resolved=null;
+   try{
+    java.util.List<android.location.Address> matches=new android.location.Geocoder(activity,java.util.Locale.getDefault()).getFromLocationName(address,2);
+    if(matches!=null&&matches.size()==1&&matches.get(0).hasLatitude()&&matches.get(0).hasLongitude())resolved=matches.get(0);
+   }catch(Exception ignored){}
+   final android.location.Address point=resolved;
+   activity.runOnUiThread(()->{
+    if(!trusted()||seq!=navigationSequence||!courseId.equals(wazeState().getString("activeCourse",null))||!activity.hasWindowFocus())return;
+    Uri.Builder uri=new Uri.Builder().scheme("https").authority("waze.com").path("/ul");
+    if(point!=null)uri.appendQueryParameter("ll",point.getLatitude()+","+point.getLongitude());
+    else uri.appendQueryParameter("q",address);
+    openWaze(courseId,uri.appendQueryParameter("navigate","yes").build());
+   });
+  },"taxi-address-geocode").start();
  });}
  @JavascriptInterface public void navigateWazeBru(String courseId){activity.runOnUiThread(()->{
   if(!trusted()||!validCourseId(courseId))return;
