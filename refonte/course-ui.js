@@ -1405,7 +1405,8 @@ function card(c,archived=false){
   if(pending){
    for(const name of ["fixedPrice","commissionEuros","commissionContactId"])panel.elements[name]?.closest("label")?.remove();
   }
-  panel.append(save,cancel);menu.append(edit);if(!pending)menu.append(commission);menu.append(panel);
+  if(c.closureType==="false"){for(const name of ["commissionEuros","commissionContactId"])panel.elements[name]?.closest("label")?.remove();}
+  panel.append(save,cancel);menu.append(edit);if(!pending&&c.closureType!=="false")menu.append(commission);menu.append(panel);
   edit.addEventListener("click",()=>{panel.hidden=false;edit.hidden=true;});
   cancel.addEventListener("click",()=>{panel.reset();restoreFormPlaceRefs(panel,c.placeRefs);panel.hidden=true;edit.hidden=false;});
   panel.addEventListener("submit",e=>{e.preventDefault();safe(()=>{if(!panel.reportValidity())return;controller.editCourse(c.id,pending?{...Object.fromEntries(new FormData(panel)),placeRefs:{from:fieldPlaceRef(panel.elements.from),to:fieldPlaceRef(panel.elements.to)}}:{...Object.fromEntries(new FormData(panel)),fixedPriceCents:entryCents(panel.elements.fixedPrice.value),placeRefs:{from:fieldPlaceRef(panel.elements.from),to:fieldPlaceRef(panel.elements.to)}});renderLists();renderCashTotals();message("Course modifiée.");});});

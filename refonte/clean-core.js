@@ -229,7 +229,7 @@ function makeCore(){
   return 30;
  }
  function commissionMessage(c){
-  if(!c||!c.hotelName||!validAmount(c.commissionCents)||!c.commissionCents||doubleTreePot(c)||!c.contactName)return null;
+  if(!c||c.closureType==="false"||!c.hotelName||!validAmount(c.commissionCents)||!c.commissionCents||doubleTreePot(c)||!c.contactName)return null;
   const initial=c.initialScheduledAt||c.scheduledAt||((c.date&&c.time)?c.date+"T"+c.time:"");
   const actual=c.startedAt?new Intl.DateTimeFormat("fr-BE",{timeZone:"Europe/Brussels",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(c.startedAt)):initial.slice(11,16);
   const channel=/standard/i.test(c.hotelName)?"whatsapp":"sms";
@@ -456,7 +456,7 @@ function makeCore(){
   for(const c of s.courses){
    if(!c||typeof c.id!=="string"||!c.id||ids.has(c.id)||!statuses.has(c.status))throw Error("Course invalide ou doublon");
    ids.add(c.id);
-   if(c.closureType!==undefined&&(c.closureType!=="false"||c.status!=="awaiting_payment"||!c.cancelledAt||!c.unpaidExplicit||c.payment||c.loadedAt||c.startedAt||typeof c.nonCompletionReason!=="string"||c.nonCompletionReason.length>500))throw Error("Fausse course incohérente");
+   if(c.closureType!==undefined&&(c.closureType!=="false"||c.status!=="awaiting_payment"||!c.cancelledAt||!c.unpaidExplicit||c.payment||c.commissionCents!==0||c.loadedAt||c.startedAt||typeof c.nonCompletionReason!=="string"||c.nonCompletionReason.length>500))throw Error("Fausse course incohérente");
    if(c.room!==undefined&&(typeof c.room!=="string"||c.room.length>40))throw Error("Numéro de chambre invalide");
    if(c.notes!==undefined&&(typeof c.notes!=="string"||c.notes.length>500))throw Error("Remarque invalide");
    if(c.fixedPriceCents!==undefined&&!validAmount(c.fixedPriceCents))throw Error("Prix fixe invalide");
