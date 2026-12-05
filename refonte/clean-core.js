@@ -156,16 +156,24 @@ function makeCore(){
   if(!rows.some(row=>row.id===id))throw Error("Frais fixe introuvable.");
   return writeFixedRows(s,month,rows.filter(row=>row.id!==id));
  }
+ const recurringIntervals=[1,3,6,12];
+ const monthIndex=month=>Number(month.slice(0,4))*12+Number(month.slice(5,7));
  // Les anciennes charges mensuelles restent inchangées. Les récurrences
  // nouvelles s'appliquent aux mois complets choisis, sans rétroactivité implicite.
  function validateRecurring(rows){
   if(!Array.isArray(rows)||new Set(rows.map(r=>r?.id)).size!==rows.length||rows.some(r=>!r||!validId(r.id)||typeof r.label!=="string"||!r.label.trim()||r.label.length>160||!validAmount(r.amountCents)||!r.amountCents||!validMonth(r.from)||r.to!==null&&(!validMonth(r.to)||r.to<r.from)))throw Error("Charge récurrente invalide");
+  for(const row of rows){
+   if(row.intervalMonths!==undefined&&!recurringIntervals.includes(row.intervalMonths))throw Error("Périodicité invalide");
+   if(row.anchor!==undefined&&(!validMonth(row.anchor)||row.anchor>row.from))throw Error("Mois de référence invalide");
+  }
   const groups=new Map();
   for(const row of rows){const id=row.seriesId??row.id;if(!validId(id))throw Error("Référence de charge invalide");if(!groups.has(id))groups.set(id,[]);groups.get(id).push(row);}
   for(const group of groups.values()){group.sort((a,b)=>a.from.localeCompare(b.from));for(let i=1;i<group.length;i++)if(!group[i-1].to||group[i-1].to>=group[i].from)throw Error("Périodes de charge superposées");}
  }
  function saveRecurring(s,row){
   const next={id:row.id,label:String(row.label||"").trim(),amountCents:row.amountCents,from:row.from,to:row.to||null,...(row.seriesId?{seriesId:row.seriesId}:{})};
+  if(row.intervalMonths!==undefined&&row.intervalMonths!==1)next.intervalMonths=row.intervalMonths;
+  if(row.anchor!==undefined&&row.anchor!==row.from&&row.intervalMonths!==1)next.anchor=row.anchor;
   const rows=[...(s.recurringFixed||[]).filter(r=>r.id!==next.id),next];validateRecurring(rows);return {...s,recurringFixed:rows};
  }
  function previousMonth(month){
@@ -182,10 +190,13 @@ function makeCore(){
  function reviseRecurring(s,id,revision){
   const {row,seriesId,rows}=latestRecurring(s,id);
   if(!validMonth(revision.from)||revision.from<row.from)throw Error("Mois d’application antérieur à la charge.");
-  if(revision.from===row.from)return saveRecurring(s,{...revision,id,seriesId});
+  const intervalMonths=revision.intervalMonths??row.intervalMonths??1;
+  const anchor=intervalMonths===(row.intervalMonths??1)?row.anchor??row.from:revision.from;
+  const next={...revision,intervalMonths,anchor,seriesId};
+  if(revision.from===row.from)return saveRecurring(s,{...next,id});
   if(!validId(revision.id)||rows.some(r=>r.id===revision.id))throw Error("Identifiant de version invalide.");
   const history=rows.map(r=>r.id===id?{...r,seriesId,to:r.to&&r.to<revision.from?r.to:previousMonth(revision.from)}:r);
-  return saveRecurring({...s,recurringFixed:history},{...revision,seriesId});
+  return saveRecurring({...s,recurringFixed:history},next);
  }
  function suspendRecurring(s,id,from){
   const {row,rows}=latestRecurring(s,id);
@@ -195,7 +206,10 @@ function makeCore(){
   validateRecurring(next);return {...s,recurringFixed:next};
  }
  function removeRecurring(s,id){return {...s,recurringFixed:(s.recurringFixed||[]).filter(r=>r.id!==id)};}
- function recurringTotal(s,month){return (s.recurringFixed||[]).filter(r=>r.from<=month&&(!r.to||month<=r.to)).reduce((n,r)=>n+r.amountCents,0);}
+ function recurringTotal(s,month){
+  return (s.recurringFixed||[]).filter(r=>r.from<=month&&(!r.to||month<=r.to)
+   &&(monthIndex(month)-monthIndex(r.anchor??r.from))%(r.intervalMonths??1)===0).reduce((n,r)=>n+r.amountCents,0);
+ }
  function validateExpenses(rows){
   if(!Array.isArray(rows)||new Set(rows.map(r=>r?.id)).size!==rows.length||rows.some(r=>!r||!validId(r.id)||!validDay(r.day)||!["fuel","expense"].includes(r.category)||typeof r.label!=="string"||!r.label.trim()||r.label.length>160||!validAmount(r.amountCents)||!r.amountCents))throw Error("Dépense invalide");
  }

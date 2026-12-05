@@ -7,9 +7,9 @@ c.saveDirectory("contacts",{id:"std-person",hotelId:"std",name:"Contact fictif",
 c.saveDirectory("hotels",{id:"dt",name:"DoubleTree"});
 c.saveDirectory("contacts",{id:"dt-day",hotelId:"dt",name:"Day",phone:"+32470000006"});
 c.saveDirectory("drivers",{id:"car",name:"Chauffeur voiture",category:"car",phone:"+32470000001"});
-c.saveDirectory("drivers",{id:"van",name:"Chauffeur van",category:"van",phone:"+32470000002"});
+c.saveDirectory("drivers",{id:"van",name:"Chauffeur van",category:"van",availability:{day:false,night:true},phone:"+32470000002"});
 for(const [id,vehicle] of [["active","car"],["planned-car","car"],["planned-van","van"]]){
- c.plan({id,kind:"direct",client:id,from:"Départ "+id,to:"Destination "+id,vehicle,driverIsMe:true,commissionCents:0});
+ c.plan({id,kind:"direct",client:id,from:"Départ "+id,to:"Destination "+id,vehicle,driverIsMe:true,commissionCents:id==="planned-van"?1500:0,fixedPriceCents:id==="planned-car"?6480:0});
 }
 c.plan({id:"standard-external",kind:"direct",client:"standard-external",from:"The Standard",to:"BRU",hotelId:"std",hotelName:"The Standard",contactId:"std-person",contactName:"Contact fictif",commissionCents:1000,driverIsMe:true});
 c.assignDriver("standard-external","van");
@@ -56,20 +56,25 @@ const bad=unit.snapshot();delete bad.courses.find(x=>x.id===archived.id).charged
   await planning();const van=card("planned-van"),car=card("planned-car");
   await van.locator("summary").click();await van.getByRole("button",{name:"Attribuer chauffeur",exact:true}).click();
   assert.equal(await van.getByLabel("Critère véhicule").inputValue(),"van");
+  assert.ok(await van.getByRole("button",{name:/^Modifier la commission \(15,00/}).isVisible());
   assert.equal(await van.getByRole("button",{name:"Chauffeur voiture · Voiture",exact:true}).count(),0);
   await van.getByRole("button",{name:"Chauffeur van · Van",exact:true}).click();
   assert.equal((await course("planned-van")).driverId,"van");
   const assignmentSms=async()=>p.evaluate(()=>window.calls.filter(value=>typeof value==="string"&&value.startsWith("sms:")));
   let sms=await assignmentSms();assert.equal(sms.length,1);assert.match(sms[0],/^sms:\+32470000002\?body=/);
   assert.match(decodeURIComponent(sms[0]),/Départ : Départ planned-van/);
-  assert.doesNotMatch(decodeURIComponent(sms[0]),/Payer directement/);
+  assert.doesNotMatch(decodeURIComponent(sms[0]),/Payer directement|Commission|Prix fixe|15,00/);
   await car.locator("summary").click();await car.getByRole("button",{name:"Attribuer chauffeur",exact:true}).click();
-  assert.equal(await car.getByLabel("Critère véhicule").inputValue(),"car");assert.ok(await car.getByRole("button",{name:"Chauffeur voiture · Voiture",exact:true}).isVisible());assert.ok(await car.getByRole("button",{name:"Chauffeur van · Van",exact:true}).isVisible());
+  assert.equal(await car.getByLabel("Critère véhicule").inputValue(),"");assert.ok(await car.getByRole("button",{name:"Chauffeur voiture · Voiture",exact:true}).isVisible());assert.ok(await car.getByRole("button",{name:"Chauffeur van · Van",exact:true}).isVisible());
   await car.getByLabel("Critère véhicule").selectOption("van");assert.equal(await car.getByRole("button",{name:"Chauffeur voiture · Voiture",exact:true}).count(),0);
-  await car.getByLabel("Critère véhicule").selectOption("car");await car.getByLabel("Payer directement").check();
+  await car.getByLabel("Disponibilité").selectOption("day");assert.equal(await car.getByRole("button",{name:"Chauffeur van · Van",exact:true}).count(),0);
+  await car.getByLabel("Disponibilité").selectOption("night");assert.ok(await car.getByRole("button",{name:"Chauffeur van · Van",exact:true}).isVisible());
+  await car.getByLabel("Disponibilité").selectOption("");
+  await car.getByLabel("Critère véhicule").selectOption("car");assert.equal(await car.getByRole("button",{name:"Chauffeur van · Van",exact:true}).count(),0);
+  await car.getByLabel("Payer directement").check();
   await car.getByRole("button",{name:"Chauffeur voiture · Voiture",exact:true}).click();
   sms=await assignmentSms();assert.equal(sms.length,2);assert.match(sms[1],/^sms:\+32470000001\?body=/);
-  assert.match(decodeURIComponent(sms[1]),/Payer directement/);
+  assert.match(decodeURIComponent(sms[1]),/Payer directement/);assert.match(decodeURIComponent(sms[1]),/Prix fixe : 64,80 €/);
   assert.equal((await course("planned-car")).driverId,"car");
   await car.locator("summary").click();await car.getByRole("button",{name:"Attribuer chauffeur",exact:true}).click();await car.getByRole("button",{name:"Moi",exact:true}).click();assert.equal((await course("planned-car")).driverIsMe,true);
   assert.equal((await course("planned-car")).status,"planned");assert.equal((await course("planned-van")).status,"planned");

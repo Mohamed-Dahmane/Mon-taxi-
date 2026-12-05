@@ -44,11 +44,11 @@ const current=()=>controller.snapshot().courses.find(c=>c.id===selected);
 const nextStop=c=>(c.stops||[])[c.stopIndex||0];
 const target=c=>nextStop(c)||c.to;
 const targetPlaceRef=c=>c.status==="planned"?c.placeRefs?.from:nextStop(c)?c.placeRefs?.stops?.[c.stopIndex||0]:c.placeRefs?.to;
-// Le point BRU vient du lien Waze personnel vérifié (hu151tctde).
+// Le point BRU vient du lien Waze personnel vérifié (hu151tctd1).
 // Un hôtel, une rue ou Charleroi ne sont jamais assimilés à l'aéroport.
 function isBrusselsAirport(label){
  const normalized=String(label||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim().replace(/[–—-]/g," ").replace(/\s+/g," ");
- if(normalized==="https://waze.com/ul/hu151tctde"||normalized==="bru"||normalized==="zaventem"||normalized==="brussels airport"||normalized==="bruxelles national")return true;
+ if(["https://waze.com/ul/hu151tctd1","https://waze.com/ul/hu151tctde"].includes(normalized)||normalized==="bru"||normalized==="zaventem"||normalized==="brussels airport"||normalized==="bruxelles national")return true;
  return /^(?:brussels airport|aeroport (?:de )?(?:bruxelles(?: national)?|zaventem)|(?:brussels|bruxelles|zaventem) (?:airport|aeroport|luchthaven)|luchthaven (?:brussel|zaventem))(?:\s*(?:\(bru\)|,? bru|,? zaventem|,? belgique|,? belgium|,? belgie))*$/.test(normalized);
 }
 
@@ -544,7 +544,14 @@ function resetCostEditor(kind){
 function openCostEditor(kind,row){
  costEdits[kind]={id:row?.id||newId(),existing:row?.id||null,day:$("account-day").value||today()};
  $(kind+"-name").value=row?.label||"";$(kind+"-amount").value=row?(row.amountCents/100).toFixed(2).replace(".",","):"";
- if(kind==="recurring"){const current=today().slice(0,7);const from=row?(row.from>current?row.from:current):fixedMonth();$("recurring-from").value=from;$("recurring-from").min=row?.from||"";$("recurring-to").value=row?.to&&row.to>=from?row.to:"";}
+ if(kind==="recurring"){
+  const current=today().slice(0,7);
+  const from=row?(row.from>current?row.from:current):fixedMonth();
+  $("recurring-interval").value=String(row?.intervalMonths??1);
+  $("recurring-from").value=from;
+  $("recurring-from").min=row?from:"";
+  $("recurring-to").value=row?.to&&row.to>=from?row.to:"";
+ }
  else $("expense-category").value=row?.category||"expense";
  $(kind+"-form").hidden=false;$(kind+"-add").hidden=true;$(kind+"-form").scrollIntoView({block:"nearest"});
 }
@@ -555,7 +562,8 @@ function renderCostRegisters(){
   for(const row of rows){
    const card=document.createElement("article");card.className="card";
    const title=document.createElement("strong");title.textContent=row.label+" · "+euros(row.amountCents);
-   const detail=document.createElement("small");detail.className="muted";detail.textContent=kind==="recurring"?row.from+" → "+(row.to||"sans fin"):row.category==="fuel"?"Carburant":"Dépense";
+   const detail=document.createElement("small");detail.className="muted";const interval=kind==="recurring"?[...$("recurring-interval").options].find(option=>Number(option.value)===(row.intervalMonths??1)):null;
+   detail.textContent=interval?interval.text+" · "+row.from+" → "+(row.to||"sans fin"):row.category==="fuel"?"Carburant":"Dépense";
    const edit=document.createElement("button"),remove=document.createElement("button");edit.type=remove.type="button";edit.textContent="Modifier";remove.textContent="Supprimer";remove.className="danger-action";
    const oldVersion=kind==="recurring"&&rows.some(r=>(r.seriesId??r.id)===(row.seriesId??row.id)&&r.from>row.from);
    edit.hidden=oldVersion;edit.onclick=()=>openCostEditor(kind,row);
@@ -574,7 +582,7 @@ for(const kind of ["recurring","expense"]){
   const draft=costEdits[kind];if(!draft||draft.day!==($("account-day").value||today()))throw Error("La date comptable a changé.");
   const row={id:draft.id,label:$(kind+"-name").value,amountCents:entryCents($(kind+"-amount").value)};
   if(kind==="recurring"){
-   const next={...row,from:$("recurring-from").value,to:$("recurring-to").value||null};
+   const next={...row,intervalMonths:Number($("recurring-interval").value),from:$("recurring-from").value,to:$("recurring-to").value||null};
    if(draft.existing){if(!confirm("Appliquer les modifications à partir de "+next.from+" ? Les mois précédents sont conservés."))return;controller.reviseRecurring(draft.existing,{...next,id:newId()});}
    else controller.saveRecurring(next);
   }
@@ -1297,10 +1305,15 @@ function card(c,archived=false){
   const vehicleNeeded=c.vehicle==="van"||c.vehicleType==="van";
   const vehicleLabel=document.createElement("label");vehicleLabel.className="field";vehicleLabel.textContent="Critère véhicule";
   const filter=document.createElement("select");filter.setAttribute("aria-label","Critère véhicule");
-  for(const [value,label] of [["car","Voiture"],["van","Van"]]){
-   const option=document.createElement("option");option.value=value;option.textContent=label;option.disabled=vehicleNeeded&&value==="car";filter.append(option);
+  for(const [value,label] of [["","Voiture ou van"],["car","Voiture"],["van","Van"]]){
+   const option=document.createElement("option");option.value=value;option.textContent=label;option.disabled=vehicleNeeded&&value!=="van";filter.append(option);
   }
-  filter.value=vehicleNeeded?"van":"car";vehicleLabel.append(filter);
+  filter.value=vehicleNeeded?"van":"";vehicleLabel.append(filter);
+  const shiftLabel=document.createElement("label"),shift=document.createElement("select");
+  shiftLabel.className="field";shiftLabel.append(document.createTextNode("Disponibilité "),shift);
+  for(const [value,label] of [["","Jour et nuit"],["day","Jour"],["night","Nuit"]]){
+   shift.add(new Option(label,value));
+  }
   const search=document.createElement("input");search.type="search";search.placeholder="Rechercher un chauffeur";search.setAttribute("aria-label","Rechercher un chauffeur");
   const choices=document.createElement("div");choices.className="actions";
   const directPayLabel=document.createElement("label"),payDirectly=document.createElement("input");
@@ -1319,15 +1332,16 @@ function card(c,archived=false){
     });choices.append(button);
    };
    choose("","Moi"+(!c.driverId?" · actuel":""));
-   for(const d of controller.snapshot().drivers.filter(d=>matchesDriverService(d,filter.value,"")&&directorySearchMatch(d,search.value))){
+   for(const d of controller.snapshot().drivers.filter(d=>
+    (!filter.value||driverService(d).category===filter.value)&&matchesDriverService(d,"",shift.value)&&directorySearchMatch(d,search.value))){
     choose(d.id,d.name+" · "+(driverService(d).category==="van"?"Van":"Voiture")+(d.id===c.driverId?" · actuel":""));
    }
   };
   const close=document.createElement("button");close.type="button";close.textContent="Annuler l’attribution";
   close.onclick=()=>{chooser.hidden=true;assign.hidden=false;};
   assign.onclick=()=>{chooser.hidden=false;assign.hidden=true;populate();};
-  filter.onchange=populate;search.oninput=populate;
-  chooser.append(vehicleLabel,search,directPayLabel,choices,close);menu.append(assign,chooser);
+  filter.onchange=shift.onchange=populate;search.oninput=populate;
+  chooser.append(vehicleLabel,shiftLabel,search,directPayLabel,choices,close);menu.append(assign,chooser);
   menu.addEventListener("toggle",()=>{if(!menu.open){chooser.hidden=true;assign.hidden=false;}});
  }
  if(activeRide){
@@ -1407,7 +1421,7 @@ function card(c,archived=false){
   const cancel=document.createElement("button");cancel.type="button";cancel.className="danger-action";cancel.textContent="Annuler les modifications";
   const commission=document.createElement("button");
   commission.type="button";
-  commission.textContent=c.commissionCents?"Modifier la commission · "+euros(c.commissionCents):"Ajouter une commission";
+  commission.textContent=c.commissionCents?"Modifier la commission ("+euros(c.commissionCents)+")":"Ajouter une commission";
   commission.onclick=()=>{panel.hidden=false;edit.hidden=true;panel.elements.commissionEuros.focus();};
   const pending=c.status==="payment_pending";
   if(pending){
@@ -2181,6 +2195,22 @@ function placeKind(types){
  if(["street_address","route","premise","subpremise","street_number","intersection"].some(t=>set.has(t)))return "Adresse";
  return "";
 }
+const secondaryAddressSuggestionLimit=4;
+function placeChoiceFrequency(courses){
+ const counts=new Map();
+ for(const course of courses){
+  const refs=course.placeRefs;
+  if(!refs||course.cancelledAt||course.closureType==="false")continue;
+  for(const id of new Set([refs.from,refs.to,...(refs.stops||[])])){
+   if(id)counts.set(id,(counts.get(id)||0)+1);
+  }
+ }
+ return counts;
+}
+function firstAddressSuggestion(choices){
+ return choices.find(choice=>choice.types?.includes("street_address"))
+  ||choices.find(choice=>placeKind(choice.types)==="Adresse"||Number.isFinite(choice.lat)&&Number.isFinite(choice.lon));
+}
 var addressSearchToken=Date.now();
 let activeAddressResponse=null;
 window.addEventListener("taxi-address",e=>activeAddressResponse?.(e));
@@ -2206,20 +2236,24 @@ function suggest(input,choices,accept,addressSearch=false){
   const local=pending.local;pending=null;activeAddressResponse=null;
   const google=e.detail.provider==="google-places";
   const remote=Array.isArray(e.detail.results)?e.detail.results.filter(choice=>isReadablePlaceLabel(choice?.label)&&(!google||validPlaceRef(choice.placeId))):[];
-  // Do not rerank Google's returned results; ensure they have space after registered hotels.
+  // Learn from saved course references. Google result labels stay transient.
   menu.replaceChildren();
+  const address=firstAddressSuggestion(remote);
+  const limit=secondaryAddressSuggestionLimit+Number(!!address);
   const seen=new Set();let count=0,added=0;
   const put=(choice,provider="")=>{
    const key=words(choice.label).join(" ");
-   if(count>=7||!key||seen.has(key))return false;
+   if(count>=limit||!key||seen.has(key))return false;
    seen.add(key);appendChoice(choice,provider);count++;return true;
   };
   const preferred=local.filter(choice=>choice.source==="directory");
-  const address=remote.find(choice=>placeKind(choice.types)==="Adresse");
   if(address&&put(address,e.detail.provider))added++;
-  const matchedIds=new Set(),hotelRows=new Map();
+  const matchedIds=new Set(address?.placeId?[address.placeId]:[]),hotelRows=new Map();
   if(google){
-   const hotels=controller.snapshot().hotels;
+   const {hotels,courses}=controller.snapshot();
+   const frequency=placeChoiceFrequency(courses);
+   remote.sort((a,b)=>Number(placeKind(a.types)==="Adresse")-Number(placeKind(b.types)==="Adresse")
+    ||(frequency.get(b.placeId)||0)-(frequency.get(a.placeId)||0));
    for(const choice of remote){
     if(placeKind(choice.types)!=="Hôtel")continue;
     const label=personalPlaceLabel(choice.placeId)||registeredGooglePickupName(choice.label,choice.types,hotels);
@@ -2244,11 +2278,11 @@ function suggest(input,choices,accept,addressSearch=false){
    if(matchedIds.has(choice.placeId))continue;
    if(put(choice,e.detail.provider)){added++;if(google)matchedIds.add(choice.placeId);}
   }
+  for(const choice of local)put(choice);
   if(google&&added){
    const credit=document.createElement("small");
    credit.textContent="Google Maps";credit.translate=false;credit.className="muted";credit.dataset.placeAttribution="google-places";menu.append(credit);
   }
-  for(const choice of local)put(choice);
   if(!count){
    const notice=document.createElement("small");
    notice.setAttribute("role","status");notice.className="muted";
@@ -2262,7 +2296,7 @@ function suggest(input,choices,accept,addressSearch=false){
   const tokens=words(input.value);
   if(!tokens.length)return;
   const local=choices().filter(item=>tokens.every(t=>words(item.label).some(w=>w.startsWith(t))));
-  for(const choice of local.slice(0,addressSearch?7:12))appendChoice(choice);
+  for(const choice of local.slice(0,addressSearch?secondaryAddressSuggestionLimit:12))appendChoice(choice);
   if(addressSearch&&input.value.trim().length>=3&&typeof window.TaxiLocation?.searchAddress==="function"){
    const query=input.value;timer=setTimeout(()=>{if(input.value!==query||document.activeElement!==input)return;const token=String(++addressSearchToken);pending={token,query,local};activeAddressResponse=receiveAddress;window.TaxiLocation.searchAddress(token,query);},300);
   }
@@ -2525,7 +2559,7 @@ function receiveTaxiLocation(d,request=locationTarget){
   const seen=new Set(),places=[];
   if(street){seen.add(street.toLocaleLowerCase());places.push({label:street,placeId:null});}
   for(const item of candidates){const name=(item.registered||item.name).trim();if(!isReadablePlaceLabel(name))continue;const key=name.toLocaleLowerCase();if(seen.has(key))continue;seen.add(key);places.push({label:name,placeId:google?item.placeId:null,types:item.types,registered:!!item.registered});}
-  places.splice(5);
+  places.splice(secondaryAddressSuggestionLimit+Number(!!street));
   if(!places.length){target.result.textContent="Aucun établissement ni rue identifiable. Saisis le départ manuellement.";return;}
   function addMemoryButton(){
    const id=fieldPlaceRef(target.field);

@@ -38,7 +38,7 @@ assert.equal(vm.runInContext('placeKind(["lodging","establishment"])',labels),"H
 assert.equal(vm.runInContext('placeKind(["embassy","establishment"])',labels),"Institution");
 assert.equal(vm.runInContext('placeKind(["store","establishment"])',labels),"Établissement / enseigne");
 assert.equal(vm.runInContext('placeKind(["street_address"])',labels),"Adresse");
-assert.match(ui,/if\(count>=7\|\|!key\|\|seen\.has\(key\)\)return false/);
+assert.match(ui,/if\(count>=limit\|\|!key\|\|seen\.has\(key\)\)return false/);
 assert.match(ui,/if\(\["from","to"\]\.includes\(field\.name\)\)attachAddressSuggestions\(field\)/);
 const helpers=ui.slice(ui.indexOf("function positionDistance("),ui.indexOf("function receiveTaxiLocation("));
 const context=vm.createContext({});

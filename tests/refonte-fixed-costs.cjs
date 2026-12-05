@@ -30,3 +30,26 @@ console.log("Frais fixes : ancien montant préservé, ajout, modification, suppr
  assert.throws(()=>core.saveRecurring(c.snapshot(),{id:"overlap",seriesId:"assurance-v1",label:"Doublon",amountCents:1,from:"2026-03"}));
  console.log("Charges récurrentes : évolution datée, anciens mois préservés, suspension et reprise sans superposition, sauvegarde OK.");
 }
+
+{
+ const c=create();
+ c.saveRecurring({id:"quarter",label:"Assurance",amountCents:9000,intervalMonths:3,from:"2026-11",to:null});
+ assert.equal(c.recurringTotal("2026-11"),9000);
+ assert.equal(c.recurringTotal("2026-12"),0);
+ c.reviseRecurring("quarter",{id:"quarter-new",label:"Assurance",amountCents:10500,from:"2027-01",to:null});
+ assert.equal(c.recurringTotal("2026-11"),9000);
+ assert.equal(c.recurringTotal("2027-01"),0);
+ assert.equal(c.recurringTotal("2027-02"),10500);
+ c.reviseRecurring("quarter-new",{id:"annual",label:"Assurance",amountCents:42000,intervalMonths:12,from:"2027-04",to:null});
+ assert.equal(c.recurringTotal("2027-04"),42000);
+ assert.equal(c.recurringTotal("2027-05"),0);
+ assert.equal(c.recurringTotal("2028-04"),42000);
+ c.saveRecurring({id:"half-year",label:"Licence",amountCents:6000,intervalMonths:6,from:"2027-02",to:"2027-11"});
+ assert.equal(c.recurringTotal("2027-08"),6000);
+ assert.equal(c.recurringTotal("2028-02"),0);
+ assert.throws(()=>c.saveRecurring({id:"invalid",label:"Erreur",amountCents:500,intervalMonths:2,from:"2027-01"}),/Périodicité/);
+ const restored=create();restored.restore(c.backup());
+ assert.deepEqual(restored.snapshot(),c.snapshot());
+ assert.equal(restored.monthly("2027-02").fixed,16500);
+ console.log("Charges trimestrielles, semestrielles et annuelles : échéances, révision sans rétroactivité et sauvegarde OK.");
+}

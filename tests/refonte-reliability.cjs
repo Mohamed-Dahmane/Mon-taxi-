@@ -202,7 +202,7 @@ console.log("Destination modifiée et reprise sans double encaissement OK.");
  const helpersStart=source.indexOf("const nextStop="),helpersEnd=source.indexOf("const route=",helpersStart);
  const continueStart=source.indexOf("function continueAfterStop("),continueEnd=source.indexOf("function resumeWaze(",continueStart);
  vm.createContext(ctx);vm.runInContext(source.slice(helpersStart,helpersEnd)+source.slice(continueStart,continueEnd)+source.slice(start,end),ctx);
- for(const label of ["BRU","Brussels Airport","Aéroport de Bruxelles-National","Zaventem","Brussels Airport, Zaventem, Belgique","https://waze.com/ul/hu151tctde"])assert.equal(vm.runInContext("isBrusselsAirport("+JSON.stringify(label)+")",ctx),true,label);
+ for(const label of ["BRU","Brussels Airport","Aéroport de Bruxelles-National","Zaventem","Brussels Airport, Zaventem, Belgique","https://waze.com/ul/hu151tctd1","https://waze.com/ul/hu151tctde"])assert.equal(vm.runInContext("isBrusselsAirport("+JSON.stringify(label)+")",ctx),true,label);
  for(const label of ["CRL","Charleroi Airport","Sheraton Brussels Airport Hotel","Rue de l’Aéroport 12","Zaventem, Kerkplein","Brussels South Charleroi Airport"])assert.equal(vm.runInContext("isBrusselsAirport("+JSON.stringify(label)+")",ctx),false,label);
  const navStart=source.indexOf("function launchWaze("),navEnd=source.indexOf("function continueAfterStop(",navStart);
  ctx.activateCourseBubble=()=>{};ctx.window.TaxiContacts={navigateWaze:(id,label)=>bridgeCalls.push(label),navigateWazeBru:id=>bridgeCalls.push("BRU navigation"),navigateWazeLuxembourg:id=>bridgeCalls.push("Luxembourg navigation"),navigateWazePlace:(id,place)=>bridgeCalls.push(place)};
@@ -219,10 +219,10 @@ console.log("Destination modifiée et reprise sans double encaissement OK.");
   [{id:"h",status:"in_progress",to:"Sheraton Brussels Airport Hotel"},"Sheraton Brussels Airport Hotel"]
  ]){ctx.ride=ride;vm.runInContext("launchWaze(ride)",ctx);assert.equal(bridgeCalls.at(-1),expected);}
  const native=fs.readFileSync("app/src/main/java/be/montaxi/gestion/TaxiBrusselsAirport.java","utf8");
- assert.match(native,/LATITUDE=50\.897362/);assert.match(native,/LONGITUDE=4\.479139/);
+ assert.match(native,/LATITUDE=50\.897276/);assert.match(native,/LONGITUDE=4\.479053/);
  const lux=fs.readFileSync("app/src/main/java/be/montaxi/gestion/TaxiLuxembourgSquare.java","utf8");assert.match(lux,/LATITUDE=50\.838912/);assert.match(lux,/LONGITUDE=4\.372623/);
  const check=()=>vm.runInContext("checkArrival()",ctx),retry=()=>{now+=16000;check();};
- const emit=(distance,accuracy=10,speed=0,fixTime=10000,t=token,latitude=50.897362,longitude=4.479139)=>events["taxi-arrival"]({detail:{token:t,distance,accuracy,speed,fixTime,latitude,longitude}});
+ const emit=(distance,accuracy=10,speed=0,fixTime=10000,t=token,latitude=50.897276,longitude=4.479053)=>events["taxi-arrival"]({detail:{token:t,distance,accuracy,speed,fixTime,latitude,longitude}});
  check();assert.equal(bridgeCalls.at(-1),"BRU fixed");
  emit(16);emit(10,16,0,12000);assert.equal(finished,0);
  emit(5,5,5/3.6,14000);assert.equal(finished,0);

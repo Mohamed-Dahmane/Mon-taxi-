@@ -15,8 +15,8 @@ Inventaire des exigences connues, à compléter avec les décisions historiques 
 - Rappels 1 h et 30 min ouvrant la course; activation/désactivation sur accueil.
 
 ## Adresses et navigation
-- Google Places: adresse géographique en premier si disponible, maximum sept suggestions au total. Favoriser établissements importants et pertinents, proximité pour position actuelle, fréquence des choix pertinents pour recherche manuelle. Pas de remplissage artificiel. Favoris avec nom libre et coordonnées; coordonnées techniques non affichées sur reçus.
-- Waze prioritaire; bulle persistante jusqu'à clôture. Point BRU de référence https://waze.com/ul/hu151tctde ; Place du Luxembourg https://waze.com/ul/hu1515wbn1.
+- Google Places: adresse géographique en premier si disponible, suivie de quatre suggestions pertinentes au maximum. Favoriser établissements importants et pertinents, proximité pour position actuelle, fréquence des choix pertinents pour recherche manuelle. Pas de remplissage artificiel. Favoris avec nom libre et coordonnées; coordonnées techniques non affichées sur reçus.
+- Waze prioritaire; bulle persistante jusqu'à clôture. Point BRU de référence https://waze.com/ul/hu151tctd1 ; Place du Luxembourg https://waze.com/ul/hu1515wbn1.
 - Détection intelligente sur coordonnées transmises à Waze, environ 10 m ajustés à la précision, deux lectures cohérentes espacées, vitesse inférieure à environ 5 km/h. Retour vers Chargé au départ, validation manuelle puis Démarrer et relance navigation; retour vers écran de paiement à destination avec montant connu. Déclenchement unique par étape, secours manuel, aucun encaissement automatique.
 - Modifier destination en cours, ajouter destination à l'arrivée.
 
@@ -33,7 +33,7 @@ Inventaire des exigences connues, à compléter avec les décisions historiques 
 - Pourboire total inclus ou pourcentages 10/15/20/25 %, total affiché. Correction espèces après clôture; remboursement enregistré en négatif.
 - Reçus espèces PDF signé, carte reçu associé; départ/arrivée lisibles. Partage QR, téléphone, e-mail; WhatsApp ouvre le numéro saisi. Code dédié à publication des reçus, distinct des autres accès. Libellé QR Receipt Taximo.
 - Historique courses/revenus, recherche, modification, suppression définitive protégée par empreinte. Corbeille 30 jours demandée.
-- Revenus jour/semaine/mois/mois précédent/année et moyennes. Frais fixes modifiables/supprimables, dépenses carburant/parking imputées aux frais mensuels et non à la caisse du jour.
+- Revenus jour/semaine/mois/mois précédent/année et moyennes. Frais fixes modifiables et supprimables, échéances mensuelles, trimestrielles, semestrielles ou annuelles. Les changements de tarif préservent les échéances antérieures. Dépenses carburant/parking imputées aux frais mensuels et non à la caisse du jour.
 - Appli: saisie manuelle Uber/Bolt/Heetch, total jour/mois, accès distinct de comptabilité.
 - Données officielles depuis le 1 décembre 2026; préserver données de production. Export/import JSON Téléchargements.
 

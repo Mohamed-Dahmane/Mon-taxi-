@@ -4,7 +4,7 @@ La branche de préparation utilise le SDK Android Google Places (New) 6.0.2 lors
 
 ## Recherche unifiée départ, destination et arrêts
 
-Les champs de réservation, direct, course libre, modification de course/destination et arrêts intermédiaires utilisent la même recherche. Les hôtels du répertoire correspondant à la saisie sont proposés d'abord; les résultats Google (hôtels, institutions, enseignes, établissements et adresses) sont ensuite affichés dans l'ordre fourni par Google avec leur type et attribution, avant les lieux déjà utilisés. Le nombre de suggestions locales est limité pour ne pas masquer les cinq propositions Google. L'adresse complète reste modifiable, la recherche de rue et numéro est conservée et les coordonnées seules ne sont pas proposées.
+Les champs de réservation, direct, course libre, modification de course/destination et arrêts intermédiaires utilisent la même recherche. L’adresse géographique arrive en premier lorsqu’elle est disponible. La liste propose ensuite jusqu’à quatre choix pertinents, en donnant la priorité aux hôtels du répertoire qui correspondent à la saisie, puis aux résultats Google. Parmi ces résultats, la fréquence d’utilisation des Place IDs enregistrés dans les courses départage les lieux de même catégorie de classement. En cas d’égalité, l’ordre Google est conservé. Les libellés Google restent transitoires et l’attribution Google Maps accompagne les résultats du fournisseur. L'adresse complète reste modifiable, la recherche de rue et numéro est conservée et les coordonnées seules ne sont pas proposées.
 
 ## Configuration en vue du prochain APK (pas de compilation automatique de production)
 

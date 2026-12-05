@@ -5,7 +5,7 @@ try{for(const width of require("./refonte-browser-widths.cjs")){
  const context=await browser.newContext({viewport:{width,height:780},hasTouch:true,isMobile:true});
  await context.route("**/*",r=>{const u=new URL(r.request().url()),file=u.pathname.slice(1)||"interface.html";if(file==="app/mercedes-foreground.webp"&&u.origin==="http://taxi.test")return r.fulfill({contentType:"image/webp",body:fs.readFileSync(file)});if(u.origin!=="http://taxi.test"||!["interface.html","clean-core.js","course-controller.js","sumup-course-payment.js","course-ui.js"].includes(file))return r.abort();return r.fulfill({contentType:file.endsWith(".js")?"application/javascript":"text/html",body:fs.readFileSync("refonte/"+file)});});
  await context.addInitScript(()=>{
-  localStorage.setItem("mon-taxi-android-refonte:v1",JSON.stringify({version:1,state:{hotels:[{id:"h-registered",name:"DoubleTree",defaultContactId:null},{id:"h-away",name:"Grand Hôtel éloigné",defaultContactId:null},{id:"central-hotel",name:"Central Hôtel",defaultContactId:null}],contacts:[],drivers:[],courses:Array.from({length:15},(_,i)=>({id:"history-"+i,kind:"direct",status:"planned",from:"Central adresse ancienne "+i,to:"Autre",payment:null,driverIsMe:true,commissionCents:0})),ledger:[],entries:{},fixed:{}}}));
+  localStorage.setItem("mon-taxi-android-refonte:v1",JSON.stringify({version:1,state:{hotels:[{id:"h-registered",name:"DoubleTree",defaultContactId:null},{id:"h-away",name:"Grand Hôtel éloigné",defaultContactId:null},{id:"central-hotel",name:"Central Hôtel",defaultContactId:null}],contacts:[],drivers:[],courses:Array.from({length:15},(_,i)=>({id:"history-"+i,kind:"direct",status:"planned",from:"Central adresse ancienne "+i,to:"Autre",payment:null,driverIsMe:true,commissionCents:0,...(i===0?{placeRefs:{to:"station-google"}}:{})})),ledger:[],entries:{},fixed:{}}}));
   window.fix={latitude:50.85,longitude:4.35,accuracy:8};
   window.nearbyResponse={elements:[]};
   window.googleSearchResponse={results:[{label:"50.85, 4.35"},{label:"Rue de la Loi 16, Bruxelles"}],ok:true};
@@ -14,6 +14,7 @@ try{for(const width of require("./refonte-browser-widths.cjs")){
  });
  const page=await context.newPage(),errors=[];page.on("pageerror",e=>errors.push(e.message));let ownLabel="Institution indiquée par le client";page.on("dialog",d=>d.type()==="prompt"?d.accept(ownLabel):d.accept());await page.goto("http://taxi.test/");
  const placeResults=[
+  {placeId:"route-google",label:"Rue Centrale, Bruxelles",types:["route"]},
   {placeId:"hotel-google",label:"Central Palace Hotel, Bruxelles",types:["lodging","establishment"]},
   {placeId:"institution-google",label:"Central Institution, Bruxelles",types:["local_government_office","establishment"]},
   {placeId:"shop-google",label:"Central Enseigne, Bruxelles",types:["store","establishment"]},
@@ -29,10 +30,10 @@ try{for(const width of require("./refonte-browser-widths.cjs")){
   assert.equal(await buttons.first().innerText(),"Rue Centrale 16, Bruxelles");
   assert.equal(await buttons.nth(1).innerText(),"Central Hôtel");
   assert.equal(await buttons.nth(1).getAttribute("data-place-source"),"directory");
-  assert.deepEqual(await menu.locator('[data-place-provider="google-places"]').allTextContents(),[placeResults[4],...placeResults.slice(0,4)].map(x=>x.label));
-  assert.deepEqual(await menu.locator('[data-place-provider="google-places"]').evaluateAll(es=>es.map(e=>e.dataset.placeKind)),["Adresse","Hôtel","Institution","Établissement / enseigne","Établissement / enseigne"]);
+  assert.deepEqual(await menu.locator('[data-place-provider="google-places"]').allTextContents(),[5,4,1,2].map(i=>placeResults[i].label));
+  assert.deepEqual(await menu.locator('[data-place-provider="google-places"]').evaluateAll(es=>es.map(e=>e.dataset.placeKind)),["Adresse","Établissement / enseigne","Hôtel","Institution"]);
   assert.equal(await menu.locator('[data-place-attribution="google-places"]').innerText(),"Google Maps");
-  assert.equal(await buttons.count(),7);
+  assert.equal(await buttons.count(),5);
   if(select){await menu.locator('[data-place-kind="Institution"]').click();assert.equal(await field.inputValue(),"Institution indiquée par le client");}
   await field.fill("");await field.press("Escape");
  };
