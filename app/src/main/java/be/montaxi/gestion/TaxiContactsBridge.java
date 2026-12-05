@@ -115,6 +115,11 @@ public final class TaxiContactsBridge {
   ++navigationSequence;activateBubble(courseId);
   openWaze(courseId,Uri.parse(TaxiBrusselsAirport.WAZE_URL));
  });}
+ @JavascriptInterface public void navigateWazeLuxembourg(String courseId){activity.runOnUiThread(()->{
+  if(!trusted()||!validCourseId(courseId))return;
+  ++navigationSequence;activateBubble(courseId);
+  openWaze(courseId,Uri.parse(TaxiLuxembourgSquare.WAZE_URL));
+ });}
  @JavascriptInterface public void navigateWazePlace(String courseId,String placeId){activity.runOnUiThread(()->{
   if(!trusted()||!validCourseId(courseId))return;
   final int seq=++navigationSequence;
@@ -174,6 +179,10 @@ public final class TaxiContactsBridge {
  @JavascriptInterface public void navigateAppWazeBru(){activity.runOnUiThread(()->{
   if(!trusted())return;
   ++navigationSequence;openAppWaze(Uri.parse(TaxiBrusselsAirport.WAZE_URL));
+ });}
+ @JavascriptInterface public void navigateAppWazeLuxembourg(){activity.runOnUiThread(()->{
+  if(!trusted())return;
+  ++navigationSequence;openAppWaze(Uri.parse(TaxiLuxembourgSquare.WAZE_URL));
  });}
  @JavascriptInterface public void navigateAppWazePlace(String placeId){activity.runOnUiThread(()->{
   if(!trusted()||!TaxiGooglePlaces.validPlaceId(placeId))return;

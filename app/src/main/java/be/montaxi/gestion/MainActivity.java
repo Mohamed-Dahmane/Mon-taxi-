@@ -1397,6 +1397,7 @@ public class MainActivity extends Activity {
     @android.webkit.JavascriptInterface public void checkArrival(String token,String address){runOnUiThread(()->checkTaxiArrival(token,address));}
     @android.webkit.JavascriptInterface public void checkArrivalPlace(String token,String id){runOnUiThread(()->checkTaxiArrivalPlace(token,id));}
     @android.webkit.JavascriptInterface public void checkArrivalBru(String token){runOnUiThread(()->checkTaxiArrivalBru(token));}
+    @android.webkit.JavascriptInterface public void checkArrivalLuxembourg(String token){runOnUiThread(()->checkTaxiArrivalFixed(token,TaxiLuxembourgSquare.LATITUDE,TaxiLuxembourgSquare.LONGITUDE));}
    },"TaxiLocation");
    web.addJavascriptInterface(gmailBridge, "TaxiGmail");
    web.addJavascriptInterface(new TaxiRefundBridge(this,web,()->unlocked&&web!=null&&isLocalAppPage(web.getUrl())),"TaxiRefund");
@@ -1828,10 +1829,13 @@ public class MainActivity extends Activity {
   if(listener!=null)try{getSystemService(android.location.LocationManager.class).removeUpdates(listener);}catch(Exception ignored){}
  }
  private void checkTaxiArrivalBru(String token){
+  checkTaxiArrivalFixed(token,TaxiBrusselsAirport.LATITUDE,TaxiBrusselsAirport.LONGITUDE);
+ }
+ private void checkTaxiArrivalFixed(String token,double latitude,double longitude){
   if(!taxiLocationTrusted()||token==null||!token.matches("[0-9]{1,16}"))return;
   if(checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)!=android.content.pm.PackageManager.PERMISSION_GRANTED||android.os.Build.VERSION.SDK_INT<30)return;
   final int seq=++arrivalSequence;stopTaxiArrivalListener();
-  checkTaxiArrivalCoordinates(token,seq,TaxiBrusselsAirport.LATITUDE,TaxiBrusselsAirport.LONGITUDE);
+  checkTaxiArrivalCoordinates(token,seq,latitude,longitude);
  }
 
  private void checkTaxiArrival(String token,String address){

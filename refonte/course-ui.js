@@ -52,6 +52,11 @@ function isBrusselsAirport(label){
  return /^(?:brussels airport|aeroport (?:de )?(?:bruxelles(?: national)?|zaventem)|(?:brussels|bruxelles|zaventem) (?:airport|aeroport|luchthaven)|luchthaven (?:brussel|zaventem))(?:\s*(?:\(bru\)|,? bru|,? zaventem|,? belgique|,? belgium|,? belgie))*$/.test(normalized);
 }
 
+// Point demandé explicitement; éviter de confondre avec la rue ou une autre place.
+function isLuxembourgSquare(label){
+ const value=String(label||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().toLowerCase().replace(/\s+/g," ");
+ return value==="https://waze.com/ul/hu1515wbn1"||/^(?:place du luxembourg|luxemburgplein|luxembourg square)(?:,? (?:1050,? )?(?:bruxelles|brussels|ixelles|elsene))?(?:,? (?:belgique|belgium|belgie))?$/.test(value);
+}
 const route=c=>[c.from,...(c.stops||[]),c.to].filter(x=>typeof x==="string"&&x.trim()).join(" → ")||"Course libre";
 const soundPreference=$("taxi-confirmation-sounds");
 const remindersKey="taxi:reservation-reminders:v1";
@@ -500,6 +505,7 @@ $("apps-waze").onclick=()=>safe(()=>{
  if(!destination)throw Error("Indique la destination.");
  if(isBrusselsAirport(destination)){if(typeof window.TaxiContacts?.navigateAppWazeBru!=="function")throw Error("Navigation BRU indisponible sur cet appareil.");window.TaxiContacts.navigateAppWazeBru();}
  else if(placeId){if(typeof window.TaxiContacts?.navigateAppWazePlace!=="function")throw Error("Navigation indisponible sur cet appareil.");window.TaxiContacts.navigateAppWazePlace(placeId);}
+ else if(isLuxembourgSquare(destination)){if(typeof window.TaxiContacts?.navigateAppWazeLuxembourg!=="function")throw Error("Navigation Luxembourg indisponible.");window.TaxiContacts.navigateAppWazeLuxembourg();}
  else{if(typeof window.TaxiContacts?.navigateAppWaze!=="function")throw Error("Navigation disponible sur Android.");window.TaxiContacts.navigateAppWaze(destination);}
 });
 window.addEventListener("taxi-app-waze-result",e=>{if(!$("apps").hidden)message(e.detail?.error||"Waze ouvert. Retour à l’application par la navigation Android.",!!e.detail?.error);});
@@ -1095,6 +1101,9 @@ function launchWaze(c){
  }else if(isBrusselsAirport(address)){
   if(typeof window.TaxiContacts.navigateWazeBru!=="function")throw Error("Navigation BRU indisponible sur cet appareil.");
   window.TaxiContacts.navigateWazeBru(c.id);
+ }else if(isLuxembourgSquare(address)){
+  if(typeof window.TaxiContacts.navigateWazeLuxembourg!=="function")throw Error("Navigation Luxembourg indisponible.");
+  window.TaxiContacts.navigateWazeLuxembourg(c.id);
  }else window.TaxiContacts.navigateWaze(c.id,address);
 }
 function continueAfterStop(course,index,revision){
@@ -1155,6 +1164,9 @@ function checkArrival(){
   else arrivalCheck=null;
  }else if(isBrusselsAirport(arrivalCheck.to)){
   if(typeof window.TaxiLocation.checkArrivalBru==="function")window.TaxiLocation.checkArrivalBru(token);
+  else arrivalCheck=null;
+ }else if(isLuxembourgSquare(arrivalCheck.to)){
+  if(typeof window.TaxiLocation.checkArrivalLuxembourg==="function")window.TaxiLocation.checkArrivalLuxembourg(token);
   else arrivalCheck=null;
  }else window.TaxiLocation.checkArrival(token,target(c));
 }
