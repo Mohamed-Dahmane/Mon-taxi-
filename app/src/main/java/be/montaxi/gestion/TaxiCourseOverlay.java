@@ -104,7 +104,7 @@ final class TaxiCourseOverlay {
    windowContext.registerComponentCallbacks(configuration);
   }catch(Exception e){hide();}
  }
- private void returnToCourse(){
+ void returnToCourse(){
   String returning=courseId;
   if(returning==null)return;
   android.content.SharedPreferences state=app.getSharedPreferences("taxi_waze_refonte",Context.MODE_PRIVATE);
