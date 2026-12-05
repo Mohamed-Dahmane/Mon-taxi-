@@ -81,6 +81,16 @@ button[data-go="free-ride"]{background:#8ed69b;border-color:#bdebc5;color:#14251
 #main-menu .management-links>summary{cursor:pointer;min-height:48px;align-content:center;font-weight:600}
 #main-menu .management-links[open]{display:grid;gap:14px}
 #main-menu .management-links>button{text-align:start;padding-inline-start:1.5rem}
+
+/* Compact Material-inspired dropdown, anchored to the phone-width shell. */
+main{position:relative}
+#main-menu:not([hidden]){position:absolute;z-index:40;inset-inline:12px;top:64px;max-height:calc(100dvh - 80px);overflow-y:auto;overscroll-behavior:contain;border-radius:12px;box-shadow:0 8px 24px #0005}
+#main-menu .card{gap:4px;padding:8px 12px}
+#main-menu .menu-group{gap:0}
+#main-menu .management-links[open]{gap:0}
+#main-menu button,#main-menu summary{min-height:48px;box-sizing:border-box;width:100%;margin:0;border:0;border-radius:0;background:transparent;text-align:start;padding:8px 12px}
+#main-menu button::after{content:none}
+.nav [data-page="accounts"],.nav [data-page="directory"]{display:none}
 </style>
 <style>
 select{font:inherit;color:inherit;min-height:48px;width:100%;min-width:0;background:#191919;border:1px solid var(--line);border-radius:10px;padding:10px}
