@@ -30,12 +30,12 @@ core.validateState(fixture);
  await page.locator("#pay-sumup").click();assert.ok(await page.locator("#sumup").isVisible());await geometry("Confirmation SumUp");await page.locator("#sumup-back").click();assert.ok(await page.locator("#payment").isVisible());
  await geometry("Cloture sans encaissement");await page.locator("#finish-unpaid").click();assert.ok(await page.locator("#planning").isVisible());
  await page.locator("[data-page=home]").click();assert.ok(await page.locator("#home").isVisible());
- await page.locator("#menu-toggle").click();await page.locator("#main-menu summary").filter({hasText:"Historique"}).click();await page.locator("#main-menu [data-go=archives]").click();await page.locator('#archive-list [data-course="pending-demo"]').click();assert.ok(await page.locator("#payment").isVisible());assert.equal(await page.locator("#amount").inputValue(),"30,00");
+ await page.locator("#menu-toggle").click();if(!(await page.locator("#main-menu [data-go=archives]").isVisible()))await page.locator("#main-menu summary").filter({hasText:"Historique"}).click();await page.locator("#main-menu [data-go=archives]").click();await page.locator('#archive-list [data-course="pending-demo"]').click();assert.ok(await page.locator("#payment").isVisible());assert.equal(await page.locator("#amount").inputValue(),"30,00");
  await page.locator("#pay-cash").click();assert.ok(await page.locator("#receipt").isVisible());await geometry("Recu apres paiement especes");
  const paid=await page.evaluate(()=>JSON.parse(localStorage.getItem("mon-taxi-android-refonte:v1")).state);assert.equal(paid.ledger.filter(x=>x.courseId==="pending-demo").length,1);assert.equal(paid.ledger.find(x=>x.courseId==="pending-demo").amountCents,3000);
  console.log("Geometrie clavier, especes, SumUp et cloture : "+width+" px");
  await page.locator("#receipt-close-course").click();await page.locator("[data-page=home]").click();
- await page.locator("#menu-toggle").click();await page.locator("#main-menu summary").filter({hasText:"Historique"}).click();await page.locator("#main-menu [data-go=archives]").click();
+ await page.locator("#menu-toggle").click();if(!(await page.locator("#main-menu [data-go=archives]").isVisible()))await page.locator("#main-menu summary").filter({hasText:"Historique"}).click();await page.locator("#main-menu [data-go=archives]").click();
  const card=page.locator("#archive-list article").filter({has:page.getByText("Client fictif",{exact:true})});
  const button=card.getByRole("button",{name:"Remboursement",exact:true});
  await geometry("Historique");await button.click();await geometry("Confirmation remboursement");await page.setViewportSize({width,height:420});await geometry("Remboursement viewport reduit");await page.setViewportSize({width,height:780});
@@ -57,7 +57,7 @@ core.validateState(fixture);
  const ca=cashCard.getByLabel("Montant remboursé (€)");assert.equal(await ca.inputValue(),"15,00");await ca.fill("5,00");await cashCard.getByRole("button",{name:"Confirmer le remboursement effectué",exact:true}).click();assert.match(await cashCard.innerText(),/Remboursée partiellement/);
  const cs=await page.evaluate(()=>JSON.parse(localStorage.getItem("mon-taxi-android-refonte:v1")).state);assert.equal(core.dayTotals(cs,day).cash,4000);assert.deepEqual(cs.ledger.filter(x=>x.courseId!=="pending-demo"),fixture.ledger);
  await page.locator("[data-page=accounts]").click();assert.match(await page.locator("#accounts-card").innerText(),/0,00/);
- await page.reload();await page.locator("#menu-toggle").click();await page.locator("#main-menu summary").filter({hasText:"Historique"}).click();await page.locator("#main-menu [data-go=archives]").click();assert.match(await page.locator("#archive-list").innerText(),/Remboursée/);assert.deepEqual(errors,[]);
+ await page.reload();await page.locator("#menu-toggle").click();if(!(await page.locator("#main-menu [data-go=archives]").isVisible()))await page.locator("#main-menu summary").filter({hasText:"Historique"}).click();await page.locator("#main-menu [data-go=archives]").click();assert.match(await page.locator("#archive-list").innerText(),/Remboursée/);assert.deepEqual(errors,[]);
  await geometry("Historique apres remboursement");console.log("Geometrie remboursement OK : "+width+" px");await context.close();
  }
  }finally{await browser.close()}
