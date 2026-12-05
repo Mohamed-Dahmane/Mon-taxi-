@@ -77,7 +77,7 @@ console.log("2208 → branche de préparation : données, sauvegarde, historique
 
 if(process.argv.includes("--browser"))(async()=>{
  const {chromium}=require("playwright");
- const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ const browser=await chromium.launch({...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{}),headless:true,args:["--no-sandbox"]});
  const files=["interface.html","clean-core.js","course-controller.js","sumup-course-payment.js","course-ui.js"];
  const oldFiles=Object.fromEntries(files.map(f=>[f,previous("refonte/"+f)]));
  const key="mon-taxi-android-refonte:v1",draftKey="mon-taxi-pro:draft:v1:reservation";
