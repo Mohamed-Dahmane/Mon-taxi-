@@ -58,6 +58,14 @@ const create=require("../refonte/course-controller");
    assert.equal(await page.locator("#reservation-contact").inputValue(),"night");
 
    await dictation.tap();
+   await receive("J’ai un aéroport pour demain au double tree pour aller à Charleroi Airport à 4h15 il me fallait un van et c’était pour Yacine comme chauffeur chambre 4015");
+   assert.deepEqual(await fields(["from","to","date","time","vehicle","room","driver"]),["DoubleTree","Aéroport de Charleroi","2026-12-06","04:15","van","4015","yassine"]);
+   await dictation.tap();
+   await receive("Départ DoubleTree destination Charleroi Airport pour le DoubleTree.");
+   assert.deepEqual(await fields(["from","to","room"]),["DoubleTree","Aéroport de Charleroi","4015"]);
+   assert.deepEqual(await courses(),[]);
+
+   await dictation.tap();
    await receive("Quatorze heures vingt-cinq, commission de douze euros. Deux valises, trois personnes. Aider la cliente. Chambre 305. Client Jean Dupont. Prix fixe 70,50 euros.");
    assert.deepEqual(await fields(["from","time","commission","room","client","fixed-price"]),["DoubleTree","14:25","12","305","Jean Dupont","70,50"]);
    assert.match((await fields(["notes"]))[0],/2 valises.*3 personnes.*Aider la cliente/);

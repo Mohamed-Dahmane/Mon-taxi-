@@ -2643,9 +2643,18 @@ function findDictatedDrivers(query,drivers,vehicle){
 function courseFromDictation(text,referenceDay){
  text=text.replace(/\bdouble[\s.,–-]+(?:et\s+puis\s+)?(?:tri(?:e)?|tree)\b/giu,"DoubleTree");
  const fields={};
+ const driverAtEnd=/\bpour\s+((?:(?!\bpour\b)[^.!?;])+?)\s+comme\s+chauffeur\b/iu.exec(text);
+ const departures=[...text.matchAll(/\b(?:d[ée]part(?:\s+(?:de|du|des|chez)|\s*:)?|depuis|je suis\s+(?:devant|chez|au|[àa]))\s+/giu)];
+ const reservations=[...text.matchAll(/\br[ée]servation(?:\s+(?:pour\s+)?(?:demain|aujourd['’]hui))?(?:\s+(?:au|chez|[àa]|pour\s+(?:le|la|l['’]h[oô]tel)))?\s+/giu)];
+ const destinations=[...text.matchAll(/\b(?:destination(?:\s+finale)?\s*:?|arriv[ée]e\s*:?|je vais\s+(?:[àa]|au|chez|pour(?!\s+papa\b)(?:\s+aller\s+(?:[àa]|au|vers))?|vers)|pour\s+aller\s+(?:[àa]|au|vers)|[àa] destination de|vers)\s+/giu)];
+ const barePour=[...text.matchAll(/\bpour(?!\s+(?:papa|demain|apr[eè]s[- ]demain|aujourd['’]hui)\b)\s+/giu)]
+  .filter(cue=>![...reservations,...destinations,driverAtEnd].filter(Boolean).some(explicit=>
+   cue.index>=explicit.index&&cue.index<explicit.index+explicit[0].length));
+ const destination=destinations[0]||barePour[0];
+ const hotelOrigin=destination?Array.from(text.slice(0,destination.index).matchAll(/\b(?:au(?!\s+nom\s+de)|chez|[àa] l['’]h[oô]tel)\s+/giu)).at(-1):null;
  const cues={
-  from:/\b(?:r[ée]servation(?:\s+(?:pour\s+)?(?:demain|aujourd['’]hui))?(?:\s+(?:au|chez|[àa]))?|d[ée]part(?:\s+(?:de|du|des|chez)|\s*:)?|depuis|je suis\s+(?:devant|chez|[àa]))\s+/iu.exec(text),
-  to:/\b(?:je vais\s+(?:[àa]|au|chez|pour(?!\s+papa\b)(?:\s+aller\s+(?:[àa]|au|vers))?|vers)|pour\s+aller\s+(?:[àa]|au|vers)|[àa] destination de|destination\s*:|pour(?!\s+papa\b)|vers)\s+/iu.exec(text),
+  from:departures[0]||reservations[0]||hotelOrigin,
+  to:destination,
   price:/\b(?:pr[ée]fixe|prix\s*fixe|(?:pr[ée]pare(?:[- ]moi)?\s+un\s+)?prix|forfait|montant|recette)\s*(?::|de|d['’])?\s*/iu.exec(text),
   commission:/\b(?:(?:il y a|avec)\s+)?(?:une\s+)?commission\s*(?::|de|d['’])?\s*/iu.exec(text),
   room:/\b(?:et\s+)?(?:la\s+)?chambre\s*(?:(?:num[ée]ro|c[’\x27]est|sera)\s*)?[:#]?\s*/iu.exec(text),
@@ -2675,7 +2684,7 @@ function courseFromDictation(text,referenceDay){
  const quantities=[...text.matchAll(new RegExp("\\b("+dictationNumberPattern+")\\s+(personnes?|passagers?|bagages?|valises?)\\b", "giu"))];
  const assistance=/\b(?:aider|accompagner)\s+(?:le\s+client|la\s+cliente|les\s+clients|avec\s+les\s+bagages)\b/iu.exec(text);
  const stops=[...text.matchAll(/\b(?:un\s+)?arr[êe]t\s+(?:[àa]|chez|au)\s+/giu)];
- const boundaries=[...Object.values(cues),date,hour,vehicle,...platforms,...quantities,assistance,...stops].filter(Boolean).map(match=>match.index);
+ const boundaries=[...Object.values(cues),...departures,...reservations,...destinations,...barePour,driverAtEnd,date,hour,vehicle,...platforms,...quantities,assistance,...stops].filter(Boolean).map(match=>match.index);
  function readPhrase(cue,limit){
   if(!cue)return "";
   const start=cue.index+cue[0].length;
@@ -2690,7 +2699,8 @@ function courseFromDictation(text,referenceDay){
   const room=dictatedRoom(fields.room);
   if(room!==null)fields.room=room;else delete fields.room;
  }
- if(cues.driver)fields.pickDriver=true;
+ if(driverAtEnd)fields.driver=driverAtEnd[1].trim();
+ if(cues.driver||driverAtEnd)fields.pickDriver=true;
  if(cues.papa)fields.papa=true;
  const phone=readPhrase(cues.phone,40);
  if(/^\+?[\d\s().-]{6,24}$/.test(phone))fields.phone=phone.replace(/[^+\d]/g,"");
@@ -2699,7 +2709,7 @@ function courseFromDictation(text,referenceDay){
  const commission=cues.commission&&dictatedMoney(text.slice(cues.commission.index+cues.commission[0].length));
  if(commission?.cents===0)fields.commission=String(commission.euros);
  if(fields.to&&/^(?:(?:l['’]|le\s+|la\s+))?(?:a[ée]roport(?:\s+international)?\s+de\s+bruxelles(?:[- ](?:international|national|zaventem))?|brussels airport|bru)$/iu.test(fields.to))fields.to="Aéroport de Bruxelles";
- if(fields.to&&/^(?:(?:l['’]|le\s+))?(?:a[ée]roport(?:\s+(?:de|du))?\s+charleroi|charleroi(?:\s+a[ée]roport)?|brussels south charleroi airport|crl)$/iu.test(fields.to))fields.to="Aéroport de Charleroi";
+ if(fields.to&&/^(?:(?:l['’]|le\s+))?(?:a[ée]roport(?:\s+(?:de|du))?\s+charleroi|charleroi(?:\s+(?:a[ée]roport|airport))?|brussels south charleroi airport|crl)$/iu.test(fields.to))fields.to="Aéroport de Charleroi";
  const notes=[readPhrase(cues.notes,500),...quantities.map(match=>{
   const count=dictatedNumber(match[1]),kind=match[2].toLowerCase();
   return Number.isInteger(count)?count+" "+kind:"";
