@@ -619,7 +619,7 @@ async function checkBookingRoom(frame,id){
  assert.equal(planningHeader.compact.firstDayVisible,true);
  assert.ok(planningHeader.compact.offset>0&&planningHeader.compact.offset<100,JSON.stringify(planningHeader));
  assert.deepEqual(planningHeader.archives,{filterVisible:true,hasMonthHeading:true,hasMonthSearch:true});
- const planningStyles=await frame.evaluate(course=>{
+ const planningStyles=await frame.evaluate(async course=>{
   const hotels=[
    {...course,id:'color-doubletree',scheduledDate:course.date,hotel:'DoubleTree by Hilton',hotelGroup:'DoubleTree by Hilton',destination:'Airport BRU'},
    {...course,id:'color-moxy',hotel:'Moxy',hotelGroup:'Autre',driver:'other',driverName:'ChauffeurAvecUnNomExceptionnellementLongPourVérifierLeRetourÀLaLigne'},
@@ -639,6 +639,10 @@ async function checkBookingRoom(frame,id){
   const style=el=>{const computed=getComputedStyle(el);return [computed.color,computed.fontSize];};
   const moxyColor=style(title('color-moxy').lastElementChild)[0];
   data.reverse();renderReservations();data.reverse();
+  // A viewport change and web fonts can settle after the synchronous render.
+  // Read only after the browser has delivered its own layout/resize updates.
+  await document.fonts.ready;
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
   const result={
    time:style(title('linked-van').querySelector('time')),
    hasRouteIcons:hotels.some(({id})=>title(id).querySelector('img, [role="img"]')),
