@@ -42,7 +42,7 @@ jobs:
           node tests/sumup-oauth-payment-lookup.mjs
           node tests/sumup-oauth-integration.mjs
           node tests/refonte-receipt-credential.cjs
-      - name: Vérifier la dictée des trajets et des chauffeurs, le Planning et le Fold
+      - name: Vérifier la dictée continue des champs, le Planning et le Fold
         run: |
           npm install --no-save playwright
           command -v google-chrome || npx playwright install --with-deps chromium

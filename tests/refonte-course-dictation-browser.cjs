@@ -62,7 +62,7 @@ const create=require("../refonte/course-controller");
    await receive("J’ai un aéroport pour demain au double tree pour aller à Charleroi Airport à 4h15 il me fallait un van et c’était pour Yacine comme chauffeur chambre 4015");
    assert.deepEqual(await fields(["from","to","date","time","vehicle","room","driver"]),["DoubleTree","Aéroport de Charleroi","2026-12-06","04:15","van","4015","yassine"]);
    await dictation.tap();
-   await receive("C’est pour Monsieur John Payne. La chambre est la 4015. Le prix fixe est de 65 euros. La commission est de 10 euros. Fais d’abord un arrêt à l’hôtel Amigo avant de continuer, tu vois.");
+   await receive("C’est pour Monsieur John Payne et la chambre est la 4015 le prix fixe est de 65 euros et la commission est de 10 euros fais d’abord un arrêt à l’hôtel Amigo avant de continuer, tu vois.");
    assert.deepEqual(await fields(["client","room","fixed-price","commission","to","driver"]),["Monsieur John Payne","4015","65,00","10","Aéroport de Charleroi","yassine"]);
    assert.deepEqual(await page.locator("#reservation [data-stop-address]").evaluateAll(inputs=>inputs.map(input=>input.value)),["Hôtel Amigo"]);
 

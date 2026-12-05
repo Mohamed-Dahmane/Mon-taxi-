@@ -2659,11 +2659,11 @@ function courseFromDictation(text,referenceDay){
  const cues={
   from:departures[0]||reservations[0]||hotelOrigin,
   to:destination,
-  price:/\b(?:pr[ée]fixe|prix\s*fixe|(?:pr[ée]pare(?:[- ]moi)?\s+un\s+)?prix|forfait|montant|recette)\s*(?::|de|d['’])?\s*/iu.exec(text),
-  commission:/\b(?:(?:il y a|avec)\s+)?(?:une\s+)?commission\s*(?::|de|d['’])?\s*/iu.exec(text),
+  price:/\b(?:et\s+)?(?:(?:le|un)\s+)?(?:pr[ée]fixe|prix\s*fixe|(?:pr[ée]pare(?:[- ]moi)?\s+un\s+)?prix|forfait|montant|recette)\s*(?::|de|d['’])?\s*/iu.exec(text),
+  commission:/\b(?:(?:il y a|avec|et)\s+)?(?:(?:la|une)\s+)?commission\s*(?::|de|d['’])?\s*/iu.exec(text),
   room:/\b(?:et\s+)?(?:la\s+)?chambre\s*(?:(?:num[ée]ro|c[’\x27]est|sera)\s*)?[:#]?\s*/iu.exec(text),
-  client:/\b(?:(?:nom du |nom de la )?client(?:e)?|au nom de)\s*[:]?\s+/iu.exec(text)||clientAddress,
-  phone:/\b(?:t[ée]l[ée]phone|num[ée]ro (?:du client|de t[ée]l[ée]phone))\s*[:]?\s+/iu.exec(text),
+  client:/\b(?:et\s+)?(?:(?:le|la)\s+)?(?:(?:nom du |nom de la )?client(?:e)?|au nom de)\s*[:]?\s+/iu.exec(text)||clientAddress,
+  phone:/\b(?:et\s+)?(?:(?:le|son)\s+)?(?:t[ée]l[ée]phone|num[ée]ro (?:du client|de t[ée]l[ée]phone))\s*[:]?\s+/iu.exec(text),
   driver:/\b(?:et\s+)?(?:le\s+)?chauffeur\b\s*(?:(?:ce\s+sera|sera|c[’\x27]est|est)\s+)?[:]?\s*/iu.exec(text),
   contact:/\b(?:contact(?:\s+(?:de l['’]h[oô]tel|h[oô]tel))?)\s*[:]?\s+/iu.exec(text),
   notes:/\b(?:remarques?|observations?|note)\s*[:.,-]?\s+/iu.exec(text),
@@ -2687,7 +2687,7 @@ function courseFromDictation(text,referenceDay){
  if(distinctPlatforms.size===1)fields.platform=platforms[0][1].toLowerCase();
  const quantities=[...text.matchAll(new RegExp("\\b("+dictationNumberPattern+")\\s+(personnes?|passagers?|bagages?|valises?)\\b", "giu"))];
  const assistance=/\b(?:aider|accompagner)\s+(?:le\s+client|la\s+cliente|les\s+clients|avec\s+les\s+bagages)\b/iu.exec(text);
- const stops=[...text.matchAll(/\b(?:un\s+)?arr[êe]t\s+(?:[àa]|chez|au)\s+/giu)];
+ const stops=[...text.matchAll(/\b(?:(?:et\s+)?(?:fais\s+)?d[’\x27]abord\s+)?(?:un\s+)?arr[êe]t\s+(?:[àa]|chez|au)\s+/giu)];
  const boundaries=[...Object.values(cues),...departures,...reservations,...destinations,...barePour,driverAtEnd,clientAddress,date,hour,vehicle,...platforms,...quantities,assistance,...stops].filter(Boolean).map(match=>match.index);
  function readPhrase(cue,limit){
   if(!cue)return "";
