@@ -386,18 +386,31 @@ function makeCore(){
  const phoneKey=n=>{let p=String(n||"").trim().replace(/[\s().-]/g,"");if(p.startsWith("00"))p="+"+p.slice(2);if(/^0[1-9]\d{6,9}$/.test(p))p="+32"+p.slice(1);return p;};
  const validId=id=>typeof id==="string"&&/^[a-zA-Z0-9_-]{1,80}$/.test(id);
  function validateDirectory(s){
-  const ids=new Set(),hotelNames=new Set();
+  const ids=new Set(),hotelNames=new Set(),hotelCodes=new Set(),catalogIds=new Set(),driverLinks=new Set();
   for(const k of ["hotels","contacts","drivers"])for(const item of s[k]){
    if(!item||!validId(item.id)||ids.has(item.id)||!cleanName(item.name)||item.name.length>160)throw Error("Répertoire invalide ou doublon");
    ids.add(item.id);
    if(k==="hotels"){
     const key=nameKey(item.name);if(hotelNames.has(key))throw Error("Hôtel déjà présent");hotelNames.add(key);
+    for(const [field,limit] of [["alias",160],["address",250],["code",80],["catalogId",80]]){
+     if(item[field]!==undefined&&(typeof item[field]!=="string"||item[field].length>limit))throw Error("Fiche hôtel invalide");
+    }
+    const code=nameKey(item.code);
+    if(code&&hotelCodes.has(code))throw Error("Identifiant hôtel déjà utilisé");
+    if(code)hotelCodes.add(code);
+    if(item.catalogId&&catalogIds.has(item.catalogId))throw Error("Hôtel déjà lié au catalogue");
+    if(item.catalogId)catalogIds.add(item.catalogId);
     if(item.defaultContactId&&!s.contacts.some(c=>c.id===item.defaultContactId&&c.hotelId===item.id))throw Error("Contact par défaut invalide");
    }else{
     if(typeof item.phone!=="string"||!/^\+?[0-9]{3,20}$/.test(item.phone))throw Error("Téléphone invalide");
     if(item.separateFrom!==undefined&&(!Array.isArray(item.separateFrom)||item.separateFrom.some(key=>typeof key!=="string")))throw Error("Décision de répertoire invalide");
     if(item.otherPhones!==undefined&&(!Array.isArray(item.otherPhones)||item.otherPhones.some(n=>typeof n!=="string"||!/^\+?[0-9]{3,20}$/.test(n))))throw Error("Téléphone secondaire invalide");
     if(k==="contacts"&&!s.hotels.some(h=>h.id===item.hotelId))throw Error("Hôtel du contact manquant");
+    if(k==="contacts"&&item.driverId){
+     const key=item.hotelId+":"+item.driverId;
+     if(!s.drivers.some(d=>d.id===item.driverId)||driverLinks.has(key))throw Error("Lien chauffeur invalide ou déjà présent");
+     driverLinks.add(key);
+    }
    }
   }
  }
@@ -429,6 +442,20 @@ function makeCore(){
   const name=cleanName(item.name);
   const next=kind==="hotels"?{id:item.id,name,defaultContactId:item.defaultContactId||null}:
    {id:item.id,name,phone:phoneKey(item.phone),nativeId:String(item.nativeId||"").slice(0,120),...(kind==="contacts"?{hotelId:item.hotelId}:{})};
+  if(kind==="hotels"){
+   for(const field of ["alias","address","code","catalogId"]){
+    const value=cleanName(item[field]??existing?.[field]);
+    if(value)next[field]=value;
+   }
+  }
+  if(kind==="contacts"){
+   const driverId=item.driverId||existing?.driverId;
+   if(driverId){
+    const driver=s.drivers.find(row=>row.id===driverId);
+    if(!driver)throw Error("Chauffeur introuvable");
+    Object.assign(next,{driverId,name:driver.name,phone:driver.phone});
+   }
+  }
   if(kind==="drivers" && [1,2,3].includes(item.priorityClass??existing?.priorityClass))next.priorityClass=item.priorityClass??existing.priorityClass;
   if(kind==="drivers"){
    const category=item.category??existing?.category,availability=item.availability??existing?.availability;
@@ -454,9 +481,16 @@ function makeCore(){
     if(kind==="contacts")result.hotels=s.hotels.map(h=>h.defaultContactId===other.id?{...h,defaultContactId:retained}:h);
     const key=kind==="contacts"?"contactId":"driverId";
     result.courses=s.courses.map(c=>c[key]===other.id?{...c,[key]:retained}:c);
+    if(kind==="drivers"){
+     const linkedHotels=new Set(s.contacts.filter(c=>c.driverId===retained).map(c=>c.hotelId));
+     result.contacts=s.contacts.map(c=>c.driverId!==other.id?c:
+      linkedHotels.has(c.hotelId)?Object.fromEntries(Object.entries(c).filter(([field])=>field!=="driverId")):{...c,driverId:retained});
+    }
    }
   }
   result[kind]=updated.some(p=>p.id===next.id)?updated.map(p=>p.id===next.id?next:p):[...updated,next];
+  if(kind==="drivers")result.contacts=result.contacts.map(c=>c.driverId===next.id?
+   {...c,name:next.name,phone:next.phone}:c);
   validateDirectory(result);return result;
  }
  function removeDirectory(s,kind,id){
@@ -464,6 +498,11 @@ function makeCore(){
   let next={...s,[kind]:s[kind].filter(x=>x.id!==id)};
   if(kind==="hotels")next={...next,contacts:next.contacts.filter(c=>c.hotelId!==id)};
   if(kind==="contacts")next={...next,hotels:next.hotels.map(h=>h.defaultContactId===id?{...h,defaultContactId:null}:h)};
+  if(kind==="drivers")next.contacts=next.contacts.map(contact=>{
+   if(contact.driverId!==id)return contact;
+   const {driverId,...retained}=contact;
+   return retained;
+  });
   validateDirectory(next);return next;
  }
  function moveDirectory(s,kind,id,delta){

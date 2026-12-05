@@ -905,6 +905,27 @@ public class MainActivity extends Activity {
  private android.media.SoundPool paymentSoundPool;
  private int paymentSoundId=0;
  private boolean paymentSoundReady=false;
+ private final java.util.Map<String,Integer> rideSoundIds=new java.util.HashMap<>();
+ private final java.util.Set<Integer> readyRideSamples=new java.util.HashSet<>();
+ private android.speech.tts.TextToSpeech paymentSpeech;
+ private boolean paymentSpeechReady;
+ private void preparePaymentSpeech(){
+  if(paymentSpeech!=null)return;
+  paymentSpeech=new android.speech.tts.TextToSpeech(this,status->runOnUiThread(()->{
+   if(paymentSpeech==null||status!=android.speech.tts.TextToSpeech.SUCCESS)return;
+   int language=paymentSpeech.setLanguage(java.util.Locale.forLanguageTag("fr-BE"));
+   if(language<0)language=paymentSpeech.setLanguage(java.util.Locale.FRENCH);
+   paymentSpeechReady=language>=0;
+  }));
+ }
+ private void playRideCue(String cue){
+  if(!backupTrusted()||cue==null)return;
+  Integer sample=rideSoundIds.get(cue);
+  if(paymentSoundPool!=null&&sample!=null&&readyRideSamples.contains(sample)){
+   paymentSoundPool.play(sample,0.65f,0.65f,1,0,1.0f);
+  }
+ }
+
  private void writeWavInt(java.io.OutputStream out,int value,int bytes)throws IOException{
   for(int j=0;j<bytes;j++)out.write((value>>(8*j))&255);
  }
@@ -955,8 +976,13 @@ public class MainActivity extends Activity {
      .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build();
    paymentSoundPool.setOnLoadCompleteListener((pool,sample,status)->{
     if(sample==paymentSoundId&&status==0)paymentSoundReady=true;
+    if(status==0)readyRideSamples.add(sample);
    });
    paymentSoundId=paymentSoundPool.load(wav.getAbsolutePath(),1);
+   rideSoundIds.put("loaded",paymentSoundPool.load(this,R.raw.taxi_ride_loaded,1));
+   rideSoundIds.put("started",paymentSoundPool.load(this,R.raw.taxi_ride_started,1));
+   rideSoundIds.put("arrived",paymentSoundPool.load(this,R.raw.taxi_ride_arrived,1));
+   rideSoundIds.put("checkout",paymentSoundPool.load(this,R.raw.taxi_ride_checkout,1));
   }catch(Exception ex){
    android.util.Log.e("MonTaxi","Chargement du son de caisse impossible",ex);
   }
@@ -1140,7 +1166,7 @@ public class MainActivity extends Activity {
    .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
    .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE,"fr-BE")
    .putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS,1)
-   .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT,"Dicte les détails de la course");
+   .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT,"Départ, destination, puis heure et chauffeur");
   try{startActivityForResult(intent,COURSE_DICTATION);}
   catch(android.content.ActivityNotFoundException|SecurityException e){publishCourseDictation(null,"Dictée vocale indisponible sur cet appareil.");}
  }
@@ -1304,9 +1330,20 @@ public class MainActivity extends Activity {
    // Son natif de caisse enregistreuse : fichier WAV local joue par SoundPool.
    web.addJavascriptInterface(new Object(){
     @android.webkit.JavascriptInterface public void play(){
-     runOnUiThread(()->playCashRegisterSound());
+     runOnUiThread(()->{
+      if(!backupTrusted())return;
+      playCashRegisterSound();
+      new Handler(Looper.getMainLooper()).postDelayed(()->{
+       if(backupTrusted()&&paymentSpeech!=null&&paymentSpeechReady)
+        paymentSpeech.speak("Paiement réussi",android.speech.tts.TextToSpeech.QUEUE_FLUSH,null,"taxi-payment-confirmed");
+      },950);
+     });
+    }
+    @android.webkit.JavascriptInterface public void rideCue(String cue){
+     runOnUiThread(()->playRideCue(cue));
     }
    },"TaxiPaymentSound");
+   preparePaymentSpeech();
    web.addJavascriptInterface(new Object(){
     @android.webkit.JavascriptInterface public void checkout(String courseId,String attemptId,int cents){
      runOnUiThread(()->{if(unlocked&&web!=null&&isLocalAppPage(web.getUrl()))beginSumUpPayment(courseId,attemptId,cents,false);});
@@ -1909,6 +1946,8 @@ public class MainActivity extends Activity {
   }
  }
  @Override protected void onDestroy(){
+  if(paymentSpeech!=null){paymentSpeech.shutdown();paymentSpeech=null;}
+  if(paymentSoundPool!=null){paymentSoundPool.release();paymentSoundPool=null;}
   if(Build.VERSION.SDK_INT>=33&&androidBackCallback!=null){
    getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(androidBackCallback);
    androidBackCallback=null;

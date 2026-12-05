@@ -20,8 +20,8 @@ import org.json.JSONObject;
 
 public final class TaxiReminderReceiver extends BroadcastReceiver {
     private static final String STORAGE = "taxi_pickup_reminders";
-    private static final String CHANNEL = "taxi_pickup_ring_ring";
-    private static final String URGENT_CHANNEL = "taxi_pickup_urgent_30_v1";
+    private static final String CHANNEL = "taxi_pickup_60_v2";
+    private static final String URGENT_CHANNEL = "taxi_pickup_30_v2";
     private static final String ACTION = "be.montaxi.gestion.PICKUP_REMINDER";
 
     private static SharedPreferences preferences(Context context) {
@@ -140,9 +140,9 @@ public final class TaxiReminderReceiver extends BroadcastReceiver {
                 .scheme("android.resource")
                 .authority(context.getPackageName())
                 .appendPath("raw")
-                .appendPath("taxi_ring_ring")
+                .appendPath(urgent ? "taxi_reminder_30" : "taxi_reminder_60")
                 .build();
-        channel.setSound(urgent ? android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_ALARM) : ring, audio);
+        channel.setSound(ring, audio);
         channel.enableVibration(true);
         if (urgent) channel.setVibrationPattern(new long[]{0, 600, 250, 600, 250, 900});
         manager.createNotificationChannel(channel);
