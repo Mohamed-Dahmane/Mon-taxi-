@@ -309,8 +309,8 @@ const css=doc.createElement('style');css.textContent=`
 #driversPriorityOptions{display:grid;gap:8px;margin-top:12px}#driversPriorityError:empty{display:none}
 #taxiDrivers #driversPriorityOptions button{min-height:44px;font-size:14px}
 #taxiDrivers #driversPriorityOptions [aria-pressed=true]{outline:2px solid currentColor;outline-offset:-4px}
-#taxiDrivers .driver-priority[data-level="1"]{background:#145733;color:#dcfce7}
-#taxiDrivers .driver-priority[data-level="2"]{background:#204f96;color:#e0f2fe}
+#taxiDrivers .driver-priority[data-level="1"]{background:#204f96;color:#e0f2fe}
+#taxiDrivers .driver-priority[data-level="2"]{background:#145733;color:#dcfce7}
 #taxiDrivers .driver-priority[data-level="3"]{background:#3b485a;color:#f1f5f9}
 #taxiDrivers .driver-call-line{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:10px 0}
 #taxiDrivers .driver-call-line .driver-detail-phone{margin:0;min-width:0;overflow-wrap:anywhere}
