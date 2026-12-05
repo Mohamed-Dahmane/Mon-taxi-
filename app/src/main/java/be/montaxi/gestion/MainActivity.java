@@ -18,7 +18,6 @@ import android.hardware.biometrics.BiometricManager;
 import android.hardware.biometrics.BiometricPrompt;
 import android.app.KeyguardManager;
 import android.content.Context;
-import android.content.SharedPreferences;
 import android.text.InputType;
 import android.webkit.*;
 import android.view.WindowInsets;
@@ -40,10 +39,6 @@ import java.io.InputStream;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.widget.*;
-import java.security.SecureRandom;
-import java.security.MessageDigest;
-import javax.crypto.SecretKeyFactory;
-import javax.crypto.spec.PBEKeySpec;
 import android.util.Base64;
 
 public class MainActivity extends Activity {
@@ -78,7 +73,6 @@ public class MainActivity extends Activity {
  private boolean credentialPrompt, credentialOffered, autoPromptPending, resumed;
  private boolean unlockedWithFingerprint;
  private TextView lockAction;
- private SharedPreferences vault;
  private boolean unlocked=false, prompting=false;
  // La session reste ouverte pendant la vie de cette activité.
  private CancellationSignal biometric;
@@ -480,21 +474,7 @@ public class MainActivity extends Activity {
      try(java.io.FileInputStream in=new java.io.FileInputStream(archived);java.io.ByteArrayOutputStream saved=new java.io.ByteArrayOutputStream()){
       byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(saved.size()+n>6000000)throw new IOException("Archived receipt size");saved.write(buf,0,n);}pngBytes=saved.toByteArray();
      }
-    }else if(receiptQrEnabled()){
-     String link="https://uenyvsiturkihectolxp.supabase.co/functions/v1/taxi-receipt-view-v1?id="+receiptLinkId(raw,card);
-     java.util.Map<com.google.zxing.EncodeHintType,Object> hints=new java.util.EnumMap<>(com.google.zxing.EncodeHintType.class);
-     hints.put(com.google.zxing.EncodeHintType.MARGIN,4);
-     int side=Math.min(420,bitmap.getWidth());
-     com.google.zxing.common.BitMatrix matrix=new com.google.zxing.qrcode.QRCodeWriter().encode(link,com.google.zxing.BarcodeFormat.QR_CODE,side,side,hints);
-     android.graphics.Bitmap combined=android.graphics.Bitmap.createBitmap(bitmap.getWidth(),bitmap.getHeight()+side+24,android.graphics.Bitmap.Config.ARGB_8888);
-     try{
-      android.graphics.Canvas canvas=new android.graphics.Canvas(combined);canvas.drawColor(android.graphics.Color.WHITE);canvas.drawBitmap(bitmap,0,0,null);
-      int left=(combined.getWidth()-side)/2,top=bitmap.getHeight()+12;
-      for(int y=0;y<side;y++)for(int x=0;x<side;x++)if(matrix.get(x,y))combined.setPixel(left+x,top+y,android.graphics.Color.BLACK);
-      java.io.ByteArrayOutputStream output=new java.io.ByteArrayOutputStream();
-      if(!combined.compress(android.graphics.Bitmap.CompressFormat.PNG,100,output))throw new IOException("QR PNG encoding");
-      pngBytes=output.toByteArray();
-     }finally{combined.recycle();}
+    // Un reçu non publié reste sans QR actif.
     }else pngBytes=image.toByteArray();
     String png=android.util.Base64.encodeToString(pngBytes,android.util.Base64.NO_WRAP);
     if(png.length()>8000000)throw new IOException("Preview size");
@@ -529,25 +509,6 @@ public class MainActivity extends Activity {
   StringBuilder key=new StringBuilder();for(byte b:hash)key.append(String.format(java.util.Locale.ROOT,"%02x",b&255));
   java.io.File dir=new java.io.File(getFilesDir(),"confirmed-receipts");if(!dir.isDirectory()&&!dir.mkdirs())throw new IOException();
   return new java.io.File(dir,key.toString()+".png");
- }
- private boolean receiptQrEnabled(){return false;} // Draft previews never contain a live QR.
- private byte[] receiptPngWithQr(byte[] original,String id)throws Exception{
-  android.graphics.Bitmap source=android.graphics.BitmapFactory.decodeByteArray(original,0,original.length);
-  if(source==null)throw new IOException("Invalid receipt PNG");
-  android.graphics.Bitmap combined=null;
-  try{
-   int side=Math.min(420,source.getWidth());
-   java.util.Map<com.google.zxing.EncodeHintType,Object> hints=new java.util.EnumMap<>(com.google.zxing.EncodeHintType.class);
-   hints.put(com.google.zxing.EncodeHintType.MARGIN,4);
-   com.google.zxing.common.BitMatrix matrix=new com.google.zxing.qrcode.QRCodeWriter().encode(TaxiReceiptPublisher.link(id),com.google.zxing.BarcodeFormat.QR_CODE,side,side,hints);
-   combined=android.graphics.Bitmap.createBitmap(source.getWidth(),source.getHeight()+side+24,android.graphics.Bitmap.Config.ARGB_8888);
-   android.graphics.Canvas canvas=new android.graphics.Canvas(combined);canvas.drawColor(android.graphics.Color.WHITE);canvas.drawBitmap(source,0,0,null);
-   int left=(combined.getWidth()-side)/2,top=source.getHeight()+12;
-   for(int y=0;y<side;y++)for(int x=0;x<side;x++)if(matrix.get(x,y))combined.setPixel(left+x,top+y,android.graphics.Color.BLACK);
-   java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
-   if(!combined.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out)||out.size()>6000000)throw new IOException("QR PNG size");
-   return out.toByteArray();
-  }finally{source.recycle();if(combined!=null)combined.recycle();}
  }
  private synchronized String receiptLinkId(String raw,boolean card)throws Exception{
   java.io.File png=receiptArchive(raw,card);
@@ -1016,7 +977,6 @@ public class MainActivity extends Activity {
   super.onCreate(state);
   // A recreated Activity must not expose the previous course before authentication.
   TaxiCourseOverlay.get(this).hide();
-  vault=getSharedPreferences("taxi-lock",MODE_PRIVATE);
   // Autoriser les captures d'écran demandées par l'utilisateur.
   getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
   getWindow().clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
@@ -1031,11 +991,6 @@ public class MainActivity extends Activity {
   }
   showLock();
   ensureCashRegisterSound();
- }
- private byte[] derive(char[] pin,byte[] salt) throws Exception {
-  PBEKeySpec spec=new PBEKeySpec(pin,salt,210000,256);
-  try{return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).getEncoded();}
-  finally{spec.clearPassword();java.util.Arrays.fill(pin,'\0');}
  }
  private int dp(int value){
   return Math.round(value*getResources().getDisplayMetrics().density);
@@ -1197,40 +1152,6 @@ public class MainActivity extends Activity {
    prompting=false;
    if(resultCode==RESULT_OK)openTaxi();
   }
- }
- private void pinDialog(boolean setup) {
-  long remaining=vault.getLong("blockedUntil",0)-System.currentTimeMillis();
-  if(!setup&&remaining>0){Toast.makeText(this,"Réessaie dans "+((remaining+999)/1000)+" secondes, ou utilise ton empreinte.",Toast.LENGTH_LONG).show();return;}
-  LinearLayout fields=new LinearLayout(this);fields.setPadding(28,12,28,12);fields.setOrientation(LinearLayout.VERTICAL);
-  EditText pin=new EditText(this);pin.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_VARIATION_PASSWORD);pin.setHint("PIN de 6 chiffres");fields.addView(pin);
-  EditText confirm=new EditText(this);confirm.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_VARIATION_PASSWORD);confirm.setHint("Confirmer le PIN");if(setup)fields.addView(confirm);
-  AlertDialog dialog=new AlertDialog.Builder(this).setTitle(setup?"Créer le PIN Mon Taxi Pro":"PIN Mon Taxi Pro").setView(fields).setNegativeButton("Annuler",null).setPositiveButton(setup?"Enregistrer":"Ouvrir",null).create();
-  dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
-   String value=pin.getText().toString();
-   if(!value.matches("[0-9]{6}")){pin.setError("Saisis 6 chiffres");return;}
-   if(setup&&!value.equals(confirm.getText().toString())){confirm.setError("Les codes doivent être identiques");return;}
-   dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);
-   new Thread(()->{
-    try {
-     boolean valid;
-     if(setup){
-      byte[] salt=new byte[32];new SecureRandom().nextBytes(salt);
-      byte[] hash=derive(value.toCharArray(),salt);
-      vault.edit().putString("salt",Base64.encodeToString(salt,Base64.NO_WRAP)).putString("hash",Base64.encodeToString(hash,Base64.NO_WRAP)).commit();valid=true;
-     }else{
-      byte[] salt=Base64.decode(vault.getString("salt",""),Base64.NO_WRAP);
-      valid=MessageDigest.isEqual(derive(value.toCharArray(),salt),Base64.decode(vault.getString("hash",""),Base64.NO_WRAP));
-     }
-     if(valid){vault.edit().remove("failures").remove("blockedUntil").commit();runOnUiThread(()->{dialog.dismiss();openTaxi();});}
-     else{
-      int failures=vault.getInt("failures",0)+1;
-      long delay=failures>=5?Math.min(3600000L,30000L*(1L<<Math.min(failures-5,7))):0;
-      vault.edit().putInt("failures",failures).putLong("blockedUntil",System.currentTimeMillis()+delay).commit();
-      runOnUiThread(()->{dialog.dismiss();Toast.makeText(this,delay>0?"Trop d’essais. Patiente avant de réessayer.":"PIN incorrect.",Toast.LENGTH_LONG).show();});
-     }
-    }catch(Exception e){runOnUiThread(()->{dialog.dismiss();Toast.makeText(this,"Déverrouillage impossible. Réessaie.",Toast.LENGTH_LONG).show();});}
-   }).start();
-  }));dialog.show();
  }
  private FrameLayout createTaxiContent(){
   FrameLayout content=new FrameLayout(this);
