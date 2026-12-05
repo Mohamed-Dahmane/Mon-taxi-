@@ -43,8 +43,8 @@ function check(label,fn){try{fn()}catch(e){failures.push(label+": "+e.message)}}
   assert.equal(await card.locator(".course-card-time").evaluate(el=>getComputedStyle(el).fontSize),"24px");
   assert.doesNotMatch(await card.innerText(),/Commission|15,00/);
   await card.locator(".course-card-route").click();assert.equal(await p.locator("#ride").isVisible(),true);await p.locator('[data-page=planning]').click();
-  await p.locator('[data-page=directory]').click();await metric("directory",["#hotel-form","#hotels-list","#pick-driver","#pick-drivers","#add-contact"]);
-  await p.locator('[data-page=accounts]').click();await metric("accounts",["#daily-entry","#fixed-entry","#receipt-profile","#backup-export"]);
+  await p.locator("#menu-toggle").click();await p.locator('#main-menu [data-go=directory][data-jump=hotels-sort]').click();await metric("directory",["#hotel-form","#hotels-list","#pick-driver","#pick-drivers","#add-contact"]);
+  await p.locator("#menu-toggle").click();await p.locator('#main-menu [data-go=accounts]').filter({hasText:"Comptabilité"}).click();await metric("accounts",["#daily-entry","#fixed-entry","#receipt-profile","#backup-export"]);
   await p.locator("#menu-toggle").click();console.log("MENU "+(await p.locator("#main-menu").innerText()).replaceAll("\n"," | "));await p.locator("#main-menu [data-go=settings]").click();await metric("settings",["#settings .card:first-of-type"]);
   await home();await p.locator('#home [data-go=free-ride]').click();await p.locator('#free-ride-form button[type=submit]').click();await metric("ride",["#ride-next","#ride-stops-editor","#waze-reopen"]);await p.locator("#ride-next").click();await metric("payment",["#amount","#pay-cash","#pay-sumup","#finish-unpaid","#continue-course"]);
   await p.locator("#amount").click();console.log("KEYPAD "+JSON.stringify(await p.evaluate(()=>{const pad=document.querySelector(".money-pad"),r=pad.getBoundingClientRect();return {top:Math.round(r.top),bottom:Math.round(r.bottom),visible:!pad.hidden,viewport:innerHeight,keys:[...pad.querySelectorAll("button")].map(x=>x.innerText)}})));
