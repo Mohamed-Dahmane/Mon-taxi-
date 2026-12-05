@@ -1797,6 +1797,7 @@ function show(id){
   const now=new Date();
   if(!$("reservation-date").value)$("reservation-date").value=localDate(now);
   if(!$("reservation-time").value)$("reservation-time").value=localTime(now);
+  renderCourseDateButton($("reservation-date"));
  }
  for(const list of ["planning","archives"])if(list!==id)$(list+"-reverse").setAttribute("aria-pressed","false");
  if(id!=="receipt"){closeReceiptKeyboard();$("receipt-email").inputMode="none";clearReceiptPreview();}
@@ -1884,6 +1885,7 @@ function show(id){
  window.scrollTo(0,0);
 }
 window.taxiSystemNavigateBack=function(){
+ if(courseCalendar.open){courseCalendar.close();return true;}
  if(driverPriorityDialog.open){driverPriorityDialog.close();return true;}
  if(!$("main-menu").hidden){closeMenu();return true;}
  if(receiptInput){closeReceiptKeyboard();return true;}
@@ -1937,11 +1939,13 @@ document.addEventListener("submit",e=>{
  });return;}
  const form=e.target.closest("form[data-kind]");if(!form)return;e.preventDefault();
  safe(()=>{
+  normalizeCourseTime(form.elements.time);
   if(!form.reportValidity())return;
   const fields=Object.fromEntries(new FormData(form)),now=new Date(),kind=form.dataset.kind;
   const from=String(fields.from||"").trim(),to=String(fields.to||"").trim();
   if(!from||!to)throw Error("Renseigne le départ et la destination.");
-  const date=kind==="reservation"?fields.date:localDate(now),time=kind==="reservation"?fields.time:(fields.time||localTime(now));
+  if(kind==="direct"&&fields.date&&!fields.time)throw Error("Renseigne l’heure prévue pour ce jour.");
+  const date=fields.date||(kind==="direct"?localDate(now):""),time=fields.time||(kind==="direct"?localTime(now):"");
   if(!date||!time)throw Error("Renseigne la date et l’heure.");
   const s=controller.snapshot(),hotel=s.hotels.find(x=>x.id===fields.hotelId),contact=s.contacts.find(x=>x.id===fields.contactId&&x.hotelId===hotel?.id),driver=s.drivers.find(x=>x.id===fields.driverId);
   if((fields.hotelId&&!hotel)||(fields.contactId&&!contact)||(fields.driverId&&!driver))throw Error("Répertoire modifié : vérifier la sélection.");
@@ -2440,18 +2444,76 @@ function attachAddressSuggestions(field){
  suggest(field,()=>placeSuggestions(controller.snapshot()),(choice,provider)=>provider==="google-places"?acceptGoogleChoice(field,choice):assignAddress(field,choice.label,choice.source==="personal"?choice.placeId:null),true);
 }
 attachAddressSuggestions($("new-destination"));
-const reservationTime=$("reservation-time");
-reservationTime.type="text";reservationTime.inputMode="numeric";reservationTime.maxLength=5;
-reservationTime.placeholder="8:35";reservationTime.addEventListener("focus",()=>reservationTime.select());
-function normalizeTime(){
- const match=reservationTime.value.trim().match(/^(\d{1,2}):?(\d{2})$/);
- const valid=match&&Number(match[1])<24&&Number(match[2])<60;
- reservationTime.setCustomValidity(reservationTime.value&&!valid?"Entre une heure valide, par exemple 835 ou 1430.":"");
- if(valid)reservationTime.value=match[1].padStart(2,"0")+":"+match[2];
+const courseCalendar=$("course-calendar");
+let courseDateField=null,calendarMonth=null;
+const calendarMonthLabel=new Intl.DateTimeFormat("fr-BE",{month:"long",year:"numeric"});
+const calendarDayLabel=new Intl.DateTimeFormat("fr-BE",{dateStyle:"full"});
+function chooseCourseDate(value){
+ courseDateField.value=value;
+ courseDateField.dispatchEvent(new Event("change",{bubbles:true}));
+ courseCalendar.close();
 }
-reservationTime.addEventListener("input",()=>reservationTime.setCustomValidity(""));
-reservationTime.addEventListener("blur",normalizeTime);
-reservationTime.form.addEventListener("submit",normalizeTime,true);
+function renderCourseCalendar(){
+ const year=calendarMonth.getFullYear(),month=calendarMonth.getMonth();
+ const days=$("course-calendar-days");
+ $("course-calendar-month").textContent=calendarMonthLabel.format(calendarMonth);
+ days.replaceChildren();
+ const offset=(calendarMonth.getDay()+6)%7;
+ const last=new Date(year,month+1,0).getDate();
+ for(let day=1;day<=last;day++){
+  const date=new Date(year,month,day,12),value=localDate(date),button=document.createElement("button");
+  button.type="button";button.textContent=String(day);
+  if(day===1)button.style.gridColumnStart=String(offset+1);
+  button.setAttribute("aria-label",calendarDayLabel.format(date));
+  button.setAttribute("aria-pressed",String(value===courseDateField.value));
+  if(value===today())button.setAttribute("aria-current","date");
+  button.onclick=()=>chooseCourseDate(value);
+  days.append(button);
+ }
+}
+for(const [id,direction] of [["prev",-1],["next",1]]){
+ $("course-calendar-"+id).onclick=()=>{
+  calendarMonth=new Date(calendarMonth.getFullYear(),calendarMonth.getMonth()+direction,1,12);
+  renderCourseCalendar();
+ };
+}
+$("course-calendar-cancel").onclick=()=>courseCalendar.close();
+$("course-calendar-clear").onclick=()=>chooseCourseDate("");
+const courseDateLabel=new Intl.DateTimeFormat("fr-BE",{dateStyle:"short"});
+function renderCourseDateButton(field){
+ $(field.id+"-open").textContent=field.value?courseDateLabel.format(new Date(field.value+"T12:00:00")):"Choisir";
+}
+for(const button of document.querySelectorAll("[data-open-course-date]")){
+ const field=$(button.dataset.openCourseDate);
+ field.addEventListener("change",()=>renderCourseDateButton(field));
+ field.form.addEventListener("reset",()=>queueMicrotask(()=>renderCourseDateButton(field)));
+ button.addEventListener("click",()=>{
+  courseDateField=field;
+  const selected=field.value?new Date(field.value+"T12:00:00"):new Date();
+  calendarMonth=new Date(selected.getFullYear(),selected.getMonth(),1,12);
+  $("course-calendar-clear").hidden=field.id==="reservation-date"||!field.value;
+  renderCourseCalendar();
+  courseCalendar.showModal();
+  const days=$("course-calendar-days");
+  (days.querySelector('[aria-pressed="true"]')||days.querySelector('[aria-current="date"]')||days.firstElementChild)?.focus();
+ });
+}
+function normalizeCourseTime(field){
+ const match=field.value.trim().match(/^(\d{1,2})(?:[:hH])?(\d{2})$/);
+ const valid=match&&Number(match[1])<24&&Number(match[2])<60;
+ field.setCustomValidity(field.value&&!valid?"Entre une heure valide, par exemple 715 ou 0715.":"");
+ if(!valid)return;
+ const value=match[1].padStart(2,"0")+":"+match[2];
+ if(value===field.value)return;
+ field.value=value;
+ field.dispatchEvent(new Event("change",{bubbles:true}));
+}
+for(const field of [$("reservation-time"),$("direct-time")]){
+ field.addEventListener("focus",()=>field.select());
+ field.addEventListener("input",()=>field.setCustomValidity(""));
+ field.addEventListener("blur",()=>normalizeCourseTime(field));
+ field.form.addEventListener("reset",()=>field.setCustomValidity(""));
+}
 
 // Persistent local drafts, separate from committed courses and accounting.
 const draftForms=Array.from(document.querySelectorAll("form[data-kind],#free-ride-form"));
@@ -2478,6 +2540,7 @@ for(const form of draftForms){
  if(field&&typeof value==="string"){field.value=value;if(name==="hotelId")field.dispatchEvent(new Event("change",{bubbles:true}));}
  }restoreFormPlaceRefs(form,values.placeRefs);}catch(e){message("Brouillon non récupéré : "+e.message,true);}}
  if(form.dataset.kind){
+  renderCourseDateButton(form.elements.date);
   const kind=form.dataset.kind,amount=form.elements.namedItem("commission"),mode=form.elements.namedItem("commissionMode"),reset=$(kind+"-commission-default");
   const propose=()=>{
    const hotel=controller.snapshot().hotels.find(h=>h.id===form.elements.namedItem("hotelId").value);

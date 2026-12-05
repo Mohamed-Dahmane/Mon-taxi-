@@ -328,6 +328,14 @@ main:has(:is(#reservation,#direct,#free-ride,#ride,#payment,#cash,#sumup,#receip
 #directory-detail h3{font-size:22px;overflow-wrap:anywhere}
 #directory-detail .directory-phone{font-size:21px;font-weight:650;overflow-wrap:anywhere}
 #directory-detail .directory-back{text-align:left;background:transparent}
+#course-calendar{width:min(calc(100% - 16px),380px);max-height:calc(100% - 16px);box-sizing:border-box;color:var(--ink);background:var(--surface);border:1px solid var(--line);margin:auto;padding:8px;overflow:auto}
+#course-calendar:not([open]){display:none}
+#course-calendar::backdrop{background:#0008}
+.calendar-header{display:grid;grid-template-columns:48px 1fr 48px;align-items:center;text-align:center;gap:4px}
+.calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;text-align:center}
+.calendar-grid button{min-height:48px;padding:0}
+.calendar-grid button[aria-pressed=true]{background:var(--ok);color:var(--ok-text)}
+[data-open-course-date]{min-height:48px;text-align:left;width:100%}
 #driver-priority-dialog{width:min(calc(100% - 32px),340px);box-sizing:border-box;color:var(--ink);background:var(--surface);border:1px solid var(--line);margin:auto}
 #driver-priority-dialog:not([open]){display:none}
 #driver-priority-dialog::backdrop{background:#0008}
@@ -448,8 +456,8 @@ input,textarea,select{scroll-margin-block:12px}
 <div class="field"><label for="reservation-to">Destination</label><input id="reservation-to" name="to" required maxlength="250"></div>
 <div class="reservation-pair"><div class="field"><label for="reservation-room">Chambre (facultatif)</label><input id="reservation-room" name="room" type="text" inputmode="numeric" autocomplete="off" maxlength="40" placeholder="Ex. 204"></div>
 <div class="field"><label for="reservation-client">Nom du client</label><input id="reservation-client" name="client" autocomplete="off" maxlength="160"></div></div>
-<div class="reservation-pair"><div class="field"><label for="reservation-date">Date</label><input id="reservation-date" type="date" name="date" required></div>
-<div class="field"><label for="reservation-time">Heure</label><input id="reservation-time" type="time" name="time" required></div></div>
+<div class="reservation-pair"><div class="field"><span id="reservation-date-label">Date</span><input id="reservation-date" type="date" name="date" hidden><button type="button" id="reservation-date-open" data-open-course-date="reservation-date" aria-haspopup="dialog" aria-labelledby="reservation-date-label reservation-date-open">Choisir</button></div>
+<div class="field"><label for="reservation-time">Heure</label><input id="reservation-time" type="text" name="time" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="0715" required></div></div>
 <div class="reservation-pair course-type-pair"><div class="field"><label for="reservation-direction">Type de course</label><select id="reservation-direction" name="direction"><option value="dropoff">Dépose</option><option value="pickup">Pick-up</option></select></div><div class="field"><label for="reservation-vehicle">Véhicule</label><select id="reservation-vehicle" name="vehicle"><option value="car">Voiture</option><option value="van">Van</option></select></div></div>
 <details><summary>Options de la réservation</summary><div class="course-options"><div hidden><select hidden aria-label="Hôtel associé au trajet" id="reservation-hotel" name="hotelId"><option value="">Autre / aucun</option></select></div>
 <div class="field"><label for="reservation-contact">Contact de l'hôtel</label><select id="reservation-contact" name="contactId"><option value="">Aucun</option></select></div>
@@ -466,7 +474,9 @@ input,textarea,select{scroll-margin-block:12px}
 <div class="field"><label for="direct-from">Départ</label><input id="direct-from" name="from" required maxlength="250"></div>
 <div class="field"><label for="direct-to">Destination</label><input id="direct-to" name="to" required maxlength="250"></div>
 
-<details><summary>Options de la course</summary><div class="course-options"><div class="field"><label for="direct-time">Heure prévue (facultatif)</label><input type="time" id="direct-time" name="time"></div><div class="field"><label for="direct-hotel">Hôtel (facultatif)</label><select id="direct-hotel" name="hotelId"><option value="">Autre / aucun</option></select></div>
+<div class="reservation-pair"><div class="field"><span id="direct-date-label">Date (facultative)</span><input id="direct-date" type="date" name="date" hidden><button type="button" id="direct-date-open" data-open-course-date="direct-date" aria-haspopup="dialog" aria-labelledby="direct-date-label direct-date-open">Choisir</button></div>
+<div class="field"><label for="direct-time">Heure prévue</label><input id="direct-time" type="text" name="time" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="0715"></div></div>
+<details><summary>Options de la course</summary><div class="course-options"><div class="field"><label for="direct-hotel">Hôtel (facultatif)</label><select id="direct-hotel" name="hotelId"><option value="">Autre / aucun</option></select></div>
 <div class="field"><label for="direct-contact">Contact de l'hôtel</label><select id="direct-contact" name="contactId"><option value="">Aucun</option></select></div>
 <div class="field"><label for="direct-driver">Chauffeur</label><select id="direct-driver" name="driverId"><option value="">Moi</option></select></div>
 <div class="field"><label for="direct-commission">Commission annoncée (€ entiers)</label><input id="direct-commission" name="commission" inputmode="numeric" pattern="[0-9]{0,9}" placeholder="Aucune"><input name="commissionMode" type="hidden" value="auto"><button type="button" id="direct-commission-default" hidden>Reprendre la commission par défaut</button></div>
@@ -537,6 +547,7 @@ input,textarea,select{scroll-margin-block:12px}
 <details class="directory-options"><summary>Options</summary><div class="directory-legend"><span data-rank="1">1 Hôtel</span><span data-rank="2">2 Confiance</span><span data-rank="3">3 Standard</span></div><div class="actions"><button id="add-driver" type="button" class="primary">Ajouter manuellement</button><button id="pick-driver" type="button">Importer un chauffeur Samsung</button><button id="pick-drivers" type="button">Importer plusieurs chauffeurs Samsung</button></div><p class="muted">Les fiches Samsung ne sont pas modifiées automatiquement.</p></details>
 <div id="driver-batch" hidden><p id="batch-count"></p><button id="batch-more" type="button">Ajouter à la sélection</button><button id="batch-save" type="button" class="primary">Confirmer l’import</button><button id="batch-cancel" type="button">Annuler</button></div><p id="drivers-empty">Aucun chauffeur enregistré.</p><div id="drivers-list" class="directory-names"></div></section>
 </div><section id="directory-detail" hidden></section>
+
 <dialog id="driver-priority-dialog" class="card" aria-labelledby="driver-priority-title">
 <h3 id="driver-priority-title"></h3>
 <div class="actions"><button type="button" value="1">Hôtel</button><button type="button" value="2">Confiance</button><button type="button" value="3">Standard</button><button type="button" id="driver-priority-cancel">Annuler</button></div>
@@ -544,4 +555,11 @@ input,textarea,select{scroll-margin-block:12px}
 <form class="card" id="person-form" hidden><h3 id="person-title">Confirmer le contact</h3><div class="field"><label for="person-name">Nom dans Mon Taxi Pro</label><input id="person-name" required maxlength="160"></div><div class="field"><label for="person-phone">Téléphone</label><input id="person-phone" type="tel" required maxlength="40"></div><div id="driver-service-fields" hidden><label class="field">Véhicule<select id="driver-vehicle"><option value="car">Voiture</option><option value="van">Van</option></select></label><label class="field">Service<select id="driver-shift"><option value="day">Jour</option><option value="night">Nuit</option><option value="both">Jour et nuit</option></select></label></div><label class="field" id="driver-level-field" hidden>Priorité du chauffeur<select id="driver-level"><option value="0">Automatique</option><option value="1" data-driver-rank="1">Contact d’hôtel</option><option value="2" data-driver-rank="2">Chauffeur de confiance</option><option value="3" data-driver-rank="3">Chauffeur standard</option></select></label><button type="submit" class="primary">Enregistrer dans Mon Taxi Pro</button><button id="person-cancel" type="button">Annuler</button></form>
 <div class="card" id="directory-delete" hidden><p id="directory-delete-label"></p><button id="directory-delete-confirm" type="button">Confirmer la suppression locale</button><button id="directory-delete-cancel" type="button">Annuler</button></div>
 </section>
-</main></body></html>
+</main>
+<dialog id="course-calendar" class="card" aria-labelledby="course-calendar-month">
+<div class="calendar-header"><button type="button" id="course-calendar-prev" aria-label="Mois précédent">‹</button><strong id="course-calendar-month" aria-live="polite"></strong><button type="button" id="course-calendar-next" aria-label="Mois suivant">›</button></div>
+<div class="calendar-grid" aria-hidden="true"><span>Lu</span><span>Ma</span><span>Me</span><span>Je</span><span>Ve</span><span>Sa</span><span>Di</span></div>
+<div id="course-calendar-days" class="calendar-grid"></div>
+<div class="actions"><button type="button" id="course-calendar-clear">Effacer la date</button><button type="button" id="course-calendar-cancel">Annuler</button></div>
+</dialog>
+</body></html>

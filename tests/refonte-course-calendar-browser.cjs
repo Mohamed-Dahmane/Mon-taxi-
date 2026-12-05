@@ -1,0 +1,68 @@
+"use strict";
+const assert=require("node:assert/strict"),fs=require("node:fs"),{chromium}=require("playwright");
+
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,args:["--no-sandbox"]});
+ try{
+  for(const width of require("./refonte-browser-widths.cjs")){
+   const context=await browser.newContext({viewport:{width,height:780},isMobile:true,hasTouch:true,timezoneId:"Europe/Brussels"});
+   await context.route("**/*",route=>{
+    const url=new URL(route.request().url()),file=url.pathname.slice(1)||"interface.html";
+    if(url.origin!=="http://taxi.test"||!["interface.html","course-ui.js","clean-core.js","course-controller.js","sumup-course-payment.js"].includes(file))return route.abort();
+    return route.fulfill({contentType:file.endsWith(".js")?"application/javascript":"text/html",body:fs.readFileSync("refonte/"+file)});
+   });
+   const page=await context.newPage(),errors=[];
+   page.on("pageerror",error=>errors.push(error.message));
+   await page.clock.setFixedTime(new Date("2026-12-05T11:00:00Z"));
+   await page.goto("http://taxi.test/");
+   const open=kind=>page.locator('#home [data-go="'+kind+'"]').click();
+   const courses=()=>page.evaluate(()=>JSON.parse(localStorage.getItem("mon-taxi-android-refonte:v1")||"null")?.state.courses||[]);
+   const calendar=page.locator("#course-calendar");
+   const choose=async(kind,label,value)=>{
+    await page.locator("#"+kind+"-date-open").tap();
+    assert.ok(await calendar.isVisible());
+    await calendar.getByRole("button",{name:label,exact:true}).click();
+    assert.equal(await calendar.isVisible(),false);
+    assert.equal(await page.locator("#"+kind+"-date").inputValue(),value);
+   };
+   const submit=kind=>page.locator("#"+kind+' form button[type=submit]').click();
+   async function fill(kind,origin,time){
+    await page.locator("#"+kind+"-from").fill(origin);
+    await page.locator("#"+kind+"-to").fill("Gare fictive");
+    const field=page.locator("#"+kind+"-time");
+    assert.equal(await field.getAttribute("inputmode"),"numeric");
+    await field.fill(time);
+   }
+
+   await open("reservation");
+   await choose("reservation","jeudi 10 décembre 2026","2026-12-10");
+   assert.deepEqual(await courses(),[]);
+   await fill("reservation","Hôtel fictif","715");
+   await submit("reservation");
+   await open("direct");
+   await page.locator("#direct-date-open").tap();
+   await calendar.getByRole("button",{name:"Mois suivant"}).click();
+   assert.equal(await calendar.locator("#course-calendar-month").innerText(),"janvier 2027");
+   assert.equal(await calendar.locator("#course-calendar-days button").count(),31);
+   await calendar.getByRole("button",{name:"samedi 2 janvier 2027",exact:true}).click();
+   assert.equal(await page.locator("#direct-date").inputValue(),"2027-01-02");
+   assert.equal(await calendar.isVisible(),false);
+   await fill("direct","Départ fictif","2499");
+   await submit("direct");
+   assert.equal((await courses()).length,1);
+   await page.locator("#direct-time").fill("0715");
+   await submit("direct");
+   await open("direct");
+   await fill("direct","Course immédiate fictive","");
+   await submit("direct");
+   assert.deepEqual((await courses()).map(c=>[c.kind,c.scheduledAt,c.directScheduled]),[
+    ["reservation","2026-12-10T07:15",undefined],
+    ["direct","2027-01-02T07:15",true],
+    ["direct","2026-12-05T12:00",false]
+   ]);
+   assert.deepEqual(errors,[]);
+   console.log("Calendrier et heures de réservation / Direct : "+width+" px OK");
+   await context.close();
+  }
+ }finally{await browser.close();}
+})().catch(error=>{console.error(error);process.exitCode=1;});
