@@ -26,12 +26,13 @@ try{for(const width of require("./refonte-browser-widths.cjs")){
   const menu=field.locator('xpath=following-sibling::div[@data-address-suggestions][1]');
   await menu.locator('[data-place-provider="google-places"]').first().waitFor();
   const buttons=menu.locator("button");
-  assert.equal(await buttons.first().innerText(),"Central Hôtel");
-  assert.equal(await buttons.first().getAttribute("data-place-source"),"directory");
-  assert.deepEqual(await menu.locator('[data-place-provider="google-places"]').allTextContents(),placeResults.map(x=>x.label));
-  assert.deepEqual(await menu.locator('[data-place-provider="google-places"]').evaluateAll(es=>es.map(e=>e.dataset.placeKind)),["Hôtel","Institution","Établissement / enseigne","Établissement / enseigne","Adresse"]);
+  assert.equal(await buttons.first().innerText(),"Rue Centrale 16, Bruxelles");
+  assert.equal(await buttons.nth(1).innerText(),"Central Hôtel");
+  assert.equal(await buttons.nth(1).getAttribute("data-place-source"),"directory");
+  assert.deepEqual(await menu.locator('[data-place-provider="google-places"]').allTextContents(),[placeResults[4],...placeResults.slice(0,4)].map(x=>x.label));
+  assert.deepEqual(await menu.locator('[data-place-provider="google-places"]').evaluateAll(es=>es.map(e=>e.dataset.placeKind)),["Adresse","Hôtel","Institution","Établissement / enseigne","Établissement / enseigne"]);
   assert.equal(await menu.locator('[data-place-attribution="google-places"]').innerText(),"Google Maps");
-  assert.equal(await buttons.count(),12);
+  assert.equal(await buttons.count(),7);
   if(select){await menu.locator('[data-place-kind="Institution"]').click();assert.equal(await field.inputValue(),"Institution indiquée par le client");}
   await field.fill("");await field.press("Escape");
  };
