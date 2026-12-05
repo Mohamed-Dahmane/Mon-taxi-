@@ -4,6 +4,7 @@ on:
     branches: [codex/pro-2243-contacts-sons-dictee]
     paths:
       - app/build.gradle
+      - refonte/interface.html
       - .github/workflows/android-apk-2245-validation.yml
 
 permissions:

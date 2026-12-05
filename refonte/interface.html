@@ -642,6 +642,10 @@ main:has(#apps:not([hidden]))>.nav [data-page="directory"]{display:none}
 .money-pad .money-pad-action{grid-column:span 2;font-size:.9rem}
 input,textarea,select{scroll-margin-block:12px}
 :is(#reservation,#direct) form.card{gap:8px}
+@container (max-width:412px){
+ #reservation form.card:not(:has(>details[open])){gap:4px}
+ #direct form.card:not(:has(>details[open])){gap:3px}
+}
 :is(#reservation,#direct) form.card .reservation-pair{gap:10px;align-items:end}
 :is(#reservation,#direct) form.card .course-options{gap:14px}
 :is(#reservation,#direct) form.card .course-options .field{gap:6px}
