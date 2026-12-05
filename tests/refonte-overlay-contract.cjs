@@ -13,7 +13,18 @@ assert.match(overlay,/Math\.max\(0,Math\.min\(Math\.max\(0,available\.height\(\)
 assert.match(overlay,/FLAG_NOT_FOCUSABLE/);
 assert.match(overlay,/FLAG_ACTIVITY_NEW_TASK/);
 assert.match(overlay,/returning\.equals\(state\.getString\("activeCourse",null\)\)/);
-assert.match(bridge,/if\(!found\)\{\s*wazeState\(\)\.edit\(\)\.remove\("activeCourse"\)\.remove\("returnCourse"\)\.apply\(\);\s*overlay\.hide\(\);/);
+// Check the cleanup for the inactive course, not an exact sequence of Java source text.
+const sync=bridge.slice(bridge.indexOf("public void syncWazeCourses("),bridge.indexOf("void detachOverlay("));
+const missing=sync.match(/if\s*\(\s*!found\s*\)\s*\{([^{}]*)\}/)?.[1];
+assert.ok(missing,"Une course absente doit déclencher son propre nettoyage Waze.");
+assert.match(missing,/activity\.stopService\(\s*new Intent\(\s*activity\s*,\s*TaxiArrivalService\.class\s*\)\s*\)\s*;/,"Le suivi GPS de l’ancienne course doit s’arrêter.");
+const edits=missing.match(/wazeState\(\)\.edit\(\)([\s\S]*?)\.apply\(\)\s*;/)?.[1];
+assert.ok(edits,"Le nettoyage de l’état Waze doit être appliqué.");
+for(const key of ["activeCourse","returnCourse","arrivalCourse"]){
+ assert.ok(edits.includes('.remove("'+key+'")'),"Le nettoyage Waze doit effacer "+key+".");
+}
+assert.match(missing,/overlay\.hide\(\)\s*;/,"Le bouton flottant doit disparaître.");
+assert.match(sync,/\}\s*else\s+overlay\.show\(active\)\s*;/,"Une course encore active conserve son bouton flottant.");
 assert.match(main,/onDestroy\(\)\{[^}]*stopTaxiArrivalListener\(\);if\(taxiContacts!=null\)taxiContacts\.detachOverlay\(\)/);
 assert.doesNotMatch(main,/onDestroy\(\)[^\n]*hideBubble/);
 assert.match(overlay,/detach\(TaxiContactsBridge owner\)\{if\(bridge\.get\(\)==owner\)bridge\.clear\(\);\}/);
