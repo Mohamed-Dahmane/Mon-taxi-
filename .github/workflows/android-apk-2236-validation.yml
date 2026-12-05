@@ -41,7 +41,7 @@ jobs:
           node tests/sumup-oauth-payment-lookup.mjs
           node tests/sumup-oauth-integration.mjs
           node tests/refonte-receipt-credential.cjs
-      - name: Vérifier les parcours tactiles, le Planning et le Fold avant compilation
+      - name: Vérifier le calendrier, le Planning et le Fold avant compilation
         run: |
           npm install --no-save playwright
           command -v google-chrome || npx playwright install --with-deps chromium

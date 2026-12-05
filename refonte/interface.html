@@ -476,6 +476,7 @@ input,textarea,select{scroll-margin-block:12px}
 
 <div class="reservation-pair"><div class="field"><span id="direct-date-label">Date (facultative)</span><input id="direct-date" type="date" name="date" hidden><button type="button" id="direct-date-open" data-open-course-date="direct-date" aria-haspopup="dialog" aria-labelledby="direct-date-label direct-date-open">Choisir</button></div>
 <div class="field"><label for="direct-time">Heure prévue</label><input id="direct-time" type="text" name="time" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="0715"></div></div>
+<button class="primary" type="submit">Enregistrer</button>
 <details><summary>Options de la course</summary><div class="course-options"><div class="field"><label for="direct-hotel">Hôtel (facultatif)</label><select id="direct-hotel" name="hotelId"><option value="">Autre / aucun</option></select></div>
 <div class="field"><label for="direct-contact">Contact de l'hôtel</label><select id="direct-contact" name="contactId"><option value="">Aucun</option></select></div>
 <div class="field"><label for="direct-driver">Chauffeur</label><select id="direct-driver" name="driverId"><option value="">Moi</option></select></div>
@@ -483,7 +484,6 @@ input,textarea,select{scroll-margin-block:12px}
 <div class="field"><label for="direct-client">Nom du client</label><input id="direct-client" name="client" autocomplete="off" maxlength="160"></div>
 <div class="field"><label for="direct-fixed-price">Prix fixe (€) — facultatif</label><input id="direct-fixed-price" name="fixedPrice" inputmode="none" data-money placeholder="Sans prix fixe"></div><div class="field"><label for="direct-notes">Remarques / infos complémentaires</label><textarea id="direct-notes" name="notes" maxlength="500" rows="2" placeholder="Bagages, personnes…"></textarea></div><div class="field"><label for="direct-phone">Téléphone</label><input id="direct-phone" name="phone" type="tel" autocomplete="off" maxlength="40"></div>
 </div></details>
-<button class="primary" type="submit">Enregistrer</button>
 </form></section>
 <section class="screen" id="free-ride" hidden><h2>Immédiate</h2>
 <form class="card" id="free-ride-form"><p class="muted">Démarrage immédiat, sans saisie obligatoire.</p>
