@@ -129,6 +129,7 @@ public final class TaxiContactsBridge {
   try{
    overlayVisible=overlay.isShowing(courseId);
    activity.stopService(new Intent(activity,TaxiArrivalService.class));
+   wazeState().edit().remove("arrivalCourse").apply();
    String ll=uri.getQueryParameter("ll");
    if(ll!=null)try{
     String[] xy=ll.split(",");
@@ -201,7 +202,8 @@ public final class TaxiContactsBridge {
    boolean found=false;
    for(int i=0;i<ids.length();i++)if(active.equals(ids.optString(i))){found=true;break;}
    if(!found){
-    wazeState().edit().remove("activeCourse").remove("returnCourse").apply();
+    activity.stopService(new Intent(activity,TaxiArrivalService.class));
+    wazeState().edit().remove("activeCourse").remove("returnCourse").remove("arrivalCourse").apply();
     overlay.hide();
    }else overlay.show(active);
   }catch(Exception ignored){}
