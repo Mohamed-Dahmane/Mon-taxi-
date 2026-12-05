@@ -37,6 +37,8 @@ assert.ok(core.archivedMatches({phone:"+32 470 12 34 56"},{query:"0470123456"})=
 assert.ok(core.archivedMatches({phone:"+32 470 12 34 56"},{query:"+32470123456"}));
 assert.ok(core.archivedMatches({cancelledAt:"x",driverIsMe:true},{driver:"me",status:"cancelled"}));
 assert.ok(!core.archivedMatches({cancelledAt:"x",driverIsMe:true},{status:"completed"}));
+const falseCase=create();falseCase.plan({id:"false-ride",from:"A",to:"B",commissionCents:1000,driverIsMe:true});falseCase.markFalseCourse("false-ride","Client absent");
+const falseCourse=falseCase.snapshot().courses[0];assert.equal(falseCourse.commissionCents,0);assert.equal(falseCase.snapshot().ledger.length,0);assert.ok(core.archivedMatches(falseCourse,{status:"false",query:"client absent"}));assert.ok(!core.archivedMatches(falseCourse,{status:"cancelled"}));assert.throws(()=>falseCase.cash("false-ride",1000));assert.throws(()=>falseCase.beginSumUp("false-ride",1000,"fake"));assert.throws(()=>falseCase.cancelCourse("false-ride"));const restoredFalse=create();restoredFalse.restore(falseCase.backup());assert.deepEqual(restoredFalse.snapshot(),falseCase.snapshot());
 const purge=create();purge.plan({id:"trash-one",from:"Fictif",to:"Test"});purge.removeCourse("trash-one");
 assert.equal(purge.trashItems().length,1);purge.purgeTrashCourse("trash-one");assert.equal(purge.trashItems().length,0);assert.throws(()=>purge.purgeTrashCourse("trash-one"));
 const native=fs.readFileSync("app/src/main/java/be/montaxi/gestion/MainActivity.java","utf8");
@@ -56,6 +58,7 @@ if(process.argv.includes("--browser"))(async()=>{
   await ctx.route("**/*",r=>{const u=new URL(r.request().url()),f=u.pathname.slice(1)||"interface.html";if(u.origin!=="http://taxi.test")return r.abort();if(f==="app/mercedes-foreground.webp")return r.fulfill({contentType:"image/webp",body:fs.readFileSync(f)});if(!["interface.html","clean-core.js","course-controller.js","course-ui.js","sumup-course-payment.js"].includes(f))return r.abort();return r.fulfill({contentType:f.endsWith(".js")?"application/javascript":"text/html",body:fs.readFileSync("refonte/"+f)});});
   const state=core.empty();state.personalPlaces=[{id:"my-one",label:"Mon lieu",gps:fix},{id:"my-two",label:"Mon lieu 2",gps:{...fix,latitude:50.851}}];
   const prep=create();prep.restore(core.backup(state));prep.plan({id:"future",kind:"reservation",from:"Hôtel",to:"BRU",date:today,time:"12:00",scheduledAt:new Date(Date.now()+7200000).toISOString(),driverIsMe:true});
+  prep.plan({id:"false-browser",kind:"direct",from:"Client absent",to:"Test",driverIsMe:true});
   prep.plan({id:"trash-browser",from:"Test",to:"Corbeille"});prep.removeCourse("trash-browser");
   await ctx.addInitScript(({state,fix})=>{
    const key="mon-taxi-android-refonte:v1";if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({version:1,state}));
@@ -67,10 +70,17 @@ if(process.argv.includes("--browser"))(async()=>{
   const page=await ctx.newPage(),errors=[];page.on("pageerror",e=>errors.push(e.message));page.on("dialog",d=>d.accept());await page.goto("http://taxi.test/");
   const toggle=page.locator("#home-reminders");assert.equal(await toggle.getAttribute("aria-pressed"),"true");await toggle.click();assert.equal(await toggle.getAttribute("aria-pressed"),"false");assert.deepEqual(await page.evaluate(()=>reminderSchedules.at(-1)),[]);await page.reload();assert.equal(await toggle.getAttribute("aria-pressed"),"false");
   await toggle.click();assert.equal((await page.evaluate(()=>reminderSchedules.at(-1))).length,2);
-  await page.locator('[data-page=planning]').click();assert.equal(await page.locator("#planning-create button:visible").count(),3);await page.locator('[data-planning-create=direct]').click();
+  await page.locator('[data-page=planning]').click();assert.equal(await page.locator("#planning-create button:visible").count(),3);
+  const falseCard=page.locator("#course-list article").filter({hasText:"Client absent"});
+  await falseCard.locator("summary").click();await falseCard.getByRole("button",{name:"Fausse course",exact:true}).click();
+  await falseCard.getByRole("textbox",{name:"Motif de la fausse course (facultatif)"}).fill("Pas de client");await falseCard.getByRole("button",{name:"Enregistrer comme fausse course",exact:true}).click();
+  assert.equal(await falseCard.count(),0);
+  await page.locator("#menu-toggle").click();await page.locator('#main-menu summary').filter({hasText:"Historique"}).click();await page.locator('#main-menu [data-go=archives]').click();
+  await page.locator("#archives-status").selectOption("false");const fa=page.locator("#archive-list article").filter({hasText:"Pas de client"});assert.equal(await fa.count(),1);assert.equal(await fa.getByRole("button",{name:"Ouvrir le paiement"}).count(),0);
+  await page.locator('[data-page=planning]').click();await page.locator('[data-planning-create=direct]').click();
   const direct=page.locator("#direct");assert.ok(await direct.isVisible());await direct.getByRole("button",{name:"Mon lieu",exact:true}).waitFor();
   assert.equal(await direct.locator("[name=from]").inputValue(),"");assert.equal(await page.evaluate(()=>nearbyCalls),0);await direct.getByRole("button",{name:"Mon lieu",exact:true}).click();assert.equal(await direct.locator("[name=from]").inputValue(),"Mon lieu");
-  await page.locator("#menu-toggle").click();await page.locator('#main-menu summary').filter({hasText:"Historique"}).click();await page.locator('#main-menu [data-jump=month-label]').click();
+  await page.locator("#menu-toggle").click();if(!(await page.locator('#main-menu [data-jump=month-label]').isVisible()))await page.locator('#main-menu summary').filter({hasText:"Historique"}).click();await page.locator('#main-menu [data-jump=month-label]').click();
   await page.locator("#revenue-period").selectOption("week");assert.match(await page.locator("#revenue-range").innerText(),/\d{4}-\d{2}-\d{2} → \d{4}-\d{2}-\d{2}/);
   await page.locator("#revenue-period").selectOption("custom");assert.ok(await page.locator("#revenue-custom").isVisible());
   await page.locator("#revenue-from").fill("2026-12-03");await page.locator("#revenue-to").fill("2026-12-02");assert.match(await page.locator("#revenue-range").innerText(),/Période invalide/);

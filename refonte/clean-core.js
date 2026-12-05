@@ -5,7 +5,7 @@ function makeCore(){
  const states={load:"planned",start:"loaded",finish:"in_progress",beginPayment:"awaiting_payment",paymentConfirmed:"payment_pending",paymentFailed:"payment_pending"};
  const next={load:"loaded",start:"in_progress",finish:"awaiting_payment",beginPayment:"payment_pending",paymentConfirmed:"archived",paymentFailed:"awaiting_payment"};
  function transition(course,event){
-  if(!course||!event||states[event.type]!==course.status)throw Error("Action incompatible avec le statut de la course");
+  if(!course||!event||course.closureType==="false"||states[event.type]!==course.status)throw Error("Action incompatible avec le statut de la course");
   const c={...course,status:next[event.type]};
   if(event.type==="load")c.loadedAt=new Date().toISOString();
   if(event.type==="start")c.startedAt=new Date().toISOString();
@@ -60,7 +60,7 @@ function makeCore(){
   if(!Number.isSafeInteger(tipCents)||tipCents<0||tipCents>=amountCents)throw Error("Pourboire invalide");
   if(!Number.isSafeInteger(amountCents)||amountCents<=0)throw Error("Montant espèces invalide");
   const index=state.courses.findIndex(c=>c.id===id);
-  if(index<0||state.courses[index].status!=="awaiting_payment")throw Error("Course non disponible pour le paiement en espèces");
+  if(index<0||state.courses[index].closureType==="false"||state.courses[index].status!=="awaiting_payment")throw Error("Course non disponible pour le paiement en espèces");
   const reference="cash:"+id;
   if(state.ledger.some(x=>x.courseId===id||x.attemptId===reference))throw Error("Paiement déjà enregistré");
   const payment={method:"cash",amountCents,attemptId:reference,reference,paidAt:new Date().toISOString()};
@@ -77,7 +77,7 @@ function makeCore(){
   if(!Number.isSafeInteger(tipCents)||tipCents<0||(tipCents>0&&tipCents>=cents))throw Error("Pourboire invalide");
   if(!Number.isSafeInteger(cents)||cents>(9999900)||cents<0||(cents<100&&!(explicit===true&&cents===0)))throw Error("Montant terminal invalide");
   const index=state.courses.findIndex(c=>c.id===id);
-  if(index<0||state.courses[index].status!=="awaiting_payment")throw Error("Course non disponible pour la saisie du montant");
+  if(index<0||state.courses[index].closureType==="false"||state.courses[index].status!=="awaiting_payment")throw Error("Course non disponible pour la saisie du montant");
   const courses=state.courses.slice();courses[index]={...courses[index],paymentDraftCents:cents,tipCents,unpaidExplicit:explicit===true};
   return {...state,courses};
  }
@@ -436,12 +436,12 @@ function makeCore(){
  }
  function archivedMatches(c,{query="",driver="all",status="all"}={}){
   if(driver==="me"&&c.driverIsMe===false||driver==="other"&&c.driverIsMe!==false)return false;
-  const actual=c.cancelledAt?"cancelled":c.chargedByOtherAt||c.payment?"completed":"unpaid";
+  const actual=c.closureType==="false"?"false":c.cancelledAt?"cancelled":c.chargedByOtherAt||c.payment?"completed":"unpaid";
   if(status!=="all"&&actual!==status)return false;
   const key=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("fr").replace(/[^\p{L}\p{N}]+/gu," ").trim();
   if(/^\+?[0-9 ().-]+$/.test(query.trim())&&query.replace(/\D/g,"").length>=3&&String(c.phone||"").replace(/\D/g,"").includes(query.replace(/\D/g,"")))return true;
   const terms=key(query).split(/\s+/).filter(Boolean);
-  const hay=key([c.client,c.room,c.phone,c.from,c.to,c.hotelName,c.contactName,c.driverName,...(c.stops||[])].join(" "));
+  const hay=key([c.client,c.room,c.phone,c.from,c.to,c.hotelName,c.contactName,c.driverName,c.nonCompletionReason,...(c.stops||[])].join(" "));
   return terms.every(t=>hay.includes(t));
  }
  function validateState(s){
@@ -456,6 +456,7 @@ function makeCore(){
   for(const c of s.courses){
    if(!c||typeof c.id!=="string"||!c.id||ids.has(c.id)||!statuses.has(c.status))throw Error("Course invalide ou doublon");
    ids.add(c.id);
+   if(c.closureType!==undefined&&(c.closureType!=="false"||c.status!=="awaiting_payment"||!c.cancelledAt||!c.unpaidExplicit||c.payment||c.loadedAt||c.startedAt||typeof c.nonCompletionReason!=="string"||c.nonCompletionReason.length>500))throw Error("Fausse course incohérente");
    if(c.room!==undefined&&(typeof c.room!=="string"||c.room.length>40))throw Error("Numéro de chambre invalide");
    if(c.notes!==undefined&&(typeof c.notes!=="string"||c.notes.length>500))throw Error("Remarque invalide");
    if(c.fixedPriceCents!==undefined&&!validAmount(c.fixedPriceCents))throw Error("Prix fixe invalide");

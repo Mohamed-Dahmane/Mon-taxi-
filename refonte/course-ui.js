@@ -1260,7 +1260,7 @@ function card(c,archived=false){
  person.hidden=!c.client;
  const phone=document.createElement("p");phone.className="course-card-phone";phone.textContent=c.phone||"";phone.hidden=!c.phone;
  const detail=document.createElement("p");detail.className="course-card-meta";
- detail.textContent=[c.kind==="reservation"?"Réservation":c.kind==="free"?"Immédiate":"Direct",c.direction==="pickup"?"Pick-up":"Dépose",c.date?c.date.split("-").reverse().join("/"):"",c.cancelledAt?"Annulée":c.chargedByOtherAt?"Chargé par "+c.driverName:labels[c.status]].filter(Boolean).join(" · ");
+ detail.textContent=[c.kind==="reservation"?"Réservation":c.kind==="free"?"Immédiate":"Direct",c.direction==="pickup"?"Pick-up":"Dépose",c.date?c.date.split("-").reverse().join("/"):"",c.closureType==="false"?"Fausse course"+(c.nonCompletionReason?" · "+c.nonCompletionReason:""):c.cancelledAt?"Annulée":c.chargedByOtherAt?"Chargé par "+c.driverName:labels[c.status]].filter(Boolean).join(" · ");
  const menu=document.createElement("details"),more=document.createElement("summary");
  more.textContent="Action";more.setAttribute("aria-label","Actions pour "+courseName);
  const activeRide=c.status!=="payment_pending"&&!c.refundPending;
@@ -1351,6 +1351,13 @@ function card(c,archived=false){
  if(!archived&&!c.cancelledAt&&["planned","loaded","in_progress","awaiting_payment"].includes(c.status)){
   const cancelRide=document.createElement("button");cancelRide.type="button";cancelRide.className="danger-action";cancelRide.textContent="Annuler cette course";
   cancelRide.onclick=()=>safe(()=>{if(!confirm("Annuler et conserver la course dans l’historique ?"))return;controller.cancelCourse(c.id);if(selected===c.id)selected=null;renderLists();renderCashTotals();});menu.append(cancelRide);
+  if(c.status==="planned"){
+   const falseRide=document.createElement("button");falseRide.type="button";falseRide.textContent="Fausse course";
+   const form=document.createElement("form");form.hidden=true;const label=document.createElement("label");label.className="field";label.textContent="Motif de la fausse course (facultatif)";const reason=document.createElement("textarea");reason.maxLength=500;label.append(reason);
+   const confirmFalse=document.createElement("button");confirmFalse.type="submit";confirmFalse.textContent="Enregistrer comme fausse course";const stop=document.createElement("button");stop.type="button";stop.textContent="Retour";
+   form.append(label,confirmFalse,stop);menu.append(falseRide,form);falseRide.onclick=()=>{form.hidden=false;falseRide.hidden=true;reason.focus();};stop.onclick=()=>{form.hidden=true;falseRide.hidden=false;};
+   form.onsubmit=e=>{e.preventDefault();safe(()=>{controller.markFalseCourse(c.id,reason.value);if(selected===c.id)selected=null;renderLists();renderCashTotals();message("Fausse course archivée sans encaissement.");});};
+  }
  }
 
  if(!c.refundPending&&["planned","loaded","in_progress","awaiting_payment","payment_pending","archived"].includes(c.status)){
@@ -1474,7 +1481,7 @@ function card(c,archived=false){
   const load=document.createElement("button");load.type="button";load.className="primary";load.textContent=c.driverIsMe===false&&c.driverId?"Chargé par "+c.driverName:"Charger";
   load.onclick=()=>safe(()=>loadFromPlanning(c));box.append(load);
  }
- if(!archived||c.status==="awaiting_payment"){
+ if(c.closureType!=="false"&&(!archived||c.status==="awaiting_payment")){
   const payment=c.status==="awaiting_payment"||c.status==="payment_pending";
   const open=document.createElement("button");
   open.type="button";open.dataset.course=c.id;
