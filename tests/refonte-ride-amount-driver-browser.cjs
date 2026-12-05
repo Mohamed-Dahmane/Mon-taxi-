@@ -70,6 +70,7 @@ const bad=unit.snapshot();delete bad.courses.find(x=>x.id===archived.id).charged
   assert.deepEqual((await state()).ledger,[]);
   await planning();const van=card("planned-van"),car=card("planned-car");
   await van.locator("summary").click();await van.getByRole("button",{name:"Attribuer chauffeur",exact:true}).click();
+  assert.ok(await van.getByRole("dialog",{name:"Choisir un chauffeur"}).isVisible());
   assert.equal(await van.getByLabel("Critère véhicule").inputValue(),"van");
   assert.ok(await van.getByRole("button",{name:/^Modifier la commission \(15,00/}).isVisible());
   assert.equal(await van.getByRole("button",{name:"Chauffeur voiture · Voiture",exact:true}).count(),0);

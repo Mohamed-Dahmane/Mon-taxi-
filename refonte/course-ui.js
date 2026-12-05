@@ -1348,7 +1348,9 @@ function card(c,archived=false){
  menu.append(more);
  if(!archived&&!c.cancelledAt&&c.status==="planned"){
   const assign=document.createElement("button");assign.type="button";assign.textContent="Attribuer chauffeur";
-  const chooser=document.createElement("div");chooser.className="actions";chooser.hidden=true;
+  const chooser=document.createElement("dialog");chooser.className="card course-driver-picker";
+  chooser.setAttribute("aria-label","Choisir un chauffeur");
+  assign.setAttribute("aria-haspopup","dialog");
   const vehicleNeeded=c.vehicle==="van"||c.vehicleType==="van";
   const vehicleLabel=document.createElement("label");vehicleLabel.className="field";vehicleLabel.textContent="Critère véhicule";
   const filter=document.createElement("select");filter.setAttribute("aria-label","Critère véhicule");
@@ -1372,7 +1374,7 @@ function card(c,archived=false){
     button.onclick=()=>safe(()=>{
      const driver=id?controller.snapshot().drivers.find(row=>row.id===id):null;
      const updated=controller.assignDriver(c.id,id);
-     renderLists();
+     chooser.close();renderLists();
      if(!id){message("Chauffeur attribué.");return;}
      const opened=openDriverAssignmentSms(updated,driver,payDirectly.checked);
      message(opened?"Chauffeur attribué. SMS à envoyer manuellement.":"Chauffeur attribué. SMS indisponible sur cet appareil ou numéro manquant.");
@@ -1385,11 +1387,10 @@ function card(c,archived=false){
    }
   };
   const close=document.createElement("button");close.type="button";close.textContent="Annuler l’attribution";
-  close.onclick=()=>{chooser.hidden=true;assign.hidden=false;};
-  assign.onclick=()=>{chooser.hidden=false;assign.hidden=true;populate();};
+  close.onclick=()=>chooser.close();
+  assign.onclick=()=>{populate();chooser.showModal();};
   filter.onchange=shift.onchange=populate;search.oninput=populate;
-  chooser.append(vehicleLabel,shiftLabel,search,directPayLabel,choices,close);menu.append(assign,chooser);
-  menu.addEventListener("toggle",()=>{if(!menu.open){chooser.hidden=true;assign.hidden=false;}});
+  chooser.append(vehicleLabel,shiftLabel,search,directPayLabel,choices,close);menu.append(assign);box.append(chooser);
  }
  if(activeRide){
   // Une confirmation locale et visible, sans dépendre d’une boîte JavaScript Android.
@@ -1887,6 +1888,8 @@ function show(id,{requestDefaultLocation=true}={}){
 window.taxiSystemNavigateBack=function(nativeKeyboardHandled=false){
  if(courseCalendar.open){courseCalendar.close();return true;}
  if(driverPriorityDialog.open){driverPriorityDialog.close();return true;}
+ const driverPicker=document.querySelector(".course-driver-picker[open]");
+ if(driverPicker){driverPicker.close();return true;}
  if(!$("main-menu").hidden){closeMenu();return true;}
  if(receiptInput){closeReceiptKeyboard();return true;}
  if(!moneyPad.hidden){closeMoneyPad();return true;}
@@ -1941,6 +1944,24 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshClo
 function localDate(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");}
 function localTime(d){return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");}
 function newId(){if(globalThis.crypto?.randomUUID)return crypto.randomUUID();const bytes=crypto.getRandomValues(new Uint8Array(16));return Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");}
+function readPlannedCourse(form){
+ normalizeCourseTime(form.elements.time);
+ if(!form.reportValidity())return null;
+ const fields=Object.fromEntries(new FormData(form)),now=new Date(),kind=form.dataset.kind;
+ const from=String(fields.from||"").trim(),to=String(fields.to||"").trim();
+ if(!from||!to)throw Error("Renseigne le départ et la destination.");
+ if(kind==="direct"&&fields.date&&!fields.time)throw Error("Renseigne l’heure prévue pour ce jour.");
+ const date=fields.date||(kind==="direct"?localDate(now):""),time=fields.time||(kind==="direct"?localTime(now):"");
+ if(!date||!time)throw Error("Renseigne la date et l’heure.");
+ return {
+  fields,
+  course:{kind,...(kind==="direct"?{directScheduled:!!fields.time}:{}),from,to,date,time,
+   fixedPriceCents:entryCents(fields.fixedPrice||""),notes:String(fields.notes||"").trim().slice(0,500),
+   stops:readDraftStops(form),direction:fields.direction,vehicle:fields.vehicle||"car",
+   client:String(fields.client||"").trim(),room:kind==="reservation"?String(fields.room||"").trim().slice(0,40):"",
+   phone:String(fields.phone||"").trim(),scheduledAt:date+"T"+time,initialScheduledAt:date+"T"+time}
+ };
+}
 document.addEventListener("submit",e=>{
  const free=e.target.closest("#free-ride-form");if(free){e.preventDefault();safe(()=>{
    if(!free.reportValidity())return;
@@ -1951,17 +1972,12 @@ document.addEventListener("submit",e=>{
  });return;}
  const form=e.target.closest("form[data-kind]");if(!form)return;e.preventDefault();
  safe(()=>{
-  normalizeCourseTime(form.elements.time);
-  if(!form.reportValidity())return;
-  const fields=Object.fromEntries(new FormData(form)),now=new Date(),kind=form.dataset.kind;
-  const from=String(fields.from||"").trim(),to=String(fields.to||"").trim();
-  if(!from||!to)throw Error("Renseigne le départ et la destination.");
-  if(kind==="direct"&&fields.date&&!fields.time)throw Error("Renseigne l’heure prévue pour ce jour.");
-  const date=fields.date||(kind==="direct"?localDate(now):""),time=fields.time||(kind==="direct"?localTime(now):"");
-  if(!date||!time)throw Error("Renseigne la date et l’heure.");
+  const draft=readPlannedCourse(form);
+  if(!draft)return;
+  const {fields,course}=draft;
   const s=controller.snapshot(),hotel=s.hotels.find(x=>x.id===fields.hotelId),contact=s.contacts.find(x=>x.id===fields.contactId&&x.hotelId===hotel?.id),driver=s.drivers.find(x=>x.id===fields.driverId);
   if((fields.hotelId&&!hotel)||(fields.contactId&&!contact)||(fields.driverId&&!driver))throw Error("Répertoire modifié : vérifier la sélection.");
-  controller.plan({id:newId(),kind,...(kind==="direct"?{directScheduled:!!fields.time}:{}),fixedPriceCents:entryCents(fields.fixedPrice||""),notes:String(fields.notes||"").trim().slice(0,500),stops:readDraftStops(form),...formPlaceRefs(form),direction:fields.direction,vehicle:fields.vehicle||"car",client:String(fields.client||"").trim(),room:kind==="reservation"?String(fields.room||"").trim().slice(0,40):"",phone:String(fields.phone||"").trim(),from,to,date,time,scheduledAt:date+"T"+time,initialScheduledAt:date+"T"+time,hotelId:hotel?.id||null,hotelName:hotel?.name||"",contactId:contact?.id||null,contactName:contact?.name||"",driverId:driver?.id||null,driverName:driver?.name||"Moi",driverPhone:driver?.phone||"",driverIsMe:!driver,commissionCents:Number(fields.commission||0)*100});
+  controller.plan({id:newId(),...course,...formPlaceRefs(form),hotelId:hotel?.id||null,hotelName:hotel?.name||"",contactId:contact?.id||null,contactName:contact?.name||"",driverId:driver?.id||null,driverName:driver?.name||"Moi",driverPhone:driver?.phone||"",driverIsMe:!driver,commissionCents:Number(fields.commission||0)*100});
   clearCourseDraft(form);form.reset();show("home");message("Course enregistrée dans le planning.");
  });
 });
@@ -2568,25 +2584,74 @@ function dictatedCourseDate(text,referenceDay){
  return {value:valid?localDate(chosen):null,index:match.index};
 }
 function dictatedHotel(label,hotels){
- const key=words(label).join(" ").replace(/^(?:l )?hotel /,"");
  const normalize=name=>{
   const normalized=words(name).join(" ").replace(/^(?:l )?hotel /,"");
-  return /^(?:t|th)on (?:roger|rogier)$/.test(normalized)?"thon rogier":normalized.replace(/\bdouble tree\b/g,"doubletree");
+  return /^(?:t|th)on (?:roger|rogier)$/.test(normalized)?"thon rogier":normalized.replace(/\bdouble (?:tri|trie|tree)\b/g,"doubletree");
  };
- const known=hotels.filter(hotel=>normalize(hotel.name)===normalize(key));
- return known.length===1?known[0]:null;
+ const key=normalize(label);
+ const exact=hotels.filter(hotel=>normalize(hotel.name)===key);
+ if(exact.length===1)return exact[0];
+ if(!exact.length&&key==="doubletree"){
+  const family=hotels.filter(hotel=>normalize(hotel.name).split(" ").includes("doubletree"));
+  if(family.length===1)return family[0];
+ }
+ return null;
+}
+function dictatedRoom(label){
+ if(/^[\p{L}]*\s*\d+[\p{L}\d -]*$/u.test(label))return label.replace(/(?<=\d)\s+(?=\d)/g,"");
+ const tokens=words(label);
+ if(tokens.length>1&&tokens.every(token=>dictatedNumber(token)>=0&&dictatedNumber(token)<10))return tokens.map(dictatedNumber).join("");
+ const hundred=tokens.findIndex(token=>token==="cent"||token==="cents");
+ if(hundred>=0){
+  const count=hundred===0?1:dictatedNumber(tokens.slice(0,hundred).join(" "));
+  const rest=hundred===tokens.length-1?0:dictatedNumber(tokens.slice(hundred+1).join(" "));
+  if(count>=1&&count<=9&&rest>=0&&rest<100)return String(count*100+rest);
+ }
+ const number=dictatedNumber(label);
+ return Number.isInteger(number)&&number>=0?String(number):null;
+}
+function nearDictatedName(a,b){
+ if(a===b||a.length<5||b.length<5||Math.abs(a.length-b.length)>1)return false;
+ const [shorter,longer]=a.length<=b.length?[a,b]:[b,a];
+ const mismatch=[...shorter].findIndex((letter,index)=>letter!==longer[index]);
+ if(mismatch<0)return longer.length===shorter.length+1;
+ if(shorter.length<longer.length)return shorter.slice(mismatch)===longer.slice(mismatch+1);
+ return shorter.slice(mismatch+1)===longer.slice(mismatch+1)
+  ||(shorter[mismatch]===longer[mismatch+1]&&shorter[mismatch+1]===longer[mismatch]&&shorter.slice(mismatch+2)===longer.slice(mismatch+2));
+}
+function findDictatedDrivers(query,drivers,vehicle){
+ const aliases={yacine:"yassine",yasin:"yassine",yassin:"yassine",yassine:"yassine",apit:"calipit",redwane:"redouane",ridouane:"redouane",bak:"back",bac:"back"};
+ const keys=name=>words(name).join(" ").replace(/\bt x\b/g,"tx").split(" ").filter(token=>token&&token!=="tx"&&token!=="taxi").map(token=>Object.hasOwn(aliases,token)?aliases[token]:token);
+ const requested=keys(query);
+ if(!requested.length)return {drivers:[],approximate:false};
+ const items=drivers.filter(driver=>vehicle!=="van"||driverService(driver).category==="van").map(driver=>{
+  const tokens=keys(driver.name);
+  if(driverService(driver).category==="van"&&!tokens.includes("van"))tokens.push("van");
+  return {driver,tokens};
+ });
+ const exact=items.filter(({tokens})=>requested.every(token=>tokens.includes(token)));
+ if(exact.length)return {drivers:exact.map(({driver})=>driver),approximate:false};
+ const starts=(tokens,token)=>tokens.some(value=>value===token||token.length>=3&&value.startsWith(token));
+ const partial=items.filter(({tokens})=>requested.every(token=>starts(tokens,token)));
+ if(partial.length)return {drivers:partial.map(({driver})=>driver),approximate:false};
+ const near=items.filter(({tokens})=>{
+  const unmatched=requested.filter(token=>!starts(tokens,token));
+  return unmatched.length===1&&tokens.some(value=>nearDictatedName(unmatched[0],value));
+ });
+ return {drivers:near.map(({driver})=>driver),approximate:true};
 }
 function courseFromDictation(text,referenceDay){
+ text=text.replace(/\bdouble[\s.,–-]+(?:et\s+puis\s+)?(?:tri(?:e)?|tree)\b/giu,"DoubleTree");
  const fields={};
  const cues={
   from:/\b(?:r[ée]servation(?:\s+(?:pour\s+)?(?:demain|aujourd['’]hui))?(?:\s+(?:au|chez|[àa]))?|d[ée]part(?:\s+(?:de|du|des|chez)|\s*:)?|depuis|je suis\s+(?:devant|chez|[àa]))\s+/iu.exec(text),
-  to:/\b(?:je vais\s+(?:[àa]|au|chez|pour(?!\s+papa\b)|vers)|[àa] destination de|destination\s*:|pour(?!\s+papa\b)|vers)\s+/iu.exec(text),
+  to:/\b(?:je vais\s+(?:[àa]|au|chez|pour(?!\s+papa\b)(?:\s+aller\s+(?:[àa]|au|vers))?|vers)|pour\s+aller\s+(?:[àa]|au|vers)|[àa] destination de|destination\s*:|pour(?!\s+papa\b)|vers)\s+/iu.exec(text),
   price:/\b(?:pr[ée]fixe|prix\s*fixe|(?:pr[ée]pare(?:[- ]moi)?\s+un\s+)?prix|forfait|montant|recette)\s*(?::|de|d['’])?\s*/iu.exec(text),
   commission:/\b(?:(?:il y a|avec)\s+)?(?:une\s+)?commission\s*(?::|de|d['’])?\s*/iu.exec(text),
-  room:/\bchambre\s*(?:num[ée]ro\s*)?[:#]?\s*/iu.exec(text),
+  room:/\b(?:et\s+)?(?:la\s+)?chambre\s*(?:(?:num[ée]ro|c[’\x27]est|sera)\s*)?[:#]?\s*/iu.exec(text),
   client:/\b(?:(?:nom du |nom de la )?client(?:e)?|au nom de)\s*[:]?\s+/iu.exec(text),
   phone:/\b(?:t[ée]l[ée]phone|num[ée]ro (?:du client|de t[ée]l[ée]phone))\s*[:]?\s+/iu.exec(text),
-  driver:/\bchauffeur\s*[:]?\s+/iu.exec(text),
+  driver:/\b(?:et\s+)?(?:le\s+)?chauffeur\b\s*(?:(?:ce\s+sera|sera|c[’\x27]est|est)\s+)?[:]?\s*/iu.exec(text),
   contact:/\b(?:contact(?:\s+(?:de l['’]h[oô]tel|h[oô]tel))?)\s*[:]?\s+/iu.exec(text),
   notes:/\b(?:remarques?|observations?|note)\s*[:.,-]?\s+/iu.exec(text),
   pickup:/\b(?:pick[ -]?up|aller chercher)\b/iu.exec(text),
@@ -2621,10 +2686,11 @@ function courseFromDictation(text,referenceDay){
   const value=readPhrase(cues[name],name==="room"?40:name==="from"||name==="to"?250:160);
   if(value&&(name!=="client"||!assistance||cues.client.index<assistance.index||cues.client.index>=assistance.index+assistance[0].length))fields[name]=value;
  }
- if(fields.room&&!/^[\p{L}]*\d+[\p{L}\d -]*$/u.test(fields.room)){
-  const spoken=dictatedNumber(fields.room);
-  if(Number.isInteger(spoken))fields.room=String(spoken);else delete fields.room;
+ if(fields.room){
+  const room=dictatedRoom(fields.room);
+  if(room!==null)fields.room=room;else delete fields.room;
  }
+ if(cues.driver)fields.pickDriver=true;
  if(cues.papa)fields.papa=true;
  const phone=readPhrase(cues.phone,40);
  if(/^\+?[\d\s().-]{6,24}$/.test(phone))fields.phone=phone.replace(/[^+\d]/g,"");
@@ -2633,6 +2699,7 @@ function courseFromDictation(text,referenceDay){
  const commission=cues.commission&&dictatedMoney(text.slice(cues.commission.index+cues.commission[0].length));
  if(commission?.cents===0)fields.commission=String(commission.euros);
  if(fields.to&&/^(?:(?:l['’]|le\s+|la\s+))?(?:a[ée]roport(?:\s+international)?\s+de\s+bruxelles(?:[- ](?:international|national|zaventem))?|brussels airport|bru)$/iu.test(fields.to))fields.to="Aéroport de Bruxelles";
+ if(fields.to&&/^(?:(?:l['’]|le\s+))?(?:a[ée]roport(?:\s+(?:de|du))?\s+charleroi|charleroi(?:\s+a[ée]roport)?|brussels south charleroi airport|crl)$/iu.test(fields.to))fields.to="Aéroport de Charleroi";
  const notes=[readPhrase(cues.notes,500),...quantities.map(match=>{
   const count=dictatedNumber(match[1]),kind=match[2].toLowerCase();
   return Number.isInteger(count)?count+" "+kind:"";
@@ -2641,6 +2708,36 @@ function courseFromDictation(text,referenceDay){
  const stopPlaces=stops.map(cue=>readPhrase(cue,250)).filter(isReadablePlaceLabel);
  if(stopPlaces.length)fields.stops=stopPlaces;
  return fields;
+}
+function selectDictatedDriver(form,name,composeSms=false){
+ const field=form.elements.namedItem("driverId");
+ const container=field.closest(".field");
+ container.querySelector("[data-dictated-drivers]")?.remove();
+ form.querySelector("details").open=true;
+ const {drivers:candidates,approximate}=findDictatedDrivers(name||"",controller.snapshot().drivers,form.elements.vehicle.value);
+ const choose=driver=>{
+  if(composeSms){
+   const draft=readPlannedCourse(form);
+   if(!draft)return;
+   if(!openDriverAssignmentSms(draft.course,driver,false))throw Error("SMS indisponible sur cet appareil ou numéro du chauffeur manquant.");
+  }
+  field.value=driver.id;
+  field.dispatchEvent(new Event("change",{bubbles:true}));
+  container.querySelector("[data-dictated-drivers]")?.remove();
+  message(composeSms?"SMS prêt. Vérifie-le et envoie-le depuis l’application SMS.":"Chauffeur sélectionné : "+driver.name);
+ };
+ if(candidates.length===1&&!approximate){choose(candidates[0]);return;}
+ if(candidates.length){
+  const list=document.createElement("div");list.className="actions";list.dataset.dictatedDrivers="";
+  const prompt=document.createElement("p");prompt.textContent="Quel chauffeur as-tu dicté ?";
+  list.append(prompt);
+  for(const driver of candidates){
+   const button=document.createElement("button");button.type="button";button.textContent=driver.name;
+   button.onclick=()=>safe(()=>choose(driver));list.append(button);
+  }
+  container.append(list);
+ }else if(name)message("Aucun chauffeur correspondant à « "+name+" ». Choisis-le dans la liste.",true);
+ container.scrollIntoView({block:"start"});
 }
 let courseDictationRequest=null;
 for(const button of document.querySelectorAll("[data-dictate-course]")){
@@ -2697,8 +2794,11 @@ window.addEventListener("taxi-course-dictation",event=>safe(()=>{
  if(screen.hidden)return;
  if(detail.error)throw Error(detail.error);
  if(typeof detail.transcript!=="string"||!detail.transcript.trim())return;
- const recognized=courseFromDictation(detail.transcript,today());
  const form=screen.querySelector("form"),kind=screen.id==="apps"?"apps":form.dataset.kind||"free";
+ const transcript=detail.transcript.trim();
+ const send=/^(?:s'il te pla[iî]t[ ,]+)?(?:envoie|envoyer)\s+(?:(?:la|cette)\s+(?:course|r[ée]servation)|un\s+(?:message|sms))\s+(?:[àa]|au)\s+([^.!?]+)[.!?]*$/iu.exec(transcript);
+ if(send&&(kind==="reservation"||kind==="direct")){selectDictatedDriver(form,send[1].trim(),true);return;}
+ const recognized=courseFromDictation(transcript,today());
  const state=controller.snapshot(),warnings=[];
  const previousContact=form.elements.namedItem("contactId")?.value;
  for(const point of ["from","to"]){
@@ -2743,19 +2843,17 @@ window.addEventListener("taxi-course-dictation",event=>safe(()=>{
    if(contacts.length===1){contactField.value=contacts[0].id;applied=true;}
    else{contactField.value="";warnings.push("contact "+contactName+" à vérifier");}
   }
-  if(recognized.driver){
-   const drivers=state.drivers.filter(row=>words(row.name).join(" ")===words(recognized.driver).join(" "));
-   if(drivers.length===1){form.elements.driverId.value=drivers[0].id;applied=true;}
-   else warnings.push("chauffeur à vérifier");
-  }
-  if(recognized.contact||contactName||recognized.driver)form.querySelector("details").open=true;
+  if(recognized.contact||contactName)form.querySelector("details").open=true;
  }
- if(!applied&&!warnings.length)throw Error("Aucun champ reconnu. Réessaie en précisant le départ, la destination ou le montant.");
+ const pickDriver=(kind==="reservation"||kind==="direct")&&recognized.pickDriver;
+ if(!applied&&!warnings.length&&!pickDriver)throw Error("Aucun champ reconnu. Réessaie en précisant le départ, la destination ou le montant.");
  if(kind!=="apps"){
-  if(recognized.fixedPrice||recognized.commission!==undefined||recognized.notes||(kind==="reservation"&&recognized.stops?.length))form.querySelector("details").open=true;
+  const options=form.querySelector("details");
+  if(Object.keys(recognized).some(name=>options.contains(form.elements.namedItem(name)))||(kind==="reservation"&&recognized.stops?.length))options.open=true;
   saveCourseDraft(form);
  }
- message(warnings.length?"Dictée traitée : "+warnings.join(", ")+".":"Champs reconnus remplis. Vérifie le formulaire.");
+ message(warnings.length?"Dictée traitée : "+warnings.join(", ")+".":applied?"Champs reconnus remplis. Vérifie le formulaire.":"Choisis le chauffeur.");
+ if(pickDriver)selectDictatedDriver(form,recognized.driver);
 }));
 
 // Persistent local drafts, separate from committed courses and accounting.

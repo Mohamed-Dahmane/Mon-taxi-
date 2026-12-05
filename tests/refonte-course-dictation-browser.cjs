@@ -13,11 +13,19 @@ const create=require("../refonte/course-controller");
    for(const [id,name,phone] of [["day","Day","+32470000011"],["night","Night","+32470000012"],["papa","Papa","+32470000013"]]){
     fixture.saveDirectory("contacts",{id,name,hotelId:"doubletree",phone});
    }
+   for(const [id,name,phone,category] of [
+    ["yassine","Yassine Bekay","+32470000021","van"],
+    ["alex","TX Alexy Hybride","+32470000022","car"],
+    ["marc","Marc TX","+32470000023","car"],
+    ["apit","TX Calipit","+32470000024","car"],
+    ["redouane","Redouane Chicago Back","+32470000025","car"],
+    ["seb","Sébastien Dupont","+32470000026","car"]
+   ])fixture.saveDirectory("drivers",{id,name,phone,category});
    await context.addInitScript(state=>{
     const key="mon-taxi-android-refonte:v1";
     if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({version:1,state}));
     window.TaxiCourseVoice={start:token=>{window.voiceToken=token;}};
-    window.TaxiContacts={navigateWaze:()=>{},activateCourseBubble:()=>{}};
+    window.smsLinks=[];window.TaxiContacts={navigateWaze:()=>{},activateCourseBubble:()=>{},open:url=>window.smsLinks.push(url)};
    },fixture.snapshot());
    await context.route("**/*",route=>{
     const url=new URL(route.request().url()),file=url.pathname.slice(1)||"interface.html";
@@ -38,14 +46,14 @@ const create=require("../refonte/course-controller");
     await input.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
    }
    await longPress('#home [data-go=reservation]');
-   await page.locator("#reservation-room").fill("204");
+   await page.locator("#reservation-room").fill("999");
    const dictation=page.locator("#reservation-dictate");
    const receive=transcript=>page.evaluate(transcript=>window.dispatchEvent(new CustomEvent("taxi-course-dictation",{detail:{token:window.voiceToken,transcript}})),transcript);
    const fields=names=>Promise.all(names.map(name=>page.locator("#reservation-"+name).inputValue()));
    const courses=()=>page.evaluate(()=>JSON.parse(localStorage.getItem("mon-taxi-android-refonte:v1")).state.courses);
    assert.ok(await dictation.isDisabled());
-   await receive("Nous sommes le 5. Demain réservation au DoubleTree 5h15 un van pour l'aéroport de Bruxelles international. Il y a une commission de 10 euros.");
-   assert.deepEqual(await fields(["from","to","date","time","vehicle","commission","room","hotel"]),["DoubleTree","Aéroport de Bruxelles","2026-12-06","05:15","van","10","204","doubletree"]);
+   await receive("Nous sommes le 5. Demain réservation au double tri 5h15 un van pour aller à Charleroi. La chambre numéro deux cent quatre. Il y a une commission de 10 euros.");
+   assert.deepEqual(await fields(["from","to","date","time","vehicle","commission","room","hotel"]),["DoubleTree","Aéroport de Charleroi","2026-12-06","05:15","van","10","204","doubletree"]);
    assert.deepEqual(await courses(),[]);
    assert.equal(await page.locator("#reservation-contact").inputValue(),"night");
 
@@ -54,18 +62,38 @@ const create=require("../refonte/course-controller");
    assert.deepEqual(await fields(["from","time","commission","room","client","fixed-price"]),["DoubleTree","14:25","12","305","Jean Dupont","70,50"]);
    assert.match((await fields(["notes"]))[0],/2 valises.*3 personnes.*Aider la cliente/);
    assert.equal(await page.locator("#reservation-contact").inputValue(),"day");
-   for(const phrase of ["Papa est là.","Papa.","Pour Papa, je vais pour l'aéroport de Bruxelles international."]){
+   for(const phrase of ["Papa est là.","Papa.","Pour Papa, je vais pour aller à Charleroi."]){
     await page.locator("#reservation-contact").selectOption("day");
     await dictation.tap();
     await receive(phrase);
     assert.equal(await page.locator("#reservation-contact").inputValue(),"papa");
-    assert.equal(await page.locator("#reservation-to").inputValue(),"Aéroport de Bruxelles");
+    assert.equal(await page.locator("#reservation-to").inputValue(),"Aéroport de Charleroi");
    }
 
    await dictation.tap();
    await receive(null);
    assert.deepEqual(await fields(["time","commission"]),["14:25","12"]);
    assert.deepEqual(errors,[]);
+   await page.locator("#reservation-vehicle").selectOption("car");
+   for(const [name,id] of [["Alex","alex"],["T X Alexy hybride","alex"],["Marc","marc"],["Apit","apit"],["Redouane Chicago Bak","redouane"],["Yacine","yassine"]]){
+    await page.locator("#reservation details").evaluate(el=>el.open=false);
+    await dictation.tap();
+    await receive("Et le chauffeur ce sera "+name);
+    assert.ok(await page.locator("#reservation-driver").isVisible());
+    assert.equal(await page.locator("#reservation-driver").inputValue(),id);
+    assert.deepEqual(await page.evaluate(()=>window.smsLinks),[]);
+   }
+   await dictation.tap();
+   await receive("Envoyer un message à Sebastiem");
+   assert.equal((await page.evaluate(()=>window.smsLinks)).length,0);
+   assert.ok(await page.getByRole("button",{name:"Sébastien Dupont",exact:true}).isVisible());
+   await dictation.tap();
+   await receive("Envoyer la course à Yacine.");
+   const [sms]=await page.evaluate(()=>window.smsLinks);
+   assert.match(sms,/^sms:\+32470000021\?body=/);
+   assert.match(decodeURIComponent(sms),/Départ : DoubleTree.*Destination : Aéroport de Charleroi.*Chambre : 305.*Prix fixe : 70,50 €/s);
+   assert.doesNotMatch(decodeURIComponent(sms),/commission/i);
+   assert.deepEqual(await courses(),[]);
    await page.locator("#reservation form button[type=submit]").click();
    const [course]=await courses();
    assert.equal(course.scheduledAt,"2026-12-06T14:25");
