@@ -175,12 +175,43 @@ function makeCore(){
   const rows=[...(s.expenseRows||[]).filter(r=>r.id!==next.id),next];validateExpenses(rows);return {...s,expenseRows:rows};
  }
  function removeExpense(s,id){return {...s,expenseRows:(s.expenseRows||[]).filter(r=>r.id!==id)};}
+ // Les corrections sont des écritures locales traçables, pas de nouveaux paiements.
+ function cashActual(c){
+  const last=c?.cashCorrections?.at(-1);
+  return {amountCents:last?.amountCents??c?.payment?.amountCents??0,tipCents:last?.tipCents??c?.tipCents??0};
+ }
+ function validateCashCorrections(c){
+  if(c.cashCorrections===undefined)return;
+  const p=c.payment,rows=c.cashCorrections;
+  if(c.status!=="archived"||p?.method!=="cash"||!Array.isArray(rows)||!rows.length||rows.length>100)throw Error("Correction espèces incohérente");
+  let before=p.amountCents,previousTime=Date.parse(p.paidAt);
+  const base=p.amountCents-(c.tipCents||0);
+  for(const row of rows){
+   const time=Date.parse(row?.recordedAt);
+   if(!row||!validAmount(row.amountCents)||row.amountCents<=0||row.amountCents>9999900||row.previousCents!==before||row.amountCents===before||row.tipCents!==Math.max(0,row.amountCents-base)||typeof row.recordedAt!=="string"||!Number.isFinite(time)||time<previousTime)throw Error("Correction espèces invalide");
+   before=row.amountCents;previousTime=time;
+  }
+  if(c.refund&&previousTime>Date.parse(c.refund.recordedAt))throw Error("Correction postérieure au remboursement");
+ }
+ function correctCash(s,id,amountCents,expectedCents){
+  const c=s.courses.find(x=>x.id===id),p=s.ledger.find(x=>x.courseId===id);
+  if(!c||c.status!=="archived"||p?.method!=="cash"||c.refund||c.refundPending||c.cancelledAt)throw Error("Correction réservée aux encaissements espèces non remboursés.");
+  if(!validAmount(amountCents)||amountCents<=0||amountCents>9999900)throw Error("Montant réellement reçu invalide.");
+  const current=cashActual(c);
+  if(expectedCents!==current.amountCents)throw Error("Le montant a changé. Rouvre la course.");
+  if(amountCents===current.amountCents)return s;
+  const base=p.amountCents-(c.tipCents||0);
+  const row={previousCents:current.amountCents,amountCents,tipCents:Math.max(0,amountCents-base),recordedAt:new Date().toISOString()};
+  const next={...c,cashCorrections:[...(c.cashCorrections||[]),row]};
+  validateCashCorrections(next);
+  return {...s,courses:s.courses.map(x=>x.id===id?next:x)};
+ }
  // Contre-écriture locale, uniquement après remboursement réellement effectué.
  function recordRefund(s,id,day,amountCents,proof){
   const c=s.courses.find(x=>x.id===id),p=s.ledger.find(x=>x.courseId===id);
   if(!c||c.status!=="archived"||!p||!["cash","sumup"].includes(p.method)||c.refund)throw Error("Course non remboursable ou déjà remboursée");
   if(!validDay(day)||day<paymentDay(p.paidAt)||day>paymentDay(new Date().toISOString()))throw Error("Date de remboursement invalide");
-  if(!validAmount(amountCents)||amountCents<=0||amountCents>p.amountCents)throw Error("Montant de remboursement invalide");
+  if(!validAmount(amountCents)||amountCents<=0||amountCents>(p.method==="cash"?cashActual(c).amountCents:p.amountCents))throw Error("Montant de remboursement invalide");
   if(c.refundPending&&(!proof||proof.eventId==null||proof.reference!==p.reference||c.refundPending.amountCents!==amountCents))throw Error("Remboursement bancaire en attente de confirmation");
   const refund={amountCents,day,recordedAt:new Date().toISOString()};
   if(proof){refund.eventId=String(proof.eventId);refund.verifiedBy="sumup";}
@@ -268,8 +299,9 @@ function makeCore(){
    const c=index.byId.get(p.courseId);
    if(c?.refund?.day===day){if(p.method==="cash")cash-=c.refund.amountCents;else cardGross-=c.refund.amountCents;}
    if(index.days.get(p.courseId)!==day)continue;
-   paidCourseGross+=p.amountCents;tips+=c?.tipCents||0;
-   if(p.method==="cash")cash+=p.amountCents;
+   const actual=p.method==="cash"&&c?cashActual(c):{amountCents:p.amountCents,tipCents:c?.tipCents||0};
+   paidCourseGross+=actual.amountCents;tips+=actual.tipCents;
+   if(p.method==="cash")cash+=actual.amountCents;
    else if(p.method==="sumup"){cardGross+=p.amountCents;fee+=Math.round(p.amountCents*169/10000);}
   }
   hotelCommission=(index.commissionByDay.get(day)||[]).reduce((n,v)=>n+v,0);
@@ -464,6 +496,7 @@ function makeCore(){
    if(c.placeRefs!==undefined)withPlaceRefs(c,c.placeRefs);
    if(c.stops!==undefined&&(!Array.isArray(c.stops)||c.stops.some(x=>typeof x!=="string"||!x.trim()||x.length>250)))throw Error("Arrêts intermédiaires invalides");
    if(c.stopIndex!==undefined&&(!Number.isSafeInteger(c.stopIndex)||c.stopIndex<0||c.stopIndex>(c.stops||[]).length))throw Error("Progression des arrêts invalide");
+   validateCashCorrections(c);
    if(c.receiptIdentity!==undefined){if(c.status!=="archived"||c.payment?.method!=="cash")throw Error("Identité de reçu incompatible");validateReceiptProfile(c.receiptIdentity);}
    if(c.commissionCents!==undefined&&!validAmount(c.commissionCents))throw Error("Commission invalide");
    if(c.tipCents!==undefined&&(!validAmount(c.tipCents)||(c.tipCents>0&&(!["awaiting_payment","payment_pending","archived"].includes(c.status)||c.tipCents>=(c.payment?.amountCents??c.paymentDraftCents??0)))))throw Error("Pourboire incohérent");
@@ -486,7 +519,7 @@ function makeCore(){
    }
    if(c.refund!==undefined){
     const p=s.ledger.find(x=>x.courseId===c.id),r=c.refund;
-    if(!r||c.status!=="archived"||!p||!["cash","sumup"].includes(p.method)||!validAmount(r.amountCents)||r.amountCents<=0||r.amountCents>p.amountCents||!validDay(r.day)||r.day<paymentDay(p.paidAt)||typeof r.recordedAt!=="string"||!Number.isFinite(Date.parse(r.recordedAt))||r.day>paymentDay(r.recordedAt))throw Error("Remboursement incohérent");
+    if(!r||c.status!=="archived"||!p||!["cash","sumup"].includes(p.method)||!validAmount(r.amountCents)||r.amountCents<=0||r.amountCents>(p.method==="cash"?cashActual(c).amountCents:p.amountCents)||!validDay(r.day)||r.day<paymentDay(p.paidAt)||typeof r.recordedAt!=="string"||!Number.isFinite(Date.parse(r.recordedAt))||r.day>paymentDay(r.recordedAt))throw Error("Remboursement incohérent");
    }
   }
   for(const key of ["entries","fixed"])if(s[key]!==undefined&&(!s[key]||typeof s[key]!=="object"||Array.isArray(s[key])))throw Error("Comptabilité invalide");
@@ -533,7 +566,7 @@ function makeCore(){
   if(s.courses.some(c=>c.status==="payment_pending"||c.refundPending))throw Error("Sauvegarde contenant un paiement incertain : restauration interdite.");
   return s;
  }
- return {saveRecurring,removeRecurring,recurringTotal,saveExpense,removeExpense,periodTotals,savePersonalPlace,importPersonalPlaces,removePersonalPlace,nearbyPersonalPlaces,archivedMatches,validPlaceId,withPlaceRefs,defaultAirportCommission,commissionMessage,doubleTreeOrder,doubleTreePot,saveFreeCommission,removeFreeCommission,directoryMatches,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,saveRideAmount,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,addAppReceipt,appReceiptTotals,setFixed,fixedRows,saveFixedRow,removeFixedRow,dayTotals,monthTotals,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory};
+ return {cashActual,correctCash,saveRecurring,removeRecurring,recurringTotal,saveExpense,removeExpense,periodTotals,savePersonalPlace,importPersonalPlaces,removePersonalPlace,nearbyPersonalPlaces,archivedMatches,validPlaceId,withPlaceRefs,defaultAirportCommission,commissionMessage,doubleTreeOrder,doubleTreePot,saveFreeCommission,removeFreeCommission,directoryMatches,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,saveRideAmount,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,addAppReceipt,appReceiptTotals,setFixed,fixedRows,saveFixedRow,removeFixedRow,dayTotals,monthTotals,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory};
 }
 if(typeof module==='object'&&module.exports)module.exports=makeCore();
 else if(typeof window!=='undefined')window.TaxiCleanCore=makeCore();

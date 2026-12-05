@@ -35,7 +35,7 @@ const storage={
  }
 };
 let controller,selected=null,cashDraft=null,sumupDraft=null,restoreDraft=null,tipDraft=null;
-let receiptCourse=null,receiptReturn='success',successCourse=null;const receiptVerified=new Map();
+let receiptCourse=null,receiptReturn='success',successCourse=null,receiptRectified=false;const receiptVerified=new Map();
 let hotelEdit=null,personDraft=null,contactRequest=null,deleteDraft=null;
 function message(value="",error=false){$('status').textContent=value;$('status').dataset.error=String(error);}
 function safe(action){try{message();action();}catch(e){message(e.message||"Action impossible",true);}}
@@ -135,7 +135,8 @@ $("signature-edit").onclick=()=>safe(()=>{displayReceiptProfile(controller.snaps
 $("signature-cancel").onclick=()=>{loadReceiptProfile();message("Modifications annulées. Signature enregistrée conservée.");};
 function cashReceipt(id){
  const c=controller.snapshot().courses.find(x=>x.id===id),p=c?.payment;if(c?.status!=="archived"||p?.method!=="cash")throw Error("Aucun paiement espèces confirmé.");
- const ident=c.receiptIdentity;return {remark:$("receipt-remark").value.trim(),reference:p.reference,paidAt:p.paidAt,amountCents:p.amountCents,route:[c.from,c.to].filter(Boolean).join(" → "),vehicle:c.vehicle==="van"?"Van":"",driverNumber:ident?.driverNumber||"",strokes:ident?.enabled?ident.strokes:[],signaturePng:ident?.enabled?ident.signaturePng||"":"",refundCents:c.refund?.amountCents||0,tipIncluded:(c.tipCents||0)>0};
+ const revision=receiptRectified&&c.cashCorrections?.length||0,actual=revision?window.TaxiCleanCore.cashActual(c):{amountCents:p.amountCents,tipCents:c.tipCents||0};
+ const ident=c.receiptIdentity;return {remark:$("receipt-remark").value.trim(),reference:p.reference+(revision?":rectif:"+revision:""),paidAt:p.paidAt,amountCents:actual.amountCents,route:[c.from,c.to].filter(Boolean).join(" → "),vehicle:c.vehicle==="van"?"Van":"",driverNumber:ident?.driverNumber||"",strokes:ident?.enabled?ident.strokes:[],signaturePng:ident?.enabled?ident.signaturePng||"":"",refundCents:c.cashCorrections?.length&&!revision?0:c.refund?.amountCents||0,tipIncluded:actual.tipCents>0,...(revision?{originalReference:p.reference,originalAmountCents:p.amountCents,correctionRevision:revision,correctedAt:c.cashCorrections.at(-1).recordedAt}: {})};
 }
 function cardReceipt(id){
  const c=controller.snapshot().courses.find(x=>x.id===id),p=c?.payment;
@@ -146,7 +147,7 @@ function cardReceipt(id){
 function receiptData(id){
  const c=controller.snapshot().courses.find(x=>x.id===id),p=c?.payment;
  if(c?.status!=="archived"||!p?.reference||!Number.isSafeInteger(p.amountCents))throw Error("Aucun paiement confirmé.");
- if(p.method==="cash"){const r=cashReceipt(id);return "TAXIMO TRANSPORT\nReçu espèces / Cash receipt\n"+euros(r.amountCents)+" — Payé / Paid\n"+new Date(r.paidAt).toLocaleString("fr-BE",{timeZone:"Europe/Brussels"})+"\nTransport taxi / Taxi service"+(r.route?"\n"+r.route:"")+(r.vehicle?"\n"+r.vehicle:"")+"\nRéférence / Reference : "+r.reference+(r.driverNumber?"\nN° chauffeur / Driver ID : "+r.driverNumber:"")+(r.tipIncluded?"\nTip included":"")+(r.refundCents?"\nRemboursement / Refund : "+euros(r.refundCents):"");}
+ if(p.method==="cash"){const r=cashReceipt(id);return "TAXIMO TRANSPORT\n"+(r.correctionRevision?"Rectificatif espèces / Corrected cash receipt\nMontant initial : "+euros(r.originalAmountCents)+"\n":"Reçu espèces / Cash receipt\n")+euros(r.amountCents)+" — Payé / Paid\n"+new Date(r.paidAt).toLocaleString("fr-BE",{timeZone:"Europe/Brussels"})+"\nTransport taxi / Taxi service"+(r.route?"\n"+r.route:"")+(r.vehicle?"\n"+r.vehicle:"")+"\nRéférence / Reference : "+r.reference+(r.driverNumber?"\nN° chauffeur / Driver ID : "+r.driverNumber:"")+(r.tipIncluded?"\nTip included":"")+(r.refundCents?"\nRemboursement / Refund : "+euros(r.refundCents):"");}
  if(p.method!=="sumup")throw Error("Paiement inconnu.");
  const v=receiptVerified.get(p.reference);
  const details=v&&v.amountCents===p.amountCents?"\nDonnées vérifiées via l’API SumUp"+(v.business?"\nCommerçant : "+v.business:"")+(v.vat?"\nTVA : "+v.vat:"")+(v.number?"\nN° de reçu : "+v.number:""):"\nJustificatif local, données officielles non consultées.";
@@ -194,8 +195,8 @@ document.addEventListener("input",event=>{
 document.addEventListener("change",event=>{
  if(event.target.id==="receipt-remark") requestReceiptPreview();
 });
-function openReceipt(id,back){
- tipDraft=null;
+function openReceipt(id,back,rectified=false){
+ receiptRectified=rectified;tipDraft=null;
  $("receipt-phone").value="";$("receipt-email").value="";$("receipt-email").inputMode="none";$("receipt-remark").disabled=false;$("receipt-remark").value="";
  const body=receiptData(id);receiptCourse=id;receiptReturn=back;$("receipt-close-course").hidden=back!=="success";$("receipt-summary").textContent=body;
  const cash=controller.snapshot().courses.find(x=>x.id===id).payment.method==="cash";
@@ -1449,11 +1450,28 @@ function card(c,archived=false){
   }
  }
  if(archived&&c.payment){
-  if(["cash","sumup"].includes(c.payment.method)){const receipt=document.createElement("button");receipt.type="button";receipt.textContent="Justificatif de paiement";receipt.dataset.receiptCourse=c.id;box.append(receipt);}
-  const pay=document.createElement("p");pay.textContent=(c.payment.method==="cash"?"Espèces":"Carte")+" · "+euros(c.payment.amountCents);if(c.payment.paidAt)pay.textContent+=" · Encaissée le "+new Date(c.payment.paidAt).toLocaleString("fr-BE",{timeZone:"Europe/Brussels",dateStyle:"short",timeStyle:"short"});
+  if(["cash","sumup"].includes(c.payment.method)){const receipt=document.createElement("button");receipt.type="button";receipt.textContent=c.cashCorrections?.length?"Justificatif de paiement initial":"Justificatif de paiement";receipt.dataset.receiptCourse=c.id;box.append(receipt);}
+  const actual=window.TaxiCleanCore.cashActual(c),editableCash=c.payment.method==="cash"&&!c.refund&&!c.refundPending&&!c.cancelledAt;
+  const pay=document.createElement(editableCash?"button":"p");if(editableCash){pay.type="button";pay.setAttribute("aria-label","Corriger le montant encaissé en espèces");}
+  pay.textContent=(c.payment.method==="cash"?"Espèces":"Carte")+" · "+euros(actual.amountCents);if(c.payment.paidAt)pay.textContent+=" · Encaissée le "+new Date(c.payment.paidAt).toLocaleString("fr-BE",{timeZone:"Europe/Brussels",dateStyle:"short",timeStyle:"short"});
   box.append(pay);
+  if(c.cashCorrections?.length){
+   const history=document.createElement("details");const title=document.createElement("summary");title.textContent="Corrections espèces · "+c.cashCorrections.length;history.append(title);
+   const initial=document.createElement("p");initial.textContent="Montant enregistré initialement : "+euros(c.payment.amountCents)+" · Tarif initial : "+euros(c.payment.amountCents-(c.tipCents||0));history.append(initial);
+   for(const row of c.cashCorrections){const line=document.createElement("p");line.textContent=new Date(row.recordedAt).toLocaleString("fr-BE",{timeZone:"Europe/Brussels",dateStyle:"short",timeStyle:"short"})+" · "+euros(row.previousCents)+" → "+euros(row.amountCents)+" (pourboire "+euros(row.tipCents)+")";history.append(line);}
+   const rect=document.createElement("button");rect.type="button";rect.dataset.receiptCourse=c.id;rect.dataset.receiptRectified="true";rect.textContent="Justificatif rectificatif";box.append(history,rect);
+  }
+  if(editableCash){
+   const panel=document.createElement("div");panel.className="card";panel.hidden=true;const label=document.createElement("label");label.className="field";label.textContent="Montant réellement encaissé (€)";
+   const amount=document.createElement("input");amount.type="text";amount.inputMode="none";amount.setAttribute("data-money","");amount.value=(actual.amountCents/100).toFixed(2).replace(".",",");label.append(amount);
+   const note=document.createElement("p");note.textContent="Correction locale : aucun nouveau paiement ni nouveau reçu automatique. Le tarif initial reste conservé ; tout supplément est compté en pourboire.";
+   const yes=document.createElement("button");yes.type="button";yes.textContent="Enregistrer la correction espèces";const no=document.createElement("button");no.type="button";no.textContent="Annuler la correction";
+   panel.append(label,note,yes,no);box.append(panel);
+   pay.onclick=()=>{panel.hidden=!panel.hidden;};no.onclick=()=>{closeMoneyPad();panel.hidden=true;};
+   yes.onclick=()=>safe(()=>{if($("archives").hidden)throw Error("Ouvre l’historique.");const cents=entryCents(amount.value);if(cents!==actual.amountCents&&!confirm("Confirmer le montant réellement encaissé : "+euros(cents)+" ?"))return;controller.correctCash(c.id,cents,actual.amountCents);closeMoneyPad();renderLists();renderCashTotals();message("Montant espèces corrigé. Aucun nouveau paiement.");});
+  }
   if(c.refund){
-   const note=document.createElement("p");note.className="refund-notice";note.textContent=(c.refund.amountCents===c.payment.amountCents?"Remboursée":"Remboursée partiellement")+" · "+euros(c.refund.amountCents)+" · "+c.refund.day;box.append(note);
+   const note=document.createElement("p");note.className="refund-notice";note.textContent=(c.refund.amountCents===actual.amountCents?"Remboursée":"Remboursée partiellement")+" · "+euros(c.refund.amountCents)+" · "+c.refund.day;box.append(note);
   }else if(c.payment.method==="sumup"&&typeof window.TaxiRefund?.request==="function"){
    const note=document.createElement("p");note.setAttribute("role","status");note.textContent=refundMessages.get(c.id)||(c.refundPending?"Remboursement en attente de vérification officielle.":"Remboursement bancaire SumUp · les frais initiaux restent comptabilisés.");
    box.append(note);
@@ -1478,7 +1496,7 @@ function card(c,archived=false){
    const panel=document.createElement("div");panel.className="card";panel.hidden=true;
    const note=document.createElement("p");note.textContent=c.payment.method==="sumup"?"SumUp · uniquement après remboursement confirmé dans SumUp. Aucun remboursement bancaire déclenché ici. Les frais estimés et commissions restent inchangés.":"Espèces · uniquement après avoir rendu l’argent. Les commissions restent inchangées.";
    const amountLabel=document.createElement("label");amountLabel.className="field";amountLabel.textContent="Montant remboursé (€)";
-   const amount=document.createElement("input");amount.type="text";amount.inputMode="none";amount.setAttribute("data-money","");amount.value=(c.payment.amountCents/100).toFixed(2).replace(".",",");amountLabel.append(amount);
+   const amount=document.createElement("input");amount.type="text";amount.inputMode="none";amount.setAttribute("data-money","");amount.value=(actual.amountCents/100).toFixed(2).replace(".",",");amountLabel.append(amount);
    const label=document.createElement("label");label.className="field";label.textContent="Date effective du remboursement ";
    const date=document.createElement("input");date.type="date";date.min=window.TaxiCleanCore.paymentDay(c.payment.paidAt);date.max=today();date.value=today();label.append(date);
    const yes=document.createElement("button");yes.type="button";yes.textContent="Confirmer le remboursement effectué";
@@ -1866,7 +1884,7 @@ document.addEventListener("click",e=>{
  if(b.id==="receipt-profile-save"){safe(()=>{if(!signatureEditing)throw Error("Profil protégé.");if(!confirm("Enregistrer ce profil et cette signature pour les prochains reçus espèces ? Les anciens reçus restent inchangés."))return;controller.setReceiptProfile({driverNumber:$("receipt-driver").value.trim(),enabled:$("signature-enabled").checked,strokes:signatureStrokes.filter(s=>s.length>=2),...(signaturePng?{signaturePng}:{})});loadReceiptProfile();message("Préférences de reçu enregistrées.");});return;}
  if(b.id==="signature-clear"){if(!signatureEditing||!confirm("Effacer la signature du brouillon ? La signature enregistrée reste intacte tant que tu ne confirmes pas."))return;signaturePng="";signatureStrokes=[];activeStroke=null;$("signature-enabled").checked=false;drawSignature(pad,[]);return;}
  if(b.id==="receipt-open"){safe(()=>openReceipt(successCourse,"success"));return;}
- if(b.dataset.receiptCourse){safe(()=>openReceipt(b.dataset.receiptCourse,"archives"));return;}
+ if(b.dataset.receiptCourse){safe(()=>openReceipt(b.dataset.receiptCourse,"archives",b.dataset.receiptRectified==="true"));return;}
  if(b.id==="receipt-back"){safe(()=>show(receiptReturn));return;}
  if(b.id==="receipt-preview-retry"){safe(()=>requestReceiptPreview());return;}
  if(b.id==="receipt-confirm-preview"){safe(()=>{if(!previewReady||previewConfirmed||$("receipt").hidden)throw Error("Aperçu non disponible.");const cash=controller.snapshot().courses.find(x=>x.id===receiptCourse)?.payment?.method==="cash";if(typeof window.TaxiReceipt?.confirmPng!=="function")throw Error("Confirmation Android indisponible.");b.disabled=true;$("receipt-status").textContent="Conservation du reçu…";window.TaxiReceipt.confirmPng(String(previewSequence),JSON.stringify(cash?cashReceipt(receiptCourse):cardReceipt(receiptCourse)),!cash);});return;}

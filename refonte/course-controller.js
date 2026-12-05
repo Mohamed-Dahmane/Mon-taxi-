@@ -274,6 +274,7 @@ function create(core,sumupEvent,storage){
     prepareRefund(id,amountCents){commit(core.prepareRefund(state,id,amountCents));return clone(get(id))},
     confirmRefund(id,result){commit(core.confirmRefund(state,id,result));return clone(get(id))},
     refund(id,day,amountCents){commit(core.recordRefund(state,id,day,amountCents));return clone(get(id))},
+    correctCash(id,cents,expectedCents){commit(core.correctCash(state,id,cents,expectedCents));return clone(get(id));},
     cash(id,cents,tipCents=0){commit(core.recordCash(state,id,cents,tipCents));return clone(get(id))},
     savePaymentDraft(id,cents,explicit=false,tipCents=0){commit(core.savePaymentDraft(state,id,cents,explicit,tipCents));return clone(get(id));},
     saveRideAmount(id,cents){commit(core.saveRideAmount(state,id,cents));return clone(get(id));},

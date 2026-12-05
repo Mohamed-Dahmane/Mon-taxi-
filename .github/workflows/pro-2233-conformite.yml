@@ -17,6 +17,8 @@ jobs:
       - name: Vérifier les changements de conformité et les dépendances
         run: |
           node tests/refonte-conformite-2233.cjs
+          node tests/refonte-cash-correction.cjs
+          node tests/refonte-tip.cjs
           node tests/refonte-reliability.cjs
           node tests/refonte-fixed-costs.cjs
           node tests/refonte-app-receipts.cjs
@@ -39,6 +41,7 @@ jobs:
           command -v google-chrome || npx playwright install --with-deps chromium
           export CHROME_PATH="$(command -v google-chrome || true)"
           export TAXI_BROWSER_WIDTHS=360,412
+          node tests/refonte-cash-correction.cjs --browser
           node tests/refonte-conformite-2233.cjs --browser
           node tests/refonte-ergonomie-audit.cjs
           node tests/refonte-position-name-browser.cjs
