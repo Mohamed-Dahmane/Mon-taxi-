@@ -14,7 +14,7 @@ assert.match(overlay,/FLAG_NOT_FOCUSABLE/);
 assert.match(overlay,/FLAG_ACTIVITY_NEW_TASK/);
 assert.match(overlay,/returning\.equals\(state\.getString\("activeCourse",null\)\)/);
 assert.match(bridge,/if\(!found\)\{\s*wazeState\(\)\.edit\(\)\.remove\("activeCourse"\)\.remove\("returnCourse"\)\.apply\(\);\s*overlay\.hide\(\);/);
-assert.match(main,/onDestroy\(\)\{if\(taxiContacts!=null\)taxiContacts\.detachOverlay\(\)/);
+assert.match(main,/onDestroy\(\)\{[^}]*stopTaxiArrivalListener\(\);if\(taxiContacts!=null\)taxiContacts\.detachOverlay\(\)/);
 assert.doesNotMatch(main,/onDestroy\(\)[^\n]*hideBubble/);
 assert.match(overlay,/detach\(TaxiContactsBridge owner\)\{if\(bridge\.get\(\)==owner\)bridge\.clear\(\);\}/);
 const html=fs.readFileSync("refonte/interface.html","utf8");
