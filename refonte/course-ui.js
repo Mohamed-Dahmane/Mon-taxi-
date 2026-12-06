@@ -1425,7 +1425,7 @@ function loadFromPlanning(c,afterLoad){
  const contact=controller.snapshot().contacts.find(item=>item.id===loaded.contactId&&item.hotelId===loaded.hotelId);
  const phone=commissionWhatsAppPhone(contact?.phone);
  if(typeof window.TaxiContacts?.open!=="function")throw Error("Course chargée. L’ouverture de WhatsApp nécessite Android.");
- window.TaxiContacts.open("https://wa.me/"+phone+"?text="+encodeURIComponent(draft.text));
+ window.TaxiContacts.open("https://wa.me/"+phone);
 }
 function openDriverAssignmentSms(course,driver,payDirectly){
  if(course.commissionPaidOnSite)return false;
@@ -1490,31 +1490,30 @@ function card(c,archived=false){
   renderLists();renderCashTotals();message("Course placée dans la corbeille pour 30 jours.");
  };
  menu.append(more);
+ let assign;
  if(!archived&&!c.cancelledAt&&c.status==="planned"){
-  const assign=document.createElement("button");assign.type="button";assign.textContent="Attribuer chauffeur";
+  assign=document.createElement("button");assign.type="button";assign.textContent="Attribuer à un chauffeur";
   const chooser=document.createElement("dialog");chooser.className="card course-driver-picker";
   chooser.setAttribute("aria-label","Choisir un chauffeur");
   assign.setAttribute("aria-haspopup","dialog");
   const vehicleNeeded=c.vehicle==="van"||c.vehicleType==="van";
-  const vehicleLabel=document.createElement("label");vehicleLabel.className="field";vehicleLabel.textContent="Critère véhicule";
-  const filter=document.createElement("select");filter.setAttribute("aria-label","Critère véhicule");
-  for(const [value,label] of [["","Voiture ou van"],["car","Voiture"],["van","Van"]]){
-   const option=document.createElement("option");option.value=value;option.textContent=label;option.disabled=vehicleNeeded&&value!=="van";filter.append(option);
+  const categoryLabel=document.createElement("label");categoryLabel.className="field";categoryLabel.textContent="Catégorie de chauffeur";
+  const filter=document.createElement("select");
+  for(const [value,label] of [["car","Voiture normale"],["van","Van"],["night","Nuit"]]){
+   filter.add(new Option(label,value));
   }
-  filter.value=vehicleNeeded?"van":"";vehicleLabel.append(filter);
-  const shiftLabel=document.createElement("label"),shift=document.createElement("select");
-  shiftLabel.className="field";shiftLabel.append(document.createTextNode("Disponibilité "),shift);
-  for(const [value,label] of [["","Jour et nuit"],["day","Jour"],["night","Nuit"]]){
-   shift.add(new Option(label,value));
-  }
+  categoryLabel.append(filter);
+  const compatibility=document.createElement("p");compatibility.className="muted";
+  compatibility.textContent="Cette course nécessite un chauffeur Van.";
   const search=document.createElement("input");search.type="search";search.placeholder="Rechercher un chauffeur";search.setAttribute("aria-label","Rechercher un chauffeur");
   const choices=document.createElement("div");choices.className="actions";
   const directPayLabel=document.createElement("label"),payDirectly=document.createElement("input");
   payDirectly.type="checkbox";directPayLabel.hidden=!!c.commissionPaidOnSite;directPayLabel.append(payDirectly,document.createTextNode(" Payer directement"));
   const populate=()=>{
    choices.replaceChildren();
-   const choose=(id,label)=>{
-    const button=document.createElement("button");button.type="button";button.textContent=label;
+   compatibility.hidden=!vehicleNeeded;
+   const choose=(id,label,disabled=false)=>{
+    const button=document.createElement("button");button.type="button";button.textContent=label;button.disabled=disabled;
     button.onclick=()=>safe(()=>{
      const driver=id?controller.snapshot().drivers.find(row=>row.id===id):null;
      const updated=controller.assignDriver(c.id,id);
@@ -1525,16 +1524,20 @@ function card(c,archived=false){
     });choices.append(button);
    };
    choose("","Moi"+(!c.driverId?" · actuel":""));
-   for(const d of controller.snapshot().drivers.filter(d=>
-    (!filter.value||driverService(d).category===filter.value)&&matchesDriverService(d,"",shift.value)&&directorySearchMatch(d,search.value))){
-    choose(d.id,d.name+" · "+(driverService(d).category==="van"?"Van":"Voiture")+(d.id===c.driverId?" · actuel":""));
+   for(const driver of controller.snapshot().drivers){
+    if(!directorySearchMatch(driver,search.value))continue;
+    const service=driverService(driver);
+    const matches=filter.value==="night"?service.availability.night:service.category===filter.value;
+    if(!matches)continue;
+    const van=service.category==="van";
+    choose(driver.id,driver.name+" · "+(van?"Van":"Voiture")+(driver.id===c.driverId?" · actuel":""),vehicleNeeded&&!van);
    }
   };
   const close=document.createElement("button");close.type="button";close.textContent="Annuler l’attribution";
   close.onclick=()=>chooser.close();
-  assign.onclick=()=>{populate();chooser.showModal();};
-  filter.onchange=shift.onchange=populate;search.oninput=populate;
-  chooser.append(vehicleLabel,shiftLabel,search,directPayLabel,choices,close);menu.append(assign);box.append(chooser);
+  assign.onclick=()=>{filter.value="car";search.value="";payDirectly.checked=false;populate();chooser.showModal();};
+  filter.onchange=populate;search.oninput=populate;
+  chooser.append(categoryLabel,compatibility,search,directPayLabel,choices,close);box.append(chooser);
  }
  if(activeRide){
   // Une confirmation locale et visible, sans dépendre d’une boîte JavaScript Android.
@@ -1676,7 +1679,7 @@ function card(c,archived=false){
     const contact=controller.snapshot().contacts.find(x=>x.id===item.id);
     if(typeof window.TaxiContacts?.open!=="function")throw Error("Envoi disponible sur Android.");
     if(item.channel==="whatsapp"){
-     window.TaxiContacts.open("https://wa.me/"+commissionWhatsAppPhone(contact?.phone)+"?text="+encodeURIComponent(item.text));
+     window.TaxiContacts.open("https://wa.me/"+commissionWhatsAppPhone(contact?.phone));
     }else{
      const recipient=item.key.startsWith("correction:")?item.phone||contact?.phone:c.orderer?c.ordererPhone:c.phone||contact?.phone;
      const phone=String(recipient||"").replace(/[\s().-]/g,"").replace(/^00/,"+");
@@ -1750,7 +1753,11 @@ function card(c,archived=false){
  if(archived&&c.status==="awaiting_payment"&&Number.isSafeInteger(c.paymentDraftCents)){const due=document.createElement("p");due.textContent="À encaisser : "+euros(c.paymentDraftCents);box.append(due);}
  if(!archived&&c.status==="planned"){
   const load=document.createElement("button");load.type="button";load.className="primary";load.textContent=c.driverIsMe===false&&c.driverId?"Chargé par "+c.driverName:"Charger";
-  load.onclick=()=>safe(()=>loadFromPlanning(c));box.append(load);
+  load.onclick=()=>safe(()=>loadFromPlanning(c));
+  if(assign){
+   const actions=document.createElement("div");actions.className="grid";
+   actions.append(load,assign);box.append(actions);
+  }else box.append(load);
  }
  if(c.closureType!=="false"&&(!archived||c.status==="awaiting_payment")){
   const payment=c.status==="awaiting_payment"||c.status==="payment_pending";
@@ -1766,7 +1773,7 @@ function card(c,archived=false){
   }
   box.style.cursor="pointer";
   box.addEventListener("click",event=>{
-   if(event.defaultPrevented||event.target.closest("button,a,details,form,input,select,textarea,label,[role='button']"))return;
+   if(event.defaultPrevented||event.target.closest("button,a,details,dialog,form,input,select,textarea,label,[role='button']"))return;
    open.click();
   });
  }

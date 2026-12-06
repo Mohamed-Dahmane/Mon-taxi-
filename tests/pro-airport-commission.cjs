@@ -18,7 +18,8 @@ assert.equal(core.defaultAirportCommission("", "van", "A", "BRU", "dropoff", tru
 assert.equal(core.defaultAirportCommission("", "", "A", "CRL", "dropoff", true),30);
 for(const kind of ["reservation","direct"]){
  const fields={kind,commissionCents:2500,contactName:"Day",orderer:""};
- assert.equal(core.commissionMessage({...fields,hotelName:"The Standard"}).channel,"whatsapp");
+ assert.deepEqual(core.commissionMessage({...fields,hotelName:"The Standard"}),{channel:"whatsapp",text:""});
+ assert.deepEqual(core.commissionMessage({...fields,hotelName:"Deux Dominicaines",commissionCents:1000,to:"BRU",time:"12:00"}),{channel:"sms",text:"Deux Dominicaines 10"});
  assert.equal(core.commissionMessage({...fields,hotelName:"DoubleTree"}),null);
  assert.equal(core.commissionMessage({...fields,hotelName:"The Standard",orderer:"Autre personne"}).channel,"sms");
 }

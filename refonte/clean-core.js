@@ -307,10 +307,9 @@ function makeCore(){
  }
  function commissionMessage(c){
   if(!c||c.commissionPaidOnSite||c.closureType==="false"||(!c.hotelName&&!c.orderer)||!validAmount(c.commissionCents)||!c.commissionCents||doubleTreePot(c)||!(c.orderer||c.contactName))return null;
-  const initial=c.initialScheduledAt||c.scheduledAt||((c.date&&c.time)?c.date+"T"+c.time:"");
-  const actual=c.startedAt?new Intl.DateTimeFormat("fr-BE",{timeZone:"Europe/Brussels",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(c.startedAt)):initial.slice(11,16);
   const channel=!c.orderer&&/\bstandard\b/i.test(c.hotelName)?"whatsapp":"sms";
-  return {channel,text:"Commission"+(c.hotelName?" "+c.hotelName:"")+" · "+(c.commissionCents/100)+" €"+(actual?" · "+actual:"")+(c.to?" · "+c.to:"")};
+  const text=channel==="whatsapp"?"":[c.hotelName?.trim(),String(c.commissionCents/100).replace(".",",")].filter(Boolean).join(" ");
+  return {channel,text};
  }
  function ledgerAccountingDay(c,p){
    const executionTime=c?.finishedAt||c?.startedAt||(c?.date&&validDay(c.date)?c.date+"T"+(c.time&&/^([01]\d|2[0-3]):[0-5]\d$/.test(c.time)?c.time:"12:00")+":00":null);

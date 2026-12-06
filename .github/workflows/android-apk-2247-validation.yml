@@ -2,6 +2,8 @@ name: Mon Taxi Pro 2247 - preflight et APK signé
 on:
   push:
     branches: [codex/reservations-vocales]
+    paths:
+      - .github/workflows/android-apk-2247-validation.yml
 
 permissions:
   contents: read

@@ -155,7 +155,7 @@ const create=require("../refonte/course-controller");
    assert.equal(incomplete.commissionCents,1000);
    await page.locator('[data-page=planning]').click();
    await page.locator("#course-list article").filter({hasText:"Donneur test"}).getByRole("button",{name:"Préparer le SMS de commission"}).click();
-   assert.match(decodeURIComponent(await page.evaluate(()=>window.smsLinks.at(-1))),/^sms:\+32470000099\?body=Commission · 10 €.*Aéroport de Bruxelles/);
+   assert.equal(decodeURIComponent(await page.evaluate(()=>window.smsLinks.at(-1))),"sms:+32470000099?body=10");
    await page.locator("#planning [data-dictate-reservation]").tap();
    await receive("Destination Aéroport de Charleroi en van, dépose.");
    assert.equal(await page.locator("#reservation-commission").inputValue(),"30");
