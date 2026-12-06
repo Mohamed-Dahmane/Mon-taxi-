@@ -84,6 +84,13 @@ function create(core,sumupEvent,storage){
       if(hotel.defaultContactId&&!next.contacts.some(c=>c.id===hotel.defaultContactId))next.hotels=next.hotels.map(h=>h.id===hotelId?{...h,defaultContactId:null}:h);
       commit(next);
     },
+    saveHotel(hotel,contact){
+      if(!contact){commit(core.saveDirectory(state,"hotels",clone(hotel)));return;}
+      let next=core.saveDirectory(state,"hotels",{...hotel,defaultContactId:null});
+      next=core.saveDirectory(next,"contacts",{...contact,hotelId:hotel.id},"keep");
+      next=core.saveDirectory(next,"hotels",{...hotel,defaultContactId:contact.id});
+      commit(next);
+    },
     saveDirectory(kind,item,decision){commit(core.saveDirectory(state,kind,clone(item),decision));},
     removeDirectory(kind,id){commit(core.removeDirectory(state,kind,id));},
     setDriverPriority(id,priorityClass){

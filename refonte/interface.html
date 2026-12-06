@@ -788,9 +788,22 @@ input,textarea,select{scroll-margin-block:12px}
 <button type="button" id="hotel-catalog-choose" disabled>Choisir cet hôtel</button>
 <p class="muted">Données <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap (ODbL)</a> · <a href="https://opendata.brussels.be/explore/assets/lieux_culturels_touristiques_evenementiels_visitbrussels_vbx/">Ville de Bruxelles / Visit.Brussels (CC BY 4.0)</a>.</p>
 </details>
-<details class="directory-options" id="hotel-options"><summary>Options</summary>
-<form id="hotel-form"><h3 id="hotel-form-title">Ajouter un hôtel</h3><div class="field"><label for="hotel-name">Nom de l'hôtel</label><input id="hotel-name" maxlength="160" required></div><label>Pseudo<input id="hotel-alias" maxlength="160"></label><label>Identifiant visible<input id="hotel-code" maxlength="80"></label><label>Adresse<input id="hotel-address" maxlength="250"></label><button class="primary" type="submit">Enregistrer l'hôtel</button><button id="hotel-cancel" type="button" hidden>Annuler la modification</button></form>
-<label for="hotels-sort">Classement</label><select id="hotels-sort"><option value="priority">Prioritaire (manuel)</option><option value="az">Alphabétique A → Z</option><option value="za">Alphabétique Z → A</option></select></details><p id="hotels-empty">Aucun hôtel enregistré.</p><div id="hotels-list" class="directory-names"></div></section>
+<form id="hotel-form" class="card">
+<h3 id="hotel-form-title">Ajouter un hôtel</h3>
+<label class="field">Nom de l’hôtel<input id="hotel-name" maxlength="160" required></label>
+<label class="field">Pseudo<input id="hotel-alias" maxlength="160"></label>
+<label class="field">Personne de contact<select id="hotel-primary-contact"><option value="">Aucun contact par défaut</option></select></label>
+<div id="hotel-new-contact" class="actions" hidden>
+<label class="field">Nom du contact<input id="hotel-contact-name" maxlength="160" required disabled></label>
+<label class="field">Téléphone du contact<input id="hotel-contact-phone" type="tel" maxlength="40" required disabled></label>
+</div>
+<details class="directory-options" id="hotel-options"><summary>Adresse et identifiant</summary>
+<label class="field">Adresse<input id="hotel-address" maxlength="250"></label>
+<label class="field">Identifiant visible<input id="hotel-code" maxlength="80"></label>
+</details>
+<button class="primary" type="submit">Enregistrer l’hôtel</button><button id="hotel-cancel" type="button" hidden>Annuler la modification</button>
+</form>
+<label for="hotels-sort">Classement</label><select id="hotels-sort"><option value="priority">Prioritaire (manuel)</option><option value="az">Alphabétique A → Z</option><option value="za">Alphabétique Z → A</option></select><p id="hotels-empty">Aucun hôtel enregistré.</p><div id="hotels-list" class="directory-names"></div></section>
 <section id="directory-contacts" hidden><h3>Personnes de contact (hôtel)</h3><input type="search" id="contacts-search" aria-label="Rechercher un contact" placeholder="Nom ou téléphone" autocomplete="off">
 <div class="field"><label for="contact-hotel">Hôtel associé</label><select id="contact-hotel"></select></div>
 <div id="hotel-contact-actions" class="actions">
