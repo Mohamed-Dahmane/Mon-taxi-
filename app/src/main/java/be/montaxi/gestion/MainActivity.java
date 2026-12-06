@@ -1166,7 +1166,9 @@ public class MainActivity extends Activity {
    .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
    .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE,"fr-BE")
    .putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS,1)
-   .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT,"Départ, destination, puis heure et chauffeur");
+   .putExtra(android.speech.RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS,5000L)
+   .putExtra(android.speech.RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS,3500L)
+   .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT,"Départ, destination, date, heure, véhicule et type de course");
   try{startActivityForResult(intent,COURSE_DICTATION);}
   catch(android.content.ActivityNotFoundException|SecurityException e){publishCourseDictation(null,"Dictée vocale indisponible sur cet appareil.");}
  }

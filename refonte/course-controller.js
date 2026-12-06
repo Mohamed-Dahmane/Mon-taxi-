@@ -251,8 +251,23 @@ function create(core,sumupEvent,storage){
         }
         next.commissionRevision=revision;
       }
-      if(c.kind!=="free"&&(!next.from||!next.to))throw Error("Départ et destination obligatoires");
+      if(c.kind==="reservation"){
+        for(const [key,allowed] of [["vehicle",["","car","van"]],["direction",["","pickup","dropoff"]],["commissionPayment",["","on-site"]]]){
+          if(!Object.prototype.hasOwnProperty.call(patch,key))continue;
+          if(!allowed.includes(patch[key]))throw Error("Champ invalide");
+          if(key==="commissionPayment")next.commissionPaidOnSite=patch[key]==="on-site";
+          else next[key]=patch[key];
+        }
+        for(const [key,limit] of [["orderer",160],["ordererPhone",40]]){
+          if(!Object.prototype.hasOwnProperty.call(patch,key))continue;
+          if(typeof patch[key]!=="string"||patch[key].length>limit)throw Error("Donneur d’ordre invalide");
+          next[key]=patch[key].trim();
+        }
+      }
+      if(!["free","reservation"].includes(c.kind)&&(!next.from||!next.to))throw Error("Départ et destination obligatoires");
       if(next.date&&next.time){if(!/^\d{4}-\d{2}-\d{2}$/.test(next.date)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(next.time)||!Number.isFinite(Date.parse(next.date+"T"+next.time)))throw Error("Date ou heure invalide");next.scheduledAt=next.date+"T"+next.time;}
+      else if(c.kind==="reservation")delete next.scheduledAt;
+      if(c.kind==="reservation"&&!next.initialScheduledAt&&next.scheduledAt)next.initialScheduledAt=next.scheduledAt;
       const refs={...c.placeRefs};
       for(const key of ["from","to"])if(Object.prototype.hasOwnProperty.call(patch,key)){
        if(patch.placeRefs&&Object.prototype.hasOwnProperty.call(patch.placeRefs,key))refs[key]=patch.placeRefs[key];
