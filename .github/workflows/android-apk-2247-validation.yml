@@ -214,9 +214,16 @@ jobs:
           path: android-build.log
           if-no-files-found: ignore
           retention-days: 7
+      - name: Déposer l’APK signé sans archive ZIP
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          path: dist/Mon-Taxi-Pro-2247.apk
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
       - uses: actions/upload-artifact@v6
         with:
-          name: Mon-Taxi-Pro-2247-signe
-          path: dist/
+          name: Mon-Taxi-Pro-2247-sha256
+          path: dist/Mon-Taxi-Pro-2247.sha256
           if-no-files-found: error
           retention-days: 14
