@@ -90,13 +90,81 @@ if(soundPreference){
   renderSound();
  });
 }
-function playRideSound(action){
- if(localStorage.getItem("taxiQuietSounds")==="off")return;
- try{window.TaxiPaymentSound?.rideCue?.(action);}catch(_){/* L’action enregistrée reste valide. */}
+const soundChoicesKey="taxi:action-sounds:v1";
+const soundActions=[
+ ["loaded","Client à bord",[440,587]],
+ ["started","Départ de la course",[392,523,659]],
+ ["arrived","Arrivée",[659,523]],
+ ["checkout","Ouverture du paiement par carte",[523]],
+ ["paid","Paiement confirmé",[523,659,784]]
+];
+let actionSounds;
+try{actionSounds=JSON.parse(localStorage.getItem(soundChoicesKey))||{};}catch(_){actionSounds={};}
+let soundContext;
+function openSoundContext(){
+ const AudioContext=window.AudioContext||window.webkitAudioContext;
+ if(!AudioContext)return;
+ if(!soundContext)soundContext=new AudioContext();
+ if(soundContext.state==="suspended")soundContext.resume().catch(()=>{});
+ return soundContext;
 }
-function playConfirmedPayment(){
+// Déverrouille le son avant les retours asynchrones de navigation ou de paiement.
+document.addEventListener("click",()=>{
  if(localStorage.getItem("taxiQuietSounds")==="off")return;
- try{window.TaxiPaymentSound?.play();}catch(_){/* A sound cannot reverse a recorded receipt. */}
+ try{openSoundContext();}catch(_){}
+},{capture:true});
+function originalSound(action){
+ const bridge=window.TaxiPaymentSound;
+ if(action==="paid"&&typeof bridge?.play==="function")return ()=>bridge.play();
+ if(action!=="paid"&&typeof bridge?.rideCue==="function")return ()=>bridge.rideCue(action);
+}
+function selectedSound(action){
+ const choice=actionSounds[action],original=originalSound(action);
+ if(["chime","soft","silent"].includes(choice)||choice==="original"&&original)return choice;
+ return action==="paid"&&original?"original":"chime";
+}
+function playRideSound(action,preview=false){
+ if(!preview&&localStorage.getItem("taxiQuietSounds")==="off")return;
+ const choice=selectedSound(action);
+ if(choice==="silent")return;
+ try{
+  if(choice==="original"){originalSound(action)();return;}
+  const context=openSoundContext();
+  if(!context)return;
+  const frequencies=soundActions.find(([name])=>name===action)[2];
+  const soft=choice==="soft",length=soft ? .16 : .085;
+  frequencies.forEach((frequency,index)=>{
+   const start=context.currentTime+.015+index*(length+.018);
+   const tone=context.createOscillator(),gain=context.createGain();
+   tone.type=soft?"sine":"triangle";
+   tone.frequency.value=soft?frequency*.75:frequency;
+   gain.gain.setValueAtTime(.001,start);
+   gain.gain.exponentialRampToValueAtTime(soft ? .12 : .09,start+.012);
+   gain.gain.exponentialRampToValueAtTime(.001,start+length);
+   tone.connect(gain);gain.connect(context.destination);
+   tone.start(start);tone.stop(start+length);
+  });
+ }catch(_){/* L’audio ne doit pas interrompre une action enregistrée. */}
+}
+function playConfirmedPayment(){playRideSound("paid");}
+for(const [action,label] of soundActions){
+ const row=document.createElement("div"),field=document.createElement("div");
+ const caption=document.createElement("label"),select=document.createElement("select"),preview=document.createElement("button");
+ row.className="sound-choice";field.className="field";
+ select.id="sound-"+action;caption.htmlFor=select.id;caption.textContent=label;
+ const options=[["chime","Signal bref"],["soft","Carillon doux"],["silent","Silencieux"]];
+ if(originalSound(action))options.splice(2,0,["original","Son d’origine"]);
+ for(const [value,name] of options)select.add(new Option(name,value));
+ select.value=selectedSound(action);
+ preview.type="button";preview.textContent="Écouter";preview.setAttribute("aria-label","Écouter · "+label);
+ preview.disabled=select.value==="silent";
+ select.addEventListener("change",()=>safe(()=>{
+  const updated={...actionSounds,[action]:select.value};
+  localStorage.setItem(soundChoicesKey,JSON.stringify(updated));actionSounds=updated;
+  preview.disabled=select.value==="silent";
+ }));
+ preview.addEventListener("click",()=>playRideSound(action,true));
+ field.append(caption,select);row.append(field,preview);$("sound-settings").append(row);
 }
 function showPaymentSuccess(c){
   successCourse=c.id;$('success-receipt').hidden=false;
@@ -1610,7 +1678,7 @@ function card(c,archived=false,planningDate=null){
  person.hidden=!c.client;
  const phone=document.createElement("p");phone.className="course-card-phone";phone.textContent=c.phone||"";phone.hidden=!c.phone;
  const detail=document.createElement("p");detail.className="course-card-meta";
- detail.textContent=[c.kind==="reservation"?"Réservation":c.kind==="free"?"Immédiate":"En direct",c.direction==="pickup"?"Pick-up":c.direction==="dropoff"?"Dépose":"",c.date?c.date.split("-").reverse().join("/"):"",c.closureType==="false"?"Fausse course"+(c.nonCompletionReason?" · "+c.nonCompletionReason:""):c.cancelledAt?"Annulée":c.chargedByOtherAt?"Chargé par "+c.driverName:labels[c.status]].filter(Boolean).join(" · ");
+ detail.textContent=[c.kind==="reservation"?"Course à venir":c.kind==="free"?"Immédiate":"Course directe",c.direction==="pickup"?"Pick-up":c.direction==="dropoff"?"Dépose":"",c.date?c.date.split("-").reverse().join("/"):"",c.closureType==="false"?"Fausse course"+(c.nonCompletionReason?" · "+c.nonCompletionReason:""):c.cancelledAt?"Annulée":c.chargedByOtherAt?"Chargé par "+c.driverName:labels[c.status]].filter(Boolean).join(" · ");
  const menu=document.createElement("details"),more=document.createElement("summary");
  more.textContent="Action";more.setAttribute("aria-label","Actions pour "+courseName);
  const activeRide=c.status!=="payment_pending"&&!c.refundPending;
@@ -3376,6 +3444,18 @@ for(const form of draftForms){
  cancel.addEventListener("click",()=>safe(()=>{if(!window.confirm("Supprimer définitivement ce brouillon ?"))return;clearCourseDraft(form);form.reset();show("home");message("Brouillon supprimé.");}));
  form.append(cancel);
  if(form.elements.orderKind){
+  const kindField=form.elements.orderKind;
+  const kindButtons=[...form.querySelectorAll("[data-order-kind]")];
+  const renderKind=()=>{
+   for(const button of kindButtons)button.setAttribute("aria-pressed",String(button.dataset.orderKind===kindField.value));
+  };
+  for(const button of kindButtons)button.addEventListener("click",()=>{
+   kindField.value=button.dataset.orderKind;
+   kindField.dispatchEvent(new Event("change",{bubbles:true}));
+  });
+  kindField.addEventListener("change",renderKind);
+  form.addEventListener("reset",()=>queueMicrotask(renderKind));
+  renderKind();
   const dictate=$("direct-dictate");
   if(typeof window.TaxiCourseVoice?.start==="function"){
    form.closest(".screen").querySelector(".reservation-heading").append(dictate);
@@ -3389,7 +3469,7 @@ for(const form of draftForms){
    const recover=document.createElement("button");
    recover.type="button";recover.textContent="Reprendre l’ancien brouillon direct";
    recover.onclick=()=>safe(()=>{
-    if(!confirm("Remplacer les champs de cette commande par l’ancien brouillon direct ?"))return;
+    if(!confirm("Remplacer les champs de cette réservation par l’ancien brouillon direct ?"))return;
     form.reset();
     for(const [name,value] of new FormData(legacyForm)){
      const field=form.elements.namedItem(name);

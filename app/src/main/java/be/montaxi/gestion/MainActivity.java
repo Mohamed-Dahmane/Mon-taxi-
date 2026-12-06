@@ -1260,6 +1260,7 @@ public class MainActivity extends Activity {
    web.setBackgroundColor(SPLASH_BACKGROUND);
    WebSettings settings=web.getSettings();
    settings.setUserAgentString(settings.getUserAgentString()+" MonTaxiNativeSplash");
+   settings.setMediaPlaybackRequiresUserGesture(false);
    web.setWebViewClient(new WebViewClient(){
     @Override public void onPageFinished(WebView view,String url){super.onPageFinished(view,url);webHealthHandler.postDelayed(MainActivity.this::verifyWebContent,9000L);}
     @Override public void onReceivedError(WebView view,WebResourceRequest req,WebResourceError error){

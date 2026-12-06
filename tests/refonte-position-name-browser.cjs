@@ -39,7 +39,7 @@ try{for(const width of require("./refonte-browser-widths.cjs")){
  };
  for(const screen of ["reservation","direct"]){
   await page.locator('[data-go=reservation]').click();
-  await page.locator('#order-kind').selectOption(screen);
+  await page.locator(`[data-order-kind="${screen}"]`).click();
   const scope=page.locator("#reservation");
   await assertSearch(scope.locator('[name=from]'));await assertSearch(scope.locator('[name=to]'),true);
   // These entry forms currently expose departure and destination, not a stop editor.

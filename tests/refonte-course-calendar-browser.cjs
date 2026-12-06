@@ -17,7 +17,7 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),{chromium}=requ
    await page.goto("http://taxi.test/");
    const open=async kind=>{
     await page.locator('#home [data-go="reservation"]').click();
-    await page.locator("#order-kind").selectOption(kind);
+    await page.locator(`[data-order-kind="${kind}"]`).click();
    };
    const courses=()=>page.evaluate(()=>JSON.parse(localStorage.getItem("mon-taxi-android-refonte:v1")||"null")?.state.courses||[]);
    const calendar=page.locator("#course-calendar");

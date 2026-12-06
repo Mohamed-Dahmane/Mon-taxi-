@@ -129,7 +129,7 @@ const create=require("../refonte/course-controller");
    assert.equal(await paidOrder.locator(".course-alert--on-site").isVisible(),true);
    await page.locator("[data-page=home]").click();
    await page.locator('#home [data-go=reservation]').click();
-   await page.locator("#order-kind").selectOption("direct");
+   await page.locator('[data-order-kind="direct"]').click();
    await page.locator("#direct-dictate").tap();
    await receive("Départ du Thon Rogier vers Gare Centrale. Prix fixe 35 euros. Pour Papa. Arrêt à Rue Neuve.");
    assert.equal(await page.locator("#reservation-from").inputValue(),"Thon Rogier");
