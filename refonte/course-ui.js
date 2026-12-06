@@ -667,11 +667,12 @@ function localButton(label,action,kind,id){
 }
 function driverService(driver){
  const night=/\b(nuit|night)\b/i.test(driver.name);
- return {category:driver.category||(/\bvan\b/i.test(driver.name)?"van":"car"),availability:driver.availability||{day:!night||/\b(jour|day)\b/i.test(driver.name),night}};
+ return {category:driver.category||(/\blimousine\b/i.test(driver.name)?"limousine":/\bvan\b/i.test(driver.name)?"van":"car"),availability:driver.availability||{day:!night||/\b(jour|day)\b/i.test(driver.name),night}};
 }
+const driverVehicleLabels={car:"Voiture",van:"Van",limousine:"Limousine"};
 function matchesDriverService(driver,vehicle,shift){
  const service=driverService(driver);
- return (vehicle!=="van"||service.category==="van")&&(!shift||service.availability[shift]);
+ return (!vehicle||service.category===vehicle)&&(!shift||service.availability[shift]);
 }
 function driverPriorityLabel(rank){return ["","Hôtel","Confiance","Standard"][rank];}
 function driverRank(driver,contacts){
@@ -715,7 +716,7 @@ driverPriorityDialog.addEventListener("click",event=>{
   controller.setDriverPriority(priorityDriverId,Number(choice.value));
   driverPriorityDialog.close();
   renderDirectory();
-  [...$("drivers-list").children].find(row=>row.dataset.dirId===priorityDriverId)?.focus({preventScroll:true});
+  [...$("drivers-list").querySelectorAll(".directory-name")].find(row=>row.dataset.dirId===priorityDriverId)?.focus({preventScroll:true});
  });
 });
 function showDriverPriority(row){
@@ -753,8 +754,8 @@ function enableDriverGesture(badge,row,list,manual){
  row.addEventListener("pointermove",e=>{
   if(e.pointerId!==pointer)return;
   if(!held||!drag){if(Math.hypot(e.clientX-startX,e.clientY-startY)>8)clear();return;}
-  const over=document.elementFromPoint(e.clientX,e.clientY)?.closest("[data-dir-id]");
-  highlight(over?.parentElement===list?over:null);
+  const entry=document.elementFromPoint(e.clientX,e.clientY)?.closest(".driver-list-entry");
+  highlight(entry?.parentElement===list?entry.querySelector(".directory-name"):null);
  });
  row.addEventListener("pointerup",e=>{
   if(e.pointerId!==pointer)return;
@@ -766,7 +767,7 @@ function enableDriverGesture(badge,row,list,manual){
   setTimeout(()=>row.removeEventListener("click",suppress,true),0);
   if(!drag||destination===row){showDriverPriority(row);return;}
   if(destination)safe(()=>{
-   controller.reorderVisibleDrivers([...list.children].map(el=>el.dataset.dirId),row.dataset.dirId,destination.dataset.dirId);
+   controller.reorderVisibleDrivers([...list.querySelectorAll(".directory-name")].map(el=>el.dataset.dirId),row.dataset.dirId,destination.dataset.dirId);
    renderDirectory();
   });
  });
@@ -862,7 +863,7 @@ function renderDirectory(){
  for(const kind of ["hotels","contacts","drivers"]){
   $("directory-"+kind).hidden=kind!==directoryTab;
   const mode=$(kind+"-sort").value,query=$(kind+"-search").value;
-  const items=(kind==="drivers"?s.drivers.filter(d=>matchesDriverService(d,($("driver-van-only").checked?"van":""),$("shift-filter").value)):kind==="contacts"&&hotelId?s.contacts.filter(p=>p.hotelId===hotelId):s[kind].slice()).filter(item=>directorySearchMatch(item,query,kind==="hotels"?hotelWithContacts(item):s.hotels.find(h=>h.id===item.hotelId)?.name));
+  const items=(kind==="drivers"?s.drivers.filter(d=>matchesDriverService(d,$("vehicle-filter").value,$("shift-filter").value)):kind==="contacts"&&hotelId?s.contacts.filter(p=>p.hotelId===hotelId):s[kind].slice()).filter(item=>directorySearchMatch(item,query,kind==="hotels"?hotelWithContacts(item):s.hotels.find(h=>h.id===item.hotelId)?.name));
   sortDirectoryItems(items,mode,s.contacts);
   const root=$(kind+'-list');root.replaceChildren();
   $(kind+'-empty').hidden=items.length>0;
@@ -872,7 +873,7 @@ function renderDirectory(){
    if(kind==="drivers"){const badge=document.createElement("span");badge.className="directory-priority";badge.dataset.rank=String(driverRank(item,s.contacts));badge.textContent=badge.dataset.rank+" "+driverPriorityLabel(Number(badge.dataset.rank));badge.setAttribute("aria-label","Priorité "+badge.textContent);row.append(badge);enableDriverGesture(badge,row,root,mode==="priority");}
    const info=document.createElement("span"),name=document.createElement("strong");name.textContent=kind==="hotels"?hotelWithContacts(item):item.name;info.append(name);
    if(kind==="hotels"&&(item.alias||item.address)){const meta=document.createElement("small");meta.textContent=[item.alias&&item.name,item.address].filter(Boolean).join(" · ");info.append(meta);}
-   if(kind!=="hotels"){const meta=document.createElement("small");meta.textContent=kind==="contacts"?(s.hotels.find(h=>h.id===item.hotelId)?.name||""):(driverService(item).category==="van"?"Van":"Voiture")+" · "+(driverService(item).availability.day&&driverService(item).availability.night?"Jour et nuit":driverService(item).availability.day?"Jour":"Nuit");info.append(meta);}
+   if(kind!=="hotels"){const meta=document.createElement("small");meta.textContent=kind==="contacts"?(s.hotels.find(h=>h.id===item.hotelId)?.name||""):driverVehicleLabels[driverService(item).category]+" · "+(driverService(item).availability.day&&driverService(item).availability.night?"Jour et nuit":driverService(item).availability.day?"Jour":"Nuit");info.append(meta);}
    if(kind==="drivers"&&driverHotels(item)){
     const linked=document.createElement("small");linked.textContent="("+driverHotels(item)+")";info.append(linked);
    }
@@ -888,6 +889,16 @@ function renderDirectory(){
     menu.addEventListener("toggle",()=>{actions.hidden=!menu.open;});
     actions.addEventListener("click",()=>{menu.open=false;});
     root.append(entry);
+   }else if(kind==="drivers"){
+    const entry=document.createElement("div"),actions=document.createElement("div");
+    entry.className="driver-list-entry";actions.className="driver-list-actions";
+    for(const [action,label] of [["call","Appeler"],["sms","SMS"]]){
+     const button=document.createElement("button");
+     button.type="button";button.textContent=label;button.setAttribute("aria-label",label+" · "+item.name);
+     button.onclick=()=>safe(()=>openDirectoryCommunication(item,kind,action,entry));
+     actions.append(button);
+    }
+    entry.append(row,actions);root.append(entry);
    }else root.append(row);
   }
  }
@@ -903,7 +914,7 @@ function renderDirectory(){
    const phone=document.createElement("p");phone.className="directory-phone";phone.textContent=item.phone;detail.append(phone);
    if(item.otherPhones?.length){const other=document.createElement("p");other.className="muted";other.textContent=item.otherPhones.join(" · ");detail.append(other);}
    const actions=document.createElement("div");actions.className="directory-contact-actions";actions.append(localButton("SMS","sms",kind,id),localButton("Appeler","call",kind,id));detail.append(actions);
-   const meta=document.createElement("p");meta.className="muted";meta.textContent=kind==="contacts"?(s.hotels.find(h=>h.id===item.hotelId)?.name||""):(driverService(item).category==="van"?"Van (et voiture)":"Voiture")+" · "+(driverService(item).availability.day&&driverService(item).availability.night?"Jour et nuit":driverService(item).availability.day?"Jour":"Nuit")+" · Priorité "+driverRank(item,s.contacts);detail.append(meta);
+   const meta=document.createElement("p");meta.className="muted";meta.textContent=kind==="contacts"?(s.hotels.find(h=>h.id===item.hotelId)?.name||""):driverVehicleLabels[driverService(item).category]+" · "+(driverService(item).availability.day&&driverService(item).availability.night?"Jour et nuit":driverService(item).availability.day?"Jour":"Nuit")+" · Priorité "+driverRank(item,s.contacts);detail.append(meta);
   }else{
    const meta=document.createElement("p");meta.textContent=[item.alias&&item.name,item.code,item.address].filter(Boolean).join(" · ");
    if(meta.textContent)detail.append(meta);
@@ -926,7 +937,6 @@ function renderDirectory(){
 }
 for(const kind of ["hotels","contacts","drivers"])$(kind+"-search").addEventListener("input",()=>safe(renderDirectory));
 document.querySelectorAll("[data-directory-tab]").forEach(b=>b.addEventListener("click",()=>safe(()=>openDirectoryTab(b.dataset.directoryTab))));
-$("driver-van-only").addEventListener("change",()=>safe(()=>{$("vehicle-filter").value=$("driver-van-only").checked?"van":"";renderDirectory();}));
 document.querySelectorAll("[data-driver-period]").forEach(b=>b.addEventListener("click",()=>safe(()=>{$("shift-filter").value=b.dataset.driverPeriod;renderDirectory();})));
 $("add-driver").addEventListener("click",()=>safe(()=>{if(contactRequest)throw Error("Sélection déjà ouverte.");clearPerson();editPerson("drivers",{id:newId(),name:"",phone:"",nativeId:"",category:"car",availability:{day:true,night:true}});}));
 const hotelCatalog=JSON.parse($("brussels-hotel-data")?.textContent||"[]");
@@ -1044,7 +1054,7 @@ $("link-driver-contact-form").onsubmit=event=>{
   $("hotel-driver-query").value="";renderDirectory();message("Chauffeur associé à cet hôtel.");
  });
 };
-function openDirectoryCommunication(item,kind,action){
+function openDirectoryCommunication(item,kind,action,host=$("directory-detail")){
  const number=(item.phone||"").replace(/[ ().-]/g,"");
  if(!/^\+?[0-9]{3,20}$/.test(number))throw Error("Numéro de téléphone invalide.");
  const launch=url=>{if(typeof window.TaxiContacts?.open!=="function")throw Error("Disponible sur Android.");window.TaxiContacts.open(url);};
@@ -1056,7 +1066,7 @@ function openDirectoryCommunication(item,kind,action){
  const body=document.createElement("textarea");body.id="directory-sms-body";
  const send=document.createElement("button");send.type="button";send.className="primary";send.textContent="Ouvrir l’application SMS";send.onclick=()=>safe(()=>launch("sms:"+number+"?body="+encodeURIComponent(body.value)));
  const cancel=document.createElement("button");cancel.type="button";cancel.textContent="Annuler";cancel.onclick=()=>panel.remove();
- panel.append(title,label,body,send,cancel);$("directory-detail").append(panel);panel.scrollIntoView({block:"nearest"});
+ panel.append(title,label,body,send,cancel);host.append(panel);panel.scrollIntoView({block:"nearest"});
 }
 function resetHotel(){
  hotelEdit=null;hotelCatalogChoice=null;
@@ -1084,7 +1094,7 @@ for(const kind of ["hotels","contacts","drivers","dispatch"]){
   localStorage.setItem(key,select.value);
  }));
 }
-$("vehicle-filter").addEventListener("change",()=>safe(()=>{$("driver-van-only").checked=$("vehicle-filter").value==="van";renderDirectory();}));
+$("vehicle-filter").addEventListener("change",()=>safe(renderDirectory));
 $("shift-filter").addEventListener("change",()=>safe(renderDirectory));
 $('contact-hotel').addEventListener("change",()=>safe(()=>{if(personDraft?.kind==="contacts")clearPerson();$('link-driver-contact-form').hidden=true;clearDelete();renderDirectory();}));
 $('add-contact').addEventListener("click",()=>safe(()=>{
@@ -1573,6 +1583,7 @@ function commissionSmsUrl(phone,text){
 }
 function card(c,archived=false,planningDate=null){
  const box=document.createElement("article");box.className="card";
+ const compact=!archived&&c.kind==="reservation"&&c.status==="planned";
  if(planningDate&&c.date===planningDate){
   box.dataset.planningToday="";
   const badge=document.createElement("span");badge.className="course-today-badge";badge.textContent="Aujourd’hui";
@@ -1584,10 +1595,10 @@ function card(c,archived=false,planningDate=null){
  const h=document.createElement("h3");h.className="course-card-time";h.textContent=c.kind==="direct"&&!c.directScheduled?"Direct":(c.time||"—");
  const p=document.createElement("p");p.className="course-card-route";
  const origin=document.createElement("span"),destination=document.createElement("span");
- origin.textContent=(c.from||c.hotelName||"Départ à préciser")+(c.room?" · Ch. "+c.room:"");
+ origin.textContent=(c.from||c.hotelName||"Départ à préciser")+(!compact&&c.room?" · Ch. "+c.room:"");
  destination.className="course-card-destination";destination.textContent=c.to||"Destination à préciser";
  p.append(origin,destination);
- if(c.stops?.length){const stops=document.createElement("span");stops.className="course-card-meta";stops.textContent=c.stops.length+" arrêt"+(c.stops.length>1?"s":"");p.append(stops);}
+ if(!compact&&c.stops?.length){const stops=document.createElement("span");stops.className="course-card-meta";stops.textContent=c.stops.length+" arrêt"+(c.stops.length>1?"s":"");p.append(stops);}
  const person=document.createElement("p");person.className="course-card-person";person.textContent=c.client||"";
  person.hidden=!c.client;
  const phone=document.createElement("p");phone.className="course-card-phone";phone.textContent=c.phone||"";phone.hidden=!c.phone;
@@ -1905,6 +1916,8 @@ function card(c,archived=false,planningDate=null){
   open.type="button";open.dataset.course=c.id;
   if(payment){
    open.className="primary";open.textContent="Ouvrir le paiement";box.append(open);
+  }else if(compact){
+   open.textContent="Ouvrir la course";box.append(open);
   }else{
    open.textContent=h.textContent;
    open.setAttribute("aria-label","Ouvrir la course · "+courseName+" · "+route(c));
@@ -1916,6 +1929,22 @@ function card(c,archived=false,planningDate=null){
    if(event.defaultPrevented||event.target.closest("button,a,details,dialog,form,input,select,textarea,label,[role='button']"))return;
    open.click();
   });
+ }
+ if(compact){
+  box.dataset.compactReservation="";
+  const schedule=document.createElement("span");
+  schedule.className="course-card-schedule";
+  schedule.textContent=[c.date?c.date.split("-").reverse().join("/"):"Date à préciser",c.hotelName&&c.hotelName!==c.from?c.hotelName:""].filter(Boolean).join(" · ");
+  more.removeAttribute("style");
+  more.setAttribute("aria-label","Détails et actions · "+h.textContent+" · "+schedule.textContent+" · "+route(c));
+  more.replaceChildren(h,schedule,p);
+  const expanded=document.createElement("div");
+  expanded.className="reservation-card-expanded";
+  const actions=[...menu.children].filter(child=>child!==more);
+  for(const child of [...box.children])if(child!==heading)expanded.append(child);
+  expanded.append(...actions);
+  menu.append(expanded);
+  box.replaceChildren(menu);
  }
  return box;
 }
@@ -2216,6 +2245,8 @@ window.taxiSystemNavigateBack=function(nativeKeyboardHandled=false){
  if(!page)return true;
  if(page==="home")return "launcher";
  if(page==="directory"){
+  const sms=$("directory-sms-panel");
+  if(sms){sms.remove();return true;}
   if(!$("directory-delete").hidden){clearDelete();return true;}
   if(!$("person-form").hidden){clearPerson();return true;}
   if(directorySelected){returnDirectoryList();return true;}

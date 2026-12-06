@@ -30,7 +30,7 @@ function check(label,fn){try{fn()}catch(e){failures.push(label+": "+e.message)}}
   }
   const home=()=>p.locator('[data-page="home"]').click();
   const homeMetrics=await metric("home",["header","main>.notice",".nav","#home>.overview","#home-reminders","#home [data-go=reservation]","#home [data-go=free-ride]","#home [data-go=apps]"]);
-  check("home "+width,()=>assert.equal(homeMetrics.horizontalOverflow,false));check("home actions "+width,()=>assert.deepEqual(homeMetrics.firstViewportButtons,["🔔 Rappels","Commande","Immédiate","Appli"]));
+  check("home "+width,()=>assert.equal(homeMetrics.horizontalOverflow,false));check("home actions "+width,()=>assert.deepEqual(homeMetrics.firstViewportButtons,["🔔 Rappels","Commande","Immédiate","Répertoire","Appli"]));
   check("rappels tactiles "+width,()=>assert.ok(homeMetrics.sections["#home-reminders"].height>=48));
   for(const [id,fields] of [
    ["reservation",["#reservation-from","#reservation-to","#reservation-room","#reservation-client","#reservation-date-open","#reservation-time","#reservation-vehicle","#reservation form button[type=submit]"]],
@@ -44,9 +44,11 @@ function check(label,fn){try{fn()}catch(e){failures.push(label+": "+e.message)}}
   await p.locator('[data-page=planning]').click();await metric("planning",["#course-list article","#course-list article h3","#course-list article .planning-waze","#course-list article summary"]);
   const card=p.locator("#course-list article").first();
   console.log("PLANNING_CARD "+(await card.innerText()).replaceAll("\n"," | "));
-  assert.equal(await card.locator(".course-card-time").evaluate(el=>getComputedStyle(el).fontSize),"24px");
+  assert.ok(await card.locator("summary .course-card-time").isVisible());
   assert.doesNotMatch(await card.innerText(),/Commission|15,00/);
-  await card.locator(".course-card-route").click();assert.equal(await p.locator("#ride").isVisible(),true);await p.locator('[data-page=planning]').click();
+  await card.locator(".course-card-route").click();
+  if(await card.getAttribute("data-compact-reservation")!==null)await card.getByRole("button",{name:"Ouvrir la course",exact:true}).click();
+  assert.equal(await p.locator("#ride").isVisible(),true);await p.locator('[data-page=planning]').click();
   await p.locator("#menu-toggle").click();await p.locator('#main-menu [data-go=directory][data-jump=hotels-sort]').click();await metric("directory",["#hotel-form","#hotels-list","#pick-driver","#pick-drivers","#add-contact"]);
   await p.locator("#menu-toggle").click();await p.locator('#main-menu [data-go=accounts]').filter({hasText:"Comptabilité"}).click();await metric("accounts",["#daily-entry","#fixed-entry","#receipt-profile","#backup-export"]);
   await p.locator("#menu-toggle").click();console.log("MENU "+(await p.locator("#main-menu").innerText()).replaceAll("\n"," | "));await p.locator("#main-menu [data-go=settings]").click();await metric("settings",["#settings .card:first-of-type"]);

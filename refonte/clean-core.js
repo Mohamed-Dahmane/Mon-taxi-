@@ -463,7 +463,7 @@ function makeCore(){
   if(kind==="drivers" && [1,2,3].includes(item.priorityClass??existing?.priorityClass))next.priorityClass=item.priorityClass??existing.priorityClass;
   if(kind==="drivers"){
    const category=item.category??existing?.category,availability=item.availability??existing?.availability;
-   if(["car","van"].includes(category))next.category=category;
+   if(["car","van","limousine"].includes(category))next.category=category;
    if(availability&&(availability.day||availability.night))next.availability={day:!!availability.day,night:!!availability.night};
   }
   if(existing?.otherPhones)next.otherPhones=existing.otherPhones.filter(n=>n!==next.phone);

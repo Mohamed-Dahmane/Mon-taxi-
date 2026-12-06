@@ -99,6 +99,7 @@ const bad=unit.snapshot();delete bad.courses.find(x=>x.id===archived.id).charged
   await car.getByRole("button",{name:"Attribuer à un chauffeur",exact:true}).click();await car.getByRole("button",{name:"Moi",exact:true}).click();assert.equal((await course("planned-car")).driverIsMe,true);
   assert.equal((await course("planned-car")).status,"planned");assert.equal((await course("planned-van")).status,"planned");
   const standard=card("standard-external");
+  await standard.locator("summary").click();
   await standard.getByRole("button",{name:"Attribuer à un chauffeur",exact:true}).click();
   assert.equal(await standard.getByLabel("Catégorie de chauffeur").inputValue(),"car");
   await standard.getByRole("button",{name:"Annuler l’attribution",exact:true}).click();
