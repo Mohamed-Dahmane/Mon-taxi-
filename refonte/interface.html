@@ -684,6 +684,7 @@ input,textarea,select{scroll-margin-block:12px}
 </section>
 <section class="screen" id="reservation" hidden><div class="reservation-heading"><h2>Réservation</h2><button type="button" id="reservation-dictate" data-dictate-course hidden>🎙 Dicter</button></div>
 <form class="card" data-kind="reservation">
+<button class="primary" type="submit">Enregistrer</button>
 <div class="field"><label for="reservation-from">Départ</label><input id="reservation-from" name="from" maxlength="250"></div>
 <div class="field"><label for="reservation-to">Destination</label><input id="reservation-to" name="to" maxlength="250"></div>
 <div class="reservation-pair"><div class="field"><label for="reservation-room">Chambre (facultatif)</label><input id="reservation-room" name="room" type="text" inputmode="numeric" autocomplete="off" maxlength="40" placeholder="Ex. 204"></div>
@@ -704,7 +705,6 @@ input,textarea,select{scroll-margin-block:12px}
 <div class="field"><label for="reservation-orderer">Autre donneur d’ordre</label><input id="reservation-orderer" name="orderer" maxlength="160" placeholder="Contact de l’hôtel par défaut"></div>
 <div class="field"><label for="reservation-orderer-phone">Téléphone de l’autre donneur d’ordre</label><input id="reservation-orderer-phone" name="ordererPhone" type="tel" maxlength="40"></div>
 </div></details>
-<button class="primary" type="submit">Enregistrer</button>
 </form></section>
 <section class="screen" id="direct" hidden><div class="reservation-heading"><h2>Direct</h2><button type="button" id="direct-dictate" data-dictate-course hidden>🎙 Dicter</button></div>
 <form class="card" data-kind="direct">

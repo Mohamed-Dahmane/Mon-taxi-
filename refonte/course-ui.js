@@ -1437,7 +1437,7 @@ function openDriverAssignmentSms(course,driver,payDirectly){
   ...(course.stops||[]).map((stop,i)=>"Arrêt "+(i+1)+" : "+stop),
   course.to&&"Destination : "+course.to,course.client&&"Client : "+course.client,
   course.room&&"Chambre : "+course.room,course.phone&&"Téléphone : "+course.phone,
-  "Véhicule : "+((course.vehicle==="van"||course.vehicleType==="van")?"Van":"Voiture"),
+  (course.vehicle||course.vehicleType)&&"Véhicule : "+((course.vehicle==="van"||course.vehicleType==="van")?"Van":"Voiture"),
   course.fixedPriceCents>0&&"Prix fixe : "+(course.fixedPriceCents/100).toFixed(2).replace(".",",")+" €",
   course.notes&&"Remarques : "+course.notes,
   !course.commissionCents&&"Aucune commission",payDirectly&&"Payer directement"];
@@ -1630,10 +1630,6 @@ function card(c,archived=false){
  remove.style.width="100%";
  heading.append(h,menu);box.append(heading,p,person,phone);
  if(c.fixedPriceCents>0){const price=document.createElement("p");price.className="course-card-price";const info=document.createElement("span");info.textContent="i";info.setAttribute("aria-hidden","true");price.append(info,document.createTextNode("Prix fixe · "+euros(c.fixedPriceCents)));box.append(price);}
- if(c.kind==="reservation"&&c.commissionCents>0){
-  const commission=document.createElement("p");commission.className="course-card-price";
-  commission.textContent="Commission · "+euros(c.commissionCents);box.append(commission);
- }
  if(c.commissionPaidOnSite){
   const paid=document.createElement("p");paid.className="course-card-price";paid.style.fontSize="1.25rem";
   paid.textContent="Réglé sur place";box.append(paid);
