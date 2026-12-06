@@ -230,26 +230,8 @@ function create(core,sumupEvent,storage){
         const id=String(patch.commissionContactId||"");
         const contact=state.contacts.find(x=>x.id===id&&x.hotelId===c.hotelId);
         if(id&&!contact)throw Error("Bénéficiaire invalide");
-        if((c.contactId||"")!==id){
-          next.commissionPreviousContact={id:c.contactId||null,name:c.contactName||"",amountCents:c.commissionCents||0};
-          const previous=core.commissionMessage(c);
-          const key="commission:"+JSON.stringify([c.contactId,c.commissionCents,...(c.commissionRevision?[c.commissionRevision]:[])]);
-          if(previous&&(c.commissionMessagesSent||[]).includes(key)){
-            next.commissionCorrections=[...(c.commissionCorrections||[]),{id:c.contactId,name:c.contactName,channel:previous.channel,text:"Rectificatif : la commission de "+(c.commissionCents/100)+" € pour "+c.hotelName+" ne vous est plus attribuée.",key:"correction:"+String((c.commissionRevision||0)+1)+":"+c.contactId}];
-          }
-          next.commissionRevision=(c.commissionRevision||0)+1;
-          next.contactId=contact?.id||null;next.contactName=contact?.name||"";
-        }
-      }
-      // A sent commission must be corrected even when only its amount changes.
-      if((c.contactId||"")===(next.contactId||"")&&(c.commissionCents||0)!==(next.commissionCents||0)){
-        const previous=core.commissionMessage(c);
-        const key="commission:"+JSON.stringify([c.contactId,c.commissionCents,...(c.commissionRevision?[c.commissionRevision]:[])]);
-        const revision=(c.commissionRevision||0)+1;
-        if(previous&&(c.commissionMessagesSent||[]).includes(key)){
-          next.commissionCorrections=[...(c.commissionCorrections||[]),{id:c.contactId,name:c.contactName,channel:previous.channel,text:"Rectificatif : la commission de "+(c.commissionCents/100)+" € pour "+c.hotelName+" est remplacée par "+((next.commissionCents||0)/100)+" €.",key:"correction:"+String(revision)+":"+c.contactId}];
-        }
-        next.commissionRevision=revision;
+        next.contactId=contact?.id||null;
+        next.contactName=contact?.name||"";
       }
       if(c.kind==="reservation"){
         for(const [key,allowed] of [["vehicle",["","car","van"]],["direction",["","pickup","dropoff"]],["commissionPayment",["","on-site"]]]){
@@ -263,6 +245,24 @@ function create(core,sumupEvent,storage){
           if(typeof patch[key]!=="string"||patch[key].length>limit)throw Error("Donneur d’ordre invalide");
           next[key]=patch[key].trim();
         }
+      }
+      const recipientChanged=c.orderer||next.orderer
+        ? c.orderer!==next.orderer||c.ordererPhone!==next.ordererPhone
+        : (c.contactId||"")!==(next.contactId||"")||(c.kind==="reservation"&&(c.phone||"")!==(next.phone||""));
+      const amountChanged=(c.commissionCents||0)!==(next.commissionCents||0);
+      if(recipientChanged||amountChanged){
+        const revision=(c.commissionRevision||0)+1;
+        const previous=core.commissionMessage(c);
+        if(recipientChanged)next.commissionPreviousContact={id:c.contactId||null,name:c.orderer||c.contactName||"",amountCents:c.commissionCents||0};
+        if(previous&&(c.commissionMessagesSent||[]).includes(core.commissionMessageKey(c))){
+          const subject="Rectificatif : la commission de "+(c.commissionCents/100)+" €"+(c.hotelName?" pour "+c.hotelName:"");
+          const text=subject+(recipientChanged?" ne vous est plus attribuée.":" est remplacée par "+((next.commissionCents||0)/100)+" €.");
+          const phone=c.kind==="reservation"?(c.orderer?c.ordererPhone:c.phone):undefined;
+          next.commissionCorrections=[...(c.commissionCorrections||[]),{
+            id:c.contactId,name:c.orderer||c.contactName,channel:previous.channel,text,key:"correction:"+revision+":"+c.contactId,...(phone?{phone}:{})
+          }];
+        }
+        next.commissionRevision=revision;
       }
       if(!["free","reservation"].includes(c.kind)&&(!next.from||!next.to))throw Error("Départ et destination obligatoires");
       if(next.date&&next.time){if(!/^\d{4}-\d{2}-\d{2}$/.test(next.date)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(next.time)||!Number.isFinite(Date.parse(next.date+"T"+next.time)))throw Error("Date ou heure invalide");next.scheduledAt=next.date+"T"+next.time;}

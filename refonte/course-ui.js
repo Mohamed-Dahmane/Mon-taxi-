@@ -1652,7 +1652,7 @@ function card(c,archived=false){
  if(c.driverName&&c.driverIsMe===false){const a=document.createElement("p");a.className="course-card-meta";a.textContent="Chauffeur : "+c.driverName;box.append(a);}
  if(archived||c.kind==="reservation"){
   const msg=window.TaxiCleanCore.commissionMessage(c),sent=c.commissionMessagesSent||[];
-  const messages=[...(c.commissionCorrections||[]),...(msg?[{...msg,id:c.contactId,name:c.orderer||c.contactName,key:"commission:"+JSON.stringify([c.contactId,c.commissionCents,...(c.commissionRevision?[c.commissionRevision]:[]),...(c.orderer?[c.orderer,c.ordererPhone]:[])])}]:[])];
+  const messages=[...(c.commissionCorrections||[]),...(msg?[{...msg,id:c.contactId,name:c.orderer||c.contactName,key:window.TaxiCleanCore.commissionMessageKey(c)}]:[])];
   for(const item of messages){
    const delivered=sent.includes(item.key);
    const line=document.createElement("p");
@@ -1667,7 +1667,7 @@ function card(c,archived=false){
     if(item.channel==="whatsapp"){
      window.TaxiContacts.open("https://wa.me/"+commissionWhatsAppPhone(contact?.phone)+"?text="+encodeURIComponent(item.text));
     }else{
-     const recipient=item.key.startsWith("correction:")?contact?.phone:c.orderer?c.ordererPhone:c.phone||contact?.phone;
+     const recipient=item.key.startsWith("correction:")?item.phone||contact?.phone:c.orderer?c.ordererPhone:c.phone||contact?.phone;
      const phone=String(recipient||"").replace(/[\s().-]/g,"").replace(/^00/,"+");
      if(!/^\+?[0-9]{3,20}$/.test(phone))throw Error("Renseigne le téléphone du donneur d’ordre.");
      window.TaxiContacts.open("sms:"+phone+"?body="+encodeURIComponent(item.text));
