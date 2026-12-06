@@ -71,7 +71,7 @@ const bad=unit.snapshot();delete bad.courses.find(x=>x.id===archived.id).charged
   await planning();const van=card("planned-van"),car=card("planned-car");
   await van.getByRole("button",{name:"Attribuer à un chauffeur",exact:true}).click();
   assert.ok(await van.getByRole("dialog",{name:"Choisir un chauffeur"}).isVisible());
-  assert.equal(await van.getByLabel("Catégorie de chauffeur").inputValue(),"car");
+  assert.equal(await van.getByLabel("Catégorie de chauffeur").inputValue(),"all");
   assert.ok(await van.getByRole("button",{name:"Chauffeur voiture · Voiture",exact:true}).isDisabled());
   await van.getByLabel("Catégorie de chauffeur").selectOption("van");
   assert.equal(await van.getByRole("button",{name:"Chauffeur voiture · Voiture",exact:true}).count(),0);
@@ -82,26 +82,26 @@ const bad=unit.snapshot();delete bad.courses.find(x=>x.id===archived.id).charged
   assert.match(decodeURIComponent(sms[0]),/Départ : Départ planned-van/);
   assert.doesNotMatch(decodeURIComponent(sms[0]),/Payer directement|Commission|Prix fixe|15,00/);
   await car.getByRole("button",{name:"Attribuer à un chauffeur",exact:true}).click();
-  assert.equal(await car.getByLabel("Catégorie de chauffeur").inputValue(),"car");
+  assert.equal(await car.getByLabel("Catégorie de chauffeur").inputValue(),"all");
   assert.ok(await car.getByRole("button",{name:"Chauffeur voiture · Voiture",exact:true}).isVisible());
-  assert.equal(await car.getByRole("button",{name:"Chauffeur van · Van",exact:true}).count(),0);
+  assert.ok(await car.getByRole("button",{name:"Chauffeur van · Van",exact:true}).isVisible());
   for(const category of ["van","night"]){
    await car.getByLabel("Catégorie de chauffeur").selectOption(category);
    assert.equal(await car.getByRole("button",{name:"Chauffeur voiture · Voiture",exact:true}).count(),0);
    assert.ok(await car.getByRole("button",{name:"Chauffeur van · Van",exact:true}).isVisible());
   }
   await car.getByLabel("Catégorie de chauffeur").selectOption("car");
-  await car.getByLabel("Payer directement").check();
+  assert.equal(await car.getByLabel("Payer directement").count(),0);
   await car.getByRole("button",{name:"Chauffeur voiture · Voiture",exact:true}).click();
   sms=await assignmentSms();assert.equal(sms.length,2);assert.match(sms[1],/^sms:\+32470000001\?body=/);
-  assert.match(decodeURIComponent(sms[1]),/Payer directement/);assert.match(decodeURIComponent(sms[1]),/Prix fixe : 64,80 €/);
+  assert.doesNotMatch(decodeURIComponent(sms[1]),/Payer directement|Commission/i);assert.match(decodeURIComponent(sms[1]),/Prix fixe : 64,80 €/);
   assert.equal((await course("planned-car")).driverId,"car");
   await car.getByRole("button",{name:"Attribuer à un chauffeur",exact:true}).click();await car.getByRole("button",{name:"Moi",exact:true}).click();assert.equal((await course("planned-car")).driverIsMe,true);
   assert.equal((await course("planned-car")).status,"planned");assert.equal((await course("planned-van")).status,"planned");
   const standard=card("standard-external");
   await standard.locator("summary").click();
   await standard.getByRole("button",{name:"Attribuer à un chauffeur",exact:true}).click();
-  assert.equal(await standard.getByLabel("Catégorie de chauffeur").inputValue(),"car");
+  assert.equal(await standard.getByLabel("Catégorie de chauffeur").inputValue(),"all");
   await standard.getByRole("button",{name:"Annuler l’attribution",exact:true}).click();
   await standard.getByRole("button",{name:"Chargé par Chauffeur van",exact:true}).click();
   assert.equal(await card("standard-external").count(),0);assert.equal((await course("standard-external")).status,"archived");
@@ -118,6 +118,12 @@ const bad=unit.snapshot();delete bad.courses.find(x=>x.id===archived.id).charged
   assert.equal(await legacy.getByRole("button",{name:"Ouvrir SMS",exact:true}).count(),0);
   const history=p.locator("#archive-list article").filter({hasText:"standard-external"});assert.equal(await history.getByRole("button",{name:"Ouvrir le paiement"}).count(),0);
   assert.equal(core.dayTotals(await state(),core.paymentDay((await course("standard-external")).loadedAt)).commission,3000);
+  await history.locator("summary").click();
+  await history.getByRole("button",{name:"Remettre au planning"}).click();
+  assert.ok(await p.locator("#planning").isVisible());
+  assert.equal((await course("standard-external")).status,"planned");
+  assert.equal((await course("standard-external")).driverId,"van");
+  assert.equal((await course("standard-external")).chargedByOtherAt,undefined);
   assert.deepEqual((await state()).ledger,[]);assert.deepEqual(errors,[]);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await ctx.close();
   console.log("Saisie anticipée, reprise Waze, attribution Van/Voiture et absence d’encaissement : "+width+" px OK");
  }}finally{await browser.close();}

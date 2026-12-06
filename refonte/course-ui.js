@@ -1602,7 +1602,7 @@ function loadFromPlanning(c,afterLoad){
  if(typeof window.TaxiContacts?.open!=="function")throw Error("Course chargée. L’ouverture de WhatsApp nécessite Android.");
  window.TaxiContacts.open("https://wa.me/"+phone);
 }
-function openDriverAssignmentSms(course,driver,payDirectly){
+function openDriverAssignmentSms(course,driver){
  if(course.commissionPaidOnSite)return false;
  const phone=String(driver?.phone||"").replace(/[\s().-]/g,"").replace(/^00/,"+");
  if(!/^\+?[0-9]{3,20}$/.test(phone)||typeof window.TaxiContacts?.open!=="function")return false;
@@ -1614,8 +1614,7 @@ function openDriverAssignmentSms(course,driver,payDirectly){
   course.room&&"Chambre : "+course.room,course.phone&&"Téléphone : "+course.phone,
   (course.vehicle||course.vehicleType)&&"Véhicule : "+((course.vehicle==="van"||course.vehicleType==="van")?"Van":"Voiture"),
   course.fixedPriceCents>0&&"Prix fixe : "+(course.fixedPriceCents/100).toFixed(2).replace(".",",")+" €",
-  course.notes&&"Remarques : "+course.notes,
-  !course.commissionCents&&"Aucune commission",payDirectly&&"Payer directement"];
+  course.notes&&"Remarques : "+course.notes];
  window.TaxiContacts.open("sms:"+phone+"?body="+encodeURIComponent(lines.filter(Boolean).join("\n")));
  return true;
 }
@@ -1698,6 +1697,16 @@ function card(c,archived=false,planningDate=null){
   renderLists();renderCashTotals();message("Course placée dans la corbeille pour 30 jours.");
  };
  menu.append(more);
+ if(archived&&controller.canReopenCourse(c.id)){
+  const reopen=document.createElement("button");reopen.type="button";reopen.textContent="Remettre au planning";
+  reopen.onclick=()=>safe(()=>{
+   controller.reopenCourse(c.id);
+   if(selected===c.id)selected=null;
+   renderLists();renderCashTotals();show("planning");
+   message("Course remise au planning.");
+  });
+  menu.append(reopen);
+ }
  let assign;
  if(!archived&&!c.cancelledAt&&c.status==="planned"){
   assign=document.createElement("button");assign.type="button";assign.textContent="Attribuer à un chauffeur";
@@ -1707,7 +1716,7 @@ function card(c,archived=false,planningDate=null){
   const vehicleNeeded=c.vehicle==="van"||c.vehicleType==="van";
   const categoryLabel=document.createElement("label");categoryLabel.className="field";categoryLabel.textContent="Catégorie de chauffeur";
   const filter=document.createElement("select");
-  for(const [value,label] of [["car","Voiture normale"],["van","Van"],["night","Nuit"]]){
+  for(const [value,label] of [["all","Tous"],["car","Voiture normale"],["van","Van"],["day","Jour"],["night","Nuit"]]){
    filter.add(new Option(label,value));
   }
   categoryLabel.append(filter);
@@ -1715,8 +1724,6 @@ function card(c,archived=false,planningDate=null){
   compatibility.textContent="Cette course nécessite un chauffeur Van.";
   const search=document.createElement("input");search.type="search";search.placeholder="Rechercher un chauffeur";search.setAttribute("aria-label","Rechercher un chauffeur");
   const choices=document.createElement("div");choices.className="actions";
-  const directPayLabel=document.createElement("label"),payDirectly=document.createElement("input");
-  payDirectly.type="checkbox";directPayLabel.hidden=!!c.commissionPaidOnSite;directPayLabel.append(payDirectly,document.createTextNode(" Payer directement"));
   const populate=()=>{
    choices.replaceChildren();
    compatibility.hidden=!vehicleNeeded;
@@ -1727,7 +1734,7 @@ function card(c,archived=false,planningDate=null){
      const updated=controller.assignDriver(c.id,id);
      chooser.close();renderLists();
      if(!id||updated.commissionPaidOnSite){message(updated.commissionPaidOnSite?"Chauffeur attribué · commission payée sur place.":"Chauffeur attribué.");return;}
-     const opened=openDriverAssignmentSms(updated,driver,payDirectly.checked);
+     const opened=openDriverAssignmentSms(updated,driver);
      message(opened?"Chauffeur attribué. SMS à envoyer manuellement.":"Chauffeur attribué. SMS indisponible sur cet appareil ou numéro manquant.");
     });choices.append(button);
    };
@@ -1735,7 +1742,7 @@ function card(c,archived=false,planningDate=null){
    for(const driver of controller.snapshot().drivers){
     if(!directorySearchMatch(driver,search.value))continue;
     const service=driverService(driver);
-    const matches=filter.value==="night"?service.availability.night:service.category===filter.value;
+    const matches=filter.value==="all"||(filter.value==="day"||filter.value==="night"?service.availability[filter.value]:service.category===filter.value);
     if(!matches)continue;
     const van=service.category==="van";
     choose(driver.id,driver.name+" · "+(van?"Van":"Voiture")+(driver.id===c.driverId?" · actuel":""),vehicleNeeded&&!van);
@@ -1743,9 +1750,9 @@ function card(c,archived=false,planningDate=null){
   };
   const close=document.createElement("button");close.type="button";close.textContent="Annuler l’attribution";
   close.onclick=()=>chooser.close();
-  assign.onclick=()=>{filter.value="car";search.value="";payDirectly.checked=false;populate();chooser.showModal();};
+  assign.onclick=()=>{filter.value="all";search.value="";populate();chooser.showModal();};
   filter.onchange=populate;search.oninput=populate;
-  chooser.append(categoryLabel,compatibility,search,directPayLabel,choices,close);box.append(chooser);
+  chooser.append(categoryLabel,compatibility,search,choices,close);box.append(chooser);
  }
  if(activeRide){
   // Une confirmation locale et visible, sans dépendre d’une boîte JavaScript Android.
@@ -3248,7 +3255,7 @@ function selectDictatedDriver(form,name,composeSms=false){
   if(composeSms){
    const draft=readPlannedCourse(form);
    if(!draft)return;
-   if(!draft.course.commissionPaidOnSite&&!openDriverAssignmentSms(draft.course,driver,false))throw Error("SMS indisponible sur cet appareil ou numéro du chauffeur manquant.");
+   if(!draft.course.commissionPaidOnSite&&!openDriverAssignmentSms(draft.course,driver))throw Error("SMS indisponible sur cet appareil ou numéro du chauffeur manquant.");
   }
   field.value=driver.id;
   field.dispatchEvent(new Event("change",{bubbles:true}));

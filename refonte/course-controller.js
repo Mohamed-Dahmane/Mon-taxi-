@@ -8,6 +8,8 @@ function create(core,sumupEvent,storage){
   function clone(value){return JSON.parse(JSON.stringify(value));}
   const get=id=>{const c=state.courses.find(c=>c.id===id);if(!c)throw Error("Course inconnue");return c};
   function apply(id,event){commit(core.apply(state,id,event));return clone(get(id))}
+  const canReopen=c=>!c.payment&&!c.refundPending&&!c.unresolvedPaymentAttempts?.length&&
+    ((c.status==="archived"&&!!c.chargedByOtherAt)||(c.status==="awaiting_payment"&&c.unpaidExplicit===true));
   return {
     snapshot:()=>clone(state),
     setStops(id,stops,placeIds){
@@ -133,6 +135,16 @@ function create(core,sumupEvent,storage){
     savePersonalPlace(row){commit(core.savePersonalPlace(state,clone(row)));},
     removePersonalPlace(id){commit(core.removePersonalPlace(state,id));},
     backup:()=>core.backup(state),
+    canReopenCourse(id){return canReopen(get(id));},
+    reopenCourse(id){
+      const c=get(id);
+      if(!canReopen(c))throw Error("Cette course ne peut pas être remise au planning.");
+      const next={...c,status:"planned",payment:null};
+      for(const field of ["chargedByOtherAt","loadedAt","startedAt","finishedAt","stopIndex","unpaidExplicit",
+        "cancelledAt","closureType","nonCompletionReason","paymentDraftCents","tipCents"])delete next[field];
+      commit({...state,courses:state.courses.map(course=>course.id===id?next:course)});
+      return clone(get(id));
+    },
     cancelCourse(id){
       const c=get(id);
       if(!["planned","loaded","in_progress","awaiting_payment"].includes(c.status)||c.cancelledAt||c.payment||c.refundPending)throw Error("Annulation impossible");
