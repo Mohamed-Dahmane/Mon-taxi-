@@ -603,17 +603,33 @@ function editFixedRow(row=null){
  $("fixed-name").value=row?.label||"";$("monthly-fixed").value=row?(row.amountCents/100).toFixed(2).replace(".",","):"";
  $("fixed-form").hidden=false;$("fixed-add").hidden=true;$("fixed-form").scrollIntoView({block:"nearest"});
 }
+function costRow(label,amountCents,detail,buttons){
+ const row=document.createElement("article");row.className="cost-row";
+ const info=document.createElement("div");info.className="cost-row-label";
+ const line=document.createElement("div");line.className="line";
+ const title=document.createElement("span");title.textContent=label;
+ const amount=document.createElement("strong");amount.textContent=euros(amountCents);
+ line.append(title,amount);info.append(line);
+ if(detail){
+  const metadata=document.createElement("small");metadata.className="muted";
+  metadata.textContent=detail;info.append(metadata);
+ }
+ const menu=document.createElement("details");menu.className="cost-actions";
+ const toggle=document.createElement("summary");toggle.textContent="⋯";toggle.setAttribute("aria-label","Actions pour "+label);
+ const actions=document.createElement("div");actions.className="cost-action-buttons";actions.append(...buttons);
+ actions.addEventListener("click",event=>{if(event.target.closest("button"))menu.open=false;});
+ menu.append(toggle,actions);row.append(info,menu);
+ return row;
+}
 function renderFixedRows(){
  const month=fixedMonth(),rows=controller.fixedRows(month),root=$("fixed-rows");
  $("fixed-month-label").textContent=new Date(month+"-15T12:00:00").toLocaleDateString("fr-BE",{month:"long",year:"numeric"});
  $("fixed-month-total").textContent=euros(rows.reduce((sum,row)=>sum+row.amountCents,0)+controller.recurringTotal(month));
  $("fixed-empty").hidden=rows.length>0;root.replaceChildren();
  for(const row of rows){
-  const article=document.createElement("article"),line=document.createElement("div"),name=document.createElement("span"),amount=document.createElement("strong"),actions=document.createElement("div");
-  line.className="line";name.textContent=row.label;amount.textContent=euros(row.amountCents);line.append(name,amount);actions.className="fixed-actions";
   const edit=document.createElement("button"),remove=document.createElement("button");edit.type=remove.type="button";edit.textContent="Modifier";remove.textContent="Supprimer";remove.className="danger-action";
   edit.onclick=()=>editFixedRow(row);remove.onclick=()=>safe(()=>{if(fixedMonth()!==month)throw Error("Le mois a changé.");if(!confirm("Supprimer « "+row.label+" » ("+euros(row.amountCents)+") des frais fixes de ce mois ?"))return;controller.removeFixedRow(month,row.id);resetFixedEditor();renderFixedRows();renderCashTotals();message("Frais fixe supprimé.");});
-  actions.append(edit,remove);article.append(line,actions);root.append(article);
+  root.append(costRow(row.label,row.amountCents,"",[edit,remove]));
  }
 }
 $("fixed-add").onclick=()=>editFixedRow();$("fixed-cancel").onclick=resetFixedEditor;
@@ -623,8 +639,17 @@ $("fixed-form").addEventListener("submit",e=>{e.preventDefault();safe(()=>{
  resetFixedEditor();renderFixedRows();renderCashTotals();message("Frais fixe enregistré.");
 });});
 const costEdits={recurring:null,expense:null};
+const expenseLabels={expense:"Dépense",fuel:"Carburant"};
+const expenseCategories=[...document.querySelectorAll("[data-expense-category]")];
+function selectExpenseCategory(category){
+ $("expense-category").value=category;
+ for(const button of expenseCategories)button.setAttribute("aria-pressed",String(button.dataset.expenseCategory===category));
+}
+for(const button of expenseCategories)button.onclick=()=>selectExpenseCategory(button.dataset.expenseCategory);
+$("expense-quick").onclick=()=>openCostEditor("expense");
 function resetCostEditor(kind){
  costEdits[kind]=null;$(kind+"-form").reset();$(kind+"-form").hidden=true;$(kind+"-add").hidden=false;
+ if(kind==="expense")$("expense-label-options").open=false;
 }
 function openCostEditor(kind,row){
  costEdits[kind]={id:row?.id||newId(),existing:row?.id||null,day:$("account-day").value||today()};
@@ -636,26 +661,31 @@ function openCostEditor(kind,row){
   $("recurring-from").value=from;
   $("recurring-from").min=row?from:"";
   $("recurring-to").value=row?.to&&row.to>=from?row.to:"";
+  $("recurring-options").open=$("recurring-interval").value!=="1"||!!$("recurring-to").value;
  }
- else $("expense-category").value=row?.category||"expense";
+ else{
+  const category=row?.category||"expense";
+  selectExpenseCategory(category);
+  $("expense-name").value=row?.label===expenseLabels[category]?"":row?.label||"";
+  $("expense-label-options").open=!!$("expense-name").value;
+ }
  $(kind+"-form").hidden=false;$(kind+"-add").hidden=true;$(kind+"-form").scrollIntoView({block:"nearest"});
+ if(kind==="expense")$("expense-amount").focus({preventScroll:true});
 }
 function renderCostRegisters(){
  const state=controller.snapshot(),day=$("account-day").value||today();
  for(const [kind,rows] of [["recurring",state.recurringFixed||[]],["expense",(state.expenseRows||[]).filter(r=>r.day===day)]]){
   const root=$(kind+"-list");root.replaceChildren();
   for(const row of rows){
-   const card=document.createElement("article");card.className="card";
-   const title=document.createElement("strong");title.textContent=row.label+" · "+euros(row.amountCents);
-   const detail=document.createElement("small");detail.className="muted";const interval=kind==="recurring"?[...$("recurring-interval").options].find(option=>Number(option.value)===(row.intervalMonths??1)):null;
-   detail.textContent=interval?interval.text+" · "+row.from+" → "+(row.to||"sans fin"):row.category==="fuel"?"Carburant":"Dépense";
+   const interval=kind==="recurring"?[...$("recurring-interval").options].find(option=>Number(option.value)===(row.intervalMonths??1)):null;
+   const detail=interval?interval.text+" · "+row.from+(row.to?" → "+row.to:""):row.label===expenseLabels[row.category]?"":expenseLabels[row.category];
    const edit=document.createElement("button"),remove=document.createElement("button");edit.type=remove.type="button";edit.textContent="Modifier";remove.textContent="Supprimer";remove.className="danger-action";
    const oldVersion=kind==="recurring"&&rows.some(r=>(r.seriesId??r.id)===(row.seriesId??row.id)&&r.from>row.from);
    edit.hidden=oldVersion;edit.onclick=()=>openCostEditor(kind,row);
    remove.onclick=()=>safe(()=>{if(!confirm(kind==="recurring"?"Supprimer définitivement cette version « "+row.label+" » ? Les bilans de ses mois seront recalculés. Pour ne plus la compter à l’avenir, utilise Suspendre.":"Supprimer « "+row.label+" » ?"))return;if(kind==="recurring")controller.removeRecurring(row.id);else controller.removeExpense(row.id);resetCostEditor(kind);renderCostRegisters();renderFixedRows();renderCashTotals();});
-   card.append(title,detail,edit);
-   if(kind==="recurring"&&!oldVersion){const stop=document.createElement("button");stop.type="button";stop.textContent="Suspendre";stop.onclick=()=>safe(()=>{const month=prompt("Suspendre à partir de quel mois ? (AAAA-MM)",today().slice(0,7));if(month===null)return;if(!confirm("Suspendre à partir de "+month+" ? Les mois précédents restent inchangés."))return;controller.suspendRecurring(row.id,month.trim());resetCostEditor(kind);renderCostRegisters();renderFixedRows();renderCashTotals();});card.append(stop);}
-   card.append(remove);root.append(card);
+   const buttons=oldVersion?[]:[edit];
+   if(kind==="recurring"&&!oldVersion){const stop=document.createElement("button");stop.type="button";stop.textContent="Suspendre";stop.onclick=()=>safe(()=>{const month=prompt("Suspendre à partir de quel mois ? (AAAA-MM)",today().slice(0,7));if(month===null)return;if(!confirm("Suspendre à partir de "+month+" ? Les mois précédents restent inchangés."))return;controller.suspendRecurring(row.id,month.trim());resetCostEditor(kind);renderCostRegisters();renderFixedRows();renderCashTotals();});buttons.push(stop);}
+   buttons.push(remove);root.append(costRow(row.label,row.amountCents,detail,buttons));
   }
   if(!root.children.length)root.textContent="Aucune fiche enregistrée.";
  }
@@ -671,7 +701,10 @@ for(const kind of ["recurring","expense"]){
    if(draft.existing){if(!confirm("Appliquer les modifications à partir de "+next.from+" ? Les mois précédents sont conservés."))return;controller.reviseRecurring(draft.existing,{...next,id:newId()});}
    else controller.saveRecurring(next);
   }
-  else controller.saveExpense({...row,day:draft.day,category:$("expense-category").value});
+  else{
+   const category=$("expense-category").value;
+   controller.saveExpense({...row,label:row.label.trim()||expenseLabels[category],day:draft.day,category});
+  }
   closeMoneyPad();resetCostEditor(kind);renderCostRegisters();renderFixedRows();renderCashTotals();message("Enregistré.");
  });});
 }
