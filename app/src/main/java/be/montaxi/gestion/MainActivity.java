@@ -1788,11 +1788,12 @@ public class MainActivity extends Activity {
   try{
    android.location.LocationManager manager=getSystemService(android.location.LocationManager.class);
    android.location.Location latest=null;
+   long now=android.os.SystemClock.elapsedRealtimeNanos();
    for(String provider:manager.getProviders(true)){
     android.location.Location candidate=manager.getLastKnownLocation(provider);
     if(candidate!=null&&candidate.hasAccuracy()&&candidate.getAccuracy()<=150
-        &&candidate.getElapsedRealtimeNanos()<=SystemClock.elapsedRealtimeNanos()
-        &&SystemClock.elapsedRealtimeNanos()-candidate.getElapsedRealtimeNanos()<=120_000_000_000L
+        &&candidate.getElapsedRealtimeNanos()<=now
+        &&now-candidate.getElapsedRealtimeNanos()<=120_000_000_000L
         &&(latest==null||candidate.getElapsedRealtimeNanos()>latest.getElapsedRealtimeNanos()))latest=candidate;
    }
    if(latest!=null)return new com.google.android.gms.maps.model.LatLng(latest.getLatitude(),latest.getLongitude());
