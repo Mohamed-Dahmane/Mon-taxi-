@@ -1675,6 +1675,13 @@ function card(c,archived=false,planningDate=null){
  origin.textContent=(c.from||c.hotelName||"Départ à préciser")+(!compact&&c.room?" · Ch. "+c.room:"");
  destination.className="course-card-destination";destination.textContent=c.to||"Destination à préciser";
  p.append(origin,destination);
+ const roomLabel=c.room?"Chambre "+c.room:"";
+ if(compact&&roomLabel){
+  const room=document.createElement("span");
+  room.className="course-card-meta";
+  room.textContent=roomLabel;
+  p.append(room);
+ }
  if(!compact&&c.stops?.length){const stops=document.createElement("span");stops.className="course-card-meta";stops.textContent=c.stops.length+" arrêt"+(c.stops.length>1?"s":"");p.append(stops);}
  const person=document.createElement("p");person.className="course-card-person";person.textContent=c.client||"";
  person.hidden=!c.client;
@@ -2013,7 +2020,7 @@ function card(c,archived=false,planningDate=null){
   schedule.className="course-card-schedule";
   schedule.textContent=[c.date?c.date.split("-").reverse().join("/"):"Date à préciser",c.hotelName&&c.hotelName!==c.from?c.hotelName:""].filter(Boolean).join(" · ");
   more.removeAttribute("style");
-  more.setAttribute("aria-label","Détails et actions · "+h.textContent+" · "+schedule.textContent+" · "+route(c));
+  more.setAttribute("aria-label",["Détails et actions",h.textContent,schedule.textContent,route(c),roomLabel].filter(Boolean).join(" · "));
   more.replaceChildren(h,schedule,p);
   const expanded=document.createElement("div");
   expanded.className="reservation-card-expanded";
