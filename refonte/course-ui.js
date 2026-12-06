@@ -898,6 +898,7 @@ function renderStandardImport(){
  });panel.append(confirmButton);
  const cancel=document.createElement("button");cancel.type="button";cancel.textContent="Vider la sélection";cancel.onclick=()=>{standardStage=[];renderStandardImport();};panel.append(cancel);
 }
+let directoryVehicle="";
 function renderDirectory(){
  const s=controller.snapshot();
  renderHotelContactChoices(s);
@@ -930,6 +931,7 @@ function renderDirectory(){
  if(!$('link-driver-contact-form').hidden)renderDriverContactChoices(s,hotelId);
  $('pick-contact').disabled=!hotelId||!!contactRequest;$('pick-driver').disabled=!!contactRequest;$('pick-drivers').disabled=!!contactRequest;$('add-driver').disabled=!!contactRequest;
 
+ document.querySelectorAll("[data-driver-vehicle]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.driverVehicle===directoryVehicle)));
  document.querySelectorAll("[data-driver-period]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.driverPeriod===$("shift-filter").value)));
  document.querySelectorAll("[data-directory-tab]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.directoryTab===directoryTab)));
  const active=directorySelected&&s[directorySelected.kind]?.find(x=>x.id===directorySelected.id);
@@ -938,7 +940,7 @@ function renderDirectory(){
  for(const kind of ["hotels","contacts","drivers"]){
   $("directory-"+kind).hidden=kind!==directoryTab;
   const mode=$(kind+"-sort").value,query=$(kind+"-search").value;
-  const items=(kind==="drivers"?s.drivers.filter(d=>matchesDriverService(d,$("vehicle-filter").value,$("shift-filter").value)):kind==="contacts"&&hotelId?s.contacts.filter(p=>p.hotelId===hotelId):s[kind].slice()).filter(item=>directorySearchMatch(item,query,kind==="hotels"?hotelWithContacts(item):s.hotels.find(h=>h.id===item.hotelId)?.name));
+  const items=(kind==="drivers"?s.drivers.filter(d=>matchesDriverService(d,directoryVehicle,$("shift-filter").value)):kind==="contacts"&&hotelId?s.contacts.filter(p=>p.hotelId===hotelId):s[kind].slice()).filter(item=>directorySearchMatch(item,query,kind==="hotels"?hotelWithContacts(item):s.hotels.find(h=>h.id===item.hotelId)?.name));
   sortDirectoryItems(items,mode,s.contacts);
   const root=$(kind+'-list');root.replaceChildren();
   $(kind+'-empty').hidden=items.length>0;
@@ -1003,7 +1005,7 @@ function renderDirectory(){
   if(kind!=="hotels"&&window.TaxiCleanCore.directoryMatches(s,kind,item).length)actions.append(localButton("Vérifier les doublons","edit",kind,id));
   actions.append(localButton(item.driverId?"Modifier la fiche chauffeur":"Modifier","edit",kind,id),
    localButton(kind==="contacts"?"Retirer de cet hôtel":"Supprimer","delete",kind,id));
-  if($(kind+"-sort").value==="priority"&&!$(kind+"-search").value&&!(kind==="contacts"&&hotelId)&&!(kind==="drivers"&&($("vehicle-filter").value||$("shift-filter").value))){
+  if($(kind+"-sort").value==="priority"&&!$(kind+"-search").value&&!(kind==="contacts"&&hotelId)&&!(kind==="drivers"&&(directoryVehicle||$("shift-filter").value))){
    const up=localButton("Monter","up",kind,id),down=localButton("Descendre","down",kind,id);up.disabled=s[kind][0]?.id===id;down.disabled=s[kind].at(-1)?.id===id;actions.append(up,down);
   }
   options.append(actions);detail.append(options);
@@ -1169,7 +1171,7 @@ for(const kind of ["hotels","contacts","drivers","dispatch"]){
   localStorage.setItem(key,select.value);
  }));
 }
-$("vehicle-filter").addEventListener("change",()=>safe(renderDirectory));
+document.querySelectorAll("[data-driver-vehicle]").forEach(b=>b.addEventListener("click",()=>safe(()=>{directoryVehicle=b.dataset.driverVehicle;renderDirectory();})));
 $("shift-filter").addEventListener("change",()=>safe(renderDirectory));
 $('contact-hotel').addEventListener("change",()=>safe(()=>{if(personDraft?.kind==="contacts")clearPerson();$('link-driver-contact-form').hidden=true;clearDelete();renderDirectory();}));
 $('add-contact').addEventListener("click",()=>safe(()=>{
