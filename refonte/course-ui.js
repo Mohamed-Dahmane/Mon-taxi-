@@ -1565,8 +1565,13 @@ function commissionSmsUrl(phone,text){
  if(!/^\+?[0-9]{3,20}$/.test(phone))throw Error("Renseigne le téléphone du destinataire de la commission.");
  return "sms:"+phone+"?body="+encodeURIComponent(text);
 }
-function card(c,archived=false){
+function card(c,archived=false,planningDate=null){
  const box=document.createElement("article");box.className="card";
+ if(planningDate&&c.date===planningDate){
+  box.dataset.planningToday="";
+  const badge=document.createElement("span");badge.className="course-today-badge";badge.textContent="Aujourd’hui";
+  box.append(badge);
+ }
  // Semantic category palette is defined in CSS for light/dark readability.
  if(["reservation","direct","free"].includes(c.kind))box.dataset.courseKind=c.kind;
  const courseName=(c.client||(c.kind==="free"?"Course immédiate":"Course sans nom"))+(c.room?" · Chambre "+c.room:"");
@@ -1884,7 +1889,7 @@ function card(c,archived=false){
   const load=document.createElement("button");load.type="button";load.className="primary";load.textContent=c.driverIsMe===false&&c.driverId?"Chargé par "+c.driverName:"Charger";
   load.onclick=()=>safe(()=>loadFromPlanning(c));
   if(assign){
-   const actions=document.createElement("div");actions.className="grid";
+   const actions=document.createElement("div");actions.className="grid course-planning-actions";
    actions.append(load,assign);box.append(actions);
   }else box.append(load);
  }
@@ -1991,9 +1996,10 @@ function renderLists(){
  const directPriority=c=>c.kind==="direct"&&!c.directScheduled||(!c.kind&&!c.time&&!/T\d{2}:\d{2}/.test(c.scheduledAt||""));
  active.sort((a,b)=>Number(directPriority(b))-Number(directPriority(a)));
  if($("archives-reverse").getAttribute("aria-pressed")==="true")filteredArchived.reverse();
- $('course-list').replaceChildren(...active.map(c=>card(c)));
+ const day=today();
+ $('course-list').replaceChildren(...active.map(c=>card(c,false,day)));
  $('archive-list').replaceChildren(...filteredArchived.map(c=>card(c,true)));
- const counts=planningCounts(active,today());
+ const counts=planningCounts(active,day);
  renderPlanningButton(counts);
  $("planning-today").textContent=String(counts.today);
  $("planning-total").textContent=String(active.length);
