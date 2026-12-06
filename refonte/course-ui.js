@@ -824,6 +824,17 @@ function renderStandardImport(){
 }
 function renderDirectory(){
  const s=controller.snapshot();
+ const contactsByHotel=new Map();
+ for(const contact of s.contacts){
+  if(!contactsByHotel.has(contact.hotelId))contactsByHotel.set(contact.hotelId,[]);
+  contactsByHotel.get(contact.hotelId).push(contact);
+ }
+ const hotelWithContacts=hotel=>{
+  const contacts=contactsByHotel.get(hotel.id)||[];
+  const primary=contacts.find(contact=>contact.id===hotel.defaultContactId);
+  const names=[...new Set([primary?.name,...contacts.map(contact=>contact.name)].filter(Boolean))];
+  return hotelLabel(hotel)+(names.length?" ("+names.join(", ")+")":"");
+ };
  selectOptions($('contact-hotel'),s.hotels.map(h=>({...h,name:hotelLabel(h)})),"Choisir un hôtel");
  renderStandardImport();
  const hotelId=$('contact-hotel').value,hotel=s.hotels.find(h=>h.id===hotelId);
@@ -841,7 +852,7 @@ function renderDirectory(){
  for(const kind of ["hotels","contacts","drivers"]){
   $("directory-"+kind).hidden=kind!==directoryTab;
   const mode=$(kind+"-sort").value,query=$(kind+"-search").value;
-  const items=(kind==="drivers"?s.drivers.filter(d=>matchesDriverService(d,($("driver-van-only").checked?"van":""),$("shift-filter").value)):kind==="contacts"&&hotelId?s.contacts.filter(p=>p.hotelId===hotelId):s[kind].slice()).filter(item=>directorySearchMatch(item,query,s.hotels.find(h=>h.id===item.hotelId)?.name));
+  const items=(kind==="drivers"?s.drivers.filter(d=>matchesDriverService(d,($("driver-van-only").checked?"van":""),$("shift-filter").value)):kind==="contacts"&&hotelId?s.contacts.filter(p=>p.hotelId===hotelId):s[kind].slice()).filter(item=>directorySearchMatch(item,query,kind==="hotels"?hotelWithContacts(item):s.hotels.find(h=>h.id===item.hotelId)?.name));
   sortDirectoryItems(items,mode,s.contacts);
   const root=$(kind+'-list');root.replaceChildren();
   $(kind+'-empty').hidden=items.length>0;
@@ -849,7 +860,7 @@ function renderDirectory(){
   for(const item of items){
    const row=localButton("","open",kind,item.id);row.className="directory-name";
    if(kind==="drivers"){const badge=document.createElement("span");badge.className="directory-priority";badge.dataset.rank=String(driverRank(item,s.contacts));badge.textContent=badge.dataset.rank+" "+driverPriorityLabel(Number(badge.dataset.rank));badge.setAttribute("aria-label","Priorité "+badge.textContent);row.append(badge);enableDriverGesture(badge,row,root,mode==="priority");}
-   const info=document.createElement("span"),name=document.createElement("strong");name.textContent=kind==="hotels"?hotelLabel(item):item.name;info.append(name);
+   const info=document.createElement("span"),name=document.createElement("strong");name.textContent=kind==="hotels"?hotelWithContacts(item):item.name;info.append(name);
    if(kind==="hotels"&&(item.alias||item.address)){const meta=document.createElement("small");meta.textContent=[item.alias&&item.name,item.address].filter(Boolean).join(" · ");info.append(meta);}
    if(kind!=="hotels"){const meta=document.createElement("small");meta.textContent=kind==="contacts"?(s.hotels.find(h=>h.id===item.hotelId)?.name||""):(driverService(item).category==="van"?"Van":"Voiture")+" · "+(driverService(item).availability.day&&driverService(item).availability.night?"Jour et nuit":driverService(item).availability.day?"Jour":"Nuit");info.append(meta);}
    row.append(info);root.append(row);
@@ -859,7 +870,7 @@ function renderDirectory(){
  if(active){
   const {kind,id}=directorySelected,item=active;
   const back=document.createElement("button");back.type="button";back.className="directory-back";back.textContent="← Retour à la liste";back.onclick=returnDirectoryList;
-  const heading=document.createElement("h3");heading.textContent=kind==="hotels"?hotelLabel(item):item.name;detail.append(back,heading);
+  const heading=document.createElement("h3");heading.textContent=kind==="hotels"?hotelWithContacts(item):item.name;detail.append(back,heading);
   if(kind!=="hotels"){
    const phone=document.createElement("p");phone.className="directory-phone";phone.textContent=item.phone;detail.append(phone);
    if(item.otherPhones?.length){const other=document.createElement("p");other.className="muted";other.textContent=item.otherPhones.join(" · ");detail.append(other);}
@@ -868,7 +879,9 @@ function renderDirectory(){
   }else{
    const meta=document.createElement("p");meta.textContent=[item.alias&&item.name,item.code,item.address].filter(Boolean).join(" · ");
    if(meta.textContent)detail.append(meta);
-   detail.append(localButton("Gérer les contacts","contacts",kind,id));
+   const actions=document.createElement("div");actions.className="actions";
+   actions.append(localButton("Associer un chauffeur","link-driver",kind,id),localButton("Gérer les contacts","contacts",kind,id));
+   detail.append(actions);
   }
   const options=document.createElement("details");options.className="directory-options";const summary=document.createElement("summary");summary.textContent="Options de la fiche";options.append(summary);const actions=document.createElement("div");actions.className="actions";
   if(kind==="drivers"&&item.nativeId)actions.append(localButton("Actualiser depuis Samsung","pull",kind,id),localButton("Reporter vers Samsung","push",kind,id));
@@ -1126,7 +1139,11 @@ function directoryAction(b){
  if(!item)throw Error("Élément introuvable.");
  if(action==="open"){directoryScroll=window.scrollY;directorySelected={kind,id};clearPerson();clearDelete();renderDirectory();window.scrollTo(0,0);return;}
  if(action==="call"||action==="sms"){openDirectoryCommunication(item,kind,action);return;}
- if(action==="contacts"&&kind==="hotels"){openDirectoryTab("contacts");$('contact-hotel').value=id;renderDirectory();window.scrollTo(0,0);return;}
+ if(kind==="hotels"&&(action==="contacts"||action==="link-driver")){
+  openDirectoryTab("contacts");$("contact-hotel").value=id;renderDirectory();window.scrollTo(0,0);
+  if(action==="link-driver")$("link-driver-contact").click();
+  return;
+ }
  if(action==="pull"){
   if(contactRequest)throw Error("Sélection déjà ouverte.");
   if(typeof window.TaxiContacts?.pick!=="function")throw Error("Disponible sur Android.");
