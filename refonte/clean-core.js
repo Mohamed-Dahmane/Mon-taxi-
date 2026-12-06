@@ -176,6 +176,20 @@ function makeCore(){
   if(row.anchor!==undefined&&row.anchor!==row.from&&row.intervalMonths!==1)next.anchor=row.anchor;
   const rows=[...(s.recurringFixed||[]).filter(r=>r.id!==next.id),next];validateRecurring(rows);return {...s,recurringFixed:rows};
  }
+ function importRecurring(s,rows,from){
+  if(!validMonth(from)||!Array.isArray(rows)||!rows.length||rows.length>100)throw Error("Liste ou mois de départ invalide.");
+  const incoming=rows.map(row=>({id:row?.id,label:typeof row?.label==="string"?row.label.trim():"",amountCents:row?.amountCents,from,to:null}));
+  validateRecurring(incoming);
+  const names=incoming.map(row=>nameKey(row.label));
+  if(names.some(name=>!name)||new Set(names).size!==names.length)throw Error("Chaque charge doit avoir un intitulé différent.");
+  const existing=s.recurringFixed||[];
+  const reservedNames=new Set(existing.filter(row=>!row.to||row.to>=from).map(row=>nameKey(row.label)));
+  const added=incoming.filter((row,index)=>!reservedNames.has(names[index]));
+  const skipped=incoming.filter((row,index)=>reservedNames.has(names[index]));
+  const recurringFixed=[...existing,...added];
+  validateRecurring(recurringFixed);
+  return {state:{...s,recurringFixed},added,skipped};
+ }
  function previousMonth(month){
   if(!validMonth(month))throw Error("Mois invalide");
   const [y,m]=month.split("-").map(Number);if(y<1)throw Error("Mois invalide");
@@ -653,7 +667,7 @@ function makeCore(){
   if(s.courses.some(c=>c.status==="payment_pending"||c.refundPending))throw Error("Sauvegarde contenant un paiement incertain : restauration interdite.");
   return s;
  }
- return {cashActual,correctCash,saveRecurring,reviseRecurring,suspendRecurring,removeRecurring,recurringTotal,saveExpense,removeExpense,periodTotals,savePersonalPlace,importPersonalPlaces,removePersonalPlace,nearbyPersonalPlaces,archivedMatches,validPlaceId,withPlaceRefs,defaultAirportCommission,commissionMessage,commissionMessageKey,doubleTreeOrder,doubleTreePot,saveFreeCommission,removeFreeCommission,directoryMatches,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,saveRideAmount,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,addAppReceipt,appReceiptTotals,setFixed,fixedRows,saveFixedRow,removeFixedRow,dayTotals,monthTotals,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory};
+ return {cashActual,correctCash,saveRecurring,importRecurring,reviseRecurring,suspendRecurring,removeRecurring,recurringTotal,saveExpense,removeExpense,periodTotals,savePersonalPlace,importPersonalPlaces,removePersonalPlace,nearbyPersonalPlaces,archivedMatches,validPlaceId,withPlaceRefs,defaultAirportCommission,commissionMessage,commissionMessageKey,doubleTreeOrder,doubleTreePot,saveFreeCommission,removeFreeCommission,directoryMatches,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,saveRideAmount,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,addAppReceipt,appReceiptTotals,setFixed,fixedRows,saveFixedRow,removeFixedRow,dayTotals,monthTotals,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory};
 }
 if(typeof module==='object'&&module.exports)module.exports=makeCore();
 else if(typeof window!=='undefined')window.TaxiCleanCore=makeCore();

@@ -675,6 +675,54 @@ for(const kind of ["recurring","expense"]){
   closeMoneyPad();resetCostEditor(kind);renderCostRegisters();renderFixedRows();renderCashTotals();message("Enregistré.");
  });});
 }
+const recurringImport=$("recurring-import");
+const recurringImportForm=$("recurring-import-form");
+const recurringImportStatus=$("recurring-import-status");
+const recurringImportReview=$("recurring-import-review");
+let recurringImportDraft=null;
+function resetRecurringImport(){
+ recurringImportDraft=null;
+ recurringImportStatus.hidden=true;
+ recurringImportReview.hidden=true;
+}
+recurringImport.addEventListener("toggle",()=>{
+ if(recurringImport.open&&!$("recurring-import-from").value)$("recurring-import-from").value=fixedMonth();
+});
+recurringImportForm.addEventListener("input",resetRecurringImport);
+recurringImportForm.addEventListener("submit",event=>{
+ event.preventDefault();
+ resetRecurringImport();
+ try{
+  const from=$("recurring-import-from").value;
+  const lines=$("recurring-import-text").value.split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
+  if(/^intitulé\s*;\s*montant(?:\s*\(€\))?$/i.test(lines[0]||""))lines.shift();
+  const rows=lines.map((line,index)=>{
+   const parts=line.split(";");
+   if(parts.length!==2)throw Error("Vérifie la ligne "+(index+1)+" : intitulé ; montant.");
+   return {id:newId(),label:parts[0],amountCents:entryCents(parts[1])};
+  });
+  const {added,skipped}=controller.previewRecurringImport(rows,from);
+  const total=added.reduce((sum,row)=>sum+row.amountCents,0);
+  const fixed=controller.fixedRows(from).reduce((sum,row)=>sum+row.amountCents,0);
+  recurringImportStatus.textContent=added.length+" à ajouter dès "+from+" · "+euros(total)+" par mois."
+   +(skipped.length?" "+skipped.length+" déjà présentes et conservées.":"")
+   +(fixed?" Frais déjà encodés pour ce mois : "+euros(fixed)+". Vérifie les éventuels doublons.":"");
+  $("recurring-import-rows").replaceChildren(...added.map(row=>{
+   const item=document.createElement("li");item.textContent=row.label+" · "+euros(row.amountCents);return item;
+  }));
+  if(added.length)recurringImportDraft={rows,from};
+  recurringImportReview.hidden=!recurringImportDraft;
+ }catch(error){recurringImportStatus.textContent=error.message;}
+ recurringImportStatus.hidden=false;
+});
+$("recurring-import-confirm").onclick=()=>safe(()=>{
+ if(!recurringImportDraft)return;
+ const {rows,from}=recurringImportDraft;
+ const count=controller.importRecurring(rows,from);
+ recurringImportForm.reset();resetRecurringImport();recurringImport.open=false;
+ renderCostRegisters();renderFixedRows();renderCashTotals();
+ message(count+" charges mensuelles ajoutées.");
+});
 function clearRestore(){restoreDraft=null;$('backup-review').hidden=true;}
 window.addEventListener("taxi-backup-result",e=>safe(()=>{
  const d=e.detail;if(!d)return;

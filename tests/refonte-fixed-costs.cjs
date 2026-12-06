@@ -53,3 +53,34 @@ console.log("Frais fixes : ancien montant préservé, ajout, modification, suppr
  assert.equal(restored.monthly("2027-02").fixed,16500);
  console.log("Charges trimestrielles, semestrielles et annuelles : échéances, révision sans rétroactivité et sauvegarde OK.");
 }
+
+{
+ const c=create();
+ const from="2026-12";
+ const list=[
+  {id:"import-insurance",label:"Assurance test",amountCents:10000},
+  {id:"import-financing",label:"Financement test",amountCents:35000}
+ ];
+ c.saveRecurring({id:"old-insurance",label:"Assurance Test",amountCents:8000,from:"2026-01",to:null});
+ c.setFixed(from,5000);
+ c.setDay(from+"-01",{...core.fields.reduce((entry,field)=>({...entry,[field]:0}),{}),cash:100000});
+ const before=c.snapshot();
+ assert.throws(()=>c.importRecurring([...list,{id:"invalid",label:"Invalide",amountCents:0}],from));
+ assert.deepEqual(c.snapshot(),before);
+ const preview=c.previewRecurringImport(list,from);
+ assert.deepEqual(preview.added.map(row=>row.id),["import-financing"]);
+ assert.deepEqual(preview.skipped.map(row=>row.id),["import-insurance"]);
+ assert.deepEqual(c.snapshot(),before);
+ assert.equal(c.importRecurring(list,from),1);
+ assert.equal(c.importRecurring(list,from),0);
+ assert.equal(c.monthly("2026-11").fixed,8000);
+ assert.equal(c.monthly(from).fixed,48000);
+ assert.equal(c.monthly(from).result,52000);
+ assert.equal(c.monthly("2027-01").fixed,43000);
+ c.reviseRecurring("import-financing",{...list[1],id:"revised-financing",amountCents:36000,from:"2027-01"});
+ assert.equal(c.monthly(from).fixed,48000);
+ assert.equal(c.monthly("2027-01").fixed,44000);
+ c.removeRecurring("revised-financing");
+ assert.equal(c.monthly("2027-01").fixed,8000);
+ console.log("Import mensuel : aperçu sans écriture, import atomique, doublons écartés et bilan recalculé.");
+}

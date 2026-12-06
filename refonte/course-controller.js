@@ -125,6 +125,15 @@ function create(core,sumupEvent,storage){
     monthly:month=>core.monthTotals(state,month),
     period:(from,to)=>core.periodTotals(state,from,to),
     saveRecurring(row){commit(core.saveRecurring(state,clone(row)));},
+    previewRecurringImport(rows,from){
+      const {added,skipped}=core.importRecurring(state,rows,from);
+      return clone({added,skipped});
+    },
+    importRecurring(rows,from){
+      const {state:next,added}=core.importRecurring(state,rows,from);
+      if(added.length)commit(next);
+      return added.length;
+    },
     reviseRecurring(id,row){commit(core.reviseRecurring(state,id,clone(row)));},
     suspendRecurring(id,from){commit(core.suspendRecurring(state,id,from));},
     removeRecurring(id){commit(core.removeRecurring(state,id));},
