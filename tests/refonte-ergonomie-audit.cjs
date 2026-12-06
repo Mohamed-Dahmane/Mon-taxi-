@@ -30,7 +30,7 @@ function check(label,fn){try{fn()}catch(e){failures.push(label+": "+e.message)}}
   }
   const home=()=>p.locator('[data-page="home"]').click();
   const homeMetrics=await metric("home",["header","main>.notice",".nav","#home>.overview","#home-reminders","#home [data-go=reservation]","#home [data-go=direct]","#home [data-go=free-ride]","#home [data-go=apps]"]);
-  check("home "+width,()=>assert.equal(homeMetrics.horizontalOverflow,false));check("home actions "+width,()=>assert.deepEqual(homeMetrics.firstViewportButtons,["🔔 Rappels","Réservation","🎙 Dicter une réservation","Direct","Immédiate","Appli"]));
+  check("home "+width,()=>assert.equal(homeMetrics.horizontalOverflow,false));check("home actions "+width,()=>assert.deepEqual(homeMetrics.firstViewportButtons,["🔔 Rappels","Réservation","Direct","Immédiate","Appli"]));
   check("rappels tactiles "+width,()=>assert.ok(homeMetrics.sections["#home-reminders"].height>=48));
   for(const [id,fields] of [
    ["reservation",["#reservation-from","#reservation-to","#reservation-room","#reservation-client","#reservation-date-open","#reservation-time","#reservation-vehicle","#reservation form button[type=submit]"]],

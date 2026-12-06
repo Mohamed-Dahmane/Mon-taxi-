@@ -41,7 +41,9 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),{chromium}=requ
     assert.equal(await contact.locator("..").locator("input,select").count(),1);
     const commission=await page.locator("#"+kind+"-commission").boundingBox();
     const payment=await page.locator("#"+kind+"-commission-payment").boundingBox();
-    assert.ok(commission&&payment&&payment.y>=commission.y+commission.height+10);
+    assert.ok(commission&&payment);
+    if(kind==="direct")assert.ok(payment.y>=commission.y+commission.height+10);
+    else assert.ok(commission.y>payment.y+payment.height);
     const direction=await page.locator("#"+kind+"-direction").boundingBox();
     const vehicle=await page.locator("#"+kind+"-vehicle").boundingBox();
     assert.ok(direction&&vehicle&&vehicle.x>=direction.x+direction.width+8);

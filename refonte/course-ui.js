@@ -3021,13 +3021,6 @@ for(const button of document.querySelectorAll("[data-dictate-course]")){
  }));
 }
 if(typeof window.TaxiCourseVoice?.start==="function"){
- for(const button of document.querySelectorAll("[data-dictate-reservation]")){
-  button.hidden=false;
-  button.addEventListener("click",()=>safe(()=>{
-   show("reservation",{requestDefaultLocation:false});
-   $("reservation-dictate").click();
-  }));
- }
  for(const tile of document.querySelectorAll("#home [data-go],#planning-create [data-planning-create]")){
   const kind=tile.dataset.go||tile.dataset.planningCreate;
   if(!$(kind)?.querySelector("[data-dictate-course]"))continue;
@@ -3076,9 +3069,9 @@ window.addEventListener("taxi-course-dictation",event=>safe(()=>{
  const form=screen.querySelector("form"),kind=screen.id==="apps"?"apps":form.dataset.kind||"free";
  const transcript=detail.transcript.trim();
  const send=/^(?:s'il te pla[iî]t[ ,]+)?(?:envoie|envoyer)\s+(?:(?:la|cette)\s+(?:course|r[ée]servation)|un\s+(?:message|sms))\s+(?:[àa]|au)\s+([^.!?]+)[.!?]*$/iu.exec(transcript);
- if(send&&(kind==="reservation"||kind==="direct")){selectDictatedDriver(form,send[1].trim(),true);return;}
- const recognized=courseFromDictation(transcript,today(),kind==="reservation"||kind==="direct");
- if((kind==="reservation"||kind==="direct")&&!Object.keys(recognized).length){
+ if(send&&kind==="direct"){selectDictatedDriver(form,send[1].trim(),true);return;}
+ const recognized=courseFromDictation(transcript,today(),kind==="direct");
+ if(kind==="direct"&&!Object.keys(recognized).length){
   const name=/^(?:c['’]est|ce sera)\s+([^.!?]+)[.!?]*$/iu.exec(transcript)?.[1]?.trim();
   if(name&&findDictatedDrivers(name,controller.snapshot().drivers,"car").drivers.length){
    selectDictatedDriver(form,name);
@@ -3116,8 +3109,8 @@ window.addEventListener("taxi-course-dictation",event=>safe(()=>{
    existing.add(stop);applied=true;
   }
  }
- if(kind==="reservation"||kind==="direct"){
-  if(kind==="direct"&&recognized.from&&recognized.to&&!recognized.pickDriver)form.elements.driverId.value="";
+ if(kind==="direct"){
+  if(recognized.from&&recognized.to&&!recognized.pickDriver)form.elements.driverId.value="";
   const hotelField=form.elements.namedItem("hotelId"),contactField=form.elements.namedItem("contactId");
   const hotelPlace=form.elements.direction.value==="pickup"?form.elements.to.value:form.elements.from.value;
   const hotel=dictatedHotel(hotelPlace,state.hotels);
@@ -3133,18 +3126,12 @@ window.addEventListener("taxi-course-dictation",event=>safe(()=>{
   }
   if(recognized.contact||contactName)form.querySelector("details").open=true;
  }
- const pickDriver=(kind==="reservation"||kind==="direct")&&recognized.pickDriver;
+ const pickDriver=kind==="direct"&&recognized.pickDriver;
  if(!applied&&!warnings.length&&!pickDriver)throw Error("Aucun champ reconnu. Réessaie en précisant le départ, la destination ou le montant.");
  if(kind!=="apps"){
   const options=form.querySelector("details");
-  if(Object.keys(recognized).some(name=>options.contains(form.elements.namedItem(name)))||(kind==="reservation"&&recognized.stops?.length))options.open=true;
+  if(Object.keys(recognized).some(name=>options.contains(form.elements.namedItem(name))))options.open=true;
   saveCourseDraft(form);
- }
- if(kind==="reservation"){
-  request.button.textContent="🎙 Compléter par la voix";
-  const priority={from:"départ",to:"destination",date:"date",time:"heure",vehicle:"véhicule",direction:"type de course"};
-  const missing=Object.entries(priority).filter(([name])=>!form.elements[name].value.trim()).map(([,label])=>label);
-  if(missing.length)warnings.push("à compléter si possible : "+missing.join(", "));
  }
  message(warnings.length?"Dictée traitée : "+warnings.join(", ")+".":applied?"Champs reconnus remplis. Vérifie le formulaire.":"Choisis le chauffeur.");
  if(pickDriver)selectDictatedDriver(form,recognized.driver);
@@ -3170,10 +3157,7 @@ for(const form of draftForms){
  else (destination?.closest(".field")||destination||form.firstElementChild).after(list,add);
  add.onclick=()=>addRow();form.addEventListener("reset",()=>{
   list.replaceChildren();
-  if(form.dataset.kind==="reservation"){
-   $("reservation-dictate").textContent="🎙 Dicter";
-   form.querySelector("details").open=false;
-  }
+  if(form.dataset.kind==="reservation")form.querySelector("details").open=false;
  });
  const raw=localStorage.getItem(draftKey(form));
  if(raw){try{const values=JSON.parse(raw);if(form.dataset.kind&&values.commissionMode===undefined){values.commissionMode="manual";if(typeof values.commission==="string"&&/^\d+[,.]00$/.test(values.commission))values.commission=values.commission.split(/[,.]/)[0];}if(Array.isArray(values.stops)){values.stops.filter(x=>typeof x==="string").forEach(addRow);if(form.dataset.kind==="reservation"&&list.children.length)form.querySelector("details").open=true;}for(const [name,value] of Object.entries(values)){
