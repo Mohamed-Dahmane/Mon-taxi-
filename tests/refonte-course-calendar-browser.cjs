@@ -20,13 +20,10 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),{chromium}=requ
     await page.locator(`[data-order-kind="${kind}"]`).click();
    };
    const courses=()=>page.evaluate(()=>JSON.parse(localStorage.getItem("mon-taxi-android-refonte:v1")||"null")?.state.courses||[]);
-   const calendar=page.locator("#course-calendar");
-   const choose=async(kind,label,value)=>{
-    await page.locator("#reservation"+"-date-open").tap();
-    assert.ok(await calendar.isVisible());
-    await calendar.getByRole("button",{name:label,exact:true}).click();
-    assert.equal(await calendar.isVisible(),false);
-    assert.equal(await page.locator("#reservation"+"-date").inputValue(),value);
+   const date=page.getByLabel("Date",{exact:true});
+   const choose=async value=>{
+    await date.fill(value);
+    assert.equal(await date.inputValue(),value);
    };
    const submit=kind=>page.locator("#reservation"+' form button[type=submit]').click();
    async function fill(kind,origin,time){
@@ -53,19 +50,29 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),{chromium}=requ
    }
    await open("reservation");
    await checkFieldSpacing("reservation");
-   await choose("reservation","jeudi 10 décembre 2026","2026-12-10");
+   assert.equal(await date.inputValue(),"2026-12-05");
+   const onSite=page.getByRole("checkbox",{name:"Payer sur place"});
+   assert.equal(await onSite.isChecked(),false);
+   await onSite.check();
+   assert.equal(await page.locator("#reservation-date-open").count(),0);
+   const price=page.locator("#reservation-fixed-price");
+   assert.equal(await price.getAttribute("inputmode"),"decimal");
+   assert.equal(await price.getAttribute("data-money"),null);
+   const destinations=page.getByRole("combobox",{name:"Destinations fréquentes"});
+   for(const station of ["Gare du Midi","Gare du Nord","Gare Centrale"]){
+    await destinations.selectOption(station);
+    assert.equal(await page.locator("#reservation-to").inputValue(),station);
+   }
+   await choose("2026-12-10");
    assert.deepEqual(await courses(),[]);
    await fill("reservation","Hôtel fictif","715");
    await submit("reservation");
+   assert.equal((await courses())[0].commissionPaidOnSite,true);
    await open("direct");
+   assert.equal(await onSite.isChecked(),false);
    await checkFieldSpacing("direct");
-   await page.locator("#reservation-date-open").tap();
-   await calendar.getByRole("button",{name:"Mois suivant"}).click();
-   assert.equal(await calendar.locator("#course-calendar-month").innerText(),"janvier 2027");
-   assert.equal(await calendar.locator("#course-calendar-days button").count(),31);
-   await calendar.getByRole("button",{name:"samedi 2 janvier 2027",exact:true}).click();
-   assert.equal(await page.locator("#reservation-date").inputValue(),"2027-01-02");
-   assert.equal(await calendar.isVisible(),false);
+   assert.equal(await date.inputValue(),"2026-12-05");
+   await choose("2027-01-02");
    await fill("direct","Départ fictif","2499");
    await submit("direct");
    assert.equal((await courses()).length,1);
@@ -80,9 +87,8 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),{chromium}=requ
     ["direct","2026-12-05T12:00",false]
    ]);
    await open("reservation");
-   await page.locator("#reservation-date-open").tap();
-   assert.ok(await calendar.getByRole("button",{name:"vendredi 4 décembre 2026",exact:true}).isDisabled());
-   await calendar.getByRole("button",{name:"samedi 5 décembre 2026",exact:true}).click();
+   assert.equal(await date.inputValue(),"2026-12-05");
+   assert.equal(await date.getAttribute("min"),"2026-12-05");
    await fill("reservation","Départ de nuit","315");
    await submit("reservation");
    assert.equal((await courses()).at(-1).scheduledAt,"2026-12-06T03:15");
@@ -100,7 +106,7 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),{chromium}=requ
    await page.locator("#reservation-date").evaluate(field=>{field.value="2026-12-04";});
    await submit("reservation");
    assert.equal((await courses()).length,6);
-   assert.match(await page.locator("#status").innerText(),/date à venir/);
+   assert.equal(await date.evaluate(field=>field.validity.rangeUnderflow),true);
    assert.deepEqual(errors,[]);
    console.log("Calendrier et heures de réservation / Direct : "+width+" px OK");
    await context.close();

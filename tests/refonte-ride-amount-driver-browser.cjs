@@ -13,6 +13,7 @@ for(const [id,vehicle] of [["active","car"],["planned-car","car"],["planned-van"
 }
 c.plan({id:"standard-external",kind:"reservation",client:"standard-external",from:"The Standard",to:"BRU",hotelId:"std",hotelName:"The Standard",contactId:"std-person",contactName:"Contact fictif",commissionCents:1000,driverIsMe:true});
 c.assignDriver("standard-external","van");
+c.plan({id:"standard-orderer",kind:"reservation",client:"standard-orderer",from:"The Standard",to:"BRU",hotelId:"std",hotelName:"The Standard",contactId:"std-person",contactName:"Contact fictif",orderer:"Autre donneur",ordererPhone:"0470 00 00 08",commissionCents:0,driverIsMe:true});
 c.plan({id:"doubletree-external",kind:"direct",client:"doubletree-external",from:"DoubleTree",to:"BRU",hotelId:"dt",hotelName:"DoubleTree",contactId:"dt-day",contactName:"Day",commissionCents:1500,driverIsMe:true});
 c.assignDriver("doubletree-external","van");
 c.load("active");c.start("active");
@@ -125,6 +126,13 @@ const bad=unit.snapshot();delete bad.courses.find(x=>x.id===archived.id).charged
   assert.equal((await course("standard-external")).status,"planned");
   assert.equal((await course("standard-external")).driverId,"van");
   assert.equal((await course("standard-external")).chargedByOtherAt,undefined);
+  assert.equal(await p.getByRole("button",{name:"Ouvrir WhatsApp",exact:true}).count(),0);
+  assert.equal(await p.getByRole("button",{name:"Confirmer l’envoi effectué",exact:true}).count(),0);
+  await card("standard-orderer").locator("summary").click();
+  await card("standard-orderer").getByRole("button",{name:"Charger",exact:true}).click();
+  assert.equal((await course("standard-orderer")).status,"loaded");
+  assert.deepEqual(await p.evaluate(()=>window.calls.filter(value=>String(value).startsWith("https://wa.me/"))),
+   ["https://wa.me/32470000005","https://wa.me/32470000008"]);
   assert.deepEqual((await state()).ledger,[]);assert.deepEqual(errors,[]);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await ctx.close();
   console.log("Saisie anticipée, reprise Waze, attribution Van/Voiture et absence d’encaissement : "+width+" px OK");
  }}finally{await browser.close();}

@@ -2,7 +2,7 @@
 const {chromium}=require("playwright"),fs=require("node:fs"),assert=require("node:assert/strict");
 const create=require("../refonte/course-controller");
 const c=create();
-for(const [id,kind] of [["reservation","reservation"],["direct","direct"]])c.plan({id,kind,from:"Départ "+id,to:"Destination "+id,driverIsMe:id==="reservation",driverName:id==="reservation"?"Moi":"Autre",date:id==="reservation"?"2026-12-05":"2026-12-06",commissionCents:0,room:id==="reservation"?"204":""});
+for(const [id,kind] of [["reservation","reservation"],["direct","direct"]])c.plan({id,kind,from:"Départ "+id,to:"Destination "+id,driverIsMe:id==="reservation",driverName:id==="reservation"?"Moi":"Autre",date:id==="reservation"?"2026-12-05":"2026-12-06",commissionCents:0,...(id==="reservation"?{time:"14:05",vehicle:"van",fixedPriceCents:6500,commissionPaidOnSite:true}:{}),room:id==="reservation"?"204":""});
 (async()=>{const browser=await chromium.launch({...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{}),args:["--no-sandbox"]});
 try{for(const width of require("./refonte-browser-widths.cjs")){
 const context=await browser.newContext({viewport:{width,height:780},hasTouch:true,isMobile:true});
@@ -26,16 +26,33 @@ await page.locator('[data-page=planning]').click();
 const waze=page.locator('[data-planning-waze=reservation]');
 assert.equal(await page.locator('[data-planning-waze=direct]').isVisible(),true);
 assert.equal(await page.locator('#course-list details[open]').count(),0);
+assert.equal(await page.locator("#planning-date").innerText(),"samedi 5 décembre 2026");
 assert.equal(await page.locator("#planning-today").innerText(),"1");
 assert.equal(await page.locator("#planning-total").innerText(),"2");
 const todayCard=page.locator("#course-list article[data-planning-today]");
 assert.equal(await todayCard.count(),1);
-assert.ok(await todayCard.locator("summary .course-card-time").isVisible());
+assert.equal(await todayCard.locator("summary .course-card-time").innerText(),"14:05");
 assert.match(await todayCard.locator("summary").innerText(),/Départ reservation[\s\S]*Destination reservation/);
 assert.equal(await waze.isVisible(),false);
-const room=todayCard.locator("summary .course-card-meta");
+const room=todayCard.locator("summary .course-card-room");
 assert.ok(await room.isVisible());
 assert.equal(await room.innerText(),"Chambre 204");
+const alerts=todayCard.locator("summary .course-alerts");
+for(const [kind,text] of [["van","Van"],["fixed-price","Prix fixe"],["on-site","Payer sur place"]]){
+ assert.ok(await alerts.locator(".course-alert--"+kind).isVisible());
+ assert.ok((await alerts.locator(".course-alert--"+kind).innerText()).includes(text));
+}
+assert.ok(await todayCard.locator("summary").evaluate(summary=>{
+ const time=summary.querySelector(".course-card-time");
+ const route=summary.querySelector(".course-card-route");
+ const room=summary.querySelector(".course-card-room");
+ const date=summary.querySelector(".course-card-schedule");
+ const timeBox=time.getBoundingClientRect(),routeBox=route.getBoundingClientRect();
+ const roomBox=room.getBoundingClientRect(),dateBox=date.getBoundingClientRect();
+ return Math.abs(timeBox.top-routeBox.top)<2&&timeBox.right<=routeBox.left&&
+  roomBox.top>=routeBox.bottom&&roomBox.bottom<=dateBox.top&&
+  parseFloat(getComputedStyle(time).fontSize)>=26&&parseFloat(getComputedStyle(room).fontSize)>=21;
+}));
 assert.equal(await page.locator('#course-list article:not([data-planning-today]) .course-card-route').getByText(/Chambre/).count(),0);
 await todayCard.locator("summary").click();
 assert.ok(await room.isVisible());

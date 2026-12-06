@@ -32,10 +32,7 @@ assert.match(native,/taxiSystemNavigateBack\(true\)[\s\S]*?if\(!"\\"launcher\\""
    async function onScreen(id){assert.ok(await page.locator("#"+id).isVisible(),id);}
    await page.locator('[data-page=planning]').click();
    await page.locator('[data-planning-create=reservation]').click();
-   await page.locator("#reservation-date-open").tap();
-   assert.ok(await page.locator("#course-calendar").isVisible());
-   assert.equal(await back(),true);
-   assert.equal(await page.locator("#course-calendar").isVisible(),false);
+   assert.ok(await page.locator("#reservation-date").isVisible());
    await onScreen("reservation");
    await page.locator("#reservation-room").fill("204");
    assert.equal(await back(),true);

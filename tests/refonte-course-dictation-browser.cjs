@@ -62,7 +62,7 @@ const create=require("../refonte/course-controller");
    assert.equal(await page.locator("[data-dictate-reservation]").count(),0);
    const amounts=reservation.locator(".reservation-amounts");
    assert.equal(await amounts.evaluate(row=>row.nextElementSibling.tagName),"DETAILS");
-   for(const name of ["room","client","date-open","time","vehicle"]){
+   for(const name of ["room","client","date","time","vehicle"]){
     assert.ok(await amounts.evaluate((row,name)=>row.compareDocumentPosition(document.getElementById("reservation-"+name))&Node.DOCUMENT_POSITION_PRECEDING,name));
    }
    await page.locator("#reservation-from").fill("DoubleTree");
@@ -90,7 +90,7 @@ const create=require("../refonte/course-controller");
    await page.locator("#reservation-to").fill("Aéroport de Bruxelles");
    await page.locator("#reservation-direction").selectOption("dropoff");
    await page.locator("#reservation-vehicle").selectOption("van");
-   assert.deepEqual(await fields(["from","to","date","time","vehicle","direction","commission"]),["Deux Dominicaines","Aéroport de Bruxelles","","","van","dropoff","15"]);
+   assert.deepEqual(await fields(["from","to","date","time","vehicle","direction","commission"]),["Deux Dominicaines","Aéroport de Bruxelles","2026-12-05","","van","dropoff","15"]);
    await page.locator("#reservation-commission").fill("18");
    await page.locator("#reservation-vehicle").selectOption("car");
    assert.equal(await page.locator("#reservation-commission").inputValue(),"18");
@@ -120,11 +120,11 @@ const create=require("../refonte/course-controller");
    await page.locator("#reservation-direction").selectOption("dropoff");
    await page.locator("#reservation-vehicle").selectOption("van");
    assert.equal(await page.locator("#reservation-commission").inputValue(),"15");
-   await page.locator("#reservation-commission-payment").selectOption("on-site");
+   await page.locator("#reservation-commission-payment").check();
    await reservation.locator("button[type=submit]").click();
    await page.locator('[data-page=planning]').click();
    const paidOrder=page.locator("#course-list article").filter({has:page.locator(".course-alert--on-site")});
-   assert.equal(await paidOrder.locator(".course-alert--on-site").isVisible(),false);
+   assert.equal(await paidOrder.locator(".course-alert--on-site").isVisible(),true);
    await paidOrder.locator("summary").click();
    assert.equal(await paidOrder.locator(".course-alert--on-site").isVisible(),true);
    await page.locator("[data-page=home]").click();
@@ -141,13 +141,13 @@ const create=require("../refonte/course-controller");
     assert.equal(await page.locator("#reservation-"+name).evaluate(field=>field.closest("details")),null);
    }
    await page.locator("#reservation-vehicle").selectOption("van");
-   await page.locator("#reservation-commission-payment").selectOption("on-site");
+   await page.locator("#reservation-commission-payment").check();
    await page.locator("#reservation form button[type=submit]").click();
    assert.equal((await courses()).at(-1).fixedPriceCents,3500);
    await page.locator('[data-page=planning]').click();
    const directCard=page.locator("#course-list article").filter({hasText:"Gare Centrale"});
    assert.match(await directCard.locator(".course-alert--fixed-price").innerText(),/35,00/);
-   assert.match(await directCard.locator(".course-alert--on-site").innerText(),/Réglé sur place/);
+   assert.match(await directCard.locator(".course-alert--on-site").innerText(),/Payer sur place/);
    assert.match(await directCard.locator(".course-alert--van").innerText(),/Van/);
    await page.locator('[data-page=home]').click();
 

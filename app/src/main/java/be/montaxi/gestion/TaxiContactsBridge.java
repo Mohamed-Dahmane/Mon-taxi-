@@ -256,12 +256,16 @@ public final class TaxiContactsBridge {
    if("tel".equals(scheme)&&uri.getSchemeSpecificPart().matches("\\+?[0-9]{3,20}"))intent=new Intent(Intent.ACTION_DIAL,uri);
    else if("https".equals(scheme)&&"wa.me".equals(uri.getEncodedAuthority())
        &&uri.getPath()!=null&&uri.getPath().matches("/[1-9][0-9]{6,14}")
-       &&uri.getFragment()==null&&uri.getQueryParameterNames().equals(java.util.Collections.singleton("text"))
-       &&uri.getQueryParameters("text").size()==1){
-    String text=uri.getQueryParameter("text");
-    if(text==null||text.isEmpty()||text.length()>2000)return;
-    Uri target=new Uri.Builder().scheme("https").authority("wa.me").appendPath(uri.getPath().substring(1)).appendQueryParameter("text",text).build();
-    intent=new Intent(Intent.ACTION_VIEW,target).setPackage("com.whatsapp");
+       &&uri.getFragment()==null){
+    Uri.Builder target=new Uri.Builder().scheme("https").authority("wa.me").appendPath(uri.getPath().substring(1));
+    if(uri.getEncodedQuery()!=null){
+     if(!uri.getQueryParameterNames().equals(java.util.Collections.singleton("text"))
+         ||uri.getQueryParameters("text").size()!=1)return;
+     String text=uri.getQueryParameter("text");
+     if(text==null||text.isEmpty()||text.length()>2000)return;
+     target.appendQueryParameter("text",text);
+    }
+    intent=new Intent(Intent.ACTION_VIEW,target.build()).setPackage("com.whatsapp");
     try{activity.startActivity(intent);return;}
     catch(android.content.ActivityNotFoundException unavailable){intent.setPackage("com.whatsapp.w4b");}
    }

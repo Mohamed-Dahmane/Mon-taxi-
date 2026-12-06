@@ -33,7 +33,7 @@ function check(label,fn){try{fn()}catch(e){failures.push(label+": "+e.message)}}
   check("home "+width,()=>assert.equal(homeMetrics.horizontalOverflow,false));check("home actions "+width,()=>assert.deepEqual(homeMetrics.firstViewportButtons,["🔔 Rappels","Réservation","Immédiate","Appli","Répertoire"]));
   check("rappels tactiles "+width,()=>assert.ok(homeMetrics.sections["#home-reminders"].height>=48));
   for(const [id,fields] of [
-   ["reservation",["#reservation-from","#reservation-to","#reservation-room","#reservation-client","#reservation-date-open","#reservation-time","#reservation-vehicle","#reservation form button[type=submit]"]],
+   ["reservation",["#reservation-from","#reservation-to","#reservation-room","#reservation-client","#reservation-date","#reservation-time","#reservation-vehicle","#reservation form button[type=submit]"]],
    ["free-ride",["#free-ride-form [name=from]","#free-ride-form [name=to]","#free-ride-form button[type=submit]"]],
    ["apps",["#apps-amount","#apps-entry button[type=submit]"]]
   ]){await home();await p.locator('#home [data-go="'+id+'"]').click();const metrics=await metric(id,fields);check(id+" horizontal "+width,()=>assert.equal(metrics.horizontalOverflow,false));if(id==="reservation"){
