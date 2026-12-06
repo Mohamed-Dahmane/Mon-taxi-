@@ -1612,7 +1612,7 @@ function openDriverAssignmentSms(course,driver){
   ...(course.stops||[]).map((stop,i)=>"Arrêt "+(i+1)+" : "+stop),
   course.to&&"Destination : "+course.to,course.client&&"Client : "+course.client,
   course.room&&"Chambre : "+course.room,course.phone&&"Téléphone : "+course.phone,
-  (course.vehicle||course.vehicleType)&&"Véhicule : "+((course.vehicle==="van"||course.vehicleType==="van")?"Van":"Voiture"),
+  (course.vehicle==="van"||course.vehicleType==="van")&&"Véhicule : Van",
   course.fixedPriceCents>0&&"Prix fixe : "+(course.fixedPriceCents/100).toFixed(2).replace(".",",")+" €",
   course.notes&&"Remarques : "+course.notes];
  window.TaxiContacts.open("sms:"+phone+"?body="+encodeURIComponent(lines.filter(Boolean).join("\n")));

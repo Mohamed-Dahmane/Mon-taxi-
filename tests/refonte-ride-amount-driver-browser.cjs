@@ -80,6 +80,7 @@ const bad=unit.snapshot();delete bad.courses.find(x=>x.id===archived.id).charged
   const assignmentSms=async()=>p.evaluate(()=>window.calls.filter(value=>typeof value==="string"&&value.startsWith("sms:")));
   let sms=await assignmentSms();assert.equal(sms.length,1);assert.match(sms[0],/^sms:\+32470000002\?body=/);
   assert.match(decodeURIComponent(sms[0]),/Départ : Départ planned-van/);
+  assert.match(decodeURIComponent(sms[0]),/^Véhicule : Van$/m);
   assert.doesNotMatch(decodeURIComponent(sms[0]),/Payer directement|Commission|Prix fixe|15,00/);
   await car.getByRole("button",{name:"Attribuer à un chauffeur",exact:true}).click();
   assert.equal(await car.getByLabel("Catégorie de chauffeur").inputValue(),"all");
@@ -94,7 +95,7 @@ const bad=unit.snapshot();delete bad.courses.find(x=>x.id===archived.id).charged
   assert.equal(await car.getByLabel("Payer directement").count(),0);
   await car.getByRole("button",{name:"Chauffeur voiture · Voiture",exact:true}).click();
   sms=await assignmentSms();assert.equal(sms.length,2);assert.match(sms[1],/^sms:\+32470000001\?body=/);
-  assert.doesNotMatch(decodeURIComponent(sms[1]),/Payer directement|Commission/i);assert.match(decodeURIComponent(sms[1]),/Prix fixe : 64,80 €/);
+  assert.doesNotMatch(decodeURIComponent(sms[1]),/Payer directement|Commission|Véhicule\s*:/i);assert.match(decodeURIComponent(sms[1]),/Prix fixe : 64,80 €/);
   assert.equal((await course("planned-car")).driverId,"car");
   await car.getByRole("button",{name:"Attribuer à un chauffeur",exact:true}).click();await car.getByRole("button",{name:"Moi",exact:true}).click();assert.equal((await course("planned-car")).driverIsMe,true);
   assert.equal((await course("planned-car")).status,"planned");assert.equal((await course("planned-van")).status,"planned");
