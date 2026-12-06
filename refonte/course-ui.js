@@ -880,7 +880,7 @@ function renderDirectory(){
    if(kind==="hotels"){
     const entry=document.createElement("div"),actions=document.createElement("div");
     actions.className="grid";
-    actions.append(localButton("Modifier","edit",kind,item.id),localButton("Supprimer","delete",kind,item.id));
+    actions.append(localButton("Modifier","edit",kind,item.id),localButton("Supprimer","delete",kind,item.id),localButton("Gérer les contacts","contacts",kind,item.id));
     entry.append(row,actions);root.append(entry);
    }else root.append(row);
   }
@@ -954,14 +954,18 @@ function toggleNewHotelContact(){
  $("hotel-new-contact").hidden=!manual;
  for(const id of ["hotel-contact-name","hotel-contact-phone"])$(id).disabled=!manual;
 }
+function hotelContactSearchMatch(name,query){
+ const nameParts=directoryKey(name).split(/\s+/);
+ return directoryKey(query).trim().split(/\s+/).every(prefix=>nameParts.some(part=>part.startsWith(prefix)));
+}
 function renderHotelContactChoices(state,preferred=$("hotel-primary-contact").value){
- const select=$("hotel-primary-contact");
+ const select=$("hotel-primary-contact"),query=$("hotel-contact-search").value;
  const contacts=state.contacts.filter(contact=>contact.hotelId===hotelEdit);
  const linked=new Set(contacts.map(contact=>contact.driverId));
  const existing=document.createElement("optgroup");existing.label="Contacts de l’hôtel";
  const drivers=document.createElement("optgroup");drivers.label="Chauffeurs du répertoire";
- for(const contact of contacts)existing.append(new Option(contact.name,"contact:"+contact.id));
- for(const driver of state.drivers.filter(item=>!linked.has(item.id)).sort((a,b)=>a.name.localeCompare(b.name,"fr")))drivers.append(new Option(driver.name,"driver:"+driver.id));
+ for(const contact of contacts.filter(item=>hotelContactSearchMatch(item.name,query)||preferred==="contact:"+item.id))existing.append(new Option(contact.name,"contact:"+contact.id));
+ for(const driver of state.drivers.filter(item=>!linked.has(item.id)&&(hotelContactSearchMatch(item.name,query)||preferred==="driver:"+item.id)).sort((a,b)=>a.name.localeCompare(b.name,"fr")))drivers.append(new Option(driver.name,"driver:"+driver.id));
  select.replaceChildren(new Option("Aucun contact par défaut",""),new Option("Ajouter une autre personne","new"));
  if(existing.children.length)select.append(existing);
  if(drivers.children.length)select.append(drivers);
@@ -969,8 +973,9 @@ function renderHotelContactChoices(state,preferred=$("hotel-primary-contact").va
  toggleNewHotelContact();
 }
 $("hotel-primary-contact").onchange=toggleNewHotelContact;
+$("hotel-contact-search").oninput=()=>renderHotelContactChoices(controller.snapshot());
 function openHotelEditor(item){
- directorySelected=null;hotelEdit=item.id||null;renderDirectory();
+ directorySelected=null;hotelEdit=item.id||null;$("hotel-contact-search").value="";renderDirectory();
  $("hotel-options").open=false;
  renderHotelContactChoices(controller.snapshot(),item.defaultContactId?"contact:"+item.defaultContactId:"");
  $("hotel-contact-name").value="";$("hotel-contact-phone").value="";
@@ -999,7 +1004,9 @@ $("hotel-catalog-choose").onclick=()=>safe(()=>{
 function renderDriverContactChoices(state,hotelId){
  const choice=$("hotel-driver-choice"),previous=choice.value;
  const assigned=new Set(state.contacts.filter(c=>c.hotelId===hotelId).map(c=>c.driverId));
- const drivers=state.drivers.filter(d=>!assigned.has(d.id)&&directorySearchMatch(d,$("hotel-driver-query").value));
+ const query=$("hotel-driver-query").value;
+ const drivers=state.drivers.filter(d=>!assigned.has(d.id)&&(
+  hotelContactSearchMatch(d.name,query)||(/^[+\d ()-]+$/.test(query)&&directorySearchMatch(d,query))));
  drivers.sort((a,b)=>a.name.localeCompare(b.name,"fr-BE"));
  choice.replaceChildren(new Option(drivers.length?"Choisir un chauffeur…":"Aucun chauffeur correspondant",""));
  for(const driver of drivers)choice.add(new Option(driver.name,driver.id));
@@ -1538,6 +1545,26 @@ function courseAlerts(course){
  alerts.hidden=!alerts.childElementCount;
  return alerts;
 }
+function commissionSmsRecipients(course,state){
+ const core=window.TaxiCleanCore;
+ const current=core.commissionMessage(course);
+ const contacts=state.contacts.filter(contact=>contact.hotelId===course.hotelId);
+ const linked=contacts.map(contact=>{
+  const selected=!course.orderer&&contact.id===course.contactId;
+  const patch={commissionContactId:contact.id,orderer:"",ordererPhone:"",phone:contact.id===course.contactId?course.phone||"":""};
+  const candidate={...course,...patch,contactId:contact.id,contactName:contact.name};
+  return {name:contact.name,phone:patch.phone||contact.phone,patch:selected?null:patch,message:core.commissionMessage(candidate)};
+ });
+ if(current?.channel==="sms"&&(course.orderer||!linked.some(contact=>!contact.patch))){
+  linked.unshift({name:course.orderer||course.contactName,phone:course.orderer?course.ordererPhone:course.phone,patch:null,message:current});
+ }
+ return linked.filter(recipient=>recipient.message?.channel==="sms");
+}
+function commissionSmsUrl(phone,text){
+ phone=String(phone||"").replace(/[\s().-]/g,"").replace(/^00/,"+");
+ if(!/^\+?[0-9]{3,20}$/.test(phone))throw Error("Renseigne le téléphone du destinataire de la commission.");
+ return "sms:"+phone+"?body="+encodeURIComponent(text);
+}
 function card(c,archived=false){
  const box=document.createElement("article");box.className="card";
  // Semantic category palette is defined in CSS for light/dark readability.
@@ -1741,11 +1768,16 @@ function card(c,archived=false){
  if(c.driverName&&c.driverIsMe===false){const a=document.createElement("p");a.className="course-card-meta";a.textContent="Chauffeur : "+c.driverName;box.append(a);}
  if(archived||usesCommissionSms(c)){
   const msg=window.TaxiCleanCore.commissionMessage(c),sent=c.commissionMessagesSent||[];
-  const messages=[...(c.commissionCorrections||[]),...(msg?[{...msg,id:c.contactId,name:c.orderer||c.contactName,key:window.TaxiCleanCore.commissionMessageKey(c)}]:[])];
+  const smsRecipients=usesCommissionSms(c)&&(!msg||msg.channel==="sms")?commissionSmsRecipients(c,controller.snapshot()):[];
+  // Les commissions DoubleTree attribuées à une caisse gardent leur circuit interne.
+  const unassigned=!msg&&!c.contactId&&!c.orderer&&!c.contactName&&smsRecipients.length>0;
+  const messages=[...(c.commissionCorrections||[]),
+   ...(msg?[{...msg,id:c.contactId,name:c.orderer||c.contactName,key:window.TaxiCleanCore.commissionMessageKey(c)}]:
+    unassigned?[{channel:"sms",name:"Choisir un destinataire",key:null}]:[])];
   for(const item of messages){
-   const delivered=sent.includes(item.key);
+   const delivered=sent.includes(item.key),correction=item.key?.startsWith("correction:");
    const line=document.createElement("p");
-   line.textContent=(item.key.startsWith("correction:")?"Rectificatif · ":"Commission · ")+item.name
+   line.textContent=(correction?"Rectificatif · ":"Commission · ")+item.name
     +(delivered?" · Envoi confirmé":item.channel==="whatsapp"||usesCommissionSms(c)?" · À envoyer":" · Suivi interne");
    box.append(line);
    if(delivered||(item.channel!=="whatsapp"&&!usesCommissionSms(c)))continue;
@@ -1755,16 +1787,38 @@ function card(c,archived=false){
     if(typeof window.TaxiContacts?.open!=="function")throw Error("Envoi disponible sur Android.");
     if(item.channel==="whatsapp"){
      window.TaxiContacts.open("https://wa.me/"+commissionWhatsAppPhone(contact?.phone));
+    }else if(correction){
+     window.TaxiContacts.open(commissionSmsUrl(item.phone||contact?.phone,item.text));
     }else{
-     const recipient=item.key.startsWith("correction:")?item.phone||contact?.phone:c.orderer?c.ordererPhone:c.phone||contact?.phone;
-     const phone=String(recipient||"").replace(/[\s().-]/g,"").replace(/^00/,"+");
-     if(!/^\+?[0-9]{3,20}$/.test(phone))throw Error("Renseigne le téléphone du donneur d’ordre.");
-     window.TaxiContacts.open("sms:"+phone+"?body="+encodeURIComponent(item.text));
+     const prepare=recipient=>{
+      const url=commissionSmsUrl(recipient.phone,recipient.message.text);
+      if(recipient.patch)controller.editCourse(c.id,recipient.patch);
+      window.TaxiContacts.open(url);
+      if(recipient.patch)renderLists();
+     };
+     if(smsRecipients.length===1){prepare(smsRecipients[0]);return;}
+     if(!smsRecipients.length)throw Error("Renseigne le destinataire de la commission.");
+     const picker=document.createElement("dialog");picker.className="card course-driver-picker";
+     picker.setAttribute("aria-label","Destinataire du SMS de commission");
+     const title=document.createElement("h3");title.textContent="À qui envoyer la commission ?";
+     const choices=document.createElement("div");choices.className="actions";
+     for(const recipient of smsRecipients){
+      const choice=document.createElement("button");choice.type="button";choice.textContent=recipient.name+(recipient.phone?" · "+recipient.phone:"");
+      choice.onclick=()=>safe(()=>{prepare(recipient);picker.close();});
+      choices.append(choice);
+     }
+     const cancel=document.createElement("button");cancel.type="button";cancel.textContent="Annuler";
+     cancel.onclick=()=>picker.close();
+     picker.addEventListener("close",()=>picker.remove(),{once:true});
+     picker.append(title,choices,cancel);box.append(picker);picker.showModal();
     }
    });
-   const mark=document.createElement("button");mark.type="button";mark.textContent="Confirmer l’envoi effectué";
-   mark.onclick=()=>safe(()=>{if(confirm("Confirmer que le message a bien été envoyé ?")){controller.markCommissionMessage(c.id,item.key);renderLists();}});
-   box.append(send,mark);
+   box.append(send);
+   if(item.key){
+    const mark=document.createElement("button");mark.type="button";mark.textContent="Confirmer l’envoi effectué";
+    mark.onclick=()=>safe(()=>{if(confirm("Confirmer que le message a bien été envoyé ?")){controller.markCommissionMessage(c.id,item.key);renderLists();}});
+    box.append(mark);
+   }
   }
  }
  if(archived&&c.payment){
