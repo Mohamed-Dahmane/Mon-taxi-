@@ -716,7 +716,7 @@ input,textarea,select{scroll-margin-block:12px}
 <div class="list-heading"><h2>Accueil</h2><button type="button" id="home-reminders" aria-pressed="true" aria-label="Rappels de réservation activés">🔔 Rappels</button></div><div class="actions home-course-actions"><button type="button" class="primary" data-go="reservation">Réservation</button><button type="button" data-go="free-ride">Immédiate</button><button type="button" data-go="apps" aria-label="Appli : Uber ou Bolt">Appli</button><button type="button" data-go="directory" data-jump="drivers-sort">Répertoire</button></div><div class="card overview grid"><div class="balance"><span class="muted">Recette nette du jour</span><strong class="amount" id="home-receipts">0,00 €</strong></div><div class="line"><span class="muted">Espèces</span><strong id="home-cash">0,00 €</strong></div><div class="line"><span class="muted">Carte brute</span><strong id="home-card">0,00 €</strong></div></div>
 
 </section>
-<section class="screen" id="apps" hidden><div class="reservation-heading"><h2>Course Appli</h2><button type="button" id="apps-dictate" data-dictate-course hidden>🎙 Dicter</button></div>
+<section class="screen" id="apps" hidden><div class="reservation-heading"><h2>Course Appli</h2></div>
 <form class="card" id="apps-entry">
 <div id="apps-platform-buttons" role="group" aria-label="Application">
 <button type="button" data-app-platform="uber" aria-pressed="true">Uber</button>
@@ -756,7 +756,7 @@ input,textarea,select{scroll-margin-block:12px}
 <div class="field"><label for="reservation-orderer-phone">Téléphone de l’autre donneur d’ordre</label><input id="reservation-orderer-phone" name="ordererPhone" type="tel" maxlength="40"></div>
 </div></details>
 </form></section>
-<section class="screen" id="direct" hidden><div class="reservation-heading"><h2>Direct</h2><button type="button" id="direct-dictate" data-dictate-course hidden>🎙 Dicter</button></div>
+<section class="screen" id="direct" hidden><div class="reservation-heading"><h2>Direct</h2></div>
 <form class="card" data-kind="direct">
 <button class="primary" type="submit">Enregistrer</button>
 <div class="reservation-pair reservation-amounts"><div class="field"><label for="direct-commission">Commission (€)</label><input id="direct-commission" name="commission" inputmode="numeric" pattern="[0-9]{0,9}" placeholder="Aucune"><input name="commissionMode" type="hidden" value="auto"><button type="button" id="direct-commission-default" hidden>Reprendre la commission par défaut</button></div><div class="field"><label for="direct-fixed-price">Prix fixe (€)</label><input id="direct-fixed-price" name="fixedPrice" inputmode="decimal"></div></div>
@@ -779,7 +779,7 @@ input,textarea,select{scroll-margin-block:12px}
 <div class="field"><label for="direct-orderer-phone">Téléphone de l’autre donneur d’ordre</label><input id="direct-orderer-phone" name="ordererPhone" type="tel" maxlength="40"></div>
 </div></details>
 </form></section>
-<section class="screen" id="free-ride" hidden><div class="reservation-heading"><h2>Immédiate</h2><button type="button" id="free-dictate" data-dictate-course hidden>🎙 Dicter</button></div>
+<section class="screen" id="free-ride" hidden><div class="reservation-heading"><h2>Immédiate</h2></div>
 <form class="card" id="free-ride-form"><p class="muted">Démarrage immédiat, sans saisie obligatoire.</p>
 <label class="field">Départ<input name="from" maxlength="250" autocomplete="off"></label>
 <label class="field">Destination<input name="to" maxlength="250" autocomplete="off"></label>

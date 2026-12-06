@@ -1157,40 +1157,8 @@ public class MainActivity extends Activity {
    startActivityForResult(intent,91);
   }
  }
- private static final int COURSE_DICTATION=708;
- private String courseDictationToken;
- private void startCourseDictation(String token){
-  if(!backupTrusted()||courseDictationToken!=null||token==null||!token.matches("[a-zA-Z0-9-]{1,48}"))return;
-  courseDictationToken=token;
-  Intent intent=new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-   .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-   .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE,"fr-BE")
-   .putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS,1)
-   .putExtra(android.speech.RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS,5000L)
-   .putExtra(android.speech.RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS,3500L)
-   .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT,"Départ, destination, date, heure, véhicule et type de course");
-  try{startActivityForResult(intent,COURSE_DICTATION);}
-  catch(android.content.ActivityNotFoundException|SecurityException e){publishCourseDictation(null,"Dictée vocale indisponible sur cet appareil.");}
- }
- private void publishCourseDictation(String transcript,String error){
-  String token=courseDictationToken;
-  courseDictationToken=null;
-  if(token==null||!backupTrusted())return;
-  try{
-   org.json.JSONObject detail=new org.json.JSONObject().put("token",token).put("transcript",transcript).put("error",error);
-   web.evaluateJavascript("window.dispatchEvent(new CustomEvent('taxi-course-dictation',{detail:"+detail+"}))",null);
-  }catch(org.json.JSONException ignored){}
- }
  @Override protected void onActivityResult(int requestCode,int resultCode,android.content.Intent data){
   super.onActivityResult(requestCode,resultCode,data);
-  if(requestCode==COURSE_DICTATION){
-   java.util.ArrayList<String> results=resultCode==RESULT_OK&&data!=null
-    ?data.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS):null;
-   String transcript=results!=null&&!results.isEmpty()?results.get(0):null;
-   if(transcript!=null&&transcript.length()>1500){publishCourseDictation(null,"Dictée trop longue. Dicte une seule course.");return;}
-   publishCourseDictation(transcript,resultCode==RESULT_OK&&(transcript==null||transcript.trim().isEmpty())?"Aucune parole reconnue.":null);
-   return;
-  }
   if(requestCode==RECEIPT_PROFILE_PICK){readReceiptProfile(resultCode,data);return;}
   if(requestCode==CASH_RECEIPT_PICK){finishCashReceiptExport(resultCode,data);return;}
   if(requestCode==BACKUP_PICK){readLocalBackup(resultCode,data);return;}
@@ -1397,9 +1365,6 @@ public class MainActivity extends Activity {
     @android.webkit.JavascriptInterface public void checkArrivalBru(String token){runOnUiThread(()->checkTaxiArrivalBru(token));}
     @android.webkit.JavascriptInterface public void checkArrivalLuxembourg(String token){runOnUiThread(()->checkTaxiArrivalFixed(token,TaxiLuxembourgSquare.LATITUDE,TaxiLuxembourgSquare.LONGITUDE));}
    },"TaxiLocation");
-   web.addJavascriptInterface(new Object(){
-    @android.webkit.JavascriptInterface public void start(String token){runOnUiThread(()->startCourseDictation(token));}
-   },"TaxiCourseVoice");
    web.addJavascriptInterface(gmailBridge, "TaxiGmail");
    web.addJavascriptInterface(new TaxiRefundBridge(this,web,()->unlocked&&web!=null&&isLocalAppPage(web.getUrl())),"TaxiRefund");
    taxiContacts=new TaxiContactsBridge(this,web);
