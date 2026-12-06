@@ -6,7 +6,7 @@ assert.match(gradle,/System\.getenv\('TAXI_GOOGLE_PLACES_ANDROID_KEY'\)/);
 assert.match(workflow,/secrets\.TAXI_GOOGLE_PLACES_ANDROID_KEY/);
 assert.match(adapter,/initializeWithNewPlacesApiEnabled/);
 assert.match(adapter,/CircularBounds\.newInstance\(new LatLng\(lat,lon\),150\)/);
-assert.match(adapter,/RankPreference\.POPULARITY/);
+assert.match(adapter,/RankPreference\.DISTANCE/);
 assert.match(adapter,/getPlaceTypes\(\)/);
 assert.match(adapter,/findAutocompletePredictions\(request\)/);
 assert.match(adapter,/prediction\.getTypes\(\)/);

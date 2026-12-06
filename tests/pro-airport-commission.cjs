@@ -16,6 +16,11 @@ assert.equal(core.defaultAirportCommission("Hôtel Autre","car","A","Rue de Char
 assert.equal(core.defaultAirportCommission("","car","A","CRL","dropoff"),null);
 assert.equal(core.defaultAirportCommission("", "van", "A", "BRU", "dropoff", true),15);
 assert.equal(core.defaultAirportCommission("", "", "A", "CRL", "dropoff", true),30);
+for(const [destination,car,van] of [["Airport BRU",10,15],["Airport Charleroi",10,15],["Gare du Midi",0,0]]){
+ assert.equal(core.defaultAirportCommission("", "car","Hôtel",destination,"dropoff",true,true),car);
+ assert.equal(core.defaultAirportCommission("", "van","Hôtel",destination,"dropoff",true,true),van);
+}
+assert.equal(core.defaultAirportCommission("Marriott Grand Place","van","Airport Charleroi","Hôtel","pickup",true,true),10);
 for(const kind of ["reservation","direct"]){
  const fields={kind,commissionCents:2500,contactName:"Day",orderer:""};
  assert.deepEqual(core.commissionMessage({...fields,hotelName:"The Standard"}),{channel:"whatsapp",text:""});

@@ -38,8 +38,9 @@ try{for(const width of require("./refonte-browser-widths.cjs")){
   await field.fill("");await field.press("Escape");
  };
  for(const screen of ["reservation","direct"]){
-  await page.locator('[data-go='+screen+']').click();
-  const scope=page.locator("#"+screen);
+  await page.locator('[data-go=reservation]').click();
+  await page.locator('#order-kind').selectOption(screen);
+  const scope=page.locator("#reservation");
   await assertSearch(scope.locator('[name=from]'));await assertSearch(scope.locator('[name=to]'),true);
   // These entry forms currently expose departure and destination, not a stop editor.
   await page.locator('[data-page=home]').click();
@@ -50,25 +51,32 @@ try{for(const width of require("./refonte-browser-widths.cjs")){
  const firstDoubleTree={placeId:"hotel-doubletree-unique",label:"DoubleTree by Hilton Brussels City",types:["lodging","establishment"]};
  await page.evaluate(one=>googleSearchResponse={results:[one],ok:true},firstDoubleTree);
  await dou.fill("DOU");await douMenu.locator('[data-place-provider="google-places"]').waitFor();
- assert.deepEqual(await douMenu.locator("button").allTextContents(),["DoubleTree"]);
- await douMenu.locator("button").click();
- assert.equal(await dou.inputValue(),"DoubleTree");
+ assert.deepEqual(await douMenu.locator("button").allTextContents(),[firstDoubleTree.label,"DoubleTree"]);
+ await douMenu.locator('[data-place-provider="google-places"]').click();
+ assert.equal(await dou.inputValue(),"DOU");
  const selectedAddress=await page.evaluate(()=>JSON.parse(localStorage.getItem("mon-taxi-pro:draft:v1:free")));
  assert.equal(selectedAddress.placeRefs.from,"hotel-doubletree-unique");
  await page.evaluate(one=>googleSearchResponse={results:[one,{...one,placeId:"other-doubletree",label:"DoubleTree by Hilton Liège"}],ok:true},firstDoubleTree);
  await dou.fill("DOU");await douMenu.locator('[data-place-provider="google-places"]').last().waitFor();
- assert.deepEqual(await douMenu.locator("button").allTextContents(),["DoubleTree",firstDoubleTree.label,"DoubleTree by Hilton Liège"]);
+ assert.deepEqual(await douMenu.locator("button").allTextContents(),[firstDoubleTree.label,"DoubleTree by Hilton Liège","DoubleTree"]);
  await dou.fill("");await dou.press("Escape");
  await page.evaluate(results=>googleSearchResponse={results,ok:true},placeResults);
- await assertSearch(page.locator('#free-ride-form [name=from]'));
- await assertSearch(page.locator('#free-ride-form [name=to]'),true);
+ const to=page.locator('#free-ride-form [name=to]');
+ const toMenu=to.locator('xpath=following-sibling::div[@data-address-suggestions][1]');
+ await page.evaluate(results=>googleSearchResponse={results:results.map((place,i)=>({...place,distanceMeters:(6-i)*50})),ok:true},placeResults);
+ await to.fill("Central");
+ await toMenu.locator('[data-place-provider="google-places"]').first().waitFor();
+ assert.deepEqual(await toMenu.locator('[data-place-provider="google-places"]').allTextContents(),[5,4,3,2].map(i=>placeResults[i].label));
+ await toMenu.locator('[data-place-provider="google-places"]').first().click();
+ assert.equal(await to.inputValue(),"Central");
+ await to.fill("");
  await page.evaluate(()=>googleSearchResponse={results:[{label:"50.85, 4.35"},{placeId:"street-test",label:"Rue de la Loi 16, Bruxelles",types:["street_address"]}],ok:true});
  const form=page.locator('#free-ride-form'),field=form.locator('[name=from]'),position=form.getByRole("button",{name:"Position actuelle",exact:true});
  await field.fill("Rue de la Loi");
  const googleChoice=form.locator('[data-place-provider="google-places"]');
  await googleChoice.waitFor();assert.equal(await googleChoice.innerText(),"Rue de la Loi 16, Bruxelles");assert.equal(await googleChoice.count(),1);
  assert.equal(await form.locator('[data-place-attribution="google-places"]').innerText(),"Google Maps");
- await googleChoice.click();assert.equal(await field.inputValue(),"Rue de la Loi 16, Bruxelles");
+ await googleChoice.click();assert.equal(await field.inputValue(),"Rue de la Loi");
  await page.evaluate(()=>googleSearchResponse={results:[],ok:false});
  await field.fill("Adresse inconnue");
  await form.getByText("Google Places indisponible — saisie manuelle possible.").waitFor();
@@ -89,16 +97,16 @@ try{for(const width of require("./refonte-browser-widths.cjs")){
   {placeId:"hotel-nearby-google",types:["lodging","establishment"],tags:{name:"DoubleTree by Hilton Brussels City"},lat:50.8504,lon:4.35},
   {placeId:"far-hotel-google",types:["lodging"],tags:{name:"Grand Hôtel éloigné"},lat:50.853,lon:4.35}
  ]});
- await position.click();await page.waitForFunction(()=>document.querySelector('#free-ride-form [name=from]').value==="DoubleTree");
+ await position.click();await page.waitForFunction(()=>document.querySelector('#free-ride-form [name=from]').value==="Position actuelle");
  assert.equal(await form.getByRole("button",{name:"Grand Hôtel éloigné",exact:true}).count(),0);
  assert.equal(await form.getByRole("button",{name:"Café juste devant",exact:true}).isVisible(),true);
  assert.equal(await form.getByText("Google Maps",{exact:true}).isVisible(),true);
  const registeredDraft=await page.evaluate(()=>JSON.parse(localStorage.getItem("mon-taxi-pro:draft:v1:free")));
- assert.equal(registeredDraft.from,"DoubleTree");assert.equal(registeredDraft.placeRefs.from,"hotel-nearby-google");
+ assert.equal(registeredDraft.from,"Position actuelle");assert.equal(registeredDraft.placeRefs.from,"cafe-google");
  assert.doesNotMatch(JSON.stringify(registeredDraft),/DoubleTree by Hilton Brussels City|Café juste devant|50\.85/);
  ownLabel="Café communiqué par le client";
  await form.getByRole("button",{name:"Café juste devant",exact:true}).click();
- assert.equal(await field.inputValue(),"Café communiqué par le client");
+ assert.equal(await field.inputValue(),"Position actuelle");
  const ownDraft=await page.evaluate(()=>JSON.parse(localStorage.getItem("mon-taxi-pro:draft:v1:free")));
  assert.equal(ownDraft.placeRefs.from,"cafe-google");assert.doesNotMatch(JSON.stringify(ownDraft),/Café juste devant|50\.85/);
  ownLabel="Institution indiquée par le client";

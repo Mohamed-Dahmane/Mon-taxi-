@@ -70,15 +70,15 @@ if(process.argv.includes("--browser"))(async()=>{
   const page=await ctx.newPage(),errors=[];page.on("pageerror",e=>errors.push(e.message));page.on("dialog",d=>d.accept());await page.goto("http://taxi.test/");
   const toggle=page.locator("#home-reminders");assert.equal(await toggle.getAttribute("aria-pressed"),"true");await toggle.click();assert.equal(await toggle.getAttribute("aria-pressed"),"false");assert.deepEqual(await page.evaluate(()=>reminderSchedules.at(-1)),[]);await page.reload();assert.equal(await toggle.getAttribute("aria-pressed"),"false");
   await toggle.click();assert.equal((await page.evaluate(()=>reminderSchedules.at(-1))).length,2);
-  await page.locator('[data-page=planning]').click();assert.equal(await page.locator("#planning-create button:visible").count(),3);
+  await page.locator('[data-page=planning]').click();assert.equal(await page.locator("#planning-create button:visible").count(),2);
   const falseCard=page.locator("#course-list article").filter({hasText:"Client absent"});
   await falseCard.locator("summary").click();await falseCard.getByRole("button",{name:"Fausse course",exact:true}).click();
   await falseCard.getByRole("textbox",{name:"Motif de la fausse course (facultatif)"}).fill("Pas de client");await falseCard.getByRole("button",{name:"Enregistrer comme fausse course",exact:true}).click();
   assert.equal(await falseCard.count(),0);
   await page.locator("#menu-toggle").click();await page.locator('#main-menu summary').filter({hasText:"Historique"}).click();await page.locator('#main-menu [data-go=archives]').click();
   await page.locator("#archives-status").selectOption("false");const fa=page.locator("#archive-list article").filter({hasText:"Pas de client"});assert.equal(await fa.count(),1);assert.equal(await fa.getByRole("button",{name:"Ouvrir le paiement"}).count(),0);
-  await page.locator('[data-page=planning]').click();await page.locator('[data-planning-create=direct]').click();
-  const direct=page.locator("#direct");assert.ok(await direct.isVisible());await direct.getByRole("button",{name:"Mon lieu",exact:true}).waitFor();
+  await page.locator('[data-page=planning]').click();await page.locator('[data-planning-create=reservation]').click();
+  const direct=page.locator("#reservation");assert.ok(await direct.isVisible());await page.locator("#order-kind").selectOption("direct");await direct.getByRole("button",{name:"Position actuelle",exact:true}).click();await direct.getByRole("button",{name:"Mon lieu",exact:true}).waitFor();
   assert.equal(await direct.locator("[name=from]").inputValue(),"");assert.equal(await page.evaluate(()=>nearbyCalls),0);await direct.getByRole("button",{name:"Mon lieu",exact:true}).click();assert.equal(await direct.locator("[name=from]").inputValue(),"Mon lieu");
   await page.locator("#menu-toggle").click();if(!(await page.locator('#main-menu [data-jump=month-label]').isVisible()))await page.locator('#main-menu summary').filter({hasText:"Historique"}).click();await page.locator('#main-menu [data-jump=month-label]').click();
   await page.locator("#revenue-period").selectOption("week");assert.match(await page.locator("#revenue-range").innerText(),/\d{4}-\d{2}-\d{2} → \d{4}-\d{2}-\d{2}/);

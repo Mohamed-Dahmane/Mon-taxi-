@@ -68,7 +68,7 @@ final class TaxiGooglePlaces {
     CircularBounds.newInstance(new LatLng(lat,lon),150),
     Arrays.asList(Place.Field.ID,Place.Field.DISPLAY_NAME,Place.Field.LOCATION,Place.Field.TYPES))
     .setIncludedTypes(Arrays.asList("lodging","hotel","hospital","train_station","transit_station","airport","tourist_attraction","convention_center","government_office","restaurant","shopping_mall"))
-    .setRankPreference(SearchNearbyRequest.RankPreference.POPULARITY)
+    .setRankPreference(SearchNearbyRequest.RankPreference.DISTANCE)
     .setMaxResultCount(20)
     .build();
    if(!configured()||!reserveRequest()){done.complete(new JSONArray(),false);return;}
@@ -89,12 +89,14 @@ final class TaxiGooglePlaces {
    }).addOnFailureListener(error->done.complete(new JSONArray(),false));
   }catch(Exception e){done.complete(new JSONArray(),false);}
  }
- void autocomplete(String query,Result completion){
+ void autocomplete(String query,LatLng origin,Result completion){
   Result done=bounded(completion);
   try{
    // Predictions are transient; a selected POI ID can be resolved later without storing its Google label.
-   FindAutocompletePredictionsRequest request=FindAutocompletePredictionsRequest.builder()
-    .setQuery(query).setRegionCode("BE").build();
+   FindAutocompletePredictionsRequest.Builder builder=FindAutocompletePredictionsRequest.builder()
+    .setQuery(query).setRegionCode("BE");
+   if(origin!=null)builder.setOrigin(origin).setLocationBias(CircularBounds.newInstance(origin,25000));
+   FindAutocompletePredictionsRequest request=builder.build();
    if(!configured()||!reserveRequest()){done.complete(new JSONArray(),false);return;}
    client().findAutocompletePredictions(request).addOnSuccessListener(response->{
     JSONArray rows=new JSONArray();
@@ -103,7 +105,9 @@ final class TaxiGooglePlaces {
       String label=prediction.getFullText(null).toString().trim();if(!readableLabel(label)||!validPlaceId(prediction.getPlaceId()))continue;
       JSONObject item=new JSONObject();item.put("label",label);item.put("placeId",prediction.getPlaceId());
       // Keep the returned ranking; types are only used to identify the kind of suggestion.
-      item.put("types",new JSONArray(prediction.getTypes()));rows.put(item);
+      item.put("types",new JSONArray(prediction.getTypes()));
+      if(prediction.getDistanceMeters()!=null)item.put("distanceMeters",prediction.getDistanceMeters());
+      rows.put(item);
      }
      done.complete(rows,true);
     }catch(Exception e){done.complete(new JSONArray(),false);}

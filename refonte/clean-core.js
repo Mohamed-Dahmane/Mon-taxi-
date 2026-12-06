@@ -288,14 +288,16 @@ function makeCore(){
  function removeFreeCommission(s,id){return {...s,freeCommissions:(s.freeCommissions||[]).filter(r=>r.id!==id)};}
  function doubleTreeOrder(time){return /^(?:0[0-6]|23):[0-5]\d$/.test(time||"")?["Night","Day","Papa","Solat"]:["Day","Papa","Solat","Night"];}
  function doubleTreePot(c){if(c.orderer||!/double\s*tree/i.test(c.hotelName||""))return null;const name=String(c.contactName||"").trim().toLowerCase();return ["day","night","papa"].includes(name)?name[0].toUpperCase()+name.slice(1):null;}
- function defaultAirportCommission(hotel,vehicle,from,to,direction,allowWithoutHotel=false){
+ function defaultAirportCommission(hotel,vehicle,from,to,direction,allowWithoutHotel=false,orderDefaults=false){
   const normalize=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
   const name=normalize(hotel),address=normalize(direction==="pickup"?from:to);
   if(!allowWithoutHotel&&(!name||!["car","van"].includes(vehicle)))return null;
   const crl=/\bcrl\b|\b(charleroi|brussels south) (airport|aeroport)\b|\b(airport|aeroport) (de )?(charleroi|brussels south)\b|\bbrussels south charleroi\b/.test(address);
   const bru=/\bbru\b|\b(brussels|bruxelles|zaventem) (airport|aeroport|luchthaven)\b|\b(airport|aeroport|luchthaven) (de )?(brussels|bruxelles|zaventem)\b/.test(address);
+  if(orderDefaults&&/\bgare du midi\b/.test(address))return 0;
   if(crl===bru)return null;
   const doubleTree=/\bdouble\s*tree\b/.test(name),standard=/\b(the )?standard\b/.test(name),marriottBourse=/\bmarriott\b/.test(name)&&/\b(bourse|grand place)\b/.test(name);
+  if(orderDefaults)return vehicle==="car"||marriottBourse||doubleTree&&bru?10:vehicle==="van"?doubleTree?20:15:null;
   if(bru)return doubleTree||marriottBourse||vehicle==="car"?10:vehicle==="van"?15:null;
   if(doubleTree)return 20;
   if(standard)return 25;

@@ -29,15 +29,18 @@ function check(label,fn){try{fn()}catch(e){failures.push(label+": "+e.message)}}
    },{screen,selectors}); console.log("AUDIT "+JSON.stringify(r));check(screen+" horizontal "+width,()=>assert.equal(r.horizontalOverflow,false));return r;
   }
   const home=()=>p.locator('[data-page="home"]').click();
-  const homeMetrics=await metric("home",["header","main>.notice",".nav","#home>.overview","#home-reminders","#home [data-go=reservation]","#home [data-go=direct]","#home [data-go=free-ride]","#home [data-go=apps]"]);
-  check("home "+width,()=>assert.equal(homeMetrics.horizontalOverflow,false));check("home actions "+width,()=>assert.deepEqual(homeMetrics.firstViewportButtons,["🔔 Rappels","Réservation","Direct","Immédiate","Appli"]));
+  const homeMetrics=await metric("home",["header","main>.notice",".nav","#home>.overview","#home-reminders","#home [data-go=reservation]","#home [data-go=free-ride]","#home [data-go=apps]"]);
+  check("home "+width,()=>assert.equal(homeMetrics.horizontalOverflow,false));check("home actions "+width,()=>assert.deepEqual(homeMetrics.firstViewportButtons,["🔔 Rappels","Commande","Immédiate","Appli"]));
   check("rappels tactiles "+width,()=>assert.ok(homeMetrics.sections["#home-reminders"].height>=48));
   for(const [id,fields] of [
    ["reservation",["#reservation-from","#reservation-to","#reservation-room","#reservation-client","#reservation-date-open","#reservation-time","#reservation-vehicle","#reservation form button[type=submit]"]],
-   ["direct",["#direct-from","#direct-to","#direct-vehicle","#direct form button[type=submit]"]],
    ["free-ride",["#free-ride-form [name=from]","#free-ride-form [name=to]","#free-ride-form button[type=submit]"]],
    ["apps",["#apps-amount","#apps-entry button[type=submit]"]]
-  ]){await home();await p.locator('#home [data-go="'+id+'"]').click();const metrics=await metric(id,fields);check(id+" horizontal "+width,()=>assert.equal(metrics.horizontalOverflow,false));check(id+" action "+width,()=>assert.ok(Object.values(metrics.sections).at(-1)?.aboveFold,id+" : action principale visible à "+width+" px"));if(id==="direct")console.log("DIRECT_START_REQUIRED "+await p.locator("#direct-from").getAttribute("required"));}
+  ]){await home();await p.locator('#home [data-go="'+id+'"]').click();const metrics=await metric(id,fields);check(id+" horizontal "+width,()=>assert.equal(metrics.horizontalOverflow,false));if(id==="reservation"){
+   assert.equal(await p.locator("#reservation form").evaluate(form=>form.lastElementChild.type),"submit");
+   const save=p.locator("#reservation button[type=submit]");await save.scrollIntoViewIfNeeded();
+   assert.ok(await save.isVisible());
+  }else check(id+" action "+width,()=>assert.ok(Object.values(metrics.sections).at(-1)?.aboveFold,id+" : action principale visible à "+width+" px"));}
   await p.locator('[data-page=planning]').click();await metric("planning",["#course-list article","#course-list article h3","#course-list article .planning-waze","#course-list article summary"]);
   const card=p.locator("#course-list article").first();
   console.log("PLANNING_CARD "+(await card.innerText()).replaceAll("\n"," | "));

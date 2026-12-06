@@ -1783,10 +1783,26 @@ public class MainActivity extends Activity {
   if(!taxiLocationTrusted())return;
   try{org.json.JSONObject d=new org.json.JSONObject();d.put("token",token);if(response!=null)d.put("data",response);else d.put("error","Recherche indisponible.");web.evaluateJavascript("window.dispatchEvent(new CustomEvent('taxi-nearby',{detail:"+d.toString()+"}))",null);}catch(Exception ignored){}
  }
+ private com.google.android.gms.maps.model.LatLng taxiAddressOrigin(){
+  if(checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)!=android.content.pm.PackageManager.PERMISSION_GRANTED)return null;
+  try{
+   android.location.LocationManager manager=getSystemService(android.location.LocationManager.class);
+   android.location.Location latest=null;
+   for(String provider:manager.getProviders(true)){
+    android.location.Location candidate=manager.getLastKnownLocation(provider);
+    if(candidate!=null&&candidate.hasAccuracy()&&candidate.getAccuracy()<=150
+        &&candidate.getElapsedRealtimeNanos()<=SystemClock.elapsedRealtimeNanos()
+        &&SystemClock.elapsedRealtimeNanos()-candidate.getElapsedRealtimeNanos()<=120_000_000_000L
+        &&(latest==null||candidate.getElapsedRealtimeNanos()>latest.getElapsedRealtimeNanos()))latest=candidate;
+   }
+   if(latest!=null)return new com.google.android.gms.maps.model.LatLng(latest.getLatitude(),latest.getLongitude());
+  }catch(SecurityException ignored){}
+  return null;
+ }
  private void searchTaxiAddress(String token,String query){
   if(!taxiLocationTrusted()||token==null||!token.matches("[0-9]{1,16}")||query==null||query.trim().length()<3||query.length()>250)return;
   if(googlePlaces().configured()){
-   googlePlaces().autocomplete(query.trim(),(rows,ok)->{if(ok&&rows.length()>0)publishTaxiAddress(token,rows,true,"google-places");else searchLocalTaxiAddress(token,query);});
+   googlePlaces().autocomplete(query.trim(),taxiAddressOrigin(),(rows,ok)->{if(ok&&rows.length()>0)publishTaxiAddress(token,rows,true,"google-places");else searchLocalTaxiAddress(token,query);});
    return;
   }
   searchLocalTaxiAddress(token,query);
