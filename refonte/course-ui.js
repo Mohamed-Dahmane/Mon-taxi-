@@ -762,9 +762,16 @@ function enableDriverGesture(badge,row,list,manual){
   const destination=target,trigger=held;
   clear();
   if(!trigger)return;
-  const suppress=event=>{event.preventDefault();event.stopPropagation();};
-  row.addEventListener("click",suppress,{once:true,capture:true});
-  setTimeout(()=>row.removeEventListener("click",suppress,true),0);
+  // The dialog may open under the released finger. Suppress the synthetic
+  // click from that gesture, including when it lands on a dialog button.
+  const cleanup=()=>{
+   document.removeEventListener("click",suppress,true);
+   document.removeEventListener("pointerdown",cleanup,true);
+  };
+  const suppress=event=>{cleanup();event.preventDefault();event.stopPropagation();};
+  document.addEventListener("click",suppress,true);
+  document.addEventListener("pointerdown",cleanup,{once:true,capture:true});
+  setTimeout(cleanup,400);
   if(!drag||destination===row){showDriverPriority(row);return;}
   if(destination)safe(()=>{
    controller.reorderVisibleDrivers([...list.querySelectorAll(".directory-name")].map(el=>el.dataset.dirId),row.dataset.dirId,destination.dataset.dirId);
