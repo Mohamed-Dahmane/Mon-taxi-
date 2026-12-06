@@ -288,16 +288,15 @@ function makeCore(){
  function removeFreeCommission(s,id){return {...s,freeCommissions:(s.freeCommissions||[]).filter(r=>r.id!==id)};}
  function doubleTreeOrder(time){return /^(?:0[0-6]|23):[0-5]\d$/.test(time||"")?["Night","Day","Papa","Solat"]:["Day","Papa","Solat","Night"];}
  function doubleTreePot(c){if(c.orderer||!/double\s*tree/i.test(c.hotelName||""))return null;const name=String(c.contactName||"").trim().toLowerCase();return ["day","night","papa"].includes(name)?name[0].toUpperCase()+name.slice(1):null;}
- function defaultAirportCommission(hotel,vehicle,from,to,direction,standardRates=false){
+ function defaultAirportCommission(hotel,vehicle,from,to,direction,allowWithoutHotel=false){
   const normalize=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
   const name=normalize(hotel),address=normalize(direction==="pickup"?from:to);
-  if(!standardRates&&(!name||!["car","van"].includes(vehicle)))return null;
+  if(!allowWithoutHotel&&(!name||!["car","van"].includes(vehicle)))return null;
   const crl=/\bcrl\b|\b(charleroi|brussels south) (airport|aeroport)\b|\b(airport|aeroport) (de )?(charleroi|brussels south)\b|\bbrussels south charleroi\b/.test(address);
   const bru=/\bbru\b|\b(brussels|bruxelles|zaventem) (airport|aeroport|luchthaven)\b|\b(airport|aeroport|luchthaven) (de )?(brussels|bruxelles|zaventem)\b/.test(address);
   if(crl===bru)return null;
-  if(standardRates)return crl?30:vehicle==="car"?10:vehicle==="van"?15:null;
   const doubleTree=/\bdouble\s*tree\b/.test(name),standard=/\b(the )?standard\b/.test(name),marriottBourse=/\bmarriott\b/.test(name)&&/\b(bourse|grand place)\b/.test(name);
-  if(bru)return doubleTree||marriottBourse||vehicle==="car"?10:15;
+  if(bru)return doubleTree||marriottBourse||vehicle==="car"?10:vehicle==="van"?15:null;
   if(doubleTree)return 20;
   if(standard)return 25;
   if(/\bthon rogier\b/.test(name)||/\bmarriott brussels\b|\bbrussels marriott\b/.test(name))return 20;
@@ -307,10 +306,10 @@ function makeCore(){
   return "commission:"+JSON.stringify([c.orderer?null:c.contactId,c.commissionCents,...(c.commissionRevision?[c.commissionRevision]:[]),...(c.orderer?[c.orderer,c.ordererPhone]:[])]);
  }
  function commissionMessage(c){
-  if(!c||c.commissionPaidOnSite||c.closureType==="false"||(!c.hotelName&&!c.orderer)||!validAmount(c.commissionCents)||!c.commissionCents||(!c.orderer&&doubleTreePot(c)&&c.kind!=="reservation")||!(c.orderer||c.contactName))return null;
+  if(!c||c.commissionPaidOnSite||c.closureType==="false"||(!c.hotelName&&!c.orderer)||!validAmount(c.commissionCents)||!c.commissionCents||doubleTreePot(c)||!(c.orderer||c.contactName))return null;
   const initial=c.initialScheduledAt||c.scheduledAt||((c.date&&c.time)?c.date+"T"+c.time:"");
   const actual=c.startedAt?new Intl.DateTimeFormat("fr-BE",{timeZone:"Europe/Brussels",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(c.startedAt)):initial.slice(11,16);
-  const channel=c.kind!=="reservation"&&/standard/i.test(c.hotelName)?"whatsapp":"sms";
+  const channel=!c.orderer&&/\bstandard\b/i.test(c.hotelName)?"whatsapp":"sms";
   return {channel,text:"Commission"+(c.hotelName?" "+c.hotelName:"")+" · "+(c.commissionCents/100)+" €"+(actual?" · "+actual:"")+(c.to?" · "+c.to:"")};
  }
  function ledgerAccountingDay(c,p){

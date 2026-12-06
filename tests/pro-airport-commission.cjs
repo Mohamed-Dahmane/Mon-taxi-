@@ -8,8 +8,18 @@ for(const [hotel,brucar,bruvan,crlcar,crlvan] of [
 ])for(const [vehicle,bru,crl] of [["car",brucar,crlcar],["van",bruvan,crlvan]]){
  assert.equal(core.defaultAirportCommission(hotel,vehicle,hotel,"BRU","dropoff"),bru);
  assert.equal(core.defaultAirportCommission(hotel,vehicle,hotel,"CRL","dropoff"),crl);
+ assert.equal(core.defaultAirportCommission(hotel,vehicle,hotel,"CRL","dropoff",true),crl);
+ assert.equal(core.defaultAirportCommission(hotel,vehicle,hotel,"BRU","dropoff",true),bru);
  assert.equal(core.defaultAirportCommission(hotel,vehicle,"Airport Charleroi",hotel,"pickup"),crl);
 }
 assert.equal(core.defaultAirportCommission("Hôtel Autre","car","A","Rue de Charleroi","dropoff"),null);
 assert.equal(core.defaultAirportCommission("","car","A","CRL","dropoff"),null);
+assert.equal(core.defaultAirportCommission("", "van", "A", "BRU", "dropoff", true),15);
+assert.equal(core.defaultAirportCommission("", "", "A", "CRL", "dropoff", true),30);
+for(const kind of ["reservation","direct"]){
+ const fields={kind,commissionCents:2500,contactName:"Day",orderer:""};
+ assert.equal(core.commissionMessage({...fields,hotelName:"The Standard"}).channel,"whatsapp");
+ assert.equal(core.commissionMessage({...fields,hotelName:"DoubleTree"}),null);
+ assert.equal(core.commissionMessage({...fields,hotelName:"The Standard",orderer:"Autre personne"}).channel,"sms");
+}
 console.log("PASS: BRU/CRL voiture/van, exceptions, autres hôtels 30 €, absence de tarif hors aéroport.");

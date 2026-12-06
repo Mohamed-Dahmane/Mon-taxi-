@@ -233,7 +233,7 @@ function create(core,sumupEvent,storage){
         next.contactId=contact?.id||null;
         next.contactName=contact?.name||"";
       }
-      if(c.kind==="reservation"){
+      if(["reservation","direct"].includes(c.kind)){
         for(const [key,allowed] of [["vehicle",["","car","van"]],["direction",["","pickup","dropoff"]],["commissionPayment",["","on-site"]]]){
           if(!Object.prototype.hasOwnProperty.call(patch,key))continue;
           if(!allowed.includes(patch[key]))throw Error("Champ invalide");
@@ -248,7 +248,7 @@ function create(core,sumupEvent,storage){
       }
       const recipientChanged=c.orderer||next.orderer
         ? c.orderer!==next.orderer||c.ordererPhone!==next.ordererPhone
-        : (c.contactId||"")!==(next.contactId||"")||(c.kind==="reservation"&&(c.phone||"")!==(next.phone||""));
+        : (c.contactId||"")!==(next.contactId||"")||(["reservation","direct"].includes(c.kind)&&(c.phone||"")!==(next.phone||""));
       const amountChanged=(c.commissionCents||0)!==(next.commissionCents||0);
       if(recipientChanged||amountChanged){
         const revision=(c.commissionRevision||0)+1;
@@ -257,7 +257,7 @@ function create(core,sumupEvent,storage){
         if(previous&&(c.commissionMessagesSent||[]).includes(core.commissionMessageKey(c))){
           const subject="Rectificatif : la commission de "+(c.commissionCents/100)+" €"+(c.hotelName?" pour "+c.hotelName:"");
           const text=subject+(recipientChanged?" ne vous est plus attribuée.":" est remplacée par "+((next.commissionCents||0)/100)+" €.");
-          const phone=c.kind==="reservation"?(c.orderer?c.ordererPhone:c.phone):undefined;
+          const phone=["reservation","direct"].includes(c.kind)?(c.orderer?c.ordererPhone:c.phone):undefined;
           next.commissionCorrections=[...(c.commissionCorrections||[]),{
             id:c.contactId,name:c.orderer||c.contactName,channel:previous.channel,text,key:"correction:"+revision+":"+c.contactId,...(phone?{phone}:{})
           }];

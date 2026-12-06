@@ -416,8 +416,11 @@ main:has(:is(#reservation,#direct):not([hidden]))>.notice,:is(#reservation,#dire
 .receipt-channel-panel{display:grid;gap:14px}
 .receipt-channel-panel>button{width:100%}
 .receipt-tabs button[aria-pressed=true]{background:var(--direct);border-color:var(--direct-line);color:var(--ink)}
-.course-card-price{font-size:14px;font-weight:650;display:flex;gap:6px;align-items:center}
-.course-card-price span{border:1px solid currentColor;border-radius:50%;width:19px;height:19px;text-align:center}
+.course-alerts{display:flex;flex-wrap:wrap;gap:8px;margin-block:6px}
+.course-alerts[hidden]{display:none}
+.course-alert{display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border-radius:8px;background:#ffe5e8;color:#8f172c;font-weight:750}
+.course-alert--on-site{font-size:1.15rem;background:#ffe4c5;color:#883a00}
+.course-alert--van{border:2px solid currentColor;letter-spacing:.04em}
 #ride-course-info{font-size:.95rem;line-height:1.35;white-space:pre-wrap}
 /* Charte Mon Taxi Pro : ardoise, contrastes lisibles, couleur réservée au sens. */
 :root{
@@ -687,15 +690,15 @@ input,textarea,select{scroll-margin-block:12px}
 <form class="card" data-kind="reservation">
 <button class="primary" type="submit">Enregistrer</button>
 <div class="reservation-pair reservation-amounts"><div class="field"><label for="reservation-commission">Commission (€)</label><input id="reservation-commission" name="commission" inputmode="numeric" pattern="[0-9]{0,9}" placeholder="Aucune"><input name="commissionMode" type="hidden" value="auto"><button type="button" id="reservation-commission-default" hidden>Reprendre la commission par défaut</button></div><div class="field"><label for="reservation-fixed-price">Prix fixe (€)</label><input id="reservation-fixed-price" name="fixedPrice" inputmode="none" data-money></div></div>
+<div class="reservation-pair course-type-pair"><div class="field"><label for="reservation-direction">Type de course</label><select id="reservation-direction" name="direction"><option value="">À préciser</option><option value="dropoff">Dépose</option><option value="pickup">Pick-up</option></select></div><div class="field"><label for="reservation-vehicle">Véhicule</label><select id="reservation-vehicle" name="vehicle"><option value="">À préciser</option><option value="car">Voiture</option><option value="van">Van</option></select></div></div>
+<div class="field"><label for="reservation-commission-payment">Règlement de la commission</label><select id="reservation-commission-payment" name="commissionPayment"><option value="">Par SMS</option><option value="on-site">Réglé sur place</option></select></div>
+<div class="field"><label for="reservation-driver">Chauffeur</label><select id="reservation-driver" name="driverId"><option value="">Moi</option></select></div>
 <div class="field"><label for="reservation-from">Départ</label><input id="reservation-from" name="from" maxlength="250"></div>
 <div class="field"><label for="reservation-to">Destination</label><input id="reservation-to" name="to" maxlength="250"></div>
 <div class="reservation-pair"><div class="field"><label for="reservation-room">Chambre (facultatif)</label><input id="reservation-room" name="room" type="text" inputmode="numeric" autocomplete="off" maxlength="40" placeholder="Ex. 204"></div>
 <div class="field"><label for="reservation-client">Nom du client</label><input id="reservation-client" name="client" autocomplete="off" maxlength="160"></div></div>
 <div class="reservation-pair"><div class="field"><span id="reservation-date-label">Date</span><input id="reservation-date" type="date" name="date" hidden><button type="button" id="reservation-date-open" data-open-course-date="reservation-date" aria-haspopup="dialog" aria-labelledby="reservation-date-label reservation-date-open">Choisir</button></div>
 <div class="field"><label for="reservation-time">Heure</label><input id="reservation-time" type="text" name="time" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="0715"></div></div>
-<div class="reservation-pair course-type-pair"><div class="field"><label for="reservation-direction">Type de course</label><select id="reservation-direction" name="direction"><option value="">À préciser</option><option value="dropoff">Dépose</option><option value="pickup">Pick-up</option></select></div><div class="field"><label for="reservation-vehicle">Véhicule</label><select id="reservation-vehicle" name="vehicle"><option value="">À préciser</option><option value="car">Voiture</option><option value="van">Van</option></select></div></div>
-<div class="field"><label for="reservation-commission-payment">Règlement de la commission</label><select id="reservation-commission-payment" name="commissionPayment"><option value="">Par SMS</option><option value="on-site">Réglé sur place</option></select></div>
-<div class="field"><label for="reservation-driver">Chauffeur</label><select id="reservation-driver" name="driverId"><option value="">Moi</option></select></div>
 <details><summary>Options de la réservation</summary><div class="course-options"><div hidden><select hidden aria-label="Hôtel associé au trajet" id="reservation-hotel" name="hotelId"><option value="">Autre / aucun</option></select></div>
 <div class="field"><label for="reservation-contact">Contact de l'hôtel</label><select id="reservation-contact" name="contactId"><option value="">Aucun</option></select></div>
 <div class="field"><label for="reservation-notes">Remarques / infos complémentaires</label><textarea id="reservation-notes" name="notes" maxlength="500" rows="2" placeholder="Bagages, personnes…"></textarea></div><div class="field"><label for="reservation-phone">Téléphone du contact</label><input id="reservation-phone" name="phone" type="tel" autocomplete="off" maxlength="40"></div>
@@ -705,20 +708,25 @@ input,textarea,select{scroll-margin-block:12px}
 </form></section>
 <section class="screen" id="direct" hidden><div class="reservation-heading"><h2>Direct</h2><button type="button" id="direct-dictate" data-dictate-course hidden>🎙 Dicter</button></div>
 <form class="card" data-kind="direct">
+<button class="primary" type="submit">Enregistrer</button>
+<div class="reservation-pair reservation-amounts"><div class="field"><label for="direct-commission">Commission (€)</label><input id="direct-commission" name="commission" inputmode="numeric" pattern="[0-9]{0,9}" placeholder="Aucune"><input name="commissionMode" type="hidden" value="auto"><button type="button" id="direct-commission-default" hidden>Reprendre la commission par défaut</button></div><div class="field"><label for="direct-fixed-price">Prix fixe (€)</label><input id="direct-fixed-price" name="fixedPrice" inputmode="none" data-money></div></div>
 <div class="reservation-pair course-type-pair"><div class="field"><label for="direct-direction">Type de course</label><select id="direct-direction" name="direction"><option value="dropoff">Dépose</option><option value="pickup">Pick-up</option></select></div><div class="field"><label for="direct-vehicle">Véhicule</label><select id="direct-vehicle" name="vehicle"><option value="car">Voiture</option><option value="van">Van</option></select></div></div>
+<div class="reservation-pair"><div class="field"><label for="direct-commission-payment">Règlement de la commission</label><select id="direct-commission-payment" name="commissionPayment"><option value="">Par SMS</option><option value="on-site">Réglé sur place</option></select></div><div class="field"><label for="direct-driver">Chauffeur</label><select id="direct-driver" name="driverId"><option value="">Moi</option></select></div></div>
 <div class="field"><label for="direct-from">Départ</label><input id="direct-from" name="from" required maxlength="250"></div>
 <div class="field"><label for="direct-to">Destination</label><input id="direct-to" name="to" required maxlength="250"></div>
 
 <div class="reservation-pair"><div class="field"><span id="direct-date-label">Date (facultative)</span><input id="direct-date" type="date" name="date" hidden><button type="button" id="direct-date-open" data-open-course-date="direct-date" aria-haspopup="dialog" aria-labelledby="direct-date-label direct-date-open">Choisir</button></div>
 <div class="field"><label for="direct-time">Heure prévue</label><input id="direct-time" type="text" name="time" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="0715"></div></div>
-<button class="primary" type="submit">Enregistrer</button>
+<div class="field"><label for="direct-client">Nom du client</label><input id="direct-client" name="client" autocomplete="off" maxlength="160"></div>
 <details><summary>Options de la course</summary><div class="course-options"><div class="field"><label for="direct-hotel">Hôtel (facultatif)</label><select id="direct-hotel" name="hotelId"><option value="">Autre / aucun</option></select></div>
 <div class="field"><label for="direct-contact">Contact de l'hôtel</label><select id="direct-contact" name="contactId"><option value="">Aucun</option></select></div>
-<div class="field"><label for="direct-driver">Chauffeur</label><select id="direct-driver" name="driverId"><option value="">Moi</option></select></div>
-<div class="field"><label for="direct-commission">Commission annoncée (€ entiers)</label><input id="direct-commission" name="commission" inputmode="numeric" pattern="[0-9]{0,9}" placeholder="Aucune"><input name="commissionMode" type="hidden" value="auto"><button type="button" id="direct-commission-default" hidden>Reprendre la commission par défaut</button></div>
-<div class="field"><label for="direct-commission-payment">Règlement de la commission</label><select id="direct-commission-payment" name="commissionPayment"><option value="">À régler</option><option value="on-site">Payée sur place</option></select></div>
-<div class="field"><label for="direct-client">Nom du client</label><input id="direct-client" name="client" autocomplete="off" maxlength="160"></div>
-<div class="field"><label for="direct-fixed-price">Prix fixe (€) — facultatif</label><input id="direct-fixed-price" name="fixedPrice" inputmode="none" data-money placeholder="Sans prix fixe"></div><div class="field"><label for="direct-notes">Remarques / infos complémentaires</label><textarea id="direct-notes" name="notes" maxlength="500" rows="2" placeholder="Bagages, personnes…"></textarea></div><div class="field"><label for="direct-phone">Téléphone</label><input id="direct-phone" name="phone" type="tel" autocomplete="off" maxlength="40"></div>
+
+
+
+
+<div class="field"><label for="direct-notes">Remarques / infos complémentaires</label><textarea id="direct-notes" name="notes" maxlength="500" rows="2" placeholder="Bagages, personnes…"></textarea></div><div class="field"><label for="direct-phone">Téléphone du contact</label><input id="direct-phone" name="phone" type="tel" autocomplete="off" maxlength="40"></div>
+<div class="field"><label for="direct-orderer">Autre donneur d’ordre</label><input id="direct-orderer" name="orderer" maxlength="160" placeholder="Contact de l’hôtel par défaut"></div>
+<div class="field"><label for="direct-orderer-phone">Téléphone de l’autre donneur d’ordre</label><input id="direct-orderer-phone" name="ordererPhone" type="tel" maxlength="40"></div>
 </div></details>
 </form></section>
 <section class="screen" id="free-ride" hidden><div class="reservation-heading"><h2>Immédiate</h2><button type="button" id="free-dictate" data-dictate-course hidden>🎙 Dicter</button></div>

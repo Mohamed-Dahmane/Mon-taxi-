@@ -1444,6 +1444,25 @@ function openDriverAssignmentSms(course,driver,payDirectly){
  window.TaxiContacts.open("sms:"+phone+"?body="+encodeURIComponent(lines.filter(Boolean).join("\n")));
  return true;
 }
+const usesCommissionSms=course=>course.kind==="reservation"||(course.kind==="direct"&&course.orderer!==undefined);
+function courseAlerts(course){
+ const alerts=document.createElement("div");
+ alerts.className="course-alerts";
+ const entries=[
+  [course.fixedPriceCents>0,"fixed-price","⚠","Prix fixe · "+euros(course.fixedPriceCents||0)],
+  [course.commissionPaidOnSite,"on-site","⚠","Réglé sur place"],
+  [course.vehicle==="van"||course.vehicleType==="van","van","▰","Van"]
+ ];
+ for(const [visible,kind,icon,label] of entries){
+  if(!visible)continue;
+  const badge=document.createElement("span"),symbol=document.createElement("span"),text=document.createElement("span");
+  badge.className="course-alert course-alert--"+kind;
+  symbol.setAttribute("aria-hidden","true");symbol.textContent=icon;
+  text.textContent=label;badge.append(symbol,text);alerts.append(badge);
+ }
+ alerts.hidden=!alerts.childElementCount;
+ return alerts;
+}
 function card(c,archived=false){
  const box=document.createElement("article");box.className="card";
  // Semantic category palette is defined in CSS for light/dark readability.
@@ -1589,7 +1608,7 @@ function card(c,archived=false){
    for(const option of select.options)option.defaultSelected=option.selected;
    label.append(select);panel.append(label);
   }
-  if(c.kind==="reservation"&&c.status!=="payment_pending"){
+  if(["reservation","direct"].includes(c.kind)&&c.status!=="payment_pending"){
    for(const [name,title,options] of [
     ["direction","Type de course",[["À préciser",""],["Dépose","dropoff"],["Pick-up","pickup"]]],
     ["vehicle","Véhicule",[["À préciser",""],["Voiture","car"],["Van","van"]]],
@@ -1629,11 +1648,7 @@ function card(c,archived=false){
  h.style.overflowWrap="anywhere";more.style.cssText="min-width:48px;min-height:48px;display:grid;place-items:center;cursor:pointer";
  remove.style.width="100%";
  heading.append(h,menu);box.append(heading,p,person,phone);
- if(c.fixedPriceCents>0){const price=document.createElement("p");price.className="course-card-price";const info=document.createElement("span");info.textContent="i";info.setAttribute("aria-hidden","true");price.append(info,document.createTextNode("Prix fixe · "+euros(c.fixedPriceCents)));box.append(price);}
- if(c.commissionPaidOnSite){
-  const paid=document.createElement("p");paid.className="course-card-price";paid.style.fontSize="1.25rem";
-  paid.textContent="Réglé sur place";box.append(paid);
- }
+ box.append(courseAlerts(c));
  box.append(detail);
  if(!archived&&!c.cancelledAt&&!c.unpaidExplicit&&((c.status==="planned"&&c.from)||(c.status==="in_progress"&&target(c)))){
   const waze=document.createElement("button");waze.type="button";waze.className="planning-waze";
@@ -1646,16 +1661,16 @@ function card(c,archived=false){
  remove.style.marginTop="8px";
  if(c.startedAt||c.finishedAt){const times=document.createElement("p");times.className="muted";const format=t=>t?new Date(t).toLocaleString("fr-BE",{timeZone:"Europe/Brussels",dateStyle:"short",timeStyle:"short"}):"—";times.textContent="Début : "+format(c.startedAt)+" · Fin : "+format(c.finishedAt);box.append(times);}
  if(c.driverName&&c.driverIsMe===false){const a=document.createElement("p");a.className="course-card-meta";a.textContent="Chauffeur : "+c.driverName;box.append(a);}
- if(archived||c.kind==="reservation"){
+ if(archived||usesCommissionSms(c)){
   const msg=window.TaxiCleanCore.commissionMessage(c),sent=c.commissionMessagesSent||[];
   const messages=[...(c.commissionCorrections||[]),...(msg?[{...msg,id:c.contactId,name:c.orderer||c.contactName,key:window.TaxiCleanCore.commissionMessageKey(c)}]:[])];
   for(const item of messages){
    const delivered=sent.includes(item.key);
    const line=document.createElement("p");
    line.textContent=(item.key.startsWith("correction:")?"Rectificatif · ":"Commission · ")+item.name
-    +(delivered?" · Envoi confirmé":item.channel==="whatsapp"||c.kind==="reservation"?" · À envoyer":" · Suivi interne");
+    +(delivered?" · Envoi confirmé":item.channel==="whatsapp"||usesCommissionSms(c)?" · À envoyer":" · Suivi interne");
    box.append(line);
-   if(delivered||(item.channel!=="whatsapp"&&c.kind!=="reservation"))continue;
+   if(delivered||(item.channel!=="whatsapp"&&!usesCommissionSms(c)))continue;
    const send=document.createElement("button");send.type="button";send.textContent=item.channel==="whatsapp"?"Ouvrir WhatsApp":"Préparer le SMS de commission";
    send.onclick=()=>safe(()=>{
     const contact=controller.snapshot().contacts.find(x=>x.id===item.id);
@@ -1962,7 +1977,10 @@ function show(id,{requestDefaultLocation=true}={}){
   const c=current();if(!c||c.status==="archived")throw Error("Aucune course active");
   if(id!=="ride"&&c.status!=="awaiting_payment"&&!(id==="sumup"&&c.status==="payment_pending"))throw Error("La course doit être terminée avant le paiement");
   if(id==="ride"){
-   $('ride-step').textContent=labels[c.status];$('ride-route').textContent=route(c);let info=$("ride-course-info");if(!info){info=document.createElement("p");info.id="ride-course-info";$("ride-route").after(info);}info.textContent=[c.client,c.room?"Chambre "+c.room:"",c.phone,c.notes,c.fixedPriceCents>0?"Prix fixe : "+euros(c.fixedPriceCents):""].filter(Boolean).join(" · ");info.hidden=!info.textContent;
+   $('ride-step').textContent=labels[c.status];$('ride-route').textContent=route(c);let info=$("ride-course-info");if(!info){info=document.createElement("p");info.id="ride-course-info";$("ride-route").after(info);}info.textContent=[c.client,c.room?"Chambre "+c.room:"",c.phone,c.notes].filter(Boolean).join(" · ");info.hidden=!info.textContent;
+   const alerts=courseAlerts(c),previousAlerts=$("ride-course-alerts");
+   alerts.id="ride-course-alerts";
+   if(previousAlerts)previousAlerts.replaceWith(alerts);else $("ride-route").after(alerts);
    let editor=$("ride-stops-editor");
    if(!editor){editor=document.createElement("details");editor.id="ride-stops-editor";editor.className="card";$("ride-next").after(editor);}
    if(editor.dataset.course!==c.id){editor.open=false;editor.dataset.course=c.id;}editor.replaceChildren();editor.hidden=!["planned","loaded","in_progress"].includes(c.status)||!!c.cancelledAt;
@@ -2119,7 +2137,7 @@ function readPlannedCourse(form){
    stops:readDraftStops(form),direction:fields.direction,vehicle:fields.vehicle||(kind==="reservation"?"":"car"),
    client:String(fields.client||"").trim(),room:kind==="reservation"?String(fields.room||"").trim().slice(0,40):"",
    phone:String(fields.phone||"").trim(),
-   ...(kind==="reservation"?{orderer:String(fields.orderer||"").trim(),ordererPhone:String(fields.ordererPhone||"").trim()}:{}),
+   orderer:String(fields.orderer||"").trim(),ordererPhone:String(fields.ordererPhone||"").trim(),
    ...(date&&time?{scheduledAt:date+"T"+time,initialScheduledAt:date+"T"+time}:{})}
  };
 }
@@ -3161,7 +3179,7 @@ for(const form of draftForms){
   const propose=()=>{
    const hotel=controller.snapshot().hotels.find(h=>h.id===form.elements.namedItem("hotelId").value);
    const {vehicle,from,to,direction}=form.elements;
-   const amountDefault=window.TaxiCleanCore.defaultAirportCommission(hotel?.name,vehicle.value,from.value,to.value,direction.value,kind==="reservation");
+   const amountDefault=window.TaxiCleanCore.defaultAirportCommission(hotel?.name,vehicle.value,from.value,to.value,direction.value,true);
    if(mode.value==="auto")amount.value=amountDefault===null?"":String(amountDefault);
    reset.hidden=mode.value!=="manual";
   };

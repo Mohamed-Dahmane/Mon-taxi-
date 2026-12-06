@@ -171,8 +171,19 @@ const create=require("../refonte/course-controller");
    assert.equal(await page.locator("#direct-to").inputValue(),"Gare Centrale");
    assert.equal(await page.locator("#direct-fixed-price").inputValue(),"35,00");
    assert.equal(await page.locator("#direct [data-stop-address]").inputValue(),"Rue Neuve");
+   for(const name of ["fixed-price","commission","commission-payment","vehicle","driver"]){
+    assert.equal(await page.locator("#direct-"+name).evaluate(field=>field.closest("details")),null);
+   }
+   await page.locator("#direct-vehicle").selectOption("van");
+   await page.locator("#direct-commission-payment").selectOption("on-site");
    await page.locator("#direct form button[type=submit]").click();
    assert.equal((await courses()).at(-1).fixedPriceCents,3500);
+   await page.locator('[data-page=planning]').click();
+   const directCard=page.locator("#course-list article").filter({hasText:"Gare Centrale"});
+   assert.match(await directCard.locator(".course-alert--fixed-price").innerText(),/35,00/);
+   assert.match(await directCard.locator(".course-alert--on-site").innerText(),/Réglé sur place/);
+   assert.match(await directCard.locator(".course-alert--van").innerText(),/Van/);
+   await page.locator('[data-page=home]').click();
 
    await page.locator('#home [data-go=free-ride]').click();
    await page.locator("#free-dictate").tap();
