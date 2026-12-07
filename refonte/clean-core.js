@@ -382,19 +382,21 @@ function makeCore(){
   const days=new Date(Date.UTC(y,m,0)).getUTCDate(),monthlyFixed=(s.fixed?.[day.slice(0,7)]||0)+recurringTotal(s,day.slice(0,7));
   const fixed=Math.floor(monthlyFixed/days)+(d<=monthlyFixed%days?1:0);
   const costs=e.fuel-monthlyOnlyFuel+fixed;
-  const worked=e.cash>0||e.appli>0||e.invoiceHt>0||paidCourseGross>0;
-  return {paidCourseGross,tips,courseFareGross:paidCourseGross-tips,cash,commission,hotelCommission,freeCommission,freeCommissionPaid,cashReal,cardGross,fee,cardNet,appli:e.appli,invoiceHt:e.invoiceHt,invoiceTtc,revenue,fuel:e.fuel,expense:e.expense,fixed,costs,result:revenue-costs,worked};
+  return {paidCourseGross,tips,courseFareGross:paidCourseGross-tips,cash,commission,hotelCommission,freeCommission,freeCommissionPaid,cashReal,cardGross,fee,cardNet,appli:e.appli,invoiceHt:e.invoiceHt,invoiceTtc,revenue,fuel:e.fuel,expense:e.expense,fixed,costs,result:revenue-costs,worked:revenue>0};
  }
  // Un seul moteur comptable : les périodes réutilisent strictement les écritures journalières.
- function periodTotals(s,from,to){
+ function periodTotals(s,from,to,{countReceiptDays=false}={}){
   if(!validDay(from)||!validDay(to)||from>to)throw Error("Période invalide");
   const start=Date.parse(from+"T00:00:00Z"),end=Date.parse(to+"T00:00:00Z");
   if(end-start>3660*86400000)throw Error("Choisis une période de dix ans maximum.");
   const total={workedDays:0,paidCourses:0},index=accountingIndex(s);
   for(let t=start;t<=end;t+=86400000){
-   const row=dayTotals(s,new Date(t).toISOString().slice(0,10),index);
+   const day=new Date(t).toISOString().slice(0,10);
+   const row=dayTotals(s,day,index);
    for(const [k,v] of Object.entries(row))if(k!=="worked")total[k]=(total[k]||0)+v;
-   if(row.worked)total.workedDays++;
+   const entry=s.entries?.[day];
+   const received=row.paidCourseGross>0||entry?.cash>0||entry?.appli>0||entry?.invoiceHt>0;
+   if(countReceiptDays?received:row.worked)total.workedDays++;
   }
   for(const day of index.days.values())if(day>=from&&day<=to)total.paidCourses++;
   total.costs=total.fuel+total.fixed+total.expense;
@@ -412,7 +414,7 @@ function makeCore(){
  function monthToDate(s,day){
   if(!validDay(day))throw Error("Jour invalide");
   const month=day.slice(0,7);
-  const totals=periodTotals(s,month+"-01",day);
+  const totals=periodTotals(s,month+"-01",day,{countReceiptDays:true});
   const turnover=totals.revenue+totals.commission+totals.fee;
   const fixed=(s.fixed?.[month]||0)+recurringTotal(s,month);
   const costs=fixed+totals.fuel+totals.expense+totals.commission+totals.fee;
