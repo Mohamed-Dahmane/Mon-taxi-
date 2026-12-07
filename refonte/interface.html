@@ -61,7 +61,8 @@ textarea{font:inherit;color:inherit;background:#191919;border:1px solid var(--li
 #taxi-confirmation-sounds svg{display:block;width:25px;height:25px}
 #taxi-confirmation-sounds[aria-pressed="true"] .taxi-bell-slash{display:none}
 #taxi-confirmation-sounds[aria-pressed="false"]{color:#c2c2c2}
-main:not(:has(#home:not([hidden]))) #taxi-confirmation-sounds{display:none}
+/* Les écrans de course gardent le contrôle sonore accessible sans agrandir leur en-tête. */
+main:not(:has(#home:not([hidden]))) .taxi-header-time{flex-direction:row-reverse;align-items:center;gap:5px}
 /* Course category buttons — Mon Taxi Pro */
 button[data-go="reservation"]{background:#1756a3;border-color:#76a9ed;color:#fff}
 button[data-go="direct"]{background:#438bc9;border-color:#a9d2f4;color:#101820}
