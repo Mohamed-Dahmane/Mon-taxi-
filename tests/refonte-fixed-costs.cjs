@@ -84,3 +84,40 @@ console.log("Frais fixes : ancien montant préservé, ajout, modification, suppr
  assert.equal(c.monthly("2027-01").fixed,8000);
  console.log("Import mensuel : aperçu sans écriture, import atomique, doublons écartés et bilan recalculé.");
 }
+
+{
+ const c=create(),day="2026-12-07";
+ c.setDay(day,{cash:100000,appli:0,commission:0,fuel:0,expense:0,invoiceHt:0});
+ c.saveRecurring({id:"home-fixed",label:"Frais fixes",amountCents:315000,from:"2026-12",to:null});
+ const daily=c.daily(day),monthly=c.monthly("2026-12");
+ for(const [id,label,category,amountCents] of [
+  ["diesel","Carburant · Carte diesel","fuel",3520],
+  ["otherfuel","Carburant · Hors carte diesel","fuel",1230],
+  ["parking-home","Parking","expense",500]
+ ])c.saveExpense({id,day,label,category,amountCents,monthlyOnly:true});
+ assert.equal(c.daily(day).cash,daily.cash);
+ assert.equal(c.daily(day).revenue,daily.revenue);
+ assert.equal(c.daily(day).result,daily.result);
+ assert.equal(c.monthly("2026-12").costs,monthly.costs+5250);
+ assert.equal(c.monthly("2026-12").result,monthly.result-5250);
+ c.saveExpense({id:"otherfuel",day,label:"Carburant · Hors carte diesel",category:"fuel",amountCents:1000});
+ assert.equal(c.daily(day).result,daily.result);
+ assert.equal(c.monthly("2026-12").result,monthly.result-5020);
+ assert.equal(c.monthly("2027-01").costs,315000);
+ console.log("Dépenses Accueil : caisse intacte, bilan mensuel mis à jour, correction sans changement d’affectation.");
+}
+
+{
+ const c=create(),month="2026-12";
+ const empty={cash:0,appli:0,commission:0,fuel:0,expense:0,invoiceHt:0};
+ c.setDay(month+"-01",{...empty,cash:70000});
+ c.setDay(month+"-02",{...empty,cash:30000});
+ c.setDay(month+"-30",{...empty,cash:200000});
+ assert.deepEqual(c.monthToDate(month+"-07"),{turnover:100000,costs:0,profit:100000,workedDays:2,average:50000});
+ assert.equal(c.monthToDate("2027-01-01").average,null);
+ c.saveRecurring({id:"monthly-summary-fixed",label:"Charge test",amountCents:315000,from:month,to:null});
+ c.saveExpense({id:"monthly-summary-fuel",day:month+"-03",category:"fuel",label:"Carburant",amountCents:2000,monthlyOnly:true});
+ c.setDay(month+"-04",{...empty,cash:1000,commission:2000,expense:500});
+ assert.deepEqual(c.monthToDate(month+"-07"),{turnover:101000,costs:319500,profit:-218500,workedDays:3,average:-72833});
+ console.log("Bilan Accueil : bénéfice par jour d’encaissement, charges mensuelles complètes et écritures futures exclues.");
+}

@@ -505,8 +505,13 @@ document.querySelectorAll("[data-tip]").forEach(b=>b.addEventListener("click",()
 })));
 $("tip-none").onclick=()=>safe(()=>{const draft=tipBase();setTipTotal(draft.base);tipDraft=null;});
 $("tip-manual").onclick=()=>safe(()=>{tipBase();closeTipPanel();$("amount").focus();});
+const homeMonthDateFormat=new Intl.DateTimeFormat("fr-BE",{month:"long",year:"numeric",timeZone:"Europe/Brussels"});
 function renderCashTotals(){
- const daily=controller.daily(today());
+ const todayDate=today(),daily=controller.daily(todayDate),month=controller.monthToDate(todayDate);
+ $("home-month-date").dateTime=todayDate.slice(0,7);
+ $("home-month-date").textContent=homeMonthDateFormat.format(new Date(todayDate+"T12:00:00Z"));
+ for(const field of ["turnover","costs","profit","average"])$("home-month-"+field).textContent=month[field]===null?"—":euros(month[field]);
+ $("home-month-days").textContent=month.workedDays+" jour"+(month.workedDays>1?"s travaillés":" travaillé");
  $('home-cash').textContent=euros(daily.cash);
  $('home-card').textContent=euros(daily.cardGross);
  $('home-receipts').textContent=euros(daily.revenue);
@@ -707,6 +712,25 @@ for(const kind of ["recurring","expense"]){
   }
   closeMoneyPad();resetCostEditor(kind);renderCostRegisters();renderFixedRows();renderCashTotals();message("Enregistré.");
  });});
+}
+const homeFuelLabels={diesel:"Carburant · Carte diesel",other:"Carburant · Hors carte diesel"};
+const homeExpenseStatus=$("home-expense-status");
+for(const [id,category] of [["home-fuel-form","fuel"],["home-misc-form","expense"]]){
+ const form=$(id);
+ form.addEventListener("submit",event=>{
+  event.preventDefault();
+  try{
+   const {amount,nature,fuelPayment}=Object.fromEntries(new FormData(form));
+   const expenseLabel=category==="fuel"?homeFuelLabels[fuelPayment]:nature.trim();
+   const amountCents=entryCents(amount);
+   controller.saveExpense({id:newId(),day:today(),category,label:expenseLabel,amountCents,monthlyOnly:true});
+   form.elements.amount.value="";
+   if(category==="expense")form.elements.nature.value="";
+   renderCostRegisters();renderCashTotals();
+   homeExpenseStatus.textContent=expenseLabel+" · "+euros(amountCents)+" enregistré.";
+  }catch(error){homeExpenseStatus.textContent=error.message||"Dépense non enregistrée.";}
+  homeExpenseStatus.hidden=false;
+ });
 }
 const recurringImport=$("recurring-import");
 const recurringImportForm=$("recurring-import-form");
@@ -2338,6 +2362,33 @@ function renderTrash(){
   list.append(card);
  }
 }
+const swipePages=[...document.querySelectorAll(".nav [data-swipe-page]")].map(button=>button.dataset.page);
+for(const page of swipePages)$(page).dataset.swipePane="";
+let pageSwipe=null;
+document.addEventListener("touchstart",event=>{
+ pageSwipe=null;
+ if(event.touches.length!==1||!$("main-menu").hidden||document.querySelector("dialog[open]"))return;
+ const target=event.target;
+ if(target.closest("input,textarea,select,[contenteditable]"))return;
+ const page=target.closest(".screen")?.id;
+ if(!swipePages.includes(page))return;
+ const {identifier,clientX,clientY}=event.touches[0];
+ if(clientX<20||clientX>innerWidth-20)return;
+ pageSwipe={page,identifier,clientX,clientY};
+},{passive:true});
+document.addEventListener("touchcancel",()=>{pageSwipe=null;},{passive:true});
+document.addEventListener("touchend",event=>{
+ const swipe=pageSwipe;pageSwipe=null;
+ if(!swipe||event.touches.length||!$(swipe.page)||$(swipe.page).hidden)return;
+ const touch=[...event.changedTouches].find(item=>item.identifier===swipe.identifier);
+ if(!touch)return;
+ const dx=touch.clientX-swipe.clientX,dy=touch.clientY-swipe.clientY;
+ if(Math.abs(dx)<55||Math.abs(dx)<1.5*Math.abs(dy))return;
+ const count=swipePages.length,index=swipePages.indexOf(swipe.page);
+ if(count<2)return;
+ event.preventDefault();
+ safe(()=>show(swipePages[(index+(dx<0?1:-1)+count)%count]));
+},{passive:false});
 function show(id){
  const previous=screens.find(e=>!e.hidden)?.id;
  if(id!=="trash")trashPurgeRequest=null;
@@ -2497,7 +2548,7 @@ function updateHeaderClock(){
 let planningDay=today();
 function refreshClockAndDay(){
  updateHeaderClock();
- const day=today();if(day!==planningDay){planningDay=day;renderLists();}
+ const day=today();if(day!==planningDay){planningDay=day;renderLists();renderCashTotals();}
 }
 refreshClockAndDay();setInterval(refreshClockAndDay,1000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshClockAndDay();});

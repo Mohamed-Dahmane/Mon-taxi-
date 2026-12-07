@@ -123,6 +123,7 @@ function create(core,sumupEvent,storage){
     removeFixedRow(month,id){commit(core.removeFixedRow(state,month,id));},
     daily:day=>core.dayTotals(state,day),
     monthly:month=>core.monthTotals(state,month),
+    monthToDate:day=>core.monthToDate(state,day),
     period:(from,to)=>core.periodTotals(state,from,to),
     saveRecurring(row){commit(core.saveRecurring(state,clone(row)));},
     previewRecurringImport(rows,from){

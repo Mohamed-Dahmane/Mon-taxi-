@@ -45,6 +45,41 @@ async function metrics(page,selector){
   const {page,context,errors}=await createPage(browser,360,780);
   await widthIs(page,360);
   const actions=await metrics(page,"#home .actions");
+  const touch=await context.newCDPSession(page);
+  const swipe=async(screen,left)=>{
+   await page.evaluate(()=>window.scrollTo(0,0));
+   const box=await page.locator("#"+screen).boundingBox(),y=Math.round(box.y+12);
+   const from=left?263:75,to=left?75:263;
+   await touch.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x:from,y}]});
+   await touch.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:to,y}]});
+   await touch.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+  };
+  for(const left of [false,true]){
+   await swipe("home",left);
+   await page.locator("#planning").waitFor();
+   await swipe("planning",left);
+   await page.locator("#home").waitFor();
+  }
+  const receipts=await page.locator("#home-receipts").innerText();
+  const fuel=page.locator("#home-fuel-form");
+  await fuel.locator('[name="amount"]').fill("35,20");
+  await fuel.getByRole("button",{name:"Ajouter le carburant"}).click();
+  await fuel.locator('[name="fuelPayment"]').selectOption("other");
+  await fuel.locator('[name="amount"]').fill("12,30");
+  await fuel.getByRole("button",{name:"Ajouter le carburant"}).click();
+  const miscellaneous=page.locator("#home-misc-form");
+  await miscellaneous.locator('[name="nature"]').fill("Parking");
+  await miscellaneous.locator('[name="amount"]').fill("5,00");
+  await miscellaneous.getByRole("button",{name:"Ajouter la dépense"}).click();
+  const entries=await page.evaluate(()=>JSON.parse(localStorage.getItem("mon-taxi-android-refonte:v1")).state.expenseRows);
+  assert.deepEqual(entries.map(row=>[row.label,row.amountCents,row.monthlyOnly]),[
+   ["Carburant · Carte diesel",3520,true],["Carburant · Hors carte diesel",1230,true],["Parking",500,true]
+  ]);
+  assert.equal(await page.locator("#home-receipts").innerText(),receipts);
+  assert.match(await page.locator("#home-month-costs").innerText(),/52,50/);
+  assert.match(await page.locator("#home-month-profit").innerText(),/[-−]52,50/);
+  assert.equal(await page.locator("#home-month-average").innerText(),"—");
+  assert.equal(await page.locator("#home-month-days").innerText(),"0 jour travaillé");
   await page.locator('[data-go="reservation"]').click();
   const client=page.locator("#reservation-client"),destination=page.locator("#reservation-to");
   await client.fill("Client fictif");

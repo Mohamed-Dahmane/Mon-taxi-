@@ -225,11 +225,14 @@ function makeCore(){
    &&(monthIndex(month)-monthIndex(r.anchor??r.from))%(r.intervalMonths??1)===0).reduce((n,r)=>n+r.amountCents,0);
  }
  function validateExpenses(rows){
-  if(!Array.isArray(rows)||new Set(rows.map(r=>r?.id)).size!==rows.length||rows.some(r=>!r||!validId(r.id)||!validDay(r.day)||!["fuel","expense"].includes(r.category)||typeof r.label!=="string"||!r.label.trim()||r.label.length>160||!validAmount(r.amountCents)||!r.amountCents))throw Error("Dépense invalide");
+  if(!Array.isArray(rows)||new Set(rows.map(r=>r?.id)).size!==rows.length||rows.some(r=>!r||!validId(r.id)||!validDay(r.day)||!["fuel","expense"].includes(r.category)||typeof r.label!=="string"||!r.label.trim()||r.label.length>160||!validAmount(r.amountCents)||!r.amountCents||(r.monthlyOnly!==undefined&&typeof r.monthlyOnly!=="boolean")))throw Error("Dépense invalide");
  }
  function saveExpense(s,row){
   const next={id:row.id,day:row.day,category:row.category,label:String(row.label||"").trim(),amountCents:row.amountCents};
-  const rows=[...(s.expenseRows||[]).filter(r=>r.id!==next.id),next];validateExpenses(rows);return {...s,expenseRows:rows};
+  const existing=s.expenseRows||[];
+  const monthlyOnly=row.monthlyOnly??existing.find(r=>r.id===next.id)?.monthlyOnly;
+  if(monthlyOnly!==undefined)next.monthlyOnly=monthlyOnly;
+  const rows=[...existing.filter(r=>r.id!==next.id),next];validateExpenses(rows);return {...s,expenseRows:rows};
  }
  function removeExpense(s,id){return {...s,expenseRows:(s.expenseRows||[]).filter(r=>r.id!==id)};}
  // Les corrections sont des écritures locales traçables, pas de nouveaux paiements.
@@ -354,7 +357,11 @@ function makeCore(){
  function dayTotals(s,day,index=accountingIndex(s)){
   if(!validDay(day))throw Error("Jour invalide");
   const e={...blank(),...(s.entries?.[day]||{})};
-  for(const r of index.expensesByDay.get(day)||[])e[r.category]+=r.amountCents;
+  let monthlyOnlyFuel=0;
+  for(const r of index.expensesByDay.get(day)||[]){
+   e[r.category]+=r.amountCents;
+   if(r.category==="fuel"&&r.monthlyOnly)monthlyOnlyFuel+=r.amountCents;
+  }
   let cardGross=0,fee=0,cash=e.cash,hotelCommission=0,paidCourseGross=0,tips=0;
   for(const p of index.ledgerByDay.get(day)||[]){
    const c=index.byId.get(p.courseId);
@@ -374,7 +381,9 @@ function makeCore(){
   const [y,m,d]=day.split("-").map(Number);
   const days=new Date(Date.UTC(y,m,0)).getUTCDate(),monthlyFixed=(s.fixed?.[day.slice(0,7)]||0)+recurringTotal(s,day.slice(0,7));
   const fixed=Math.floor(monthlyFixed/days)+(d<=monthlyFixed%days?1:0);
-  return {paidCourseGross,tips,courseFareGross:paidCourseGross-tips,cash,commission,hotelCommission,freeCommission,freeCommissionPaid,cashReal,cardGross,fee,cardNet,appli:e.appli,invoiceHt:e.invoiceHt,invoiceTtc,revenue,fuel:e.fuel,expense:e.expense,fixed,costs:e.fuel+fixed,result:revenue-e.fuel-fixed,worked:revenue>0};
+  const costs=e.fuel-monthlyOnlyFuel+fixed;
+  const worked=e.cash>0||e.appli>0||e.invoiceHt>0||paidCourseGross>0;
+  return {paidCourseGross,tips,courseFareGross:paidCourseGross-tips,cash,commission,hotelCommission,freeCommission,freeCommissionPaid,cashReal,cardGross,fee,cardNet,appli:e.appli,invoiceHt:e.invoiceHt,invoiceTtc,revenue,fuel:e.fuel,expense:e.expense,fixed,costs,result:revenue-costs,worked};
  }
  // Un seul moteur comptable : les périodes réutilisent strictement les écritures journalières.
  function periodTotals(s,from,to){
@@ -388,7 +397,8 @@ function makeCore(){
    if(row.worked)total.workedDays++;
   }
   for(const day of index.days.values())if(day>=from&&day<=to)total.paidCourses++;
-  total.costs+=total.expense;total.result-=total.expense;
+  total.costs=total.fuel+total.fixed+total.expense;
+  total.result=total.revenue-total.costs;
   total.average=total.workedDays?Math.round(total.revenue/total.workedDays):0;
   total.averageCourse=total.paidCourses?Math.round(total.paidCourseGross/total.paidCourses):0;
   return total;
@@ -398,6 +408,17 @@ function makeCore(){
   const [y,m]=month.split("-").map(Number),days=new Date(Date.UTC(y,m,0)).getUTCDate();
   const {paidCourses,averageCourse,...total}=periodTotals(s,month+"-01",month+"-"+String(days).padStart(2,"0"));
   return total;
+ }
+ function monthToDate(s,day){
+  if(!validDay(day))throw Error("Jour invalide");
+  const month=day.slice(0,7);
+  const totals=periodTotals(s,month+"-01",day);
+  const turnover=totals.revenue+totals.commission+totals.fee;
+  const fixed=(s.fixed?.[month]||0)+recurringTotal(s,month);
+  const costs=fixed+totals.fuel+totals.expense+totals.commission+totals.fee;
+  const profit=turnover-costs;
+  return {turnover,costs,profit,workedDays:totals.workedDays,
+   average:totals.workedDays?Math.round(profit/totals.workedDays):null};
  }
  const cleanName=n=>typeof n==="string"?n.trim():"";
  const nameKey=n=>cleanName(n).normalize("NFKD").replace(/\p{M}/gu,"").toLocaleLowerCase("fr-BE").replace(/[\p{P}\p{Z}\s]+/gu," ").trim();
@@ -667,7 +688,7 @@ function makeCore(){
   if(s.courses.some(c=>c.status==="payment_pending"||c.refundPending))throw Error("Sauvegarde contenant un paiement incertain : restauration interdite.");
   return s;
  }
- return {cashActual,correctCash,saveRecurring,importRecurring,reviseRecurring,suspendRecurring,removeRecurring,recurringTotal,saveExpense,removeExpense,periodTotals,savePersonalPlace,importPersonalPlaces,removePersonalPlace,nearbyPersonalPlaces,archivedMatches,validPlaceId,withPlaceRefs,defaultAirportCommission,commissionMessage,commissionMessageKey,doubleTreeOrder,doubleTreePot,saveFreeCommission,removeFreeCommission,directoryMatches,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,saveRideAmount,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,addAppReceipt,appReceiptTotals,setFixed,fixedRows,saveFixedRow,removeFixedRow,dayTotals,monthTotals,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory};
+ return {cashActual,correctCash,saveRecurring,importRecurring,reviseRecurring,suspendRecurring,removeRecurring,recurringTotal,saveExpense,removeExpense,periodTotals,savePersonalPlace,importPersonalPlaces,removePersonalPlace,nearbyPersonalPlaces,archivedMatches,validPlaceId,withPlaceRefs,defaultAirportCommission,commissionMessage,commissionMessageKey,doubleTreeOrder,doubleTreePot,saveFreeCommission,removeFreeCommission,directoryMatches,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,saveRideAmount,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,addAppReceipt,appReceiptTotals,setFixed,fixedRows,saveFixedRow,removeFixedRow,dayTotals,monthTotals,monthToDate,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory};
 }
 if(typeof module==='object'&&module.exports)module.exports=makeCore();
 else if(typeof window!=='undefined')window.TaxiCleanCore=makeCore();

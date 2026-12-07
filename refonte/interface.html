@@ -474,6 +474,25 @@ button[data-go="free-ride"],.card[data-course-kind="free"]{background:var(--imme
 #home>.actions>button[data-go="apps"]{background:var(--app);border-color:var(--app-line);color:var(--ink)}
 #home>.actions>button{min-height:48px;padding:9px 12px;font-size:1rem;text-align:start}
 #home>h2{display:none}
+[data-swipe-pane]{touch-action:pan-y pinch-zoom}
+.home-month{gap:9px}
+#home-month-title{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 8px}
+#home-month-date{color:var(--muted);font-size:.86rem;font-weight:650}
+.home-month-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:0}
+.home-month-metrics>div{min-width:0;background:var(--surface-inner);border:1px solid var(--line);border-radius:8px;padding:8px}
+.home-month-metrics dt,.home-month-metrics small{font-size:.82rem;color:var(--muted);line-height:1.2}
+.home-month-metrics dd{margin:4px 0 0;font-weight:800;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.home-month-metrics .home-month-average{grid-column:1/-1;background:var(--reservation);border-color:var(--reservation-line)}
+.home-month-average dd{font-size:clamp(1.35rem,6vw,1.8rem)}
+.home-month-profit{grid-column:1/-1;display:flex;align-items:baseline;justify-content:space-between;gap:6px}
+.home-month-profit dd{margin:0}
+.home-month>p{font-size:.75rem;line-height:1.3}
+.home-expenses,.home-expenses form{display:grid;gap:8px}
+.home-expenses h3:not(:first-child){border-top:1px solid var(--line);padding-top:10px}
+.home-expense-fields{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:8px}
+.home-expense-fields .field,.home-expense-fields :is(input,select){min-width:0;width:100%}
+.home-expenses button[type=submit]{justify-self:start;min-height:48px}
+#home-expense-status{color:var(--muted);overflow-wrap:anywhere}
 #home>.overview{gap:6px;padding:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
 @container (max-width:350px){#home>.overview{grid-template-columns:minmax(0,1fr)}}
 #home>.overview .balance{grid-column:1/-1}
@@ -743,11 +762,40 @@ input,textarea,select{scroll-margin-block:12px}
 <header><div class="taxi-header-identity"><div class="taxi-header-brand"><img id="taxi-header-logo" alt="" width="36" height="36" src="app/mercedes-foreground.webp"><h1>Mon Taxi Pro</h1></div><div class="taxi-header-time"><button id="taxi-confirmation-sounds" type="button" aria-pressed="true" aria-label="Son de confirmation activé" title="Désactiver le son de confirmation"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/><path class="taxi-bell-slash" d="M3 3l18 18" stroke-width="2.5"/></svg></button><time id="taxi-header-clock"></time></div></div><button id="menu-toggle" aria-expanded="false" aria-controls="main-menu">Menu</button></header>
 <nav id="main-menu" aria-label="Menu" hidden><div class="card"><section class="menu-group" aria-label="Gestion"><h3>Gestion</h3><details class="management-links"><summary>Historique</summary><button data-go="archives">Historique des courses</button><button data-go="accounts" data-jump="month-label">Historique des revenus</button></details><details class="management-links"><summary>Frais</summary><button data-go="accounts" data-jump="fixed-entry">Frais fixes</button><button data-go="accounts" data-jump="expense-register">Dépenses</button></details><button data-go="accounts" data-jump="">Comptabilité</button><button data-go="commissions" data-jump="">Commissions hôtels</button></section><section class="menu-group" aria-label="Répertoire"><h3>Répertoire</h3><button data-go="directory" data-jump="hotels-sort">Hôtels</button><button data-go="directory" data-jump="contacts-sort">Contacts hôtels</button><button data-go="directory" data-jump="drivers-sort">Chauffeurs</button><button data-go="dispatch" data-jump="">Appels et SMS chauffeurs</button></section><section class="menu-group" aria-label="Paramètres"><button data-go="settings" data-jump="">Paramètres</button><button type="button" data-go="sounds" aria-label="Sons">Sons</button><button data-go="trash" data-jump="">Corbeille</button></section></div></nav>
 
-<nav class="nav" aria-label="Navigation principale"><button data-page="home" aria-current="page">Accueil</button><button data-page="planning">Planning</button><button data-page="accounts">Comptabilité</button><button data-page="directory">Répertoire</button></nav>
+<nav class="nav" aria-label="Navigation principale"><button data-page="home" data-swipe-page aria-current="page">Accueil</button><button data-page="planning" data-swipe-page>Planning</button><button data-page="accounts">Comptabilité</button><button data-page="directory">Répertoire</button></nav>
 <p id="status" role="status" aria-live="polite"></p>
 <section class="screen" id="home">
 <div class="list-heading"><h2>Accueil</h2><button type="button" id="home-reminders" aria-pressed="true" aria-label="Rappels de réservation activés">🔔 Rappels</button></div><div class="actions home-course-actions"><button type="button" class="primary" data-go="reservation">Réservation</button><button type="button" data-go="free-ride">Immédiate</button><button type="button" data-go="apps" aria-label="Appli : Uber ou Bolt">Appli</button><button type="button" data-go="directory" data-jump="drivers-sort">Répertoire</button></div><div class="card overview grid"><div class="balance"><span class="muted">Recette nette du jour</span><strong class="amount" id="home-receipts">0,00 €</strong></div><div class="line"><span class="muted">Espèces</span><strong id="home-cash">0,00 €</strong></div><div class="line"><span class="muted">Carte brute</span><strong id="home-card">0,00 €</strong></div></div>
 
+<section class="card home-month" aria-labelledby="home-month-title">
+<h3 id="home-month-title">Bilan du mois <time id="home-month-date"></time></h3>
+<dl class="home-month-metrics">
+<div class="home-month-average"><dt>Bénéfice moyen par jour travaillé</dt><dd id="home-month-average">—</dd><small id="home-month-days">0 jour travaillé</small></div>
+<div><dt>Chiffre d’affaires</dt><dd id="home-month-turnover">0,00 €</dd></div>
+<div><dt>Frais du mois</dt><dd id="home-month-costs">0,00 €</dd></div>
+<div class="home-month-profit"><dt>Bénéfice du mois</dt><dd id="home-month-profit">0,00 €</dd></div>
+</dl>
+<p class="muted">Les frais comprennent les charges fixes du mois, le carburant, les dépenses diverses, les commissions et les frais carte.</p>
+</section>
+<section class="card home-expenses" aria-label="Dépenses du jour">
+<h3>Carburant</h3>
+<form id="home-fuel-form">
+<div class="home-expense-fields">
+<label class="field">Paiement<select name="fuelPayment"><option value="diesel">Carte diesel</option><option value="other">Hors carte diesel</option></select></label>
+<label class="field">Montant (€)<input name="amount" inputmode="decimal" placeholder="0,00" required></label>
+</div>
+<button type="submit">Ajouter le carburant</button>
+</form>
+<h3>Dépenses diverses</h3>
+<form id="home-misc-form">
+<div class="home-expense-fields">
+<label class="field">Nature<input name="nature" placeholder="Ex. parking" maxlength="160" required></label>
+<label class="field">Montant (€)<input name="amount" inputmode="decimal" placeholder="0,00" required></label>
+</div>
+<button type="submit">Ajouter la dépense</button>
+</form>
+<p id="home-expense-status" role="status" hidden></p>
+</section>
 </section>
 <section class="screen" id="apps" hidden><div class="reservation-heading"><h2>Course Appli</h2></div>
 <form class="card" id="apps-entry">
