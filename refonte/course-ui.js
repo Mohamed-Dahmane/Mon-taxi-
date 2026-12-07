@@ -1031,7 +1031,15 @@ function renderDirectory(){
    if(kind==="drivers"){const badge=document.createElement("span");badge.className="directory-priority";badge.dataset.rank=String(driverRank(item,s.contacts));badge.textContent=badge.dataset.rank+" "+driverPriorityLabel(Number(badge.dataset.rank));badge.setAttribute("aria-label","Priorité "+badge.textContent);row.append(badge);enableDriverGesture(badge,row,root,mode==="priority");}
    const info=document.createElement("span"),name=document.createElement("strong");name.textContent=kind==="hotels"?hotelWithContacts(item):item.name;info.append(name);
    if(kind==="hotels"&&(item.alias||item.address)){const meta=document.createElement("small");meta.textContent=[item.alias&&item.name,item.address].filter(Boolean).join(" · ");info.append(meta);}
-   if(kind!=="hotels"){const meta=document.createElement("small");meta.textContent=kind==="contacts"?(s.hotels.find(h=>h.id===item.hotelId)?.name||""):driverVehicleLabels[driverService(item).category]+" · "+(driverService(item).availability.day&&driverService(item).availability.night?"Jour et nuit":driverService(item).availability.day?"Jour":"Nuit");info.append(meta);}
+   if(kind!=="hotels"){
+    const meta=document.createElement("small");
+    if(kind==="drivers"){
+     const {category,availability}=driverService(item);
+     meta.dataset.driverService=category;
+     meta.textContent=driverVehicleLabels[category]+" · "+(availability.day&&availability.night?"Jour et nuit":availability.day?"Jour":"Nuit");
+    }else meta.textContent=s.hotels.find(h=>h.id===item.hotelId)?.name||"";
+    info.append(meta);
+   }
    if(kind==="drivers"&&driverHotels(item)){
     const linked=document.createElement("small");linked.textContent="("+driverHotels(item)+")";info.append(linked);
    }
@@ -1748,10 +1756,14 @@ function card(c,archived=false,planningDate=null){
  }
  // Semantic category palette is defined in CSS for light/dark readability.
  if(["reservation","direct","free"].includes(c.kind))box.dataset.courseKind=c.kind;
+ const kindLabel=document.createElement("span");
+ kindLabel.className="course-card-kind";
+ kindLabel.textContent=({reservation:"Réservation",direct:"Course directe",free:"Course immédiate"})[c.kind]||"Course";
  const courseName=(c.client||(c.kind==="free"?"Course immédiate":"Course sans nom"))+(c.room?" · Chambre "+c.room:"");
  const h=document.createElement("h3");h.className="course-card-time";h.textContent=c.kind==="direct"&&!c.directScheduled?"Direct":(c.time||"—");
  const p=document.createElement("p");p.className="course-card-route";
  const origin=document.createElement("span"),destination=document.createElement("span");
+ origin.className="course-card-origin";
  origin.textContent=(c.from||c.hotelName||"Départ à préciser")+(archived&&c.room?" · Ch. "+c.room:"");
  destination.className="course-card-destination";destination.textContent=c.to||"Destination à préciser";
  p.append(origin,destination);
@@ -1792,7 +1804,7 @@ function card(c,archived=false,planningDate=null){
   assign.setAttribute("aria-haspopup","dialog");
   const vehicleNeeded=c.vehicle==="van"||c.vehicleType==="van";
   const categoryLabel=document.createElement("label");categoryLabel.className="field";categoryLabel.textContent="Catégorie de chauffeur";
-  const filter=document.createElement("select");
+  const filter=document.createElement("select");filter.className="course-driver-filter";
   for(const [value,label] of [["all","Tous"],["car","Voiture normale"],["van","Van"],["day","Jour"],["night","Nuit"]]){
    filter.add(new Option(label,value));
   }
@@ -1804,8 +1816,19 @@ function card(c,archived=false,planningDate=null){
   const populate=()=>{
    choices.replaceChildren();
    compatibility.hidden=!vehicleNeeded;
-   const choose=(id,label,disabled=false)=>{
+   const choose=(id,label,disabled=false,service)=>{
     const button=document.createElement("button");button.type="button";button.textContent=label;button.disabled=disabled;
+    if(service){
+     button.dataset.driverService=service.category;
+     const {day,night}=service.availability;
+     const shift=document.createElement("span");
+     shift.className="driver-choice-shift";
+     shift.dataset.driverPeriod=day&&night?"both":day?"day":"night";
+     shift.textContent=day&&night?"Jour et nuit":day?"Jour":"Nuit";
+     shift.setAttribute("aria-hidden","true");
+     button.setAttribute("aria-description",shift.textContent);
+     button.append(shift);
+    }
     button.onclick=()=>safe(()=>{
      const driver=id?controller.snapshot().drivers.find(row=>row.id===id):null;
      const updated=controller.assignDriver(c.id,id);
@@ -1822,7 +1845,7 @@ function card(c,archived=false,planningDate=null){
     const matches=filter.value==="all"||(filter.value==="day"||filter.value==="night"?service.availability[filter.value]:service.category===filter.value);
     if(!matches)continue;
     const van=service.category==="van";
-    choose(driver.id,driver.name+" · "+(van?"Van":"Voiture")+(driver.id===c.driverId?" · actuel":""),vehicleNeeded&&!van);
+    choose(driver.id,driver.name+" · "+driverVehicleLabels[service.category]+(driver.id===c.driverId?" · actuel":""),vehicleNeeded&&!van,service);
    }
   };
   const close=document.createElement("button");close.type="button";close.textContent="Annuler l’attribution";
@@ -1959,7 +1982,7 @@ function card(c,archived=false,planningDate=null){
  }else{
   heading.className="planning-card-heading";
   heading.removeAttribute("style");
-  heading.append(h,p,menu);box.append(heading);
+  heading.append(kindLabel,h,p,menu);box.append(heading);
   if(room)box.append(room);
  }
  box.append(person,phone);
@@ -2119,7 +2142,7 @@ function card(c,archived=false,planningDate=null){
   schedule.textContent=[c.date?c.date.split("-").reverse().join("/"):"Date à préciser",c.hotelName&&c.hotelName!==c.from?c.hotelName:""].filter(Boolean).join(" · ");
   more.removeAttribute("style");
   more.setAttribute("aria-label",["Détails et actions",h.textContent,schedule.textContent,route(c),roomLabel].filter(Boolean).join(" · "));
-  more.replaceChildren(h,p);
+  more.replaceChildren(kindLabel,h,p);
   if(room)more.append(room);
   more.append(alerts,schedule);
   const expanded=document.createElement("div");

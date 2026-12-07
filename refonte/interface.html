@@ -422,21 +422,31 @@ main:has(:is(#reservation,#direct):not([hidden]))>.notice,:is(#reservation,#dire
 .course-alert--on-site{font-size:1.15rem;background:#ffe4c5;color:#883a00}
 .course-alert--van{border:2px solid currentColor;letter-spacing:.04em}
 #ride-course-info{font-size:.95rem;line-height:1.35;white-space:pre-wrap}
-/* Charte Mon Taxi Pro : ardoise, contrastes lisibles, couleur réservée au sens. */
+/* Palette générale et repères du planning, dans les deux thèmes système. */
 :root{
- color-scheme:dark light;--canvas:#18232e;--surface:#243340;--surface-inner:#1b2935;--line:#617585;
- --ink:#f1f5f8;--muted:#c0ced8;--control:#354858;--focus:#9ed3fa;
- --ok:#176047;--ok-line:#7bc6a1;--ok-text:#fff;--danger:#683039;--danger-line:#e59aa3;--danger-text:#fff;
- --reservation:#24496b;--reservation-line:#82b8eb;--direct:#25586b;--direct-line:#7fc7dc;
- --immediate:#315d4d;--immediate-line:#a0d8b6;--app:#394d60;--app-line:#9ab2c8;
+ color-scheme:dark light;--canvas:#211a29;--surface:#2d2437;--surface-inner:#241c2c;--line:#877690;
+ --ink:#fbf4ff;--muted:#d0c0d8;--control:#3e314a;--focus:#ffcd83;
+ --ok:#176153;--ok-line:#75cbbb;--ok-text:#fff;--danger:#712e42;--danger-line:#ef9dad;--danger-text:#fff;
+ --reservation:#47335c;--reservation-line:#cca8f5;--direct:#583827;--direct-line:#ffc48f;
+ --immediate:#263f3e;--immediate-line:#81d2c3;--app:#493247;--app-line:#e6aed8;
+ --planning-odd:#302639;--planning-even:#252d3b;--planning-today:#395059;--planning-today-ink:#dcfff8;
+ --time-ink:#ffd18e;--origin-ink:#f6ecfa;--destination-ink:#9ce8d9;--room-fill:#4a365c;--room-ink:#f1d8ff;
+ --vehicle-car:#263d60;--vehicle-car-line:#a9c8ff;--vehicle-van:#51394d;--vehicle-van-line:#ffc0e4;
+ --vehicle-limousine:#3c3057;--vehicle-limousine-line:#d0baff;
+ --service-day:#4f3b26;--service-day-line:#fbd092;--service-night:#372c5a;--service-night-line:#c8b3ff;
  background:var(--canvas);color:var(--ink);
 }
 @media(prefers-color-scheme:light){:root{
- color-scheme:light dark;--canvas:#edf1f4;--surface:#fff;--surface-inner:#f7f9fb;--line:#8193a2;
- --ink:#172733;--muted:#425866;--control:#e3eaf0;--focus:#154e84;
- --ok:#23634c;--ok-line:#23634c;--danger:#8f3945;--danger-line:#8f3945;
- --reservation:#dceafa;--reservation-line:#3b78af;--direct:#dceef2;--direct-line:#397b8d;
- --immediate:#e0eee5;--immediate-line:#377b58;--app:#e1e8ef;--app-line:#53758e;
+ color-scheme:light dark;--canvas:#f6efe8;--surface:#fffaf6;--surface-inner:#fffdfb;--line:#a18a9a;
+ --ink:#30233b;--muted:#634c67;--control:#efe4f0;--focus:#754220;
+ --ok:#206458;--ok-line:#206458;--danger:#993b53;--danger-line:#993b53;
+ --reservation:#f0e2fa;--reservation-line:#7e4ba2;--direct:#f9e6d4;--direct-line:#9a542d;
+ --immediate:#d9efe8;--immediate-line:#267b6a;--app:#f2e1ed;--app-line:#914e82;
+ --planning-odd:#fdf1f6;--planning-even:#edf3fa;--planning-today:#d5eee8;--planning-today-ink:#195a50;
+ --time-ink:#7c4318;--origin-ink:#30233b;--destination-ink:#17645a;--room-fill:#eadcf4;--room-ink:#583175;
+ --vehicle-car:#dfebff;--vehicle-car-line:#3f619d;--vehicle-van:#f8dfed;--vehicle-van-line:#854268;
+ --vehicle-limousine:#ebe0fa;--vehicle-limousine-line:#6a4e95;
+ --service-day:#fbead0;--service-day-line:#895526;--service-night:#eae0fa;--service-night-line:#614b92;
 }}
 main{padding:10px max(10px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));gap:10px}
 header{gap:8px;align-items:center;flex-wrap:nowrap}
@@ -494,14 +504,24 @@ main:has(:is(#reservation,#direct,#free-ride,#ride,#payment,#cash,#sumup,#receip
 .planning-counts strong{color:var(--ink)}
 #planning-date{display:block;color:var(--ink);font-weight:750;margin-block:3px 6px}
 .planning-counts{align-items:center;flex-wrap:wrap;gap:6px 12px}
-.planning-counts .planning-today-count{padding:4px 8px;border-radius:8px;color:#073044;background:#91edff;font-size:.95rem;font-weight:700}
+.planning-counts .planning-today-count{padding:4px 8px;border-radius:8px;color:var(--planning-today-ink);background:var(--planning-today);font-size:.95rem;font-weight:700}
 .planning-today-count strong{font-size:1.1em;color:inherit}
-#course-list article[data-planning-today]{border-inline-start:5px solid #26bce8}
+#course-list{gap:14px}
+#course-list>article{--course-border:var(--line);--course-tag:var(--control);background:var(--planning-odd);border:1px solid var(--course-border);border-inline-start-width:5px}
+#course-list>article:nth-of-type(even){background:var(--planning-even)}
+#course-list>article[data-course-kind="reservation"]{--course-border:var(--reservation-line);--course-tag:var(--reservation)}
+#course-list>article[data-course-kind="direct"]{--course-border:var(--direct-line);--course-tag:var(--direct)}
+#course-list>article[data-course-kind="free"]{--course-border:var(--immediate-line);--course-tag:var(--immediate)}
+.course-card-kind{justify-self:start;display:inline-flex;align-items:center;padding:3px 8px;border:1px solid var(--course-border);border-radius:8px;background:var(--course-tag);color:var(--ink);font-size:.8rem;font-weight:750}
+#course-list .course-card-time{color:var(--time-ink)}
+#course-list .course-card-origin{color:var(--origin-ink)}
+#course-list .course-card-destination,#course-list .course-card-destination::before{color:var(--destination-ink)}
 #course-list article[data-planning-today] .course-card-time{font-size:28px;font-weight:800}
-.course-today-badge{align-self:start;justify-self:start;padding:3px 8px;border-radius:6px;color:#073044;background:#91edff;font-size:.82rem;font-weight:750}
+.course-today-badge{align-self:start;justify-self:start;padding:3px 8px;border-radius:6px;color:var(--planning-today-ink);background:var(--planning-today);font-size:.82rem;font-weight:750}
 
-#course-list,#archive-list{gap:12px}
-#course-list article[data-course-kind],#archive-list article[data-course-kind]{gap:8px;border-inline-start-width:4px}
+#archive-list{gap:12px}
+#course-list article[data-course-kind],#archive-list article[data-course-kind]{gap:8px}
+#archive-list article[data-course-kind]{border-inline-start-width:4px}
 .course-card-time{font-size:24px;font-weight:750;line-height:1.15;font-variant-numeric:tabular-nums}
 .course-card-route{display:grid;gap:4px;font-size:18px;line-height:1.2;font-weight:650}
 .course-card-person{font-size:16px;line-height:1.3;color:var(--ink)}
@@ -509,16 +529,17 @@ main:has(:is(#reservation,#direct,#free-ride,#ride,#payment,#cash,#sumup,#receip
 .course-card-route span{display:block;overflow-wrap:anywhere}
 #course-list article[data-compact-reservation]{padding:6px 10px}
 .planning-card-heading,#course-list [data-compact-reservation]>details>summary{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:6px 10px;padding:6px 0;cursor:pointer}
-#course-list [data-compact-reservation] summary::after{content:"▾";grid-column:3;grid-row:1}
+#course-list [data-compact-reservation] summary::after{content:"▾";grid-column:3;grid-row:2}
 #course-list [data-compact-reservation] details[open]>summary::after{content:"▴"}
-#course-list [data-compact-reservation] summary .course-card-time,.planning-card-heading .course-card-time{grid-column:1;grid-row:1;font-size:1.75rem;white-space:nowrap}
+#course-list [data-compact-reservation] summary .course-card-time,.planning-card-heading .course-card-time{grid-column:1;grid-row:2;font-size:1.75rem;white-space:nowrap}
 .commission-on-site{display:flex;align-items:center;gap:8px;min-height:48px;line-height:1.2}
 .commission-on-site input[type="checkbox"]{width:20px;min-width:20px;height:20px;min-height:20px;margin:0}
 .course-card-schedule{grid-column:1/-1;min-width:0;font-size:.95rem;color:var(--muted);overflow-wrap:anywhere}
-#course-list [data-compact-reservation] summary .course-card-route,.planning-card-heading .course-card-route{grid-column:2;grid-row:1;gap:3px;min-width:0;font-size:1.15rem}
-#course-list .course-card-room{grid-column:1/-1;font-size:1.4rem;line-height:1.2;color:var(--ink);overflow-wrap:anywhere}
-.planning-card-heading>details{grid-column:3;grid-row:1}
-.planning-card-heading>details[open]{grid-column:1/-1;grid-row:2}
+#course-list [data-compact-reservation] summary .course-card-route,.planning-card-heading .course-card-route{grid-column:2;grid-row:2;gap:3px;min-width:0;font-size:1.15rem}
+#course-list .course-card-room{grid-column:1/-1;justify-self:start;padding:3px 8px;border-radius:8px;font-size:1.4rem;line-height:1.2;background:var(--room-fill);color:var(--room-ink);overflow-wrap:anywhere}
+.planning-card-heading .course-card-kind,#course-list [data-compact-reservation] summary .course-card-kind{grid-column:1/-1;grid-row:1}
+.planning-card-heading>details{grid-column:3;grid-row:2}
+.planning-card-heading>details[open]{grid-column:1/-1;grid-row:3}
 #course-list [data-compact-reservation]>details>summary .course-alerts{grid-column:1/-1;margin-block:0}
 .reservation-card-expanded{display:grid;gap:8px;padding-top:8px}
 .driver-list-entry{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;border-bottom:1px solid var(--line)}
@@ -553,12 +574,18 @@ main:has(:is(#reservation,#direct,#free-ride,#ride,#payment,#cash,#sumup,#receip
 #directory .directory-van input{width:20px;height:20px;min-height:0}
 #directory :is(.directory-periods,.directory-vehicles){display:flex;flex:1;gap:4px}
 #directory :is(.directory-periods,.directory-vehicles) button{flex:1;min-width:0;min-height:44px;padding:6px;font-size:14px;text-align:center}
-#directory .directory-vehicles button{--vehicle-fill:var(--direct);padding-inline:2px;font-size:clamp(.72rem,3.8cqi,.875rem)}
-#directory .directory-vehicles [data-driver-vehicle="car"]{--vehicle-fill:var(--reservation)}
-#directory .directory-vehicles [data-driver-vehicle="van"]{--vehicle-fill:var(--immediate)}
-#directory .directory-vehicles [data-driver-vehicle="limousine"]{--vehicle-fill:var(--app)}
-#directory .directory-vehicles button:where([data-driver-vehicle]:not([data-driver-vehicle=""])){background:color-mix(in srgb,var(--vehicle-fill) 42%,var(--control))}
-#directory .directory-vehicles button[aria-pressed=true]{border-color:var(--focus);background:var(--vehicle-fill);color:var(--ink)}
+#directory .directory-vehicles button{padding-inline:2px;font-size:clamp(.72rem,3.8cqi,.875rem)}
+:is([data-driver-vehicle="car"],[data-driver-service="car"],select[name="vehicle"]:has(option[value="car"]:checked),#driver-vehicle:has(option[value="car"]:checked),.course-driver-filter:has(option[value="car"]:checked)){--choice-fill:var(--vehicle-car);--choice-line:var(--vehicle-car-line)}
+:is([data-driver-vehicle="van"],[data-driver-service="van"],select[name="vehicle"]:has(option[value="van"]:checked),#driver-vehicle:has(option[value="van"]:checked),.course-driver-filter:has(option[value="van"]:checked)){--choice-fill:var(--vehicle-van);--choice-line:var(--vehicle-van-line)}
+:is([data-driver-vehicle="limousine"],[data-driver-service="limousine"],#driver-vehicle:has(option[value="limousine"]:checked)){--choice-fill:var(--vehicle-limousine);--choice-line:var(--vehicle-limousine-line)}
+:is([data-driver-period="day"],.course-driver-filter:has(option[value="day"]:checked)){--choice-fill:var(--service-day);--choice-line:var(--service-day-line)}
+:is([data-driver-period="night"],.course-driver-filter:has(option[value="night"]:checked)){--choice-fill:var(--service-night);--choice-line:var(--service-night-line)}
+#directory .directory-filters button:is([data-driver-vehicle],[data-driver-period]),.course-driver-picker button[data-driver-service],select[name="vehicle"],#driver-vehicle,.course-driver-filter{background:var(--choice-fill,var(--control));border-color:var(--choice-line,var(--line));color:var(--ink)}
+#directory .directory-filters button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--choice-line,var(--focus));font-weight:800}
+.course-driver-picker button[data-driver-service]{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;text-align:start}
+.driver-choice-shift{padding:2px 6px;border-radius:6px;border:1px solid var(--choice-line,var(--line));background:var(--choice-fill,var(--surface-inner));font-size:.77rem;white-space:nowrap}
+.course-driver-picker button[data-driver-service]:disabled{opacity:.55}
+#directory .directory-name small[data-driver-service]{display:inline-block;background:var(--choice-fill,var(--control));color:var(--ink);border-inline-start:3px solid var(--choice-line,var(--line));border-radius:4px;padding:2px 6px}
 #directory .directory-options{border-bottom:1px solid var(--line);padding:0 0 6px}
 #directory .directory-options>summary{display:flex;align-items:center;min-height:48px;color:var(--muted);font-weight:650}
 #directory .directory-options>summary::after{content:"+";margin-left:auto}

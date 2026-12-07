@@ -37,7 +37,7 @@ const bad=unit.snapshot();delete bad.courses.find(x=>x.id===archived.id).charged
 (async()=>{
  const browser=await chromium.launch({...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{}),args:["--no-sandbox"]});
  try{for(const width of require("./refonte-browser-widths.cjs")){
-  const ctx=await browser.newContext({viewport:{width,height:780},hasTouch:true,isMobile:true});
+  const ctx=await browser.newContext({isMobile:true,viewport:{width,height:780},colorScheme:width===320?"dark":"light",hasTouch:true});
   await ctx.route("**/*",r=>{const u=new URL(r.request().url()),file=u.pathname.slice(1)||"interface.html";if(u.origin!=="http://taxi.test")return r.abort();if(file==="app/mercedes-foreground.webp")return r.fulfill({contentType:"image/webp",body:fs.readFileSync(file)});if(!["interface.html","clean-core.js","course-controller.js","sumup-course-payment.js","course-ui.js"].includes(file))return r.abort();return r.fulfill({contentType:file.endsWith(".js")?"application/javascript":"text/html",body:fs.readFileSync("refonte/"+file)});});
   await ctx.addInitScript(state=>{const key="mon-taxi-android-refonte:v1";if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({version:1,state}));window.wazeActive="active";window.calls=[];window.TaxiContacts={syncWazeCourses:r=>{if(!JSON.parse(r).includes(window.wazeActive))window.wazeActive=null;},open:url=>window.calls.push(url),navigateWaze:(...args)=>window.calls.push(args),ackWazeReturn:()=>{}};window.TaxiSumUp={checkout:()=>window.calls.push("payment"),checkoutWithLocalReceipt:()=>window.calls.push("payment")};},fixture);
   const p=await ctx.newPage(),errors=[];p.on("pageerror",e=>errors.push(e.message));await p.goto("http://taxi.test/");
@@ -87,6 +87,11 @@ const bad=unit.snapshot();delete bad.courses.find(x=>x.id===archived.id).charged
   assert.equal(await car.getByLabel("Catégorie de chauffeur").inputValue(),"all");
   assert.ok(await car.getByRole("button",{name:"Chauffeur voiture · Voiture",exact:true}).isVisible());
   assert.ok(await car.getByRole("button",{name:"Chauffeur van · Van",exact:true}).isVisible());
+  assert.ok(await car.getByRole("dialog",{name:"Choisir un chauffeur"}).evaluate(chooser=>{
+   const car=chooser.querySelector('button[data-driver-service="car"]');
+   const van=chooser.querySelector('button[data-driver-service="van"]');
+   return getComputedStyle(car).backgroundColor!==getComputedStyle(van).backgroundColor;
+  }));
   for(const category of ["van","night"]){
    await car.getByLabel("Catégorie de chauffeur").selectOption(category);
    assert.equal(await car.getByRole("button",{name:"Chauffeur voiture · Voiture",exact:true}).count(),0);
