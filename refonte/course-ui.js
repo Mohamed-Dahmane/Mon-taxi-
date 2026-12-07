@@ -59,30 +59,16 @@ function isLuxembourgSquare(label){
 }
 const route=c=>[c.from,...(c.stops||[]),c.to].filter(x=>typeof x==="string"&&x.trim()).join(" → ")||"Course libre";
 const soundPreference=$("taxi-confirmation-sounds");
-const remindersKey="taxi:reservation-reminders:v1";
-function remindersEnabled(){return localStorage.getItem(remindersKey)!=="off";}
-function renderReminderControl(){
- const enabled=remindersEnabled();
- for(const id of ["home-reminders","enable-reminders"]){
-  const b=$(id);b.setAttribute("aria-pressed",String(enabled));b.setAttribute("aria-label","Rappels de réservation "+(enabled?"activés":"désactivés"));
-  b.textContent=id==="home-reminders"?(enabled?"🔔 Rappels":"🔕 Rappels"):"Rappels de réservation "+(enabled?"activés":"désactivés");
- }
-}
-function toggleReminders(){safe(()=>{
- const enabled=!remindersEnabled();localStorage.setItem(remindersKey,enabled?"on":"off");
- renderReminderControl();renderLists();
- if(enabled&&typeof window.TaxiReminder?.enable==="function")window.TaxiReminder.enable();
- message(enabled?"Rappels activés. Vérifie les autorisations Android.":"Rappels désactivés.");
-});}
-for(const id of ["home-reminders","enable-reminders"])$(id).addEventListener("click",toggleReminders);
-renderReminderControl();
+// Les rappels restent programmés même en mode muet. La préférence native
+// est consultée à la livraison, y compris pour les alarmes déjà programmées.
 $("reminder-permissions").onclick=()=>safe(()=>{if(typeof window.TaxiReminder?.enable==="function")window.TaxiReminder.enable();else message("Les autorisations sont disponibles sur Android.");});
 if(soundPreference){
  const renderSound=()=>{
   const enabled=localStorage.getItem("taxiQuietSounds")!=="off";
   soundPreference.setAttribute("aria-pressed",String(enabled));
-  soundPreference.setAttribute("aria-label",enabled?"Son de confirmation activé":"Son de confirmation désactivé");
-  soundPreference.title=enabled?"Désactiver le son de confirmation":"Activer le son de confirmation";
+  soundPreference.setAttribute("aria-label",enabled?"Sons activés":"Sons désactivés");
+  soundPreference.title=enabled?"Désactiver les sons":"Activer les sons";
+  try{window.TaxiReminder?.setSoundEnabled?.(enabled);}catch(e){console.warn("Préférence sonore Android indisponible",e);}
  };
  renderSound();
  soundPreference.addEventListener("click",()=>{
@@ -1696,6 +1682,19 @@ function commissionWhatsAppPhone(value){
  if(!/^\+[1-9][0-9]{6,14}$/.test(phone))throw Error("Vérifie le numéro du donneur d’ordre.");
  return phone.slice(1);
 }
+function isStandardHotel(c){return /\bstandard\b/i.test(c.hotelName||"");}
+function standardHotelContact(course,state){
+ // Le téléphone de la course appartient au client : aucun repli vers ce champ.
+ if(!isStandardHotel(course)||!course.hotelId||!course.contactId)return null;
+ return state.contacts.find(item=>item.id===course.contactId&&item.hotelId===course.hotelId)||null;
+}
+function openStandardHotelWhatsApp(course,state){
+ const contact=standardHotelContact(course,state);
+ if(!contact?.phone)throw Error("Renseigne le numéro du contact de l’hôtel Standard dans le répertoire.");
+ const phone=commissionWhatsAppPhone(contact.phone);
+ if(typeof window.TaxiContacts?.open!=="function")throw Error("L’ouverture de WhatsApp nécessite Android.");
+ window.TaxiContacts.open("https://wa.me/"+phone);
+}
 function loadFromPlanning(c,afterLoad){
  const loaded=controller.load(c.id);
  playRideSound("loaded");
@@ -1708,12 +1707,10 @@ function loadFromPlanning(c,afterLoad){
   renderLists();
   if(afterLoad)afterLoad();
  }
- if(!/\bstandard\b/i.test(loaded.hotelName||""))return;
- const contact=controller.snapshot().contacts.find(item=>item.id===loaded.contactId&&item.hotelId===loaded.hotelId);
- const number=loaded.orderer?loaded.ordererPhone:loaded.phone||contact?.phone;
- const phone=commissionWhatsAppPhone(number);
- if(typeof window.TaxiContacts?.open!=="function")throw Error("Course chargée. L’ouverture de WhatsApp nécessite Android.");
- window.TaxiContacts.open("https://wa.me/"+phone);
+ if(!isStandardHotel(loaded)||loaded.commissionPaidOnSite)return;
+ const state=controller.snapshot(),contact=standardHotelContact(loaded,state);
+ if(!contact?.phone){message("Course chargée. Numéro du contact Standard manquant.",true);return;}
+ if(window.confirm("Course chargée. Ouvrir WhatsApp avec "+contact.name+" pour la commission ?"))openStandardHotelWhatsApp(loaded,state);
 }
 function openDriverAssignmentSms(course,driver){
  if(course.commissionPaidOnSite)return false;
@@ -1753,7 +1750,7 @@ function courseAlerts(course){
 function commissionSmsRecipients(course,state){
  const core=window.TaxiCleanCore;
  const current=core.commissionMessage(course);
- const contacts=state.contacts.filter(contact=>contact.hotelId===course.hotelId);
+ const contacts=state.contacts.filter(contact=>contact.hotelId===course.hotelId&&!isStandardHotel(course));
  const linked=contacts.map(contact=>{
   const selected=!course.orderer&&contact.id===course.contactId;
   const patch={commissionContactId:contact.id,orderer:"",ordererPhone:"",phone:contact.id===course.contactId?course.phone||"":""};
@@ -2023,6 +2020,12 @@ function card(c,archived=false,planningDate=null){
  remove.style.marginTop="8px";
  if(c.startedAt||c.finishedAt){const times=document.createElement("p");times.className="muted";const format=t=>t?new Date(t).toLocaleString("fr-BE",{timeZone:"Europe/Brussels",dateStyle:"short",timeStyle:"short"}):"—";times.textContent="Début : "+format(c.startedAt)+" · Fin : "+format(c.finishedAt);box.append(times);}
  if(c.driverName&&c.driverIsMe===false){const a=document.createElement("p");a.className="course-card-meta";a.textContent="Chauffeur : "+c.driverName;box.append(a);}
+ if(isStandardHotel(c)&&c.contactId&&c.closureType!=="false"){
+  const contactButton=document.createElement("button");contactButton.type="button";
+  contactButton.textContent="WhatsApp · Contact hôtel";
+  contactButton.onclick=()=>safe(()=>openStandardHotelWhatsApp(c,controller.snapshot()));
+  box.append(contactButton);
+ }
  if(archived||usesCommissionSms(c)){
   const msg=window.TaxiCleanCore.commissionMessage(c),sent=c.commissionMessagesSent||[];
   const smsRecipients=usesCommissionSms(c)&&(!msg||msg.channel==="sms")?commissionSmsRecipients(c,controller.snapshot()):[];
@@ -2216,7 +2219,7 @@ function renderLists(){
  const all=controller.snapshot().courses;
  if(typeof window.TaxiReminder?.schedule==="function"){
   const now=Date.now(), reminders=[];
-  for(const c of remindersEnabled()?all:[]){
+  for(const c of all){
    if(c.kind!=="reservation"||c.status!=="planned"||c.driverIsMe!==true)continue;
    const pickup=Date.parse(c.scheduledAt||(c.date+"T"+c.time));
    if(!Number.isFinite(pickup)||pickup<=now)continue;

@@ -1271,6 +1271,9 @@ public class MainActivity extends Activity {
     @android.webkit.JavascriptInterface public void authorizePurge(String id,String token){runOnUiThread(()->authorizeArchivePurge(id,token));}
    },"TaxiArchive");
    web.addJavascriptInterface(new Object(){
+    @android.webkit.JavascriptInterface public void setSoundEnabled(boolean enabled){
+     runOnUiThread(()->{if(web!=null&&isLocalAppPage(web.getUrl())) TaxiReminderReceiver.setSoundEnabled(MainActivity.this,enabled);});
+    }
     @android.webkit.JavascriptInterface public void schedule(String json){
      runOnUiThread(()->{
       if(web!=null&&isLocalAppPage(web.getUrl())){

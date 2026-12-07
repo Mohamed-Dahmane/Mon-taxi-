@@ -284,7 +284,7 @@ console.log("GPS : BRU fixe, précision adaptative 10–15 m, vitesse <5 km/h, d
  const block=source.slice(start,end)+'catch(e){console.warn("Rappels Android indisponibles",e);}}';
  const pickup=Date.now()+7200000;
  const all=[{id:"r",kind:"reservation",status:"planned",driverIsMe:true,scheduledAt:new Date(pickup).toISOString(),from:"Hotel",to:"BRU"},{id:"other",kind:"reservation",status:"planned",driverIsMe:false,scheduledAt:new Date(pickup).toISOString()}];
- let rows,enabled=true;const ctx={all,remindersEnabled:()=>enabled,window:{TaxiReminder:{schedule:s=>rows=JSON.parse(s)}},console};
+ let rows;const ctx={all,window:{TaxiReminder:{schedule:s=>rows=JSON.parse(s)}},console};
  const before=JSON.stringify(all);
  vm.runInNewContext(block,ctx);
  assert.equal(rows.length,2);
@@ -292,8 +292,7 @@ console.log("GPS : BRU fixe, précision adaptative 10–15 m, vitesse <5 km/h, d
  assert.equal(rows[0].at,pickup-3600000);
  assert.equal(rows[1].at,pickup-1800000);
  assert.equal(JSON.stringify(all),before);
- enabled=false;vm.runInNewContext(block,ctx);assert.deepEqual(rows,[]);
- enabled=true;vm.runInNewContext(block,ctx);assert.equal(rows.length,2);
+ vm.runInNewContext(block,ctx);assert.equal(rows.length,2);
  all[0].status="in_progress";vm.runInNewContext(block,ctx);assert.equal(rows.length,0);
 }
 console.log("Rappels : deux échéances distinctes, aucune mutation et retrait après chargement OK.");

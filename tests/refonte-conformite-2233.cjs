@@ -62,14 +62,17 @@ if(process.argv.includes("--browser"))(async()=>{
   prep.plan({id:"trash-browser",from:"Test",to:"Corbeille"});prep.removeCourse("trash-browser");
   await ctx.addInitScript(({state,fix})=>{
    const key="mon-taxi-android-refonte:v1";if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({version:1,state}));
-   window.reminderSchedules=[];window.nearbyCalls=0;window.allowPurge=false;
+   window.reminderSchedules=[];window.reminderSound=[];window.nearbyCalls=0;window.allowPurge=false;
    window.TaxiArchive={authorizePurge:(id,token)=>window.dispatchEvent(new CustomEvent("taxi-trash-auth",{detail:{id,token,approved:window.allowPurge}}))};
-   window.TaxiReminder={schedule:s=>reminderSchedules.push(JSON.parse(s)),enable:()=>{}};
+   window.TaxiReminder={schedule:s=>reminderSchedules.push(JSON.parse(s)),setSoundEnabled:v=>reminderSound.push(v),enable:()=>{}};
    window.TaxiLocation={requestPosition:()=>window.dispatchEvent(new CustomEvent("taxi-location",{detail:fix})),nearby:()=>nearbyCalls++};
   },{state:prep.snapshot(),fix});
   const page=await ctx.newPage(),errors=[];page.on("pageerror",e=>errors.push(e.message));page.on("dialog",d=>d.accept());await page.goto("http://taxi.test/");
-  const toggle=page.locator("#home-reminders");assert.equal(await toggle.getAttribute("aria-pressed"),"true");await toggle.click();assert.equal(await toggle.getAttribute("aria-pressed"),"false");assert.deepEqual(await page.evaluate(()=>reminderSchedules.at(-1)),[]);await page.reload();assert.equal(await toggle.getAttribute("aria-pressed"),"false");
-  await toggle.click();assert.equal((await page.evaluate(()=>reminderSchedules.at(-1))).length,2);
+  const toggle=page.locator("#taxi-confirmation-sounds");assert.equal(await page.locator("#home-reminders,#enable-reminders").count(),0);assert.equal(await toggle.getAttribute("aria-pressed"),"true");
+  const alarms=await page.evaluate(()=>reminderSchedules.at(-1));assert.equal(alarms.length,2);
+  await toggle.click();assert.equal(await toggle.getAttribute("aria-pressed"),"false");assert.deepEqual(await page.evaluate(()=>reminderSchedules.at(-1)),alarms);assert.equal(await page.evaluate(()=>reminderSound.at(-1)),false);
+  await page.reload();assert.equal(await toggle.getAttribute("aria-pressed"),"false");assert.deepEqual(await page.evaluate(()=>reminderSchedules.at(-1)),alarms);assert.equal(await page.evaluate(()=>reminderSound.at(-1)),false);
+  await toggle.click();assert.equal(await page.evaluate(()=>reminderSound.at(-1)),true);assert.deepEqual(await page.evaluate(()=>reminderSchedules.at(-1)),alarms);
   await page.locator('[data-page=planning]').click();assert.deepEqual(await page.locator("#planning-create button:visible").allTextContents(),["Réservation","Immédiate","Répertoire"]);
   const falseCard=page.locator("#course-list article").filter({hasText:"Client absent"});
   await falseCard.locator("summary").click();await falseCard.getByRole("button",{name:"Fausse course",exact:true}).click();

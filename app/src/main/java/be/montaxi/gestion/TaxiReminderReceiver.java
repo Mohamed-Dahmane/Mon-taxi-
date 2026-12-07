@@ -22,10 +22,18 @@ public final class TaxiReminderReceiver extends BroadcastReceiver {
     private static final String STORAGE = "taxi_pickup_reminders";
     private static final String CHANNEL = "taxi_pickup_60_v2";
     private static final String URGENT_CHANNEL = "taxi_pickup_30_v2";
+    private static final String SILENT_CHANNEL = "taxi_pickup_60_silent_v1";
+    private static final String SILENT_URGENT_CHANNEL = "taxi_pickup_30_silent_v1";
+    private static final String SOUND_ENABLED = "sound_enabled";
     private static final String ACTION = "be.montaxi.gestion.PICKUP_REMINDER";
 
     private static SharedPreferences preferences(Context context) {
         return context.getSharedPreferences(STORAGE, Context.MODE_PRIVATE);
+    }
+
+    static void setSoundEnabled(Context context, boolean enabled) {
+        // Aucun changement de planning : les alarmes existantes consultent cette valeur à leur déclenchement.
+        preferences(context).edit().putBoolean(SOUND_ENABLED, enabled).apply();
     }
 
     private static PendingIntent alarm(Context context, String id) {
@@ -129,8 +137,10 @@ public final class TaxiReminderReceiver extends BroadcastReceiver {
     private void notifyPickup(Context context, JSONObject item, String id) {
         NotificationManager manager = context.getSystemService(NotificationManager.class);
         boolean urgent = id.endsWith(":30");
-        String channelId = urgent ? URGENT_CHANNEL : CHANNEL;
-        NotificationChannel channel = new NotificationChannel(channelId, urgent ? "Courses dans 30 minutes" : "Courses dans une heure",
+        boolean soundEnabled = preferences(context).getBoolean(SOUND_ENABLED, true);
+        String channelId = soundEnabled ? (urgent ? URGENT_CHANNEL : CHANNEL) : (urgent ? SILENT_URGENT_CHANNEL : SILENT_CHANNEL);
+        String channelName = (urgent ? "Courses dans 30 minutes" : "Courses dans une heure") + (soundEnabled ? "" : " (sans son)");
+        NotificationChannel channel = new NotificationChannel(channelId, channelName,
                 NotificationManager.IMPORTANCE_HIGH);
         AudioAttributes audio = new AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_NOTIFICATION)
@@ -142,7 +152,7 @@ public final class TaxiReminderReceiver extends BroadcastReceiver {
                 .appendPath("raw")
                 .appendPath(urgent ? "taxi_reminder_30" : "taxi_reminder_60")
                 .build();
-        channel.setSound(ring, audio);
+        channel.setSound(soundEnabled ? ring : null, audio);
         channel.enableVibration(true);
         if (urgent) channel.setVibrationPattern(new long[]{0, 600, 250, 600, 250, 900});
         manager.createNotificationChannel(channel);

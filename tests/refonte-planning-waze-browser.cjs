@@ -16,7 +16,7 @@ assert.ok(await page.locator("#taxi-header-clock").innerText());
 assert.equal(await headerLogo.getAttribute("src"),"app/mercedes-foreground.webp");
 const sound=page.locator("#taxi-confirmation-sounds"),slash=sound.locator(".taxi-bell-slash");
 assert.equal(await sound.getAttribute("aria-pressed"),"true");assert.equal(await slash.isVisible(),false);
-assert.ok(await page.evaluate(()=>{const logo=document.querySelector("#taxi-header-logo").getBoundingClientRect(),bell=document.querySelector("#taxi-confirmation-sounds").getBoundingClientRect(),clock=document.querySelector("#taxi-header-clock").getBoundingClientRect(),menu=document.querySelector("#menu-toggle").getBoundingClientRect();return logo.bottom<=clock.top&&bell.right<=clock.left&&bell.width>=48&&bell.height>=48&&clock.right<=innerWidth&&menu.right<=innerWidth;}));
+assert.ok(await page.evaluate(()=>{const logo=document.querySelector("#taxi-header-logo").getBoundingClientRect(),bell=document.querySelector("#taxi-confirmation-sounds").getBoundingClientRect(),clock=document.querySelector("#taxi-header-clock").getBoundingClientRect(),menu=document.querySelector("#menu-toggle").getBoundingClientRect();return logo.bottom<=clock.top&&clock.bottom<=bell.top&&bell.left>=clock.left&&bell.right<=clock.right&&bell.width>=48&&bell.height>=48&&clock.right<=innerWidth&&menu.right<=innerWidth;}));
 await sound.click();assert.equal(await sound.getAttribute("aria-pressed"),"false");assert.equal(await slash.isVisible(),true);
 assert.equal(await page.evaluate(()=>localStorage.getItem("taxiQuietSounds")),"off");
 await page.reload();assert.equal(await sound.getAttribute("aria-pressed"),"false");assert.equal(await slash.isVisible(),true);

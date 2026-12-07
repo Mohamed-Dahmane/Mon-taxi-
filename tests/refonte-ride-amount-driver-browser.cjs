@@ -11,7 +11,7 @@ c.saveDirectory("drivers",{id:"van",name:"Chauffeur van",category:"van",availabi
 for(const [id,vehicle] of [["active","car"],["planned-car","car"],["planned-van","van"]]){
  c.plan({id,kind:"direct",client:id,from:"Départ "+id,to:"Destination "+id,vehicle,driverIsMe:true,commissionCents:id==="planned-van"?1500:0,fixedPriceCents:id==="planned-car"?6480:0});
 }
-c.plan({id:"standard-external",kind:"reservation",client:"standard-external",from:"The Standard",to:"BRU",hotelId:"std",hotelName:"The Standard",contactId:"std-person",contactName:"Contact fictif",commissionCents:1000,driverIsMe:true});
+c.plan({id:"standard-external",kind:"reservation",client:"standard-external",from:"The Standard",to:"BRU",hotelId:"std",hotelName:"The Standard",contactId:"std-person",contactName:"Contact fictif",phone:"+32470000099",commissionCents:1000,driverIsMe:true});
 c.assignDriver("standard-external","van");
 c.plan({id:"standard-orderer",kind:"reservation",client:"standard-orderer",from:"The Standard",to:"BRU",hotelId:"std",hotelName:"The Standard",contactId:"std-person",contactName:"Contact fictif",orderer:"Autre donneur",ordererPhone:"0470 00 00 08",commissionCents:0,driverIsMe:true});
 c.plan({id:"doubletree-external",kind:"direct",client:"doubletree-external",from:"DoubleTree",to:"BRU",hotelId:"dt",hotelName:"DoubleTree",contactId:"dt-day",contactName:"Day",commissionCents:1500,driverIsMe:true});
@@ -40,7 +40,7 @@ const bad=unit.snapshot();delete bad.courses.find(x=>x.id===archived.id).charged
   const ctx=await browser.newContext({isMobile:true,viewport:{width,height:780},colorScheme:width===320?"dark":"light",hasTouch:true});
   await ctx.route("**/*",r=>{const u=new URL(r.request().url()),file=u.pathname.slice(1)||"interface.html";if(u.origin!=="http://taxi.test")return r.abort();if(file==="app/mercedes-foreground.webp")return r.fulfill({contentType:"image/webp",body:fs.readFileSync(file)});if(!["interface.html","clean-core.js","course-controller.js","sumup-course-payment.js","course-ui.js"].includes(file))return r.abort();return r.fulfill({contentType:file.endsWith(".js")?"application/javascript":"text/html",body:fs.readFileSync("refonte/"+file)});});
   await ctx.addInitScript(state=>{const key="mon-taxi-android-refonte:v1";if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({version:1,state}));window.wazeActive="active";window.calls=[];window.TaxiContacts={syncWazeCourses:r=>{if(!JSON.parse(r).includes(window.wazeActive))window.wazeActive=null;},open:url=>window.calls.push(url),navigateWaze:(...args)=>window.calls.push(args),ackWazeReturn:()=>{}};window.TaxiSumUp={checkout:()=>window.calls.push("payment"),checkoutWithLocalReceipt:()=>window.calls.push("payment")};},fixture);
-  const p=await ctx.newPage(),errors=[];p.on("pageerror",e=>errors.push(e.message));await p.goto("http://taxi.test/");
+  const p=await ctx.newPage(),errors=[];p.on("pageerror",e=>errors.push(e.message));p.on("dialog",d=>d.accept());await p.goto("http://taxi.test/");
   const state=()=>p.evaluate(()=>JSON.parse(localStorage.getItem("mon-taxi-android-refonte:v1")).state);
   const course=async id=>(await state()).courses.find(x=>x.id===id);
   const planning=()=>p.locator('[data-page=planning]').click();
@@ -124,6 +124,8 @@ const bad=unit.snapshot();delete bad.courses.find(x=>x.id===archived.id).charged
   assert.ok(await legacy.getByText("Commission · Contact SMS historique · Suivi interne").isVisible());
   assert.equal(await legacy.getByRole("button",{name:"Ouvrir SMS",exact:true}).count(),0);
   const history=p.locator("#archive-list article").filter({hasText:"standard-external"});assert.equal(await history.getByRole("button",{name:"Ouvrir le paiement"}).count(),0);
+  await history.getByRole("button",{name:"WhatsApp · Contact hôtel",exact:true}).click();
+  assert.equal(await p.evaluate(()=>window.calls.at(-1)),"https://wa.me/32470000005");
   assert.equal(core.dayTotals(await state(),core.paymentDay((await course("standard-external")).loadedAt)).commission,3000);
   await history.locator("summary").click();
   await history.getByRole("button",{name:"Remettre au planning"}).click();
@@ -137,7 +139,7 @@ const bad=unit.snapshot();delete bad.courses.find(x=>x.id===archived.id).charged
   await card("standard-orderer").getByRole("button",{name:"Charger",exact:true}).click();
   assert.equal((await course("standard-orderer")).status,"loaded");
   assert.deepEqual(await p.evaluate(()=>window.calls.filter(value=>String(value).startsWith("https://wa.me/"))),
-   ["https://wa.me/32470000005","https://wa.me/32470000008"]);
+   ["https://wa.me/32470000005","https://wa.me/32470000005","https://wa.me/32470000005"]);
   assert.deepEqual((await state()).ledger,[]);assert.deepEqual(errors,[]);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await ctx.close();
   console.log("Saisie anticipée, reprise Waze, attribution Van/Voiture et absence d’encaissement : "+width+" px OK");
  }}finally{await browser.close();}
