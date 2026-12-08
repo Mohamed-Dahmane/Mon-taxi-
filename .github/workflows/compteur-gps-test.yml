@@ -1,0 +1,33 @@
+name: Compteur GPS Test
+on:
+  push:
+    branches: [compteur-gps-test]
+    paths: ['compteur-test/**', '.github/workflows/compteur-gps-test.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - run: gradle -p compteur-test :app:assembleDebug :app:lintDebug
+      - run: |
+          cp compteur-test/app/build/outputs/apk/debug/app-debug.apk Mon-Taxi-Pro-Compteur-Test.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose Mon-Taxi-Pro-Compteur-Test.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Mon-Taxi-Pro-Compteur-Test
+          path: Mon-Taxi-Pro-Compteur-Test.apk
+      - name: Publier APK directe
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "compteur-test-${{ github.run_id }}" Mon-Taxi-Pro-Compteur-Test.apk --target "${{ github.sha }}" --title "Compteur GPS Test" --notes "Prototype Android indépendant, signature debug, non homologué." --prerelease
