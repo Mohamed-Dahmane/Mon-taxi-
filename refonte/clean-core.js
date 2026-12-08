@@ -322,7 +322,7 @@ function makeCore(){
   return 30;
  }
  function commissionMessageKey(c){
-  return "commission:"+JSON.stringify([c.orderer?null:c.contactId,c.commissionCents,...(c.commissionRevision?[c.commissionRevision]:[]),...(c.orderer?[c.orderer,c.ordererPhone]:[])]);
+  return "commission:"+JSON.stringify([c.orderer?null:c.contactId,c.commissionCents,...(c.commissionRevision?[c.commissionRevision]:[]),...(c.orderer?[c.orderer,c.ordererPhone]:[]),...(c.ordererDriverId?[c.ordererDriverId]:[])]);
  }
  function commissionMessage(c){
   if(!c||c.commissionPaidOnSite||c.closureType==="false"||(!c.hotelName&&!c.orderer)||!validAmount(c.commissionCents)||!c.commissionCents||doubleTreePot(c)||!(c.orderer||c.contactName))return null;
@@ -621,6 +621,7 @@ function makeCore(){
    if(c.stopIndex!==undefined&&(!Number.isSafeInteger(c.stopIndex)||c.stopIndex<0||c.stopIndex>(c.stops||[]).length))throw Error("Progression des arrêts invalide");
    validateCashCorrections(c);
    if(c.receiptIdentity!==undefined){if(c.status!=="archived"||c.payment?.method!=="cash")throw Error("Identité de reçu incompatible");validateReceiptProfile(c.receiptIdentity);}
+   if(c.ordererDriverId!=null&&(!validId(c.ordererDriverId)||typeof c.orderer!=="string"||!c.orderer.trim()||c.orderer.length>160||typeof c.ordererPhone!=="string"||c.ordererPhone.length>40))throw Error("Apporteur invalide");
    if(c.commissionPaidOnSite!==undefined&&typeof c.commissionPaidOnSite!=="boolean")throw Error("Règlement de commission invalide");
    if(c.commissionCents!==undefined&&!validAmount(c.commissionCents))throw Error("Commission invalide");
    if(c.tipCents!==undefined&&(!validAmount(c.tipCents)||(c.tipCents>0&&(!["awaiting_payment","payment_pending","archived"].includes(c.status)||c.tipCents>=(c.payment?.amountCents??c.paymentDraftCents??0)))))throw Error("Pourboire incohérent");

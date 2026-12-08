@@ -1,0 +1,5 @@
+# Mon Taxi Pro 2263 — ticket 41
+- Base : APK signée 2262. Aucun accès aux données de production. Les anciennes sauvegardes restent lisibles ; l’identifiant d’apporteur est facultatif. Le choix du répertoire mémorise son identité et son numéro dans la course, indépendamment du contact de l’hôtel et du chauffeur exécutant. Une commission d’apporteur choisie dans le répertoire est préparée pour son numéro uniquement. Aucun SMS n’est envoyé automatiquement.
+- Réservation et course directe : accès Options en haut, recherche progressive de chauffeur/apporteur et conservation des filtres d’attribution. Prix fixe déclenché par le montant, sans case supplémentaire.
+- Reçus numériques et PDF espèces/carte : date en gras, jour en anglais et heure locale Europe/Brussels. Aucun format ou adaptateur thermique 80 mm n’a été trouvé dans le parcours Android actuel ; le PDF standard est conservé.
+- Le test de ticket utilise uniquement des courses et numéros fictifs. L’APK reste une mise à jour ; aucune installation ni validation sur un Fold ou une imprimante physique n’est effectuée par le workflow.

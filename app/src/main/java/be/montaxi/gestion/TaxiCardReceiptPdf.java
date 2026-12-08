@@ -28,7 +28,9 @@ final class TaxiCardReceiptPdf {
  static byte[] render(JSONObject r)throws Exception{
   int cents=r.getInt("amountCents");if(cents<100||cents>9999900)throw new IOException("Amount");
   String ref=field(r,"reference",128);if(!ref.matches("[A-Za-z0-9_-]{1,128}"))throw new IOException("Reference");
-  String date=OffsetDateTime.parse(r.getString("paidAt")).atZoneSameInstant(ZoneId.of("Europe/Brussels")).format(DateTimeFormatter.ofPattern("dd/MM/yyyy · HH:mm",Locale.FRANCE));
+  ZonedDateTime paid=OffsetDateTime.parse(r.getString("paidAt")).atZoneSameInstant(ZoneId.of("Europe/Brussels"));
+  String weekday=paid.format(DateTimeFormatter.ofPattern("EEEE",Locale.ENGLISH));
+  String date=paid.format(DateTimeFormatter.ofPattern("dd/MM/yyyy · HH:mm",Locale.ENGLISH));
   Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);ArrayList<String> rows=new ArrayList<>();
   String from=field(r,"from",250),to=field(r,"to",250),vehicle=field(r,"vehicle",40);
   if(!from.isEmpty())wrap(rows,p,"Départ / From : "+from);
@@ -54,7 +56,7 @@ final class TaxiCardReceiptPdf {
    text(c,p,"Reçu carte / Card receipt",180,80,12,GRAY,false,Paint.Align.CENTER);
    String amount=money(cents);p.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));p.setTextSize(35);int amountSize=35;while(p.measureText(amount)>230&&amountSize>16){p.setTextSize(--amountSize);}text(c,p,amount,180,129,amountSize,NAVY,true,Paint.Align.CENTER);float vatX=180+p.measureText(amount)/2+6;text(c,p,"TVA incl.",vatX,129,7,GRAY,false,Paint.Align.LEFT);
    text(c,p,"PAYÉ / PAID",180,158,13,GREEN,true,Paint.Align.CENTER);
-   text(c,p,date,180,177,11,GRAY,false,Paint.Align.CENTER);
+   text(c,p,weekday,180,174,10,GRAY,false,Paint.Align.CENTER);text(c,p,date,180,189,13,NAVY,true,Paint.Align.CENTER);
    p.setColor(GOLD);c.drawRect(30,193,330,194,p);
    text(c,p,"Transport taxi / Taxi service",30,216,13,NAVY,true,Paint.Align.LEFT);
    text(c,p,"SumUp",330,216,11,GRAY,true,Paint.Align.RIGHT);

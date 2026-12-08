@@ -17,13 +17,15 @@ final class TaxiCashReceiptPdf {
   int cents=r.getInt("amountCents");if(cents<=0)throw new IOException("Amount");
   String ref=field(r,"reference",160);if(!ref.startsWith("cash:"))throw new IOException("Reference");
   String route=field(r,"route",640),vehicle=field(r,"vehicle",40),driver=field(r,"driverNumber",40);
-  String date=OffsetDateTime.parse(r.getString("paidAt")).atZoneSameInstant(ZoneId.of("Europe/Brussels")).format(DateTimeFormatter.ofPattern("dd/MM/yyyy · HH:mm",Locale.FRANCE));
+  ZonedDateTime paid=OffsetDateTime.parse(r.getString("paidAt")).atZoneSameInstant(ZoneId.of("Europe/Brussels"));
+  String weekday=paid.format(DateTimeFormatter.ofPattern("EEEE",Locale.ENGLISH));
+  String date=paid.format(DateTimeFormatter.ofPattern("dd/MM/yyyy · HH:mm",Locale.ENGLISH));
   JSONArray strokes=r.optJSONArray("strokes");int count=0;if(strokes!=null){if(strokes.length()>40)throw new IOException("Signature");for(int i=0;i<strokes.length();i++){JSONArray stroke=strokes.getJSONArray(i);if(stroke.length()<2)throw new IOException("Signature");for(int j=0;j<stroke.length();j++){JSONArray pt=stroke.getJSONArray(j);if(pt.length()!=2||++count>2500||pt.getInt(0)<0||pt.getInt(0)>1000||pt.getInt(1)<0||pt.getInt(1)>1000)throw new IOException("Signature");}}}
   String remark=field(r,"remark",300);
   int revision=r.optInt("correctionRevision",0);
   String originalReference=field(r,"originalReference",160);
   int originalAmount=r.optInt("originalAmountCents",0);
-  String correctionDate=revision>0?OffsetDateTime.parse(r.getString("correctedAt")).atZoneSameInstant(ZoneId.of("Europe/Brussels")).format(DateTimeFormatter.ofPattern("dd/MM/yyyy · HH:mm",Locale.FRANCE)):"";
+  String correctionDate=revision>0?OffsetDateTime.parse(r.getString("correctedAt")).atZoneSameInstant(ZoneId.of("Europe/Brussels")).format(DateTimeFormatter.ofPattern("EEEE · dd/MM/yyyy · HH:mm",Locale.ENGLISH)):"";
   if(revision<0||revision>100||(revision>0&&(!originalReference.startsWith("cash:")||!ref.equals(originalReference+":rectif:"+revision)||originalAmount<=0)))throw new IOException("Correction");
   PdfDocument doc=new PdfDocument();
   PdfDocument.Page page=null;
@@ -31,7 +33,7 @@ final class TaxiCashReceiptPdf {
    page=doc.startPage(new PdfDocument.PageInfo.Builder(360,remark.isEmpty()&&revision==0?780:1100,1).create());Canvas c=page.getCanvas();Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);c.drawColor(Color.WHITE);
    text(c,p,"TAXIMO TRANSPORT",180,46,23,NAVY,true,Paint.Align.CENTER);p.setColor(GOLD);c.drawRect(145,55,215,57,p);
    text(c,p,revision>0?"Rectificatif espèces / Corrected receipt":"Reçu espèces / Cash receipt",180,81,12,GRAY,false,Paint.Align.CENTER);
-   String amount=money(cents);p.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));p.setTextSize(35);int amountSize=35;while(p.measureText(amount)>230&&amountSize>16){p.setTextSize(--amountSize);}text(c,p,amount,180,130,amountSize,NAVY,true,Paint.Align.CENTER);float vatX=180+p.measureText(amount)/2+6;text(c,p,"TVA incl.",vatX,130,7,GRAY,false,Paint.Align.LEFT);text(c,p,"PAYÉ / PAID",180,158,13,GREEN,true,Paint.Align.CENTER);text(c,p,date,180,177,11,GRAY,false,Paint.Align.CENTER);
+   String amount=money(cents);p.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));p.setTextSize(35);int amountSize=35;while(p.measureText(amount)>230&&amountSize>16){p.setTextSize(--amountSize);}text(c,p,amount,180,130,amountSize,NAVY,true,Paint.Align.CENTER);float vatX=180+p.measureText(amount)/2+6;text(c,p,"TVA incl.",vatX,130,7,GRAY,false,Paint.Align.LEFT);text(c,p,"PAYÉ / PAID",180,158,13,GREEN,true,Paint.Align.CENTER);text(c,p,weekday,180,174,10,GRAY,false,Paint.Align.CENTER);text(c,p,date,180,189,13,NAVY,true,Paint.Align.CENTER);
    p.setColor(GOLD);c.drawRect(30,193,330,194,p);float y=219;
    text(c,p,"Transport taxi / Taxi service",30,y,13,NAVY,true,Paint.Align.LEFT);y+=22;
    if(!route.isEmpty())y=wrapped(c,p,route,y,12);if(!vehicle.isEmpty())y=wrapped(c,p,"Véhicule / Vehicle : "+vehicle,y,12);

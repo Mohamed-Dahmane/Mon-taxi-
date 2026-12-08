@@ -275,14 +275,24 @@ function create(core,sumupEvent,storage){
           next[key]=patch[key].trim();
         }
       }
-      const recipientChanged=c.orderer||next.orderer
+      if(Object.prototype.hasOwnProperty.call(patch,"ordererDriverId")){
+        if(!["reservation","direct"].includes(c.kind)||c.closureType==="false")throw Error("Apporteur non modifiable.");
+        const id=String(patch.ordererDriverId||"");
+        if(id&&id!==(c.ordererDriverId||"")){
+          const driver=state.drivers.find(row=>row.id===id);
+          if(!driver)throw Error("Apporteur introuvable.");
+          Object.assign(next,{orderer:driver.name,ordererPhone:driver.phone||""});
+        }else if(id){next.orderer=c.orderer;next.ordererPhone=c.ordererPhone;}
+        next.ordererDriverId=id||null;
+      }
+      const recipientChanged=(c.ordererDriverId||null)!==(next.ordererDriverId||null)||(c.orderer||next.orderer
         ? c.orderer!==next.orderer||c.ordererPhone!==next.ordererPhone
-        : (c.contactId||"")!==(next.contactId||"")||(["reservation","direct"].includes(c.kind)&&(c.phone||"")!==(next.phone||""));
+        : (c.contactId||"")!==(next.contactId||"")||(["reservation","direct"].includes(c.kind)&&(c.phone||"")!==(next.phone||"")));
       const amountChanged=(c.commissionCents||0)!==(next.commissionCents||0);
       if(recipientChanged||amountChanged){
         const revision=(c.commissionRevision||0)+1;
         const previous=core.commissionMessage(c);
-        if(recipientChanged)next.commissionPreviousContact={id:c.contactId||null,name:c.orderer||c.contactName||"",amountCents:c.commissionCents||0};
+        if(recipientChanged)next.commissionPreviousContact={id:c.ordererDriverId||c.contactId||null,name:c.orderer||c.contactName||"",amountCents:c.commissionCents||0};
         if(previous&&(c.commissionMessagesSent||[]).includes(core.commissionMessageKey(c))){
           const subject="Rectificatif : la commission de "+(c.commissionCents/100)+" €"+(c.hotelName?" pour "+c.hotelName:"");
           const text=subject+(recipientChanged?" ne vous est plus attribuée.":" est remplacée par "+((next.commissionCents||0)/100)+" €.");
