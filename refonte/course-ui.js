@@ -3427,7 +3427,10 @@ function suggest(input,choices,accept,addressSearch=false,isEnabled=()=>true){
    const kind=placeKind(choice.types);if(kind)button.dataset.placeKind=kind;
   }
   button.addEventListener("mousedown",e=>e.preventDefault());
-  button.addEventListener("click",()=>{
+  button.addEventListener("click",e=>{
+   // The suggestion lives in the input's label on some screens (notably Immédiate).
+   // Suppress label activation before removing the clicked button or the input can regain focus.
+   if(addressSearch)e.preventDefault();
    if(accept(choice,provider)===false)return;
    close();
    if(addressSearch)closeAddressKeyboard(input);
@@ -3607,7 +3610,8 @@ function attachAddressSuggestions(field){
    const b=document.createElement("button");b.type="button";b.dataset.placeSource="saved";b.textContent=place.label;
    // Keep the text field stable until the explicit selection, even with the IME open.
    b.onmousedown=e=>e.preventDefault();
-   b.onclick=()=>{
+   b.onclick=e=>{
+    e.preventDefault();
     setMode(false);
     if(acceptSavedPlace(field,place)){closeSuggestions?.();closeAddressKeyboard(field);}
    };
