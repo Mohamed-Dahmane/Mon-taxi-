@@ -42,6 +42,9 @@ try{for(const width of require("./refonte-browser-widths.cjs")){
  assert.ok(await field.isEditable());
  await field.fill("Rue choisie à la main");
  assert.equal(await field.inputValue(),"Rue choisie à la main");
+ assert.equal(await star.getAttribute("aria-pressed"),"true");
+ assert.match(await form.locator(".address-favorites:not([hidden])").innerText(),/Aucun favori trouvé/);
+ await star.click();
  assert.equal(await star.getAttribute("aria-pressed"),"false");
  assert.deepEqual(errors,[]);console.log("Suggestions du répertoire, adresse normale, favori séparé et saisie libre — "+width+" px");
  await context.close();

@@ -23,6 +23,11 @@ public final class TaxiContactsBridge {
   Uri uri=Uri.parse(url);
   return "file".equals(uri.getScheme())&&(uri.getAuthority()==null||uri.getAuthority().isEmpty())&&"/android_asset/index.html".equals(uri.getPath());
  }
+ @JavascriptInterface public void dismissAddressKeyboard(){activity.runOnUiThread(()->{
+  if(!trusted()||!activity.hasWindowFocus()||web.getWindowToken()==null)return;
+  android.view.inputmethod.InputMethodManager ime=activity.getSystemService(android.view.inputmethod.InputMethodManager.class);
+  if(ime!=null)ime.hideSoftInputFromWindow(web.getWindowToken(),0);
+ });}
  private String pendingContactRequest;
  private void result(String mode,JSONArray contacts,String error){
   try{JSONObject data=new JSONObject();data.put("mode",mode);if("chosen".equals(mode)){data.put("requestId",pendingContactRequest);pendingContactRequest=null;}if(contacts!=null)data.put("contacts",contacts);if(error!=null)data.put("error",error);

@@ -56,7 +56,7 @@ jobs:
           node tests/refonte-ticket-43-browser.cjs
           node tests/refonte-ticket-44-browser.cjs
           node tests/refonte-catalogue-browser.cjs
-          node tests/refonte-waze-address-search-browser.cjs
+          node tests/refonte-ticket-45-browser.cjs
           node tests/refonte-hotel-contact-simple-browser.cjs
           node tests/refonte-signature-lock-browser.cjs
           node tests/refonte-course-calendar-browser.cjs
@@ -87,7 +87,7 @@ jobs:
             export TAXI_BROWSER_WIDTHS=360,412
             node tests/refonte-ticket-44-browser.cjs
             node tests/refonte-position-name-browser.cjs
-            node tests/refonte-waze-address-search-browser.cjs
+            node tests/refonte-ticket-45-browser.cjs
             node tests/refonte-hotel-contact-simple-browser.cjs
           ' | tee test-evidence/ticket-44-fold.txt
       - name: Déposer les preuves des tests

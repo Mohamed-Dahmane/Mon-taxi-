@@ -125,12 +125,11 @@ main:has(#main-menu:not([hidden])) > :not(header):not(#main-menu){display:none}
 .chauffeur-field>select{min-width:0}
 .chauffeur-search-toggle{width:48px;min-height:48px;padding:0;font-size:1.25rem}
 .chauffeur-field>select:only-of-type{grid-column:1}
-.address-choice-row{display:grid;grid-template-columns:minmax(0,1fr) 48px 56px;grid-template-areas:"input star waze" "suggestions suggestions suggestions";align-items:center;gap:6px;min-width:0}
+.address-choice-row{display:grid;grid-template-columns:minmax(0,1fr) 48px;grid-template-areas:"input star" "suggestions suggestions";align-items:center;gap:6px;min-width:0}
 .address-choice-row input{grid-area:input;min-width:0;width:100%}
 .address-choice-row>[data-address-suggestions]{grid-area:suggestions}
 .address-choice-row>[data-address-suggestions]:empty{display:none}
-.address-choice-row>[data-favorite-toggle]{grid-area:star;min-height:48px;padding:0;font-size:1.35rem}
-.address-choice-row>.address-waze-search{grid-area:waze;min-width:0;min-height:48px;padding:0;font-size:.81rem}
+.address-choice-row>button{grid-area:star;min-height:48px;padding:0;font-size:1.35rem}
 .address-choice-row button[aria-pressed=true]{color:var(--focus);border-color:var(--focus)}
 .address-favorites{display:grid;gap:4px;}
 .address-favorites button{min-height:48px}
@@ -992,7 +991,6 @@ input,textarea,select{scroll-margin-block:12px}
 <h2 id="saved-waze-title">Choisir dans Waze</h2>
 <button type="button" class="primary" id="saved-waze-open">Ouvrir Waze</button>
 <p class="muted">Dans Waze, choisis le point et utilise « Envoyer le lieu » pour copier le lien. Reviens ici et colle-le.</p>
-<label class="field" id="ride-waze-label-field" hidden>Nom ou adresse à afficher<input id="ride-waze-label" maxlength="250" inputmode="text" autocomplete="off"></label>
 <label class="field">Lien du lieu Waze<input id="saved-waze-link" maxlength="2000" type="text" inputmode="url" autocomplete="off"></label>
 <div class="actions"><button type="button" id="saved-waze-paste">Coller le lien</button><button type="button" id="saved-waze-preview" disabled>Voir le point ici</button></div>
 <p class="muted" id="saved-waze-state" role="status"></p>
