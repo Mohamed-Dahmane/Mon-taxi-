@@ -145,11 +145,12 @@ function create(core,sumupEvent,storage){
     savePersonalPlace(row){commit(core.savePersonalPlace(state,clone(row)));},
     removePersonalPlace(id){commit(core.removePersonalPlace(state,id));},
     migrateSavedPlaces(backup){
-      if(state.placeMigration43)return;
-      if(state.personalPlaces?.length)backup(core.backup(state));
+      if(state.placeMigration43||!state.personalPlaces?.length)return;
+      backup(core.backup(state));
       commit(core.migrateSavedPlaces(state));
     },
     saveSavedPlace(row,legacyId){
+      if(state.personalPlaces?.length&&!state.placeMigration43)throw Error("La sauvegarde des anciens lieux doit être terminée avant toute modification.");
       const next=core.saveSavedPlace(state,clone(row));
       commit(legacyId?core.removePersonalPlace(next,legacyId):next);
     },

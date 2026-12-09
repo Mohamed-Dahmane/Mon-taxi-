@@ -788,7 +788,7 @@ window.addEventListener("taxi-backup-result",e=>safe(()=>{
  if(d.action==="exported"){message("Sauvegarde enregistrée dans Téléchargements.");return;}
  if(d.action==="restore-approved"){
   if(!restoreDraft||$('accounts').hidden)throw Error("Restauration non confirmée.");
-  controller.restore(restoreDraft);mirrorPersonalPlaceLabels();clearRestore();selected=null;renderLists();loadAccountFields();message("Sauvegarde restaurée localement.");return;
+  controller.restore(restoreDraft);migrateSavedCatalogue();clearRestore();selected=null;renderLists();loadAccountFields();message("Sauvegarde restaurée localement.");return;
  }
  if(d.action==="imported"){
   clearRestore();const candidate=window.TaxiCleanCore.readBackup(d.content);

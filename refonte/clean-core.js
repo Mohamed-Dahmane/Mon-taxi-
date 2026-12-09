@@ -624,7 +624,7 @@ function makeCore(){
  }
  function saveSavedPlace(s,row){
   const rows=[...(s.savedPlaces||[]).filter(r=>r.id!==row.id),row];
-  validateSavedPlaces(rows);return {...s,savedPlaces:rows};
+  validateSavedPlaces(rows);return {...s,savedPlaces:rows,placeMigration43:true};
  }
  function migrateSavedPlaces(s){
   if(s.placeMigration43===true)return s;
