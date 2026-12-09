@@ -1365,7 +1365,6 @@ public class MainActivity extends Activity {
     @android.webkit.JavascriptInterface public void nearby(String token,double lat,double lon){runOnUiThread(()->requestTaxiNearby(token,lat,lon));}
     @android.webkit.JavascriptInterface public void searchAddress(String token,String query){runOnUiThread(()->searchTaxiAddress(token,query));}
     @android.webkit.JavascriptInterface public void placeMap(String token,boolean aerial,double x1,double y1,double x2,double y2,int w,int h){runOnUiThread(()->requestSavedPlaceMap(token,aerial,x1,y1,x2,y2,w,h));}
-    @android.webkit.JavascriptInterface public void placeMapCenter(String token,String id,String address){runOnUiThread(()->savedMapCenter(token,id,address));}
     @android.webkit.JavascriptInterface public void checkArrivalCoordinates(String token,double lat,double lon){runOnUiThread(()->{if(Double.isFinite(lat)&&Double.isFinite(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180)checkTaxiArrivalFixed(token,lat,lon);});}
     @android.webkit.JavascriptInterface public void checkArrival(String token,String address){runOnUiThread(()->checkTaxiArrival(token,address));}
     @android.webkit.JavascriptInterface public void checkArrivalPlace(String token,String id){runOnUiThread(()->checkTaxiArrivalPlace(token,id));}
@@ -1833,29 +1832,6 @@ public class MainActivity extends Activity {
     }catch(Exception ignored){}
    });
   });
- }
- private void savedMapCenter(String token,String id,String address){
-  if(!taxiLocationTrusted()||token==null||!token.matches("[0-9]{1,14}"))return;
-  if(TaxiGooglePlaces.validPlaceId(id)){
-   googlePlaces().coordinates(id,point->{if(point!=null)emitSavedMapCenter(token,point.latitude,point.longitude);});
-  }else if(address!=null&&!address.trim().isEmpty()&&address.length()<=250){
-   new Thread(()->{
-    try{
-     java.util.List<android.location.Address> rows=new android.location.Geocoder(this,java.util.Locale.getDefault()).getFromLocationName(address,1);
-     if(rows!=null&&!rows.isEmpty()&&rows.get(0).hasLatitude()&&rows.get(0).hasLongitude()){
-      double lat=rows.get(0).getLatitude(),lon=rows.get(0).getLongitude();
-      runOnUiThread(()->emitSavedMapCenter(token,lat,lon));
-     }
-    }catch(Exception ignored){}
-   },"taxi-map-center").start();
-  }
- }
- private void emitSavedMapCenter(String token,double lat,double lon){
-  if(!taxiLocationTrusted())return;
-  try{
-   JSONObject detail=new JSONObject().put("token",token).put("latitude",lat).put("longitude",lon);
-   web.evaluateJavascript("window.dispatchEvent(new CustomEvent('taxi-place-map-center',{detail:"+detail+"}))",null);
-  }catch(Exception ignored){}
  }
  private int arrivalSequence=0;
  private android.location.LocationListener arrivalListener;

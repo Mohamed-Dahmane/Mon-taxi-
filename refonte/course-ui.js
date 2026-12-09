@@ -2604,6 +2604,7 @@ function show(id){
 }
 window.taxiSystemNavigateBack=function(nativeKeyboardHandled=false){
  if($("saved-place-map").open){$("saved-place-map").close();return true;}
+ if($("saved-place-waze").open){$("saved-place-waze").close();return true;}
  if($("saved-place-editor").open){$("saved-place-editor").close();return true;}
  if(courseCalendar.open){courseCalendar.close();return true;}
  if(driverPriorityDialog.open){driverPriorityDialog.close();return true;}
@@ -2938,10 +2939,10 @@ function renderPersonalPlaces(){
  if(!root.children.length)root.textContent="Aucun lieu trouvé.";
  $("saved-places-backup").hidden=!localStorage.getItem(placeMigrationBackupKey);
 }
-let savedPlaceDraft=null,savedPlaceField=null;
+let savedPlaceDraft=null,savedPlaceField=null,savedPlaceSeed=null;
 const savedPlacePointTitles={point:"Point commun",pickup:"Prise en charge",dropoff:"Dépose"};
-function openSavedPlace(row={},field=null){
- savedPlaceField=field;savedPlaceDraft={...row};
+function openSavedPlace(row={},field=null,seed=null){
+ savedPlaceField=field;savedPlaceDraft={...row};savedPlaceSeed=seed;
  $("saved-place-label").value=row.label||"";
  $("saved-place-address").value=row.address||"";
  $("saved-place-error").textContent="";
@@ -2951,8 +2952,8 @@ function renderSavedPlacePoints(){
  const root=$("saved-place-points");root.replaceChildren();
  for(const [role,title] of Object.entries(savedPlacePointTitles)){
   const line=document.createElement("div"),pick=document.createElement("button");pick.type="button";
-  pick.dataset.mapRole=role;pick.textContent=title+" : "+(savedPlaceDraft[role]?"modifier":"placer sur la carte");
-  pick.onclick=()=>openSavedMap(role);line.append(pick);
+  pick.dataset.mapRole=role;pick.textContent=title+" : "+(savedPlaceDraft[role]?"modifier dans Waze":"choisir dans Waze");
+  pick.onclick=()=>openSavedWaze(role);line.append(pick);
   if(savedPlaceDraft[role]){const remove=document.createElement("button");remove.type="button";remove.textContent="Retirer ce point";remove.setAttribute("aria-label","Retirer : "+title);remove.onclick=()=>{delete savedPlaceDraft[role];renderSavedPlacePoints();};line.append(remove);}
   root.append(line);
  }
@@ -2977,95 +2978,78 @@ $("saved-place-form").onsubmit=e=>{
   if(!$("saved-places").hidden)renderPersonalPlaces();
  }catch(error){$("saved-place-error").textContent=error.message;}
 };
-const savedMap=$("saved-place-map"),mapView=$("saved-map-view"),mapPhoto=$("saved-map-image"),mapPin=$("saved-map-pin");
-const radius=6378137,mercator=p=>({x:radius*p.longitude*Math.PI/180,y:radius*Math.log(Math.tan(Math.PI/4+Math.max(-85,Math.min(85,p.latitude))*Math.PI/360))});
-const geographic=({x,y})=>({latitude:(2*Math.atan(Math.exp(y/radius))-Math.PI/2)*180/Math.PI,longitude:Math.max(-180,Math.min(180,x*180/Math.PI/radius))});
-let mapState,mapSequence=0,mapDrag=null,mapTimer;
-function drawSavedPin(){
- const point=mapState.point;mapPin.hidden=!point;
- if(!point)return;
- const pos=mercator(point),box=mapView.getBoundingClientRect();
- mapPin.style.left=box.width/2+(pos.x-mapState.center.x)/mapState.scale+"px";
- mapPin.style.top=box.height/2-(pos.y-mapState.center.y)/mapState.scale+"px";
+const savedWaze=$("saved-place-waze"),wazeInput=$("saved-waze-link"),savedMap=$("saved-place-map"),mapView=$("saved-map-view"),mapPhoto=$("saved-map-image"),mapPin=$("saved-map-pin");
+let wazeDraft=null,mapState,mapSequence=0;
+const mapStatus=text=>$("saved-map-state").textContent=text;
+const wazeStatus=text=>$("saved-waze-state").textContent=text;
+function wazeCoordinatesText(point){return point.latitude.toFixed(7)+", "+point.longitude.toFixed(7);}
+function refreshSavedWaze(){
+ const input=wazeInput.value.trim();
+ wazeDraft.point=input?placeModel.parseWazePoint(input):null;
+ $("saved-waze-confirm").disabled=!wazeDraft.point;
+ $("saved-waze-preview").disabled=!(wazeDraft.point||(!input&&wazeDraft.old));
+ wazeStatus(wazeDraft.point?"Point Waze : "+wazeCoordinatesText(wazeDraft.point):input?"Ce lien ne contient pas un point Waze précis. Partage un lieu, pas un trajet.":wazeDraft.old?"Point actuel : "+wazeCoordinatesText(wazeDraft.old):"");
 }
-function mapStatus(text){$("saved-map-state").textContent=text;}
+function openSavedWaze(role){
+ wazeDraft={role,old:savedPlaceDraft[role]||null,point:null};
+ $("saved-waze-title").textContent=savedPlacePointTitles[role];
+ wazeInput.value="";refreshSavedWaze();savedWaze.showModal();
+}
+wazeInput.oninput=refreshSavedWaze;
+$("saved-waze-cancel").onclick=()=>savedWaze.close();
+$("saved-waze-confirm").onclick=()=>{
+ if(!wazeDraft?.point)return;
+ savedPlaceDraft[wazeDraft.role]={...wazeDraft.point};
+ renderSavedPlacePoints();savedWaze.close();
+};
+$("saved-waze-open").onclick=()=>{
+ const api=window.TaxiContacts;
+ if(typeof api?.openSavedPlaceWaze!=="function"){wazeStatus("Ouvre Waze sur ton téléphone puis colle le lien du lieu.");return;}
+ const point=wazeDraft.point||wazeDraft.old||savedPlaceDraft.point||savedPlaceSeed;
+ const query=($("saved-place-address").value.trim()||$("saved-place-label").value.trim()).slice(0,250);
+ api.openSavedPlaceWaze(query,!!point,point?.latitude||0,point?.longitude||0);
+};
+$("saved-waze-paste").onclick=()=>{
+ if(typeof window.TaxiContacts?.pasteWazePoint==="function")window.TaxiContacts.pasteWazePoint();
+ else {wazeInput.focus();wazeStatus("Colle le lien dans le champ.");}
+};
+window.addEventListener("taxi-waze-point-paste",e=>{
+ if(!savedWaze.open)return;
+ const value=e.detail?.text;
+ if(typeof value==="string"&&value.trim()){wazeInput.value=value;refreshSavedWaze();}
+ else wazeStatus("Aucun lien dans le presse-papiers. Copie d’abord le lien depuis Waze.");
+});
+window.addEventListener("taxi-waze-point-error",()=>{if(savedWaze.open)wazeStatus("Waze n’est pas disponible sur ce téléphone. Tu peux toujours coller un lien Waze.");});
+$("saved-waze-preview").onclick=()=>{
+ const point=wazeDraft.point||wazeDraft.old;if(!point)return;
+ const radius=6378137,lat=Math.max(-85,Math.min(85,point.latitude));
+ mapState={point,center:{x:radius*point.longitude*Math.PI/180,y:radius*Math.log(Math.tan(Math.PI/4+lat*Math.PI/360))},scale:.45,satellite:false};
+ $("saved-map-title").textContent=savedPlacePointTitles[wazeDraft.role]+" · aperçu";
+ $("saved-map-layer").setAttribute("aria-pressed","false");
+ mapPin.style.left="50%";mapPin.style.top="50%";mapPin.hidden=false;
+ savedMap.showModal();requestAnimationFrame(requestSavedMap);
+};
 function requestSavedMap(){
  if(!savedMap.open)return;
  const w=Math.min(800,Math.round(mapView.clientWidth)),h=Math.min(1100,Math.round(mapView.clientHeight));
  if(w<1||h<1)return;
  const {x,y}=mapState.center,scale=mapState.scale;
- const extentX=scale*mapView.clientWidth/2,extentY=scale*mapView.clientHeight/2;
- const token=String(++mapSequence);
- drawSavedPin();
- mapPhoto.hidden=true;mapStatus("Chargement de la carte…");
- if(!window.TaxiLocation?.placeMap){mapStatus("Carte réseau dans l’application Android. Coordonnées saisissables ici.");return;}
- window.TaxiLocation.placeMap(token,mapState.satellite,x-extentX,y-extentY,x+extentX,y+extentY,w,h);
-}
-function openSavedMap(role){
- const point=savedPlaceDraft[role]||null,origin=point||savedPlaceDraft.point||savedPlaceDraft.pickup||savedPlaceDraft.dropoff;
- mapState={point,role,center:mercator(origin||{latitude:50.8503,longitude:4.3517}),scale:origin?0.45:3,satellite:false};
- $("saved-map-layer").setAttribute("aria-pressed","false");
- $("saved-map-title").textContent=savedPlacePointTitles[role];
- updateMapCoordinates();savedMap.showModal();requestAnimationFrame(requestSavedMap);
- if(!origin&&window.TaxiLocation?.placeMapCenter){
-  const id=savedPlaceDraft.googleId||"";
-  const address=$("saved-place-address").value.trim();
-  if(id||address){mapState.seed=String(Date.now());window.TaxiLocation.placeMapCenter(mapState.seed,id,address);}
- }
-}
-function updateMapCoordinates(){
- $("saved-map-lat").value=mapState.point?mapState.point.latitude.toFixed(7):"";
- $("saved-map-lon").value=mapState.point?mapState.point.longitude.toFixed(7):"";
- if(savedMap.open)drawSavedPin();
+ const ex=scale*mapView.clientWidth/2,ey=scale*mapView.clientHeight/2,token=String(++mapSequence);
+ mapPhoto.hidden=true;mapStatus("Chargement de l’aperçu…");
+ if(!window.TaxiLocation?.placeMap){mapStatus("Aperçu disponible sur Android. Le point Waze reste sélectionné.");return;}
+ window.TaxiLocation.placeMap(token,mapState.satellite,x-ex,y-ey,x+ex,y+ey,w,h);
 }
 window.addEventListener("taxi-place-map",e=>{
  if(!savedMap.open||e.detail?.token!==String(mapSequence))return;
- if(!e.detail.image){mapStatus("Fond de carte indisponible : réessaie ou saisis tes coordonnées.");return;}
+ if(!e.detail.image){mapStatus("Aperçu indisponible. Le point choisi dans Waze reste sélectionné.");return;}
  mapPhoto.src="data:image/jpeg;base64,"+e.detail.image;mapPhoto.hidden=false;
  mapStatus(mapState.satellite?"Imagerie aérienne © IGN Belgique":"© Les contributeurs d’OpenStreetMap");
 });
-window.addEventListener("taxi-place-map-center",e=>{
- const d=e.detail;if(!savedMap.open||d?.token!==mapState.seed||!placeModel.locationPoint(d))return;
- mapState.center=mercator(d);mapState.scale=0.45;requestSavedMap();
-});
-function zoomMap(factor){mapState.seed=null;mapState.scale=Math.max(.16,Math.min(200,mapState.scale*factor));requestSavedMap();}
+function zoomMap(factor){mapState.scale=Math.max(.16,Math.min(200,mapState.scale*factor));requestSavedMap();}
 $("saved-map-plus").onclick=()=>zoomMap(.5);
 $("saved-map-minus").onclick=()=>zoomMap(2);
 $("saved-map-layer").onclick=()=>{mapState.satellite=!mapState.satellite;$("saved-map-layer").setAttribute("aria-pressed",String(mapState.satellite));requestSavedMap();};
 $("saved-map-cancel").onclick=()=>savedMap.close();
-$("saved-map-confirm").onclick=()=>{
- const lat=$("saved-map-lat").value.trim().replace(",","."),lon=$("saved-map-lon").value.trim().replace(",",".");
- const p={latitude:Number(lat),longitude:Number(lon)};
- if(!lat||!lon||!placeModel.locationPoint(p)){mapStatus("Place un repère ou saisis des coordonnées valides.");return;}
- savedPlaceDraft[mapState.role]=p;renderSavedPlacePoints();savedMap.close();
-};
-function setMapPoint(e){
- const b=mapView.getBoundingClientRect();
- mapState.point=geographic({x:mapState.center.x+(e.clientX-b.left-b.width/2)*mapState.scale,y:mapState.center.y-(e.clientY-b.top-b.height/2)*mapState.scale});
- updateMapCoordinates();
-}
-mapView.onpointerdown=e=>{
- if(mapDrag||e.button!==0)return;
- mapState.seed=null;mapView.setPointerCapture(e.pointerId);
- mapDrag={id:e.pointerId,x:e.clientX,y:e.clientY,center:{...mapState.center},pin:e.target===mapPin,moved:false};
- if(!mapDrag.pin)mapTimer=setTimeout(()=>{if(mapDrag){mapDrag.pin=true;setMapPoint(e);}},450);
-};
-mapView.onpointermove=e=>{
- const drag=mapDrag;if(drag?.id!==e.pointerId)return;
- const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
- if(drag.pin){setMapPoint(e);return;}
- if(Math.hypot(dx,dy)<8&&!drag.moved)return;
- clearTimeout(mapTimer);drag.moved=true;
- mapState.center={x:drag.center.x-dx*mapState.scale,y:drag.center.y+dy*mapState.scale};
- mapPhoto.style.transform="translate("+dx+"px,"+dy+"px)";drawSavedPin();
-};
-function endMapDrag(e){
- if(mapDrag?.id!==e.pointerId)return;
- clearTimeout(mapTimer);const moved=mapDrag.moved;mapDrag=null;
- mapPhoto.style.transform="";if(moved)requestSavedMap();
-}
-mapView.onpointerup=mapView.onpointercancel=endMapDrag;
-savedMap.addEventListener("close",()=>{clearTimeout(mapTimer);mapDrag=null;mapPhoto.style.transform="";});
 new ResizeObserver(()=>{if(savedMap.open)requestSavedMap();}).observe(mapView);
 function legacyPickupRef(id){
  const row=(controller.snapshot().personalPlaces||[]).find(r=>r.id===id);
@@ -3687,14 +3671,13 @@ function receiveTaxiLocation(d,request=locationTarget){
   function addMemoryButton(){
    const id=fieldPlaceRef(target.field);
    if(!id||d.accuracy>50)return false;
-   const save=document.createElement("button");save.type="button";save.textContent="Mémoriser ma position GPS ici";
+   const save=document.createElement("button");save.type="button";save.textContent="Enregistrer ce lieu depuis Waze";
    save.onclick=()=>safe(()=>{
     if(!current()||Date.now()-fixAt>60000||fieldPlaceRef(target.field)!==id)throw Error("Position ancienne ou lieu modifié : relance Position actuelle.");
-    const label=prompt("Nom personnel de cette position GPS :",personalPlaceLabel(id)||target.field.value);
-    if(label===null)return;
-    const point={latitude:d.latitude,longitude:d.longitude},existing=(controller.snapshot().savedPlaces||[]).find(row=>row.googleId===id||placeModel.locationKey(row.label)===placeModel.locationKey(label));
-    const row={...existing,id:existing?.id||newId(),label:label.trim(),address:existing?.address||"",...(placeModel.parseSavedPlaceRef(id)?{}:{googleId:id}),pickup:point};
-    controller.saveSavedPlace(row);acceptSavedPlace(target.field,row);target.result.hidden=true;message("Position personnelle mémorisée dans Mes lieux.");
+    const label=personalPlaceLabel(id)||target.field.value;
+    const existing=(controller.snapshot().savedPlaces||[]).find(row=>row.googleId===id||placeModel.locationKey(row.label)===placeModel.locationKey(label));
+    openSavedPlace(existing||{label:label.slice(0,160),address:"",...(placeModel.parseSavedPlaceRef(id)?{}:{googleId:id})},target.field,{latitude:d.latitude,longitude:d.longitude});
+    openSavedWaze("pickup");
    });target.result.append(save);return true;
   }
   function accept(place,close=false){

@@ -14,8 +14,10 @@ const core=require("../refonte/clean-core");
   });
   const errors=[];
   await ctx.addInitScript(()=>{
-   window.routeCalls=[];window.mapCalls=[];
+   window.routeCalls=[];window.mapCalls=[];window.pointWazeCalls=[];
    window.TaxiContacts={
+    openSavedPlaceWaze(...args){pointWazeCalls.push(args);},
+    pasteWazePoint(){window.dispatchEvent(new CustomEvent("taxi-waze-point-paste",{detail:{text:"Utilisez Waze : https://waze.com/ul/hu151tct9s"}}));},
     navigateWaze(){routeCalls.push(["fallback"]);},activateCourseBubble(){},syncWazeCourses(){},armWazeArrival(id,leg){window.leg={courseId:id,arrivalLeg:leg};},
     navigateWazeCoordinates(id,lat,lon){routeCalls.push([id,lat,lon]);},
     logArrivalScreen(id){routeCalls.push(["arrived",id]);},ackWazeReturn(){}
@@ -31,6 +33,14 @@ const core=require("../refonte/clean-core");
   await p.locator("#saved-place-label").fill("Test Bruxelles–National");
   await p.locator("#saved-place-address").fill("Leopoldlaan, Zaventem");
   await p.locator('[data-map-role="point"]').click();
+  await p.locator("#saved-waze-open").click();
+  assert.deepEqual(await p.evaluate(()=>pointWazeCalls.at(-1)),["Leopoldlaan, Zaventem",false,0,0]);
+  await p.locator("#saved-waze-link").fill("https://example.test/ul?ll=50.9,4.48");
+  assert.ok(await p.locator("#saved-waze-confirm").isDisabled());
+  await p.locator("#saved-waze-paste").click();
+  assert.match(await p.locator("#saved-waze-state").innerText(),/50\.8971906, 4\.4791818/);
+  const known=await p.locator("#saved-waze-link").inputValue();
+  await p.locator("#saved-waze-preview").click();
   const map=p.locator("#saved-map-view");
   await map.waitFor();
   await p.locator("#saved-map-layer").click();
@@ -38,14 +48,16 @@ const core=require("../refonte/clean-core");
   await p.waitForFunction(()=>mapCalls.some(x=>x[0]));
   const b=await map.boundingBox();
   assert.ok(b.width<=width&&b.height>=130);
-  await p.mouse.move(b.x+b.width*.5,b.y+b.height*.5);await p.mouse.down();await p.waitForTimeout(510);await p.mouse.up();
-  const first=await p.locator("#saved-map-lon").inputValue();assert.notEqual(first,"");
-  const pin=await p.locator("#saved-map-pin").boundingBox();
-  await p.mouse.move(pin.x+pin.width/2,pin.y+pin.height*.7);await p.mouse.down();await p.mouse.move(pin.x+pin.width/2+35,pin.y+pin.height*.7);await p.mouse.up();
-  assert.notEqual(await p.locator("#saved-map-lon").inputValue(),first);
-  await p.locator("#saved-map-lat").fill("50.9");await p.locator("#saved-map-lon").fill("4.48");
-  await p.locator("#saved-map-confirm").click();
-  async function point(role,lat,lon){await p.locator('[data-map-role="'+role+'"]').click();await p.locator("#saved-map-lat").fill(lat);await p.locator("#saved-map-lon").fill(lon);await p.locator("#saved-map-confirm").click();}
+  await p.mouse.click(b.x+b.width*.75,b.y+b.height*.65);
+  assert.equal(await p.locator("#saved-map-confirm").count(),0);
+  assert.equal(await p.evaluate(()=>taxiSystemNavigateBack()),true);
+  assert.equal(await p.locator("#saved-waze-link").inputValue(),known);
+  await p.locator("#saved-waze-confirm").click();
+  async function point(role,lat,lon){
+   await p.locator('[data-map-role="'+role+'"]').click();
+   await p.locator("#saved-waze-link").fill("https://waze.com/ul?ll="+lat+","+lon);
+   await p.locator("#saved-waze-confirm").click();
+  }
   await point("pickup","50.899","4.481");await point("dropoff","50.901","4.479");
   await p.locator("#saved-place-form button[type=submit]").click();
   await p.locator("#saved-place-search").fill("Leopoldlaan");
@@ -87,6 +99,6 @@ const core=require("../refonte/clean-core");
   assert.deepEqual((await state()).courses.at(-1),c);
   assert.deepEqual(errors,[]);
   await ctx.close();
-  console.log("Ticket 43 Chrome "+width+" px : carte, repère, rôles, doublons, retour, Waze et aucune clôture automatique.");
+  console.log("Ticket 43 Chrome "+width+" px : sélection Waze, aperçu en lecture seule, rôles, doublons, retour et aucune clôture automatique.");
  }}finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

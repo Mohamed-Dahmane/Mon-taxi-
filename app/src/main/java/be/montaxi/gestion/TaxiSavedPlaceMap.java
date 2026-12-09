@@ -26,7 +26,7 @@ final class TaxiSavedPlaceMap {
     .followRedirects(false).build();
  }
  private Bitmap image(String url)throws Exception{
-  Request request=new Request.Builder().url(url).header("User-Agent","Mon-Taxi-Pro/2265 (https://github.com/Mohamed-Dahmane/Mon-taxi-)").build();
+  Request request=new Request.Builder().url(url).header("User-Agent","Mon-Taxi-Pro/2266 (https://github.com/Mohamed-Dahmane/Mon-taxi-)").build();
   try(Response res=client.newCall(request).execute()){
    String type=res.header("Content-Type","");
    if(!res.isSuccessful()||res.body()==null||!type.startsWith("image/"))return null;

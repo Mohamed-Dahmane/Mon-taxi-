@@ -1,6 +1,14 @@
 "use strict";
 const assert=require("node:assert/strict");
 const create=require("../refonte/course-controller"),core=require("../refonte/clean-core");
+const point=core.parseWazePoint;
+assert.deepEqual(point("Utilisez Waze : https://waze.com/ul?ll=50.9%2C4.48&navigate=yes"),{latitude:50.9,longitude:4.48});
+assert.deepEqual(point("waze://?ll=-3.2145678,-90.1234567"),{latitude:-3.2145678,longitude:-90.1234567});
+const airport=point("https://waze.com/ul/hu151tct9s");
+assert.equal(airport.latitude.toFixed(7),"50.8971906");
+assert.equal(airport.longitude.toFixed(7),"4.4791818");
+assert.deepEqual(point("https://www.waze.com/live-map?h=u151tct9s"),airport);
+for(const value of ["https://waze.com/ul?ll=90.01,0","https://waze.com/ul?ll=0,180.01","https://waze.com/ul?ll=1,2&ll=3,4","https://waze.com/ul?h=u151tct9s&from=1,2","https://waze.com/ul?ll=0,0&to=ll.1,2","https://waze.com/ul/hu151tct9","https://waze.com/ul?q=Rogier","https://waze.com.evil.test/ul?ll=1,2","https://waze.com@outside.test/ul?ll=1,2","https://waze.com/drive/123?ll=1,2","https://waze.com/ul?ll=1,2 https://waze.com/ul?ll=3,4"])assert.equal(point(value),null,value);
 const driverGps={latitude:50.850003,longitude:4.351002,accuracy:8,source:"driver-gps"};
 const a=create();
 for(const id of ["legacy-pickup","legacy-dropoff","legacy-shared","legacy-unclear","legacy-captured"])

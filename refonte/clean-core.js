@@ -606,6 +606,41 @@ function makeCore(){
   const point={latitude:Number(m[1].replace("n","-"))/1e7,longitude:Number(m[2].replace("n","-"))/1e7};
   return locationPoint(point)?point:null;
  }
+ // A Waze location link contains explicit coordinates or a spatial cell.
+ // A short hash is decoded to the same cell centre displayed by Waze.
+ function parseWazePoint(raw){
+  const found=String(raw||"").slice(0,2000).match(/https?:\/\/[^\s<>"]+|waze:\/\/[^\s<>"]+/gi)||[];
+  if(found.length!==1)return null;
+  let url;
+  try{url=new URL(found[0].replace(/[).,;]+$/,""));}catch(_){return null;}
+  if(url.username||url.password||url.port)return null;
+  const native=url.protocol==="waze:"&&url.hostname==="";
+  if(!native&&(url.protocol!=="https:"||!["waze.com","www.waze.com"].includes(url.hostname)))return null;
+  const args=url.searchParams;
+  if(["from","to","share_drive","shareDrive","route","tripId"].some(k=>args.has(k)))return null;
+  const argsLL=args.getAll("ll"),argsH=args.getAll("h"),path=url.pathname.replace(/\/$/,"");
+  const short=!native?path.match(/^\/ul\/h([0123456789bcdefghjkmnpqrstuvwxyz]{9,12})$/):null;
+  if((native&&path!=="")||(!native&&!short&&!["/ul","/live-map","/livemap"].includes(path)))return null;
+  if(argsLL.length===1&&!short&&!argsH.length){
+   const parts=argsLL[0].split(",").map(x=>x.trim());
+   if(parts.length!==2||parts.some(x=>!/^[-+]?\d{1,3}(?:\.\d+)?$/.test(x)))return null;
+   const point={latitude:Number(parts[0]),longitude:Number(parts[1])};
+   return locationPoint(point)?point:null;
+  }
+  if(argsLL.length||argsH.length>1||(short&&argsH.length))return null;
+  const hash=short?.[1]||((path==="/live-map"||path==="/livemap")?argsH[0]:"");
+  if(!/^[0123456789bcdefghjkmnpqrstuvwxyz]{9,12}$/.test(hash||""))return null;
+  const bounds=[[-180,180],[-90,90]],alphabet="0123456789bcdefghjkmnpqrstuvwxyz";
+  let bit=0;
+  for(const char of hash){
+   const digit=alphabet.indexOf(char);
+   for(const mask of [16,8,4,2,1]){
+    const limits=bounds[bit++%2],middle=(limits[0]+limits[1])/2;
+    limits[digit&mask?0:1]=middle;
+   }
+  }
+  return {latitude:(bounds[1][0]+bounds[1][1])/2,longitude:(bounds[0][0]+bounds[0][1])/2};
+ }
  function validateSavedPlaces(rows){
   if(!Array.isArray(rows)||rows.length>10000)throw Error("Répertoire Mes lieux invalide");
   const ids=new Set(),names=new Set(),googleIds=new Set(),points=new Set();
@@ -741,7 +776,7 @@ function makeCore(){
   if(s.courses.some(c=>c.status==="payment_pending"||c.refundPending))throw Error("Sauvegarde contenant un paiement incertain : restauration interdite.");
   return s;
  }
- return {cashActual,correctCash,saveRecurring,importRecurring,reviseRecurring,suspendRecurring,removeRecurring,recurringTotal,saveExpense,removeExpense,periodTotals,savePersonalPlace,importPersonalPlaces,removePersonalPlace,nearbyPersonalPlaces,saveSavedPlace,migrateSavedPlaces,locationKey,locationPoint,savedPlaceRef,parseSavedPlaceRef,archivedMatches,validPlaceId,withPlaceRefs,defaultAirportCommission,commissionMessage,commissionMessageKey,doubleTreeOrder,doubleTreePot,saveFreeCommission,removeFreeCommission,directoryMatches,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,saveRideAmount,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,addAppReceipt,appReceiptTotals,setFixed,fixedRows,saveFixedRow,removeFixedRow,dayTotals,monthTotals,monthToDate,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory};
+ return {cashActual,correctCash,saveRecurring,importRecurring,reviseRecurring,suspendRecurring,removeRecurring,recurringTotal,saveExpense,removeExpense,periodTotals,savePersonalPlace,importPersonalPlaces,removePersonalPlace,nearbyPersonalPlaces,saveSavedPlace,migrateSavedPlaces,locationKey,locationPoint,parseWazePoint,savedPlaceRef,parseSavedPlaceRef,archivedMatches,validPlaceId,withPlaceRefs,defaultAirportCommission,commissionMessage,commissionMessageKey,doubleTreeOrder,doubleTreePot,saveFreeCommission,removeFreeCommission,directoryMatches,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,saveRideAmount,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,addAppReceipt,appReceiptTotals,setFixed,fixedRows,saveFixedRow,removeFixedRow,dayTotals,monthTotals,monthToDate,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory};
 }
 if(typeof module==='object'&&module.exports)module.exports=makeCore();
 else if(typeof window!=='undefined')window.TaxiCleanCore=makeCore();

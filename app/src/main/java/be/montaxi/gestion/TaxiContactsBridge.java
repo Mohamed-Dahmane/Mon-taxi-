@@ -130,6 +130,27 @@ public final class TaxiContactsBridge {
   ++navigationSequence;activateBubble(courseId);
   openWaze(courseId,coordinatesUri(lat,lon));
  });}
+ @JavascriptInterface public void openSavedPlaceWaze(String query,boolean hasPoint,double lat,double lon){activity.runOnUiThread(()->{
+  if(!trusted()||!activity.hasWindowFocus())return;
+  Uri.Builder url=new Uri.Builder().scheme("https").authority("waze.com").path("/ul");
+  if(hasPoint&&validCoordinates(lat,lon))url.appendQueryParameter("ll",lat+","+lon);
+  else if(query!=null&&!query.trim().isEmpty()&&query.length()<=250)url.appendQueryParameter("q",query.trim());
+  try{activity.startActivity(new Intent(Intent.ACTION_VIEW,url.build()).setPackage("com.waze"));}
+  catch(RuntimeException e){dispatch("taxi-waze-point-error",new JSONObject());}
+ });}
+ @JavascriptInterface public void pasteWazePoint(){activity.runOnUiThread(()->{
+  if(!trusted()||!activity.hasWindowFocus())return;
+  String result="";
+  try{
+   android.content.ClipboardManager clipboard=activity.getSystemService(android.content.ClipboardManager.class);
+   android.content.ClipData clip=clipboard.getPrimaryClip();
+   if(clip!=null&&clip.getItemCount()>0){
+    CharSequence text=clip.getItemAt(0).getText();
+    if(text!=null&&text.length()<=2000)result=text.toString();
+   }
+   dispatch("taxi-waze-point-paste",new JSONObject().put("text",result));
+  }catch(Exception ignored){}
+ });}
  @JavascriptInterface public void navigateAppWazeCoordinates(double lat,double lon){activity.runOnUiThread(()->{
   if(!trusted()||!validCoordinates(lat,lon)||!activity.hasWindowFocus())return;
   ++navigationSequence;openAppWaze(coordinatesUri(lat,lon));
