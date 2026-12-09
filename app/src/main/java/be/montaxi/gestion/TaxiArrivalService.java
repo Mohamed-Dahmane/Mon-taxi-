@@ -41,6 +41,12 @@ public final class TaxiArrivalService extends Service implements LocationListene
   prefs.edit().putString("arrivalCourse",course).putString("arrivalLeg",leg).putLong("arrivalAt",SystemClock.elapsedRealtime()).remove("arrivalSession").apply();
   TaxiCourseOverlay overlay=TaxiCourseOverlay.get(this);
   if(overlay.isShowing(course))overlay.returnToCourse();
+  else {
+   prefs.edit().putString("returnCourse",course).commit();
+   try {
+    startActivity(new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_REORDER_TO_FRONT|Intent.FLAG_ACTIVITY_SINGLE_TOP));
+   } catch (RuntimeException e) { android.util.Log.w("TaxiArrival","Automatic return unavailable; arrival retained",e); }
+  }
   stopSelf();
  }
  @Override public void onProviderEnabled(String provider){}
