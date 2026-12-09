@@ -1,0 +1,97 @@
+"use strict";
+const assert=require("node:assert/strict"),fs=require("node:fs"),{chromium}=require("playwright");
+const create=require("../refonte/course-controller"),core=require("../refonte/clean-core");
+const c=create(),gps={latitude:50.855,longitude:4.357},from={latitude:50.851,longitude:4.351};
+for(const [id,street,phone] of [["std-a","Rue Démo 1","+32470000001"],["std-b","Rue Démo 2","+32470000002"]]){
+ c.saveHotel({id,name:"The Standard",address:street},{id:id+"-contact",name:"Accueil",phone});
+}
+c.saveDirectory("drivers",{id:"driver-demo",name:"Conducteur Démo",phone:"+32470000003"});
+c.saveDirectory("drivers",{id:"second-driver",name:"Second Chauffeur",phone:"+32470000004"});
+c.saveSavedPlace({id:"point-hotel",label:"Point entrée Standard",address:"Rue Démo 2",point:gps});
+c.saveSavedPlace({id:"point-air",label:"Airport BRU",address:"Zaventem",point:from});
+assert.equal(core.readBackup(c.backup()).hotels.length,2);
+(async()=>{
+ const browser=await chromium.launch({...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{}),args:["--no-sandbox"]});
+ try{for(const width of require("./refonte-browser-widths.cjs")){
+  const ctx=await browser.newContext({isMobile:true,viewport:{width,height:780},hasTouch:true,timezoneId:"Europe/Brussels"});
+  await ctx.route("**/*",r=>{
+   const u=new URL(r.request().url()),file=u.pathname.slice(1)||"interface.html";
+   if(u.origin!=="http://taxi.test")return r.abort();
+   if(file==="app/mercedes-foreground.webp")return r.fulfill({contentType:"image/webp",body:fs.readFileSync(file)});
+   if(!["interface.html","clean-core.js","course-controller.js","sumup-course-payment.js","course-ui.js"].includes(file))return r.abort();
+   return r.fulfill({contentType:file.endsWith(".js")?"application/javascript":"text/html",body:fs.readFileSync("refonte/"+file)});
+  });
+  await ctx.addInitScript(s=>{
+   localStorage.setItem("mon-taxi-android-refonte:v1",JSON.stringify({version:1,state:s}));
+   window.TaxiLocation={searchAddress(token){window.dispatchEvent(new CustomEvent("taxi-address",{detail:{token,provider:"google-places",ok:true,results:[{placeId:"foreign-standard",label:"The Standard",types:["hotel"]}]}}));}};
+  },c.snapshot());
+  const p=await ctx.newPage(),errors=[];p.setDefaultTimeout(6500);p.on("pageerror",e=>errors.push(e.message));
+  const state=()=>p.evaluate(()=>JSON.parse(localStorage.getItem("mon-taxi-android-refonte:v1")).state);
+  const rows=p.locator("#personal-places-list article");
+  const open=async()=>{await p.locator("#menu-toggle").click();await p.locator("#main-menu [data-go=saved-places]").click();};
+  await p.goto("http://taxi.test/");await open();
+  assert.equal(await rows.filter({hasText:"The Standard"}).count(),2);
+  const airport=rows.filter({hasText:"Airport BRU"});
+  const [a,b]=await Promise.all([airport.getByRole("button",{name:"Modifier"}).boundingBox(),airport.getByRole("button",{name:"Supprimer"}).boundingBox()]);
+  assert.ok(a.width>=48&&b.width>=48&&a.x+a.width<=b.x&&a.y===b.y&&b.x+b.width<=width);
+  await p.locator("#catalogue-drivers").click();
+  assert.equal(await rows.count(),2);
+  await rows.filter({hasText:"Conducteur Démo"}).getByRole("button",{name:"Modifier"}).click();
+  assert.equal(await p.locator("#person-name").inputValue(),"Conducteur Démo");
+  await p.locator("#back-to-catalogue").click();
+  assert.equal(await rows.count(),2);
+  await p.locator("#catalogue-places").click();
+  await rows.filter({hasText:"Point entrée Standard"}).getByRole("button",{name:"Modifier"}).click();
+  await p.locator("#saved-place-hotel").selectOption("std-b");
+  await p.locator("#saved-place-hotel-edit").click();
+  assert.equal((await state()).savedPlaces.find(r=>r.id==="point-hotel").hotelId,"std-b");
+  assert.equal(await p.locator("#hotel-name").inputValue(),"The Standard");
+  assert.ok(await p.locator("#hotel-apporteurs").evaluate(x=>x.open));
+  await p.locator("#hotel-apporteur-query").fill("conducteur");
+  await p.locator('#hotel-apporteur-list [value="driver-demo"]').check();
+  await p.locator("#hotel-apporteur-query").fill("second");
+  await p.locator('#hotel-apporteur-list [value="second-driver"]').check();
+  await p.locator("#hotel-form button[type=submit]").click();
+  const saved=await state();
+  const linked=saved.contacts.filter(x=>x.hotelId==="std-b"&&x.driverId);
+  assert.deepEqual(linked.map(x=>x.driverId),["driver-demo","second-driver"]);
+  assert.equal(saved.hotels.find(x=>x.id==="std-b").defaultContactId,"std-b-contact");
+  assert.equal(saved.hotels.length,2);
+  await p.locator('[data-page=home]').click();
+  await p.locator('[data-go=reservation]').click();
+  const form=p.locator("#reservation form"),departure=form.locator("[name=from]"),directory=form.locator('[data-place-source=directory]');
+  await departure.fill("standard");
+  await p.waitForTimeout(425); // Let the simulated Google response replace the local menu.
+  assert.equal(await directory.count(),2);
+  assert.equal(await form.locator('[data-place-provider=google-places]').count(),0);
+  await directory.filter({hasText:"Rue Démo 1"}).click();
+  assert.equal(await form.locator("[name=hotelId]").inputValue(),"std-a");
+  assert.equal(await form.locator("[name=contactId]").inputValue(),"std-a-contact");
+  await departure.fill("standard");
+  await directory.filter({hasText:"Rue Démo 2"}).click();
+  assert.equal(await form.locator("[name=hotelId]").inputValue(),"std-b");
+  assert.equal(await form.locator("[name=contactId]").inputValue(),"std-b-contact");
+  await form.locator("[name=contactId]").selectOption(linked[0].id);
+  await form.locator("[name=to]").fill("Adresse de destination 1, Bruxelles");
+  await form.locator('[name=client]').fill("Course Démo");
+  await form.locator('[name=time]').fill("15:15");
+  await form.locator('button[type=submit]').click();
+  const ride=(await state()).courses.at(-1);
+  assert.ok(ride,"La réservation doit avoir été enregistrée.");
+  assert.equal(ride.contactId,linked[0].id);
+  assert.equal(ride.hotelId,"std-b");
+  assert.equal(ride.driverId,null);
+  assert.deepEqual(core.parseSavedPlaceRef(ride.placeRefs.from),gps);
+  assert.deepEqual((await state()).ledger,[]);
+  await open();await p.locator("#catalogue-drivers").click();
+  p.once("dialog",d=>d.accept());
+  await rows.filter({hasText:"Conducteur Démo"}).getByRole("button",{name:"Supprimer"}).click();
+  const final=await state();
+  assert.equal(final.drivers.some(d=>d.id==="driver-demo"),false);
+  assert.ok(final.contacts.some(c=>c.id===ride.contactId&&!c.driverId&&c.hotelId==="std-b"));
+  assert.deepEqual(final.courses.at(-1),ride);
+  assert.deepEqual(errors,[]);
+  console.log(`Catalogue : doublons conservés, apporteurs distincts du chauffeur, points Waze et historique intacts ; ${width}px`);
+  await ctx.close();
+ }}finally{await browser.close();}
+})().catch(err=>{console.error(err);process.exitCode=1;});

@@ -427,12 +427,11 @@ function makeCore(){
  const phoneKey=n=>{let p=String(n||"").trim().replace(/[\s().-]/g,"");if(p.startsWith("00"))p="+"+p.slice(2);if(/^0[1-9]\d{6,9}$/.test(p))p="+32"+p.slice(1);return p;};
  const validId=id=>typeof id==="string"&&/^[a-zA-Z0-9_-]{1,80}$/.test(id);
  function validateDirectory(s){
-  const ids=new Set(),hotelNames=new Set(),hotelCodes=new Set(),catalogIds=new Set(),driverLinks=new Set();
+  const ids=new Set(),hotelCodes=new Set(),catalogIds=new Set(),driverLinks=new Set();
   for(const k of ["hotels","contacts","drivers"])for(const item of s[k]){
    if(!item||!validId(item.id)||ids.has(item.id)||!cleanName(item.name)||item.name.length>160)throw Error("Répertoire invalide ou doublon");
    ids.add(item.id);
    if(k==="hotels"){
-    const key=nameKey(item.name);if(hotelNames.has(key))throw Error("Hôtel déjà présent");hotelNames.add(key);
     for(const [field,limit] of [["alias",160],["address",250],["code",80],["catalogId",80]]){
      if(item[field]!==undefined&&(typeof item[field]!=="string"||item[field].length>limit))throw Error("Fiche hôtel invalide");
     }
@@ -537,7 +536,13 @@ function makeCore(){
  function removeDirectory(s,kind,id){
   if(!["hotels","contacts","drivers"].includes(kind)||!s[kind].some(x=>x.id===id))throw Error("Élément inconnu");
   let next={...s,[kind]:s[kind].filter(x=>x.id!==id)};
-  if(kind==="hotels")next={...next,contacts:next.contacts.filter(c=>c.hotelId!==id)};
+  if(kind==="hotels"){
+   next.contacts=next.contacts.filter(c=>c.hotelId!==id);
+   if(next.savedPlaces)next.savedPlaces=next.savedPlaces.map(row=>{
+    if(row.hotelId!==id)return row;
+    const {hotelId,...retained}=row;return retained;
+   });
+  }
   if(kind==="contacts")next={...next,hotels:next.hotels.map(h=>h.defaultContactId===id?{...h,defaultContactId:null}:h)};
   if(kind==="drivers")next.contacts=next.contacts.map(contact=>{
    if(contact.driverId!==id)return contact;
@@ -647,7 +652,7 @@ function makeCore(){
   for(const row of rows){
    const key=locationKey(row?.label),coordinate=savedPlaceRef(row||{},true);
    if(!row||!validPlaceId(row.id)||ids.has(row.id)||!key||names.has(key)||typeof row.label!=="string"||row.label.length>160||
-     typeof row.address!=="string"||row.address.length>250||
+     typeof row.address!=="string"||row.address.length>250||(row.hotelId!=null&&!validId(row.hotelId))||
      (row.googleId!=null&&(!validPlaceId(row.googleId)||row.googleId.startsWith("taxi43gps_")||googleIds.has(row.googleId)))||
      locationFields.some(k=>row[k]!=null&&!locationPoint(row[k]))||
      (!row.address&&!row.googleId&&!row.point&&(!row.pickup||!row.dropoff))||(/^taxi43gps_/.test(coordinate||"")&&points.has(coordinate)))

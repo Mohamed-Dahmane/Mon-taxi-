@@ -86,11 +86,18 @@ function create(core,sumupEvent,storage){
       if(hotel.defaultContactId&&!next.contacts.some(c=>c.id===hotel.defaultContactId))next.hotels=next.hotels.map(h=>h.id===hotelId?{...h,defaultContactId:null}:h);
       commit(next);
     },
-    saveHotel(hotel,contact){
-      if(!contact){commit(core.saveDirectory(state,"hotels",clone(hotel)));return;}
-      let next=core.saveDirectory(state,"hotels",{...hotel,defaultContactId:null});
-      next=core.saveDirectory(next,"contacts",{...contact,hotelId:hotel.id},"keep");
-      next=core.saveDirectory(next,"hotels",{...hotel,defaultContactId:contact.id});
+    saveHotel(hotel,contact,links=[]){
+      let next=core.saveDirectory(state,"hotels",{...hotel,defaultContactId:contact?null:hotel.defaultContactId});
+      if(contact)next=core.saveDirectory(next,"contacts",{...contact,hotelId:hotel.id},"keep");
+      for(const {driverId,id} of links){
+        const driver=next.drivers.find(d=>d.id===driverId);
+        if(!driver)throw Error("Chauffeur introuvable.");
+        if(next.contacts.some(c=>c.hotelId===hotel.id&&c.driverId===driverId))continue;
+        const matches=next.contacts.filter(c=>c.hotelId===hotel.id&&!c.driverId&&c.name===driver.name&&c.phone===driver.phone);
+        const existing=matches.length===1?matches[0]:null;
+        next=core.saveDirectory(next,"contacts",{...existing,id:existing?.id||id,hotelId:hotel.id,driverId,name:driver.name,phone:driver.phone},"keep");
+      }
+      if(contact)next=core.saveDirectory(next,"hotels",{...hotel,defaultContactId:contact.id});
       commit(next);
     },
     saveDirectory(kind,item,decision){commit(core.saveDirectory(state,kind,clone(item),decision));},
