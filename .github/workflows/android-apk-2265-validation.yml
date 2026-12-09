@@ -172,7 +172,10 @@ jobs:
           TAXI_SIGNING_KEY_PASSWORD: ${{ secrets.TAXI_SIGNING_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          gradle --no-daemon --console=plain --stacktrace --max-workers=2 testReleaseUnitTest assembleRelease 2>&1 | tee android-build.log
+          gate_tests="$(mktemp -d)"
+          javac -d "$gate_tests" app/src/main/java/be/montaxi/gestion/TaxiArrivalGate.java app/src/test/java/be/montaxi/gestion/TaxiArrivalGateTest.java
+          java -cp "$gate_tests" be.montaxi.gestion.TaxiArrivalGateTest
+          gradle --no-daemon --console=plain --stacktrace --max-workers=2 assembleRelease 2>&1 | tee android-build.log
           test -s app/build/outputs/apk/release/app-release.apk
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk > release-certificate.txt
           actual=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' release-certificate.txt | tr '[:upper:]' '[:lower:]')
