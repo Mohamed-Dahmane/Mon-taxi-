@@ -33,7 +33,7 @@ public final class TaxiArrivalService extends Service implements LocationListene
   if(course==null||session==null||!course.equals(prefs.getString("activeCourse",null))||!session.equals(prefs.getString("arrivalSession",null))){stopSelf();return;}
   float[] distance=new float[1];Location.distanceBetween(fix.getLatitude(),fix.getLongitude(),lat,lon,distance);
   long age=SystemClock.elapsedRealtimeNanos()-fix.getElapsedRealtimeNanos();
-  if(age<0||age>10000000000L||!fix.hasAccuracy()||fix.getAccuracy()>15||distance[0]>Math.min(15,Math.max(10,fix.getAccuracy()))||!fix.hasSpeed()||fix.getSpeed()>=5f/3.6f){previous=null;return;}
+  if(age<0||age>10000000000L||!fix.hasAccuracy()||!Float.isFinite(fix.getAccuracy())||fix.getAccuracy()<=0||fix.getAccuracy()>30||distance[0]>Math.min(30,Math.max(10,fix.getAccuracy()))){previous=null;return;}
   if(previous==null){previous=new Location(fix);return;}
   long delta=fix.getElapsedRealtimeNanos()-previous.getElapsedRealtimeNanos();
   if(delta<2000000000L)return;
