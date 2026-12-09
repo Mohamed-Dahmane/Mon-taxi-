@@ -5,7 +5,7 @@ try{for(const width of require("./refonte-browser-widths.cjs")){
  const context=await browser.newContext({viewport:{width,height:780},hasTouch:true,isMobile:true});
  await context.route("**/*",r=>{const u=new URL(r.request().url()),file=u.pathname.slice(1)||"interface.html";if(file==="app/mercedes-foreground.webp"&&u.origin==="http://taxi.test")return r.fulfill({contentType:"image/webp",body:fs.readFileSync(file)});if(u.origin!=="http://taxi.test"||!["interface.html","clean-core.js","course-controller.js","sumup-course-payment.js","course-ui.js"].includes(file))return r.abort();return r.fulfill({contentType:file.endsWith(".js")?"application/javascript":"text/html",body:fs.readFileSync("refonte/"+file)});});
  await context.addInitScript(()=>{
-  localStorage.setItem("mon-taxi-android-refonte:v1",JSON.stringify({version:1,state:{hotels:[{id:"h-registered",name:"DoubleTree",defaultContactId:null},{id:"h-away",name:"Grand Hôtel éloigné",defaultContactId:null},{id:"central-hotel",name:"Central Hôtel",defaultContactId:null}],contacts:[],drivers:[],courses:Array.from({length:15},(_,i)=>({id:"history-"+i,kind:"direct",status:"planned",from:"Central adresse ancienne "+i,to:"Autre",payment:null,driverIsMe:true,commissionCents:0,...(i===0?{placeRefs:{to:"station-google"}}:{})})),ledger:[],entries:{},fixed:{}}}));
+  if(!localStorage.getItem("mon-taxi-android-refonte:v1"))localStorage.setItem("mon-taxi-android-refonte:v1",JSON.stringify({version:1,state:{hotels:[{id:"h-registered",name:"DoubleTree",defaultContactId:null},{id:"h-away",name:"Grand Hôtel éloigné",defaultContactId:null},{id:"central-hotel",name:"Central Hôtel",defaultContactId:null}],contacts:[],drivers:[],courses:Array.from({length:15},(_,i)=>({id:"history-"+i,kind:"direct",status:"planned",from:"Central adresse ancienne "+i,to:"Autre",payment:null,driverIsMe:true,commissionCents:0,...(i===0?{placeRefs:{to:"station-google"}}:{})})),ledger:[],entries:{},fixed:{}}}));
   window.fix={latitude:50.85,longitude:4.35,accuracy:8};
   window.nearbyResponse={elements:[]};
   window.googleSearchResponse={results:[{label:"50.85, 4.35"},{label:"Rue de la Loi 16, Bruxelles"}],ok:true};
@@ -153,11 +153,13 @@ try{for(const width of require("./refonte-browser-widths.cjs")){
  await destination.fill("Central");
  await destination.locator('xpath=following-sibling::div[@data-address-suggestions][1]').locator('[data-place-kind="Institution"]').click();
  ownLabel="Accès Gare du Midi";
- await page.locator('[data-personal-place-rename]').last().click();
+ await page.locator('#destination-change [data-personal-place-rename]').click();
+ await page.locator('#saved-place-label').fill('Accès Gare du Midi');
+ await page.locator('#saved-place-form button[type=submit]').click();
  assert.equal(await destination.inputValue(),"Accès Gare du Midi");
- assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("taxi:personal-place-labels:v1"))["institution-google"]),"Accès Gare du Midi");
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("mon-taxi-android-refonte:v1")).state.savedPlaces.find(row=>row.googleId==="institution-google").label),"Accès Gare du Midi");
  await destination.fill("Accès Gare");
- await destination.locator('xpath=following-sibling::div[@data-address-suggestions][1]').locator('[data-place-source="personal"]').click();
+ await destination.locator('xpath=following-sibling::div[@data-address-suggestions][1]').locator('[data-place-source="saved"]').click();
  assert.equal(await destination.inputValue(),"Accès Gare du Midi");
  await page.locator("#destination-launch").click();
  const renamed=await page.evaluate(()=>JSON.parse(localStorage.getItem("mon-taxi-android-refonte:v1")).state.courses.at(-1));
@@ -170,7 +172,7 @@ try{for(const width of require("./refonte-browser-widths.cjs")){
  assert.equal(edited.placeRefs?.to,undefined);
  assert.deepEqual(await page.evaluate(()=>navCalls.at(-1)),{id:routed.id,label:"Destination saisie personnellement"});
  await page.reload();
- assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("taxi:personal-place-labels:v1"))["institution-google"]),"Accès Gare du Midi");
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("mon-taxi-android-refonte:v1")).state.savedPlaces.find(row=>row.googleId==="institution-google").label),"Accès Gare du Midi");
  assert.deepEqual(errors,[]);console.log("Position actuelle : établissement, rue, échec et saisie manuelle préservée — "+width+" px");
  await context.close();
 }}finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1});

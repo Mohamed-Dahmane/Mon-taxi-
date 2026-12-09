@@ -78,7 +78,8 @@ public final class TaxiContactsBridge {
   if(trusted()&&validCourseId(id)&&leg!=null&&!leg.isEmpty()&&leg.length()<=1100){armedCourse=id;armedLeg=leg;}
  });}
  private void clearWazeArrival(){
-  wazeState().edit().remove("arrivalCourse").remove("arrivalLeg").remove("arrivalAt").remove("arrivalSession").apply();
+  activity.getSystemService(android.app.NotificationManager.class).cancel(TaxiArrivalService.ARRIVED_NOTIFICATION);
+  wazeState().edit().remove("returnCourse").remove("arrivalCourse").remove("arrivalLeg").remove("arrivalAt").remove("arrivalSession").apply();
  }
  private android.content.SharedPreferences wazeState(){return activity.getSharedPreferences("taxi_waze_refonte",Activity.MODE_PRIVATE);}
  private boolean validCourseId(String id){return id!=null&&id.matches("[a-zA-Z0-9_-]{1,80}");}
@@ -119,6 +120,19 @@ public final class TaxiContactsBridge {
   if(!trusted()||!validCourseId(courseId))return;
   ++navigationSequence;activateBubble(courseId);
   openWaze(courseId,Uri.parse(TaxiLuxembourgSquare.WAZE_URL));
+ });}
+ private static boolean validCoordinates(double lat,double lon){return Double.isFinite(lat)&&Double.isFinite(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180;}
+ private static Uri coordinatesUri(double lat,double lon){
+  return new Uri.Builder().scheme("https").authority("waze.com").path("/ul").appendQueryParameter("ll",lat+","+lon).appendQueryParameter("navigate","yes").build();
+ }
+ @JavascriptInterface public void navigateWazeCoordinates(String courseId,double lat,double lon){activity.runOnUiThread(()->{
+  if(!trusted()||!validCourseId(courseId)||!validCoordinates(lat,lon)||!activity.hasWindowFocus())return;
+  ++navigationSequence;activateBubble(courseId);
+  openWaze(courseId,coordinatesUri(lat,lon));
+ });}
+ @JavascriptInterface public void navigateAppWazeCoordinates(double lat,double lon){activity.runOnUiThread(()->{
+  if(!trusted()||!validCoordinates(lat,lon)||!activity.hasWindowFocus())return;
+  ++navigationSequence;openAppWaze(coordinatesUri(lat,lon));
  });}
  @JavascriptInterface public void navigateWazePlace(String courseId,String placeId){activity.runOnUiThread(()->{
   if(!trusted()||!validCourseId(courseId))return;
@@ -207,7 +221,7 @@ public final class TaxiContactsBridge {
   String id=prefs.getString("returnCourse",null),arrived=prefs.getString("arrivalCourse",null);
   String leg=prefs.getString("arrivalLeg",null);
   long age=android.os.SystemClock.elapsedRealtime()-prefs.getLong("arrivalAt",0);
-  boolean fresh=validCourseId(arrived)&&arrived.equals(prefs.getString("activeCourse",null))&&leg!=null&&age>=0&&age<=120000;
+  boolean fresh=validCourseId(arrived)&&arrived.equals(prefs.getString("activeCourse",null))&&leg!=null&&age>=0&&age<=14400000;
   if(arrived!=null&&!fresh)prefs.edit().remove("arrivalCourse").remove("arrivalLeg").remove("arrivalAt").apply();
   if(!validCourseId(id)&&fresh)id=arrived;
   if(validCourseId(id))try{
@@ -216,6 +230,9 @@ public final class TaxiContactsBridge {
    dispatch("taxi-return-active-course",d);
   }catch(Exception ignored){}
  });}
+ @JavascriptInterface public void logArrivalScreen(String id){activity.runOnUiThread(()->{
+  if(trusted()&&validCourseId(id))android.util.Log.i("TaxiArrival","arrival_screen_opened");
+ });}
  @JavascriptInterface public void ackWazeReturn(String id){activity.runOnUiThread(()->{
   if(!trusted()||!validCourseId(id))return;
   android.content.SharedPreferences prefs=wazeState();
@@ -223,6 +240,7 @@ public final class TaxiContactsBridge {
   if(id.equals(prefs.getString("returnCourse",null)))edit.remove("returnCourse");
   if(id.equals(prefs.getString("arrivalCourse",null)))edit.remove("arrivalCourse").remove("arrivalLeg").remove("arrivalAt");
   edit.apply();
+  if(id.equals(prefs.getString("activeCourse",null)))activity.getSystemService(android.app.NotificationManager.class).cancel(TaxiArrivalService.ARRIVED_NOTIFICATION);
  });}
  private void activateBubble(String id){
   if(!validCourseId(id))return;
@@ -243,6 +261,7 @@ public final class TaxiContactsBridge {
    for(int i=0;i<ids.length();i++)if(active.equals(ids.optString(i))){found=true;break;}
    if(!found){
     activity.stopService(new Intent(activity,TaxiArrivalService.class));
+    activity.getSystemService(android.app.NotificationManager.class).cancel(TaxiArrivalService.ARRIVED_NOTIFICATION);
     wazeState().edit().remove("activeCourse").remove("returnCourse").remove("arrivalCourse").remove("arrivalLeg").remove("arrivalAt").remove("arrivalSession").apply();
     overlay.hide();
    }else overlay.show(active);

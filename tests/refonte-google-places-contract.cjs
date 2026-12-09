@@ -88,12 +88,12 @@ assert.match(ui,/personalPlaceLabelsKey="taxi:personal-place-labels:v1"/);
 assert.match(ui,/localStorage\.setItem\(personalPlaceLabelsKey,JSON\.stringify\(labels\)\)/);
 assert.match(ui,/personalPlaceLabel\(choice\.placeId\)/);
 assert.match(ui,/dataset\.personalPlaceRename="true"/);
-assert.match(ui,/assignAddress\(field,label,id\)/);
+assert.match(ui,/controller\.saveSavedPlace\(row\)/);
 
 assert.match(ui,/Object\.entries\(personalPlaceLabels\(\)\)/);
 assert.match(ui,/choices\.push\(\{label,placeId,source:"personal"\}\)/);
-assert.match(ui,/choice\.source==="personal"\?choice\.placeId:null/);
+assert.match(ui,/choice\.source==="personal"\?legacyPickupRef\(choice\.placeId\):null/);
 
 // Both navigation and arrival must prioritize the selected precise airport access.
 const wazeBlock=ui.slice(ui.indexOf("function launchWaze(c){"),ui.indexOf("function continueAfterStop("));
-assert.ok(wazeBlock.indexOf("if(placeId)")>=0&&wazeBlock.indexOf("if(placeId)")<wazeBlock.indexOf("isBrusselsAirport(address)"));
+assert.ok(wazeBlock.indexOf("if(exact)")>=0&&wazeBlock.indexOf("if(exact)")<wazeBlock.indexOf("if(placeId)")&&wazeBlock.indexOf("if(placeId)")<wazeBlock.indexOf("isBrusselsAirport(address)"));

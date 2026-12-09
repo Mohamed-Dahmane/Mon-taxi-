@@ -589,6 +589,54 @@ function makeCore(){
   const rad=Math.PI/180,dist=g=>12742000*Math.asin(Math.sqrt(Math.min(1,Math.sin((g.latitude-position.latitude)*rad/2)**2+Math.cos(position.latitude*rad)*Math.cos(g.latitude*rad)*Math.sin((g.longitude-position.longitude)*rad/2)**2)));
   return (s.personalPlaces||[]).filter(r=>r.gps).map(r=>({...r,distance:dist(r.gps)})).filter(r=>r.distance<=400).sort((a,b)=>a.distance-b.distance||a.id.localeCompare(b.id)).slice(0,5);
  }
+ // The original catalogue had no role metadata. Only evidence from course refs
+ // can establish destination-only usage; unknown/dual-use rows remain backed up.
+ const locationKey=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
+ const locationPoint=p=>!!p&&Number.isFinite(p.latitude)&&Number.isFinite(p.longitude)&&Math.abs(p.latitude)<=90&&Math.abs(p.longitude)<=180;
+ const locationFields=["point","pickup","dropoff"];
+ function savedPlaceRef(row,from){
+  const point=row[from?"pickup":"dropoff"]||row.point;
+  if(!locationPoint(point))return row.googleId||null;
+  const part=n=>String(Math.round(n*1e7)).replace("-","n");
+  return "taxi43gps_"+part(point.latitude)+"_"+part(point.longitude);
+ }
+ function parseSavedPlaceRef(ref){
+  const m=/^taxi43gps_(n?\d{1,10})_(n?\d{1,10})$/.exec(ref||"");
+  if(!m)return null;
+  const point={latitude:Number(m[1].replace("n","-"))/1e7,longitude:Number(m[2].replace("n","-"))/1e7};
+  return locationPoint(point)?point:null;
+ }
+ function validateSavedPlaces(rows){
+  if(!Array.isArray(rows)||rows.length>10000)throw Error("Répertoire Mes lieux invalide");
+  const ids=new Set(),names=new Set(),googleIds=new Set(),points=new Set();
+  for(const row of rows){
+   const key=locationKey(row?.label),coordinate=savedPlaceRef(row||{},true);
+   if(!row||!validPlaceId(row.id)||ids.has(row.id)||!key||names.has(key)||typeof row.label!=="string"||row.label.length>160||
+     typeof row.address!=="string"||row.address.length>250||
+     (row.googleId!=null&&(!validPlaceId(row.googleId)||row.googleId.startsWith("taxi43gps_")||googleIds.has(row.googleId)))||
+     locationFields.some(k=>row[k]!=null&&!locationPoint(row[k]))||
+     (!row.address&&!row.googleId&&!row.point&&(!row.pickup||!row.dropoff))||(/^taxi43gps_/.test(coordinate||"")&&points.has(coordinate)))
+    throw Error("Lieu incomplet, invalide ou déjà enregistré.");
+   ids.add(row.id);names.add(key);if(row.googleId)googleIds.add(row.googleId);
+   if(/^taxi43gps_/.test(coordinate||""))points.add(coordinate);
+  }
+  return rows;
+ }
+ function saveSavedPlace(s,row){
+  const rows=[...(s.savedPlaces||[]).filter(r=>r.id!==row.id),row];
+  validateSavedPlaces(rows);return {...s,savedPlaces:rows};
+ }
+ function migrateSavedPlaces(s){
+  if(s.placeMigration43===true)return s;
+  const pickup=new Set(),dropoff=new Set();
+  for(const c of [...s.courses,...(s.trash||[]).map(x=>x.course)]){
+   if(c.placeRefs?.from)pickup.add(c.placeRefs.from);
+   if(c.placeRefs?.to)dropoff.add(c.placeRefs.to);
+   for(const id of c.placeRefs?.stops||[])if(id)dropoff.add(id);
+  }
+  const personalPlaces=(s.personalPlaces||[]).filter(r=>r.gps?.source==="driver-gps"||pickup.has(r.id)||!dropoff.has(r.id));
+  return {...s,personalPlaces,savedPlaces:s.savedPlaces||[],placeMigration43:true};
+ }
  function archivedMatches(c,{query="",driver="all",status="all"}={}){
   if(driver==="me"&&c.driverIsMe===false||driver==="other"&&c.driverIsMe!==false)return false;
   const actual=c.closureType==="false"?"false":c.cancelledAt?"cancelled":c.chargedByOtherAt||c.payment?"completed":"unpaid";
@@ -602,6 +650,8 @@ function makeCore(){
  function validateState(s){
   if(!s||typeof s!=="object"||!["hotels","contacts","drivers","courses","ledger"].every(k=>Array.isArray(s[k])))throw Error("Sauvegarde invalide");
   validateDirectory(s);
+  if(s.savedPlaces!==undefined)validateSavedPlaces(s.savedPlaces);
+  if(s.placeMigration43!==undefined&&s.placeMigration43!==true)throw Error("Version de Mes lieux invalide");
   if(s.personalPlaces!==undefined)validatePersonalPlaces(s.personalPlaces);
   if(s.recurringFixed!==undefined)validateRecurring(s.recurringFixed);
   if(s.expenseRows!==undefined)validateExpenses(s.expenseRows);
@@ -691,7 +741,7 @@ function makeCore(){
   if(s.courses.some(c=>c.status==="payment_pending"||c.refundPending))throw Error("Sauvegarde contenant un paiement incertain : restauration interdite.");
   return s;
  }
- return {cashActual,correctCash,saveRecurring,importRecurring,reviseRecurring,suspendRecurring,removeRecurring,recurringTotal,saveExpense,removeExpense,periodTotals,savePersonalPlace,importPersonalPlaces,removePersonalPlace,nearbyPersonalPlaces,archivedMatches,validPlaceId,withPlaceRefs,defaultAirportCommission,commissionMessage,commissionMessageKey,doubleTreeOrder,doubleTreePot,saveFreeCommission,removeFreeCommission,directoryMatches,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,saveRideAmount,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,addAppReceipt,appReceiptTotals,setFixed,fixedRows,saveFixedRow,removeFixedRow,dayTotals,monthTotals,monthToDate,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory};
+ return {cashActual,correctCash,saveRecurring,importRecurring,reviseRecurring,suspendRecurring,removeRecurring,recurringTotal,saveExpense,removeExpense,periodTotals,savePersonalPlace,importPersonalPlaces,removePersonalPlace,nearbyPersonalPlaces,saveSavedPlace,migrateSavedPlaces,locationKey,locationPoint,savedPlaceRef,parseSavedPlaceRef,archivedMatches,validPlaceId,withPlaceRefs,defaultAirportCommission,commissionMessage,commissionMessageKey,doubleTreeOrder,doubleTreePot,saveFreeCommission,removeFreeCommission,directoryMatches,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,saveRideAmount,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,addAppReceipt,appReceiptTotals,setFixed,fixedRows,saveFixedRow,removeFixedRow,dayTotals,monthTotals,monthToDate,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory};
 }
 if(typeof module==='object'&&module.exports)module.exports=makeCore();
 else if(typeof window!=='undefined')window.TaxiCleanCore=makeCore();

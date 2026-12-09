@@ -144,6 +144,16 @@ function create(core,sumupEvent,storage){
     importPersonalPlaces(rows){if(state.personalPlaces!==undefined)throw Error("Noms déjà migrés");commit(core.importPersonalPlaces(state,clone(rows)));},
     savePersonalPlace(row){commit(core.savePersonalPlace(state,clone(row)));},
     removePersonalPlace(id){commit(core.removePersonalPlace(state,id));},
+    migrateSavedPlaces(backup){
+      if(state.placeMigration43)return;
+      if(state.personalPlaces?.length)backup(core.backup(state));
+      commit(core.migrateSavedPlaces(state));
+    },
+    saveSavedPlace(row,legacyId){
+      const next=core.saveSavedPlace(state,clone(row));
+      commit(legacyId?core.removePersonalPlace(next,legacyId):next);
+    },
+    removeSavedPlace(id){commit({...state,savedPlaces:(state.savedPlaces||[]).filter(row=>row.id!==id)});},
     backup:()=>core.backup(state),
     canReopenCourse(id){return canReopen(get(id));},
     reopenCourse(id){
@@ -217,6 +227,13 @@ function create(core,sumupEvent,storage){
       const next=core.readBackup(raw);
       // Une sauvegarde ancienne ne contenait pas les noms personnels : conserver les noms actuels.
       if(next.personalPlaces===undefined&&state.personalPlaces!==undefined)next.personalPlaces=clone(state.personalPlaces);
+      // Old imports replace ordinary backup data as before, but cannot resurrect
+      // an outdated place catalogue or erase custom points created after upgrade.
+      if(state.placeMigration43&&!next.placeMigration43){
+        next.personalPlaces=clone(state.personalPlaces||[]);
+        next.savedPlaces=clone(state.savedPlaces||[]);
+        next.placeMigration43=true;
+      }
       commit(clone(next));
     },
     markCommissionMessage(id,key){
