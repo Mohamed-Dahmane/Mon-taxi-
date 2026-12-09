@@ -15,8 +15,9 @@ function markReceiptClosure(id,hold){
 }
 function syncCourseBubble(state){
  const pending=pendingReceiptClosures();
- const ids=state.courses.filter(c=>!c.unpaidExplicit&&!c.cancelledAt&&(c.status!=="archived"||pending.has(c.id)&&c.payment)).map(c=>c.id);
- if(typeof window!=="undefined")try{window.TaxiContacts?.syncWazeCourses?.(JSON.stringify(ids));}catch(_){}
+ const active=state.courses.filter(c=>!c.unpaidExplicit&&!c.cancelledAt&&(c.status!=="archived"||pending.has(c.id)&&c.payment));
+ const legs=Object.fromEntries(active.filter(c=>["planned","in_progress"].includes(c.status)).map(c=>[c.id,wazeArrivalLeg(c)]));
+ if(typeof window!=="undefined")try{window.TaxiContacts?.syncWazeCourses?.(JSON.stringify(active.map(c=>c.id)),JSON.stringify(legs));}catch(_){}
 }
 const statuses=new Set(['planned','loaded','in_progress','awaiting_payment','payment_pending','archived']);
 const storage={
@@ -1614,6 +1615,7 @@ function launchWaze(c){
  activateCourseBubble(c);
  const placeId=targetPlaceRef(c),address=c.status==="planned"?c.from:target(c);
  if(typeof window.TaxiContacts.armWazeArrival==="function")window.TaxiContacts.armWazeArrival(c.id,wazeArrivalLeg(c));
+ const fallback=$("waze-search-fallback");if(fallback)fallback.hidden=true;
  // Precise selected airport access must override the generic BRU airport waypoint.
  const exact=window.TaxiCleanCore.parseSavedPlaceRef(placeId);
  if(exact){
@@ -1624,7 +1626,7 @@ function launchWaze(c){
   window.TaxiContacts.navigateWazePlace(c.id,placeId);
  }else if(isBrusselsAirport(address)){
   if(typeof window.TaxiContacts.navigateWazeBru!=="function")throw Error("Navigation BRU indisponible sur cet appareil.");
-  window.TaxiContacts.navigateWazeBru(c.id);
+  window.TaxiContacts.navigateWazeBru(c.id,c.status==="planned");
  }else if(isLuxembourgSquare(address)){
   if(typeof window.TaxiContacts.navigateWazeLuxembourg!=="function")throw Error("Navigation Luxembourg indisponible.");
   window.TaxiContacts.navigateWazeLuxembourg(c.id);
@@ -1642,9 +1644,22 @@ function resumeWaze(){
  if(window.TaxiContacts&&typeof window.TaxiContacts.requestWazeReturn==="function")window.TaxiContacts.requestWazeReturn();
 }
 window.addEventListener("taxi-waze-result",e=>safe(()=>{
- const d=e.detail;if(!d||!controller.snapshot().courses.some(c=>c.id===d.courseId&&!c.cancelledAt&&!c.unpaidExplicit&&c.status!=="archived"))return;
- if(d.status==="error")message(d.error||"Waze indisponible : la course reste en cours.",true);
- else if(d.status==="opened"&&d.overlay===false)message("Waze ouvert. Le bouton flottant nécessite une autorisation ; retour manuel possible.");
+ const d=e.detail;
+ const c=d&&controller.snapshot().courses.find(c=>c.id===d.courseId&&!c.cancelledAt&&!c.unpaidExplicit&&["planned","in_progress"].includes(c.status));
+ if(!c)return;
+ const fallback=$("waze-search-fallback");
+ fallback.hidden=true;
+ if(d.status==="error"){
+  const address=c.status==="planned"?c.from:target(c);
+  if(address&&typeof window.TaxiContacts?.navigateWazeSearch==="function"){
+   fallback.hidden=false;fallback.onclick=()=>safe(()=>{
+    const live=controller.snapshot().courses.find(x=>x.id===c.id);
+    if(!live||live.cancelledAt||live.unpaidExplicit||wazeArrivalLeg(live)!==wazeArrivalLeg(c)){fallback.hidden=true;return;}
+    fallback.hidden=true;window.TaxiContacts.navigateWazeSearch(c.id,address);
+   });
+  }
+  message(d.error||"Waze indisponible. La course n’a pas été modifiée.",true);
+ }else if(d.status==="opened"&&d.overlay===false)message("Waze ouvert. Retour manuel possible.");
 }));
 window.addEventListener("taxi-return-active-course",e=>safe(()=>{
  const id=e.detail?.courseId,c=controller.snapshot().courses.find(x=>x.id===id);
@@ -2112,7 +2127,7 @@ function card(c,archived=false,planningDate=null){
  box.append(detail);
  if(!archived&&!c.cancelledAt&&!c.unpaidExplicit&&((c.status==="planned"&&c.from)||(c.status==="in_progress"&&target(c)))){
   const waze=document.createElement("button");waze.type="button";waze.className="planning-waze";
-  waze.textContent=c.status==="planned"?"↗ Waze · Prise en charge":"↗ Waze · Continuer";
+  waze.textContent=c.status==="planned"?"↗ Charger · Waze":"↗ Waze · Continuer";
   waze.dataset.planningWaze=c.id;
   waze.onclick=()=>safe(()=>{const latest=controller.snapshot().courses.find(x=>x.id===c.id);if(latest)launchWaze(latest);});
   box.append(waze);
@@ -2496,7 +2511,7 @@ document.addEventListener("touchend",event=>{
 function show(id){
  const previous=screens.find(e=>!e.hidden)?.id;
  if(id!=="trash")trashPurgeRequest=null;
- if(previous!==id)window.TaxiContacts?.cancelWazeLookup?.();
+ if(previous!==id){window.TaxiContacts?.cancelWazeLookup?.();$("waze-search-fallback").hidden=true;}
  closeMenu();
  if(id==="trash")renderTrash();
  if(id==="saved-places")renderPersonalPlaces();
@@ -2546,7 +2561,7 @@ function show(id){
     editor.append(add,save);
    }
    $('ride-next').textContent=c.status==='in_progress'&&nextStop(c)?'Valider cet arrêt':(c.status==="planned"&&c.driverIsMe===false&&c.driverId?"Chargé par "+c.driverName:actions[c.status])||"Accéder au paiement";$('ride-next').disabled=c.status==="payment_pending";
-   $('waze-reopen').hidden=!(c.status==="planned"&&c.from||c.status==="in_progress"&&target(c));$('waze-reopen').textContent=c.status==="planned"?"Waze — lieu de prise en charge":"Ouvrir Waze";
+   $('waze-reopen').hidden=!(c.status==="planned"&&c.from||c.status==="in_progress"&&target(c));$('waze-reopen').textContent=c.status==="planned"?"Charger · Waze":"Ouvrir Waze";
    $('waze-overlay').hidden=!["planned","loaded","in_progress"].includes(c.status);$('change-destination').hidden=c.status!=="in_progress";
    $("ride-amount-open").hidden=c.status!=="in_progress"||!!c.cancelledAt||!!c.unpaidExplicit;
    $("ride-payment-label").hidden=!$("ride-amount-open").hidden;
@@ -2597,6 +2612,7 @@ function show(id){
  }
  screens.forEach(e=>e.hidden=e.id!==id);
  if(previous!==id&&id==="apps"&&!$("apps-from").value.trim()&&typeof window.TaxiLocation?.requestPosition==="function"&&!locationTarget)$("apps-location")?.click();
+ if(previous!==id&&id==="reservation"&&$("reservation").querySelector("form").elements.orderKind.value==="direct"&&!$("reservation-from").value.trim()&&typeof window.TaxiLocation?.requestPosition==="function"&&!locationTarget)$("reservation-location")?.click();
  if(previous!==id&&id==="direct"&&!$("direct-from").value.trim()&&typeof window.TaxiLocation?.requestPosition==="function"&&!locationTarget)$("direct-location")?.click();
  if(previous!==id&&id==="free-ride"&&!$("free-ride-form").elements.from.value.trim()&&typeof window.TaxiLocation?.requestPosition==="function"&&!locationTarget)$("free-location")?.click();
  document.querySelectorAll('[data-page]').forEach(e=>{if(e.dataset.page===id)e.setAttribute('aria-current','page');else e.removeAttribute('aria-current')});
@@ -2782,7 +2798,7 @@ document.addEventListener("click",e=>{
  if(b.id==="ride-next"){safe(()=>{
   const c=current();if(!c)throw Error("Course inconnue");
   if(c.status==="planned"){loadFromPlanning(c,()=>show("ride"));}
-  else if(c.status==="loaded"){controller.start(c.id);playRideSound("started");activateCourseBubble(current());show("ride");if(target(current()))launchWaze(current());}
+  else if(c.status==="loaded"){controller.start(c.id);playRideSound("started");activateCourseBubble(current());show("ride");if(target(current()))launchWaze(current());else message("Course démarrée. Ajoute une destination pour ouvrir Waze.",true);}
   else if(c.status==="in_progress"){if(nextStop(c)){continueAfterStop(c,c.stopIndex||0,c.routeRevision||0);}else{controller.finish(c.id);if(displayedArrival!==finalArrivalKey(c))playRideSound("arrived");show("payment");}}
   else if(c.status==="awaiting_payment")show("payment");
   else throw Error("Action incompatible avec le statut de la course.");
@@ -3100,18 +3116,21 @@ function acceptGoogleChoice(field,choice,nearby=false){
  const immediate=field.form?.id==="free-ride-form";
  const own=immediate?null:registeredGooglePickupName(choice.label,choice.types,controller.snapshot().hotels);
  if(own)return assignAddress(field,own,choice.placeId,!nearby);
- if(immediate){
-  const label=nearby?"Position actuelle":field.value;
+ if(immediate&&nearby){
+  const label="Position actuelle";
   return assignAddress(field,isReadablePlaceLabel(label)?label:(field.name==="from"?"Départ sélectionné":"Destination sélectionnée"),choice.placeId,!nearby);
  }
- // The limited street-autocomplete exception is transaction-specific.
- if(!nearby&&choice.types?.includes("street_address")&&window.confirm("Cette adresse complète est-elle bien celle donnée par ton client ou que tu connais ?")){
+ // The suggested street address may be used for this course once confirmed.
+ // Other Places labels are transient; keep the driver's own search text with the opaque ID.
+ if(!nearby&&choice.types?.includes("street_address")){
+  if(!window.confirm("Utiliser cette adresse pour cette course ?\n"+choice.label))return false;
   return assignAddress(field,choice.label,choice.placeId);
  }
- const label=window.prompt("Libellé de la course : saisis le nom ou l'adresse que tu connais indépendamment de Google. Pour un aéroport, précise BRU ou CRL. Le lieu choisi sera utilisé pour Waze.",nearby?"":field.value);
+ const label=nearby?window.prompt("Nom ou adresse de ce départ :",field.value):field.value.trim();
  if(label==null)return false;
- if(!isReadablePlaceLabel(label)||label.trim().length>250){message("Saisis un libellé lisible de 250 caractères maximum.",true);return false;}
+ if(!isReadablePlaceLabel(label)){message("Saisis un nom ou une adresse, puis choisis le lieu proposé.",true);return false;}
  return assignAddress(field,label,choice.placeId,!nearby);
+
 }
 function words(value){
  return value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("fr").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
@@ -3344,7 +3363,7 @@ for(const field of document.querySelectorAll("input[name=from],input[name=to],in
  });
 }
 function attachAddressSuggestions(field){
- const save=document.createElement("button");save.type="button";save.textContent="Enregistrer dans Mes lieux";save.dataset.personalPlaceRename="true";
+ const save=document.createElement("button");save.type="button";save.textContent="+ Mes lieux (facultatif)";save.dataset.personalPlaceRename="true";
  save.addEventListener("click",()=>{
   const text=field.value.trim(),ref=fieldPlaceRef(field);
   if(!text){message("Saisis d’abord un lieu ou une adresse.",true);return;}
@@ -3492,7 +3511,11 @@ for(const form of draftForms){
    kindField.value=button.dataset.orderKind;
    kindField.dispatchEvent(new Event("change",{bubbles:true}));
   });
-  kindField.addEventListener("change",renderKind);
+  kindField.addEventListener("change",()=>{
+   renderKind();
+   if(kindField.value==="direct"&&!$("reservation").hidden&&!form.elements.from.value.trim()&&typeof window.TaxiLocation?.requestPosition==="function"&&!locationTarget)$("reservation-location")?.click();
+   else if(kindField.value!=="direct"&&locationTarget?.form===form){locationTarget=null;++locationGeneration;}
+  });
   form.addEventListener("reset",()=>queueMicrotask(renderKind));
   renderKind();
   const legacyForm=$("direct").querySelector("form");

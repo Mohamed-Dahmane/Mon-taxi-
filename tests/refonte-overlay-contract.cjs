@@ -24,7 +24,9 @@ for(const key of ["activeCourse","returnCourse","arrivalCourse"]){
  assert.ok(edits.includes('.remove("'+key+'")'),"Le nettoyage Waze doit effacer "+key+".");
 }
 assert.match(missing,/overlay\.hide\(\)\s*;/,"Le bouton flottant doit disparaître.");
-assert.match(sync,/\}\s*else\s+overlay\.show\(active\)\s*;/,"Une course encore active conserve son bouton flottant.");
+assert.match(sync,/else\s*\{[\s\S]*overlay\.show\(active\)\s*;/,"Une course encore active conserve son bouton flottant.");
+assert.doesNotMatch(sync.slice(0,sync.indexOf("if(!found)")),/\+\+navigationSequence/,"Une sauvegarde normale ne peut plus annuler Waze.");
+assert.match(sync,/TaxiWazeFlow\.routeChanged\(active,navigationCourse,navigationLeg/);
 // The archive biometric cancellation adds a nested block before overlay cleanup.
 const destroy=main.slice(main.indexOf("protected void onDestroy(){"),main.indexOf("@Override public void onBackPressed()"));
 assert.match(destroy,/if\(archivePurgeAuth!=null\)\{[^}]*signal\.cancel\(\);\}/);

@@ -248,7 +248,8 @@ console.log("Destination modifiée et reprise sans double encaissement OK.");
   [{id:"h",status:"in_progress",to:"Sheraton Brussels Airport Hotel"},"Sheraton Brussels Airport Hotel"]
  ]){ctx.ride=ride;vm.runInContext("launchWaze(ride)",ctx);assert.equal(bridgeCalls.at(-1),expected);}
  const native=fs.readFileSync("app/src/main/java/be/montaxi/gestion/TaxiBrusselsAirport.java","utf8");
- assert.match(native,/LATITUDE=50\.897276/);assert.match(native,/LONGITUDE=4\.479053/);
+ assert.match(native,/PICKUP_WAZE_URL="https:\/\/waze\.com\/ul\?ll=50\.897276,4\.479053/);
+ assert.match(native,/LATITUDE=50\.8971906/);assert.match(native,/LONGITUDE=4\.4791818/);
  const lux=fs.readFileSync("app/src/main/java/be/montaxi/gestion/TaxiLuxembourgSquare.java","utf8");assert.match(lux,/LATITUDE=50\.838912/);assert.match(lux,/LONGITUDE=4\.372623/);
  const check=()=>vm.runInContext("checkArrival()",ctx),retry=()=>{now+=16000;check();};
  const emit=(distance,accuracy=10,speed=0,fixTime=10000,t=token,latitude=50.897276,longitude=4.479053)=>events["taxi-arrival"]({detail:{token:t,distance,accuracy,speed,fixTime,latitude,longitude}});

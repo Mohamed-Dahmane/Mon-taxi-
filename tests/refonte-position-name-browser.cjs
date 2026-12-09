@@ -34,7 +34,7 @@ try{for(const width of require("./refonte-browser-widths.cjs")){
   assert.deepEqual(await menu.locator('[data-place-provider="google-places"]').evaluateAll(es=>es.map(e=>e.dataset.placeKind)),["Adresse","Établissement / enseigne","Hôtel","Institution"]);
   assert.equal(await menu.locator('[data-place-attribution="google-places"]').innerText(),"Google Maps");
   assert.equal(await buttons.count(),5);
-  if(select){await menu.locator('[data-place-kind="Institution"]').click();assert.equal(await field.inputValue(),"Institution indiquée par le client");}
+  if(select){await menu.locator('[data-place-kind="Institution"]').click();assert.equal(await field.inputValue(),"Central");}
   await field.fill("");await field.press("Escape");
  };
  for(const screen of ["reservation","direct"]){
@@ -68,7 +68,7 @@ try{for(const width of require("./refonte-browser-widths.cjs")){
  await toMenu.locator('[data-place-provider="google-places"]').first().waitFor();
  assert.deepEqual(await toMenu.locator('[data-place-provider="google-places"]').allTextContents(),[5,4,3,2].map(i=>placeResults[i].label));
  await toMenu.locator('[data-place-provider="google-places"]').first().click();
- assert.equal(await to.inputValue(),"Central");
+ assert.equal(await to.inputValue(),"Rue Centrale 16, Bruxelles");
  await to.fill("");
  await page.evaluate(()=>googleSearchResponse={results:[{label:"50.85, 4.35"},{placeId:"street-test",label:"Rue de la Loi 16, Bruxelles",types:["street_address"]}],ok:true});
  const form=page.locator('#free-ride-form'),field=form.locator('[name=from]'),position=form.getByRole("button",{name:"Position actuelle",exact:true});
@@ -76,7 +76,7 @@ try{for(const width of require("./refonte-browser-widths.cjs")){
  const googleChoice=form.locator('[data-place-provider="google-places"]');
  await googleChoice.waitFor();assert.equal(await googleChoice.innerText(),"Rue de la Loi 16, Bruxelles");assert.equal(await googleChoice.count(),1);
  assert.equal(await form.locator('[data-place-attribution="google-places"]').innerText(),"Google Maps");
- await googleChoice.click();assert.equal(await field.inputValue(),"Rue de la Loi");
+ await googleChoice.click();assert.equal(await field.inputValue(),"Rue de la Loi 16, Bruxelles");
  await page.evaluate(()=>googleSearchResponse={results:[],ok:false});
  await field.fill("Adresse inconnue");
  await form.getByText("Google Places indisponible — saisie manuelle possible.").waitFor();
@@ -144,7 +144,8 @@ try{for(const width of require("./refonte-browser-widths.cjs")){
  await destination.locator('xpath=following-sibling::div[@data-address-suggestions][1]').locator('[data-place-kind="Institution"]').click();
  await page.locator("#destination-launch").click();
  const routed=await page.evaluate(()=>JSON.parse(localStorage.getItem("mon-taxi-android-refonte:v1")).state.courses.at(-1));
- assert.equal(routed.to,"Institution indiquée par le client");
+ assert.equal(routed.to,"Central");
+ assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem("mon-taxi-android-refonte:v1")).state.savedPlaces||[]),[]);
  assert.equal(routed.placeRefs.to,"institution-google");
  assert.doesNotMatch(JSON.stringify(routed),/Central Institution, Bruxelles|50\.85/);
  assert.deepEqual(await page.evaluate(()=>navCalls.at(-1)),{id:routed.id,placeId:"institution-google"});

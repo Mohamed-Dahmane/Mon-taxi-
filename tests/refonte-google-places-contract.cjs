@@ -51,7 +51,8 @@ assert.match(bridge,/navigateWazePlace/);
 assert.match(bridge,/appendQueryParameter\("ll",coordinates\)/);
 const googleNavigation=bridge.slice(bridge.indexOf("public void navigateWazePlace"),bridge.indexOf("private void openWaze"));
 assert.doesNotMatch(googleNavigation,/appendQueryParameter\("q"/);
-assert.match(googleNavigation,/seq!=navigationSequence/);
+assert.match(googleNavigation,/currentWaze\(courseId,seq\)/);
+assert.match(bridge,/seq==navigationSequence/);
 assert.match(native,/checkTaxiArrivalPlace/);
 // A selected precise access must win over the generic Brussels Airport GPS fallback.
 const arrivalBlock=ui.slice(ui.indexOf('function checkArrival(){'),ui.indexOf('function arrivalSampleValid('));
