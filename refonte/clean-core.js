@@ -476,6 +476,28 @@ function makeCore(){
   if(!["drivers","contacts"].includes(kind))return [];
   return s[kind].filter(p=>p.id!==item.id&&personMatches(p,item)&&!(item.separateFrom||[]).includes(personIdentity(p))&&!(p.separateFrom||[]).includes(personIdentity(item)));
  }
+ function hotelContactHotelIds(s,source){
+  return [...new Set(s.contacts.filter(row=>
+   row.id===source.id||
+   (source.driverId&&row.driverId
+    ?source.driverId===row.driverId
+    :(!source.driverId&&!row.driverId&&source.nativeId&&source.nativeId===row.nativeId)||
+     (nameKey(source.name)===nameKey(row.name)&&phoneKey(source.phone)===phoneKey(row.phone)))
+  ).map(row=>row.hotelId))];
+ }
+ function linkHotelContact(s,sourceId,links){
+  const source=s.contacts.find(row=>row.id===sourceId);
+  if(!source||!Array.isArray(links)||!links.length)throw Error("Choisis un contact et au moins un hôtel.");
+  const occupied=new Set(hotelContactHotelIds(s,source));
+  let next=s;
+  for(const {hotelId,id} of links){
+   if(!s.hotels.some(h=>h.id===hotelId)||occupied.has(hotelId))throw Error("Cet hôtel est introuvable ou ce contact y est déjà enregistré.");
+   if(next.contacts.some(c=>c.id===id))throw Error("Identifiant de contact déjà utilisé.");
+   next=saveDirectory(next,"contacts",{id,hotelId,name:source.name,phone:source.phone,driverId:source.driverId},"keep");
+   occupied.add(hotelId);
+  }
+  return next;
+ }
  function saveDirectory(s,kind,item,decision){
   if(!["hotels","contacts","drivers"].includes(kind)||!item||!validId(item.id))throw Error("Élément inconnu");
   const list=s[kind],existing=list.find(p=>p.id===item.id);
@@ -781,7 +803,7 @@ function makeCore(){
   if(s.courses.some(c=>c.status==="payment_pending"||c.refundPending))throw Error("Sauvegarde contenant un paiement incertain : restauration interdite.");
   return s;
  }
- return {cashActual,correctCash,saveRecurring,importRecurring,reviseRecurring,suspendRecurring,removeRecurring,recurringTotal,saveExpense,removeExpense,periodTotals,savePersonalPlace,importPersonalPlaces,removePersonalPlace,nearbyPersonalPlaces,saveSavedPlace,migrateSavedPlaces,locationKey,locationPoint,parseWazePoint,savedPlaceRef,parseSavedPlaceRef,archivedMatches,validPlaceId,withPlaceRefs,defaultAirportCommission,commissionMessage,commissionMessageKey,doubleTreeOrder,doubleTreePot,saveFreeCommission,removeFreeCommission,directoryMatches,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,saveRideAmount,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,addAppReceipt,appReceiptTotals,setFixed,fixedRows,saveFixedRow,removeFixedRow,dayTotals,monthTotals,monthToDate,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory};
+ return {cashActual,correctCash,saveRecurring,importRecurring,reviseRecurring,suspendRecurring,removeRecurring,recurringTotal,saveExpense,removeExpense,periodTotals,savePersonalPlace,importPersonalPlaces,removePersonalPlace,nearbyPersonalPlaces,saveSavedPlace,migrateSavedPlaces,locationKey,locationPoint,parseWazePoint,savedPlaceRef,parseSavedPlaceRef,archivedMatches,validPlaceId,withPlaceRefs,defaultAirportCommission,commissionMessage,commissionMessageKey,doubleTreeOrder,doubleTreePot,saveFreeCommission,removeFreeCommission,directoryMatches,hotelContactHotelIds,linkHotelContact,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,saveRideAmount,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,addAppReceipt,appReceiptTotals,setFixed,fixedRows,saveFixedRow,removeFixedRow,dayTotals,monthTotals,monthToDate,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory};
 }
 if(typeof module==='object'&&module.exports)module.exports=makeCore();
 else if(typeof window!=='undefined')window.TaxiCleanCore=makeCore();

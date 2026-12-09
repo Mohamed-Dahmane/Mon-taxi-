@@ -1134,6 +1134,64 @@ function renderStandardImport(){
  });panel.append(confirmButton);
  const cancel=document.createElement("button");cancel.type="button";cancel.textContent="Vider la sélection";cancel.onclick=()=>{standardStage=[];renderStandardImport();};panel.append(cancel);
 }
+function contactHotelsPanel(contact,state){
+ const panel=document.createElement("section"),title=document.createElement("h4"),list=document.createElement("ul");
+ const options=document.createElement("details"),toggle=document.createElement("summary"),form=document.createElement("form");
+ const searchLabel=document.createElement("label"),search=document.createElement("input"),results=document.createElement("div");
+ const selected=document.createElement("p"),add=document.createElement("button");
+ const linked=new Set(window.TaxiCleanCore.hotelContactHotelIds(state,contact));
+ const label=h=>[hotelLabel(h),h.alias&&h.name,h.address||"Adresse non renseignée"].filter(Boolean).join(" · ");
+ const pending=new Set(),available=state.hotels.filter(h=>!linked.has(h.id));
+ panel.id="contact-linked-hotels";title.textContent="Hôtels de ce contact";title.tabIndex=-1;panel.append(title);
+ for(const hotel of state.hotels.filter(h=>linked.has(h.id))){
+  const li=document.createElement("li");li.textContent=label(hotel);list.append(li);
+ }
+ panel.append(list);
+ if(!available.length)return panel;
+ toggle.textContent="Ajouter des hôtels";
+ options.className="directory-options";options.append(toggle,form);
+ searchLabel.className="field";searchLabel.textContent="Rechercher un hôtel ou un pseudo";
+ search.type="search";search.inputMode="search";search.autocomplete="off";searchLabel.append(search);
+ results.className="person-suggestions";results.setAttribute("aria-label","Hôtels disponibles");
+ selected.className="muted";selected.setAttribute("role","status");
+ add.type="submit";add.className="primary";
+ function refresh(){
+  const found=available.filter(h=>addressWordsMatch(search.value,[h.name,h.alias,h.address,h.code].filter(Boolean).join(" ")))
+   .sort((a,b)=>hotelLabel(a).localeCompare(hotelLabel(b),"fr-BE"));
+  results.replaceChildren();
+  for(const hotel of found.slice(0,8)){
+   const button=document.createElement("button");button.type="button";button.textContent=label(hotel);
+   button.dataset.hotelId=hotel.id;
+   button.setAttribute("aria-pressed",String(pending.has(hotel.id)));
+   button.onmousedown=e=>e.preventDefault();
+   button.onclick=()=>{
+    if(pending.has(hotel.id))pending.delete(hotel.id);else pending.add(hotel.id);
+    button.setAttribute("aria-pressed",String(pending.has(hotel.id)));
+    closeAddressKeyboard(search);refreshSelection();
+   };
+   results.append(button);
+  }
+  if(!found.length)results.textContent="Aucun nouvel hôtel correspondant.";
+ }
+ function refreshSelection(){
+  const names=available.filter(h=>pending.has(h.id)).map(h=>hotelLabel(h));
+  selected.textContent=names.length?"Sélection : "+names.join(", "):"";
+  selected.hidden=!names.length;add.disabled=!names.length;
+  add.textContent=names.length>1?"Ajouter ces "+names.length+" hôtels":"Ajouter cet hôtel";
+ }
+ search.oninput=refresh;
+ search.onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing){e.preventDefault();closeAddressKeyboard(search);}};
+ form.onsubmit=e=>{e.preventDefault();safe(()=>{
+  if(!pending.size)return;
+  const count=pending.size;
+  controller.linkHotelContact(contact.id,[...pending].map(hotelId=>({hotelId,id:newId()})));
+  renderDirectory();
+  $("contact-linked-hotels")?.querySelector("h4")?.focus({preventScroll:true});
+  message(count===1?"Contact ajouté à cet hôtel.":"Contact ajouté à ces "+count+" hôtels.");
+ });};
+ form.append(searchLabel,results,selected,add);
+ panel.append(options);refresh();refreshSelection();return panel;
+}
 let directoryVehicle="";
 function renderDirectory(){
  const s=controller.snapshot();
@@ -1160,6 +1218,7 @@ function renderDirectory(){
   return hotelLabel(hotel)+(names.length?" ("+names.join(", ")+")":"");
  };
  selectOptions($('contact-hotel'),s.hotels.map(h=>({...h,name:hotelOptionLabel(h,s)})),"Choisir un hôtel");
+ syncContactHotelPicker(s);
  renderStandardImport();
  const hotelId=$('contact-hotel').value,hotel=s.hotels.find(h=>h.id===hotelId);
  $('contact-list-title').textContent=hotel?"Contacts — "+hotel.name:"Tous les contacts des hôtels";
@@ -1236,7 +1295,10 @@ function renderDirectory(){
    const phone=document.createElement("p");phone.className="directory-phone";phone.textContent=item.phone;detail.append(phone);
    if(item.otherPhones?.length){const other=document.createElement("p");other.className="muted";other.textContent=item.otherPhones.join(" · ");detail.append(other);}
    const actions=document.createElement("div");actions.className="directory-contact-actions";actions.append(localButton("SMS","sms",kind,id),localButton("Appeler","call",kind,id));detail.append(actions);
-   const meta=document.createElement("p");meta.className="muted";meta.textContent=kind==="contacts"?(s.hotels.find(h=>h.id===item.hotelId)?.name||""):driverVehicleLabels[driverService(item).category]+" · "+(driverService(item).availability.day&&driverService(item).availability.night?"Jour et nuit":driverService(item).availability.day?"Jour":"Nuit")+" · Priorité "+driverRank(item,s.contacts);detail.append(meta);
+   if(kind==="contacts")detail.append(contactHotelsPanel(item,s));
+   else{
+    const meta=document.createElement("p");meta.className="muted";meta.textContent=driverVehicleLabels[driverService(item).category]+" · "+(driverService(item).availability.day&&driverService(item).availability.night?"Jour et nuit":driverService(item).availability.day?"Jour":"Nuit")+" · Priorité "+driverRank(item,s.contacts);detail.append(meta);
+   }
   }else{
    const meta=document.createElement("p");meta.textContent=[item.alias&&item.name,item.code,item.address].filter(Boolean).join(" · ");
    if(meta.textContent)detail.append(meta);
@@ -1263,6 +1325,7 @@ document.querySelectorAll("[data-driver-period]").forEach(b=>b.addEventListener(
 $("add-driver").addEventListener("click",()=>safe(()=>{if(contactRequest)throw Error("Sélection déjà ouverte.");clearPerson();editPerson("drivers",{id:newId(),name:"",phone:"",nativeId:"",category:"car",availability:{day:true,night:true}});}));
 const hotelCatalog=JSON.parse($("brussels-hotel-data")?.textContent||"[]");
 let hotelCatalogChoice=null;
+let returnToContactsAfterHotel=false;
 const pendingHotelDrivers=new Set();
 function renderHotelApporteurs(){
  const state=controller.snapshot(),root=$("hotel-apporteur-list"),query=$("hotel-apporteur-query").value;
@@ -1288,16 +1351,130 @@ function catalogNameKey(value){
  if(/^nh (?:collection|atlanta|collection atlanta)$/.test(normalized))return "nh atlanta";
  return normalized;
 }
+const contactHotelSearch=$("contact-hotel-search"),contactHotelSuggestions=$("contact-hotel-suggestions"),contactHotelStatus=$("contact-hotel-status");
+let preservingHotelQuery=false;
+function setContactHotelStatus(text){
+ contactHotelStatus.textContent=text;contactHotelStatus.hidden=!text;
+}
+function syncContactHotelPicker(state){
+ const current=state.hotels.find(row=>row.id===$("contact-hotel").value);
+ if(!preservingHotelQuery){
+  contactHotelSearch.value=current?hotelLabel(current):"";
+  contactHotelSuggestions.replaceChildren();
+ }
+ $("contact-hotel-clear").hidden=!current&&!contactHotelSearch.value.trim();
+ $("contact-hotel-edit-address").hidden=!current||!!current.address;
+ $("contact-hotel-picker-actions").hidden=$("contact-hotel-clear").hidden&&$("contact-hotel-edit-address").hidden;
+ setContactHotelStatus(current?[current.address||"Adresse non renseignée",hotelContactSummary(current,state)].join(" · "):"");
+}
+function existingHotelForCatalog([catalogId,name,address],hotels){
+ const byId=hotels.find(h=>h.catalogId===catalogId);
+ if(byId)return byId;
+ const key=catalogNameKey(name);
+ if(!key)return null;
+ const candidates=hotels.filter(h=>catalogNameKey(h.name)===key||catalogNameKey(h.alias)===key);
+ if(!candidates.length)return null;
+ const exact=candidates.find(h=>h.address&&directoryKey(h.address).trim()===directoryKey(address).trim());
+ // If there are multiple intentionally separate directory identities, never pick one.
+ if(exact&&candidates.length===1)return exact;
+ if(candidates.length===1&&!candidates[0].address)return candidates[0];
+ if(candidates.length===1&&candidates[0].address&&address&&
+    addressWordsMatch(candidates[0].address,address)&&addressWordsMatch(address,candidates[0].address))return candidates[0];
+ return null;
+}
+function chooseHotelCatalogItem(item,returnToContacts=false){
+ const [catalogId,name,address]=item,hotels=controller.snapshot().hotels;
+ if(!address)throw Error("Le catalogue ne contient pas l’adresse de cet hôtel.");
+ const existing=existingHotelForCatalog(item,hotels);
+ const homonyms=hotels.filter(h=>catalogNameKey(h.name)===catalogNameKey(name)||catalogNameKey(h.alias)===catalogNameKey(name));
+ if(!existing&&homonyms.length>1)throw Error("Plusieurs fiches existent déjà pour cet hôtel. Choisis l’adresse du répertoire.");
+ if(returnToContacts&&existing?.address){setContactHotel(existing.id);return;}
+ if(returnToContacts)openDirectoryTab("hotels");
+ returnToContactsAfterHotel=returnToContacts;
+ hotelCatalogChoice=catalogId;
+ openHotelEditor({...existing,name:existing?.name||name,address:existing?.address||address});
+ $("hotel-options").open=true;
+ $("hotel-alias").focus();
+}
+function setContactHotel(id){
+ const select=$("contact-hotel");
+ select.value=id;select.dispatchEvent(new Event("change",{bubbles:true}));
+ closeAddressKeyboard(contactHotelSearch);
+}
+function renderContactHotelSuggestions(){
+ const state=controller.snapshot(),query=contactHotelSearch.value.trim();
+ const sort=(a,b)=>Number(directoryKey(b.name).startsWith(directoryKey(query)))-Number(directoryKey(a.name).startsWith(directoryKey(query)))||a.name.localeCompare(b.name,"fr-BE");
+ const local=state.hotels.filter(h=>addressWordsMatch(query,[h.name,h.alias,h.address,h.code].filter(Boolean).join(" ")))
+  .map(h=>({id:h.id,name:hotelLabel(h),detail:[h.address||"Adresse non renseignée",hotelContactSummary(h,state)].join(" · ")})).sort(sort);
+ const catalog=(!query?[]:hotelCatalog.filter(item=>{
+  const [id,name,address]=item;
+  if(!id||!address||!addressWordsMatch(query,name+" "+address)||existingHotelForCatalog(item,state.hotels))return false;
+  const matches=state.hotels.filter(h=>catalogNameKey(h.name)===catalogNameKey(name)||catalogNameKey(h.alias)===catalogNameKey(name));
+  // An ambiguous existing name must be resolved from the local directory, not by making another record.
+  return matches.length<2;
+ }).map(item=>({name:item[1],detail:item[2],item}))).sort(sort);
+ const choices=[...local.slice(0,6),...catalog.slice(0,local.length?3:6)];
+ const catalogSeen=new Set();
+ contactHotelSuggestions.replaceChildren();
+ for(const choice of choices){
+  if(choice.item){
+   const key=catalogNameKey(choice.name)+"|"+placeModel.locationKey(choice.detail);
+   if(catalogSeen.has(key))continue;
+   catalogSeen.add(key);
+  }
+  const button=document.createElement("button"),detail=document.createElement("small");
+  button.type="button";button.textContent=choice.item?"Ajouter "+choice.name:choice.name;
+  detail.textContent=choice.detail;button.append(detail);
+  button.onmousedown=e=>e.preventDefault();
+  button.onclick=e=>{
+   e.preventDefault();safe(()=>{
+    if(choice.id){setContactHotel(choice.id);return;}
+    chooseHotelCatalogItem(choice.item,true);
+   });
+  };
+  contactHotelSuggestions.append(button);
+ }
+ if(catalogSeen.size){
+  const credit=document.createElement("small");
+  credit.className="muted";credit.textContent="Catalogue local · © OpenStreetMap / visit.brussels";contactHotelSuggestions.append(credit);
+ }
+ if(!choices.length&&query)setContactHotelStatus("Aucun hôtel trouvé dans le répertoire ou le catalogue local.");
+}
+contactHotelSearch.oninput=()=>{
+ const select=$("contact-hotel");
+ if(select.value){
+  preservingHotelQuery=true;try{select.value="";select.dispatchEvent(new Event("change",{bubbles:true}));}finally{preservingHotelQuery=false;}
+ }
+ setContactHotelStatus("");$("contact-hotel-clear").hidden=!contactHotelSearch.value.trim();
+ $("contact-hotel-picker-actions").hidden=$("contact-hotel-clear").hidden;
+ renderContactHotelSuggestions();
+};
+contactHotelSearch.onfocus=()=>{
+ if($("contact-hotel").value)contactHotelSearch.select();
+ else renderContactHotelSuggestions();
+};
+contactHotelSearch.onkeydown=e=>{if(e.key==="Escape")contactHotelSuggestions.replaceChildren();};
+$("contact-hotel-picker").addEventListener("focusout",e=>{if(!$("contact-hotel-picker").contains(e.relatedTarget))contactHotelSuggestions.replaceChildren();});
+$("contact-hotel-clear").onclick=()=>setContactHotel("");
+$("contact-hotel-edit-address").onclick=()=>safe(()=>{
+ const state=controller.snapshot(),hotel=state.hotels.find(h=>h.id===$("contact-hotel").value);
+ if(!hotel)return;
+ const candidates=hotelCatalog.filter(([,name,address])=>address&&catalogNameKey(hotel.name)===catalogNameKey(name));
+ const address=candidates.length===1?candidates[0][2]:"";
+ openDirectoryTab("hotels");openHotelEditor({...hotel,address:hotel.address||address});$("hotel-options").open=true;
+ returnToContactsAfterHotel=true;
+ $("hotel-address").focus();
+});
+function catalogHotelsMatching(query){
+ return query.trim()?hotelCatalog.filter(([,name,address])=>address&&addressWordsMatch(query,name+" "+address)):[];
+}
 function renderHotelCatalog(){
- const query=words($("hotel-catalog-search").value);
+ const query=$("hotel-catalog-search").value.trim();
  const select=$("hotel-catalog-results");
  select.replaceChildren();
  $("hotel-catalog-choose").disabled=true;
- if(query.join("").length<2){$("hotel-catalog-status").textContent="Tape au moins deux lettres.";return;}
- const matches=hotelCatalog.filter(([,name])=>{
-  const parts=words(name);
-  return query.every(prefix=>parts.some(part=>part.startsWith(prefix)));
- });
+ if(!query){$("hotel-catalog-status").textContent="Tape un nom ou une adresse.";return;}
+ const matches=catalogHotelsMatching(query);
  for(const [id,name,address] of matches.slice(0,40)){
   select.add(new Option([name,address].filter(Boolean).join(" · "),id));
  }
@@ -1451,6 +1628,7 @@ function openHotelEditor(item){
  renderHotelContactChoices(controller.snapshot(),item.defaultContactId?"contact:"+item.defaultContactId:"");
  $("hotel-contact-name").value="";$("hotel-contact-phone").value="";
  $("hotel-name").value=item.name||"";
+ $("hotel-name-catalog-choices").replaceChildren();
  $("hotel-alias").value=item.alias||"";
  $("hotel-code").value=item.code||"";
  $("hotel-address").value=item.address||"";
@@ -1463,14 +1641,20 @@ $("hotel-catalog-search").oninput=renderHotelCatalog;
 $("hotel-catalog-results").onchange=()=>{$("hotel-catalog-choose").disabled=!$("hotel-catalog-results").value;};
 $("hotel-catalog-choose").onclick=()=>safe(()=>{
  const item=hotelCatalog.find(([id])=>id===$("hotel-catalog-results").value);
- if(!item)return;
- const [catalogId,name,address]=item;
- const hotels=controller.snapshot().hotels;
- const key=catalogNameKey(name);
- const matches=hotels.filter(h=>key?catalogNameKey(h.name)===key:directoryKey(h.name)===directoryKey(name));
- const existing=hotels.find(h=>h.catalogId===catalogId)||(matches.length===1?matches[0]:null);
- hotelCatalogChoice=catalogId;
- openHotelEditor({...existing,name:existing?.name||name,address:existing?.address||address});
+ if(item)chooseHotelCatalogItem(item);
+});
+$("hotel-name").addEventListener("input",()=>{
+ if(hotelEdit)return;
+ const previous=hotelCatalog.find(([id])=>id===hotelCatalogChoice);
+ if(previous&&$("hotel-address").value===previous[2])$("hotel-address").value="";
+ hotelCatalogChoice=null;
+ const query=$("hotel-name").value,host=$("hotel-name-catalog-choices");
+ showPersonSuggestions(host,query,catalogHotelsMatching(query).map(item=>({name:item[1],address:item[2],detail:item[2],item})),choice=>safe(()=>{
+  // Keep the user's unsaved pseudo when refining the catalogue match.
+  const alias=$("hotel-alias").value;
+  chooseHotelCatalogItem(choice.item,returnToContactsAfterHotel);
+  if(alias&&!$("hotel-alias").value)$("hotel-alias").value=alias;
+ }));
 });
 function renderDriverContactChoices(state,hotelId){
  const choice=$("hotel-driver-choice"),previous=choice.value;
@@ -1527,7 +1711,8 @@ function openDirectoryCommunication(item,kind,action,host=$("directory-detail"))
  panel.append(title,label,body,send,cancel);host.append(panel);panel.scrollIntoView({block:"nearest"});
 }
 function resetHotel(){
- hotelEdit=null;hotelCatalogChoice=null;
+ hotelEdit=null;hotelCatalogChoice=null;returnToContactsAfterHotel=false;
+ $("hotel-name-catalog-choices").replaceChildren();
  $("hotel-form").reset();$("hotel-options").open=false;$("hotel-default-options").open=true;resetHotelApporteurs();
  renderHotelContactChoices(controller.snapshot(),"");
  $("hotel-form-title").textContent="Ajouter un hôtel";$("hotel-cancel").hidden=true;
@@ -1564,6 +1749,7 @@ $('add-contact').addEventListener("click",()=>safe(()=>{
 }));
 $('hotel-form').addEventListener("submit",e=>{e.preventDefault();safe(()=>{
  const state=controller.snapshot(),old=state.hotels.find(h=>h.id===hotelEdit);
+ if(hotelCatalogChoice&&!$("hotel-address").value.trim())throw Error("Renseigne l’adresse de cet hôtel avant d’enregistrer.");
  const id=old?.id||newId(),[type,selectedId]=$("hotel-primary-contact").value.split(":");
  const contact=type==="contact"?state.contacts.find(item=>item.id===selectedId&&item.hotelId===id):null;
  if(type==="contact"&&!contact)throw Error("Contact introuvable.");
@@ -1578,7 +1764,9 @@ $('hotel-form').addEventListener("submit",e=>{e.preventDefault();safe(()=>{
  controller.saveHotel({...old,id,name:$("hotel-name").value,alias:$("hotel-alias").value,
   code:$("hotel-code").value,address:$("hotel-address").value,catalogId:hotelCatalogChoice||old?.catalogId,
   defaultContactId:contact?.id||null},newContact,[...pendingHotelDrivers].map(driverId=>({driverId,id:newId()})));
+ const returnToContacts=returnToContactsAfterHotel;
  resetHotel();renderDirectory();
+ if(returnToContacts){openDirectoryTab("contacts");setContactHotel(id);message("Hôtel enregistré.");return;}
  const saved=[...$("hotels-list").querySelectorAll(".directory-name")].find(row=>row.dataset.dirId===id);
  saved?.scrollIntoView({block:"nearest"});
  message("Hôtel enregistré.");
@@ -3042,7 +3230,11 @@ document.addEventListener("click",e=>{
   else throw Error("Action incompatible avec le statut de la course.");
  });return;}
  if(b.dataset.dirAction){safe(()=>directoryAction(b));return;}
- if(b.id==="hotel-cancel"){resetHotel();return;}
+ if(b.id==="hotel-cancel"){
+  const returnToContacts=returnToContactsAfterHotel;resetHotel();
+  if(returnToContacts)openDirectoryTab("contacts");
+  return;
+ }
  if(b.id==="person-cancel"){clearPerson();return;}
  if(b.id==="pick-contact"||b.id==="pick-driver"){safe(()=>pickPerson(b.id==="pick-contact"?"contacts":"drivers"));return;}
  if(b.id==="directory-delete-cancel"){clearDelete();return;}
@@ -3578,7 +3770,7 @@ function suggest(input,choices,accept,addressSearch=false,isEnabled=()=>true){
  close.refresh=display;
  return close;
 }
-for(const select of document.querySelectorAll("select[name=hotelId]:not([hidden]),#contact-hotel")){
+for(const select of document.querySelectorAll("select[name=hotelId]:not([hidden])")){
  const search=document.createElement("input");
  search.type="search";search.placeholder="Rechercher : "+select.labels[0].textContent;
  search.setAttribute("aria-label",search.placeholder);

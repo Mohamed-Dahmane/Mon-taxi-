@@ -52,7 +52,8 @@ app.saveDirectory("drivers",{id:"tx-b",name:"Tx Van Éric",phone:"+32470000004",
   assert.equal(await p.locator("#hotel-primary-contact").inputValue(),"contact:"+added.id);
   await p.locator("#hotel-form button[type=submit]").click();
   await p.locator("[data-directory-tab=contacts]").click();
-  await p.locator("#contact-hotel").selectOption("bloom");
+  await p.locator("#contact-hotel-search").fill("bloom");
+  await p.locator("#contact-hotel-suggestions").getByRole("button",{name:/^Bloom/}).click();
   await p.locator("#directory-contacts .hotel-actions-menu summary").click();
   await p.locator("#add-contact").click();
   await name.fill("elise");

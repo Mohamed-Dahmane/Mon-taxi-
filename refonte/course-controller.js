@@ -101,6 +101,7 @@ function create(core,sumupEvent,storage){
       commit(next);
     },
     saveDirectory(kind,item,decision){commit(core.saveDirectory(state,kind,clone(item),decision));},
+    linkHotelContact(sourceId,links){commit(core.linkHotelContact(state,sourceId,clone(links)));},
     removeDirectory(kind,id){commit(core.removeDirectory(state,kind,id));},
     setDriverPriority(id,priorityClass){
       const driver=state.drivers.find(row=>row.id===id);

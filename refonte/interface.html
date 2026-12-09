@@ -128,6 +128,7 @@ main:has(#main-menu:not([hidden])) > :not(header):not(#main-menu){display:none}
 .person-suggestions{display:grid;gap:4px;grid-column:1/-1;max-height:min(33dvh,264px);overflow:auto}
 .person-suggestions:empty{display:none}
 .person-suggestions>button{min-height:48px;text-align:left;padding:4px 8px;overflow-wrap:anywhere}
+#contact-linked-hotels .person-suggestions>button[aria-pressed=true]{border-color:var(--focus);box-shadow:inset 0 0 0 1px var(--focus);font-weight:700}
 .person-suggestions small{display:block;color:var(--muted)}
 .address-choice-row{display:grid;grid-template-columns:minmax(0,1fr) 48px;grid-template-areas:"input star" "suggestions suggestions";align-items:center;gap:6px;min-width:0}
 .address-choice-row input{grid-area:input;min-width:0;width:100%}
@@ -236,7 +237,7 @@ button{padding:7px 10px;font-size:.94rem;line-height:1.25}
   ["osm:node/2387387547", "Gresham Belson Hotel", ""],
   ["osm:node/11058158638", "Harmon House", "Chaussée de Charleroi - Charleroise Steenweg 50"],
   ["osm:way/972265765", "Hilton Brussels Grand-Place", "Carrefour de l'Europe, 3, 1000 Bruxelles"],
-  ["osm:node/544426591", "Hilton Garden Inn Brussels City Centre", ""],
+  ["osm:node/544426591", "Hilton Garden Inn Brussels City Centre", "Rue Berckmans 128, 1060 Saint-Gilles"],
   ["osm:node/335380141", "Holiday Inn Brussels-Schuman", ""],
   ["osm:node/3322061871", "Holiday Inn Express", ""],
   ["osm:way/306856679", "Hotel Aris", "Rue du Marché aux Herbes - Grasmarkt 78;80"],
@@ -1037,13 +1038,14 @@ input,textarea,select{scroll-margin-block:12px}
 <details class="directory-options" id="hotel-catalog"><summary>Rechercher un hôtel de Bruxelles</summary>
 <label for="hotel-catalog-search">Nom de l’hôtel</label><input id="hotel-catalog-search" type="search" autocomplete="off" placeholder="Tape les premières lettres">
 <label for="hotel-catalog-results">Résultats</label><select id="hotel-catalog-results" size="5"></select>
-<p id="hotel-catalog-status" class="muted" role="status">Tape au moins deux lettres.</p>
+<p id="hotel-catalog-status" class="muted" role="status">Tape un nom ou une adresse.</p>
 <button type="button" id="hotel-catalog-choose" disabled>Choisir cet hôtel</button>
-<p class="muted">Données <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap (ODbL)</a> · <a href="https://opendata.brussels.be/explore/assets/lieux_culturels_touristiques_evenementiels_visitbrussels_vbx/">Ville de Bruxelles / Visit.Brussels (CC BY 4.0)</a>.</p>
+<p class="muted">Données <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap (ODbL)</a> · <a href="https://opendata.brussels.be/explore/assets/lieux_culturels_touristiques_evenementiels_visitbrussels_vbx/">Ville de Bruxelles / Visit.Brussels (CC BY 4.0)</a> · <a href="https://www.hilton.com/fr/hotels/brugigi-hilton-garden-inn-brussels-city-centre/hotel-location/">Adresse Hilton Garden Inn</a>.</p>
 </details>
 <form id="hotel-form" class="card">
 <h3 id="hotel-form-title" tabindex="-1">Ajouter un hôtel</h3>
-<label class="field">Nom de l’hôtel<input id="hotel-name" maxlength="160" required></label>
+<label class="field">Nom de l’hôtel<input id="hotel-name" maxlength="160" autocomplete="off" required></label>
+<div id="hotel-name-catalog-choices" class="person-suggestions" aria-label="Hôtels du catalogue bruxellois"></div>
 <label class="field">Pseudo<input id="hotel-alias" maxlength="160"></label>
 <section id="hotel-saved-contacts" aria-labelledby="hotel-saved-contacts-title" hidden>
 <h4 id="hotel-saved-contacts-title">Contacts de l’hôtel</h4>
@@ -1091,7 +1093,17 @@ input,textarea,select{scroll-margin-block:12px}
 </style>
 <label for="hotels-sort">Classement</label><select id="hotels-sort"><option value="priority">Prioritaire (manuel)</option><option value="az">Alphabétique A → Z</option><option value="za">Alphabétique Z → A</option></select><p id="hotels-empty">Aucun hôtel enregistré.</p><div id="hotels-list" class="directory-names"></div></section>
 <section id="directory-contacts" hidden><h3>Personnes de contact (hôtel)</h3><input type="search" id="contacts-search" aria-label="Rechercher un contact" placeholder="Nom ou téléphone" autocomplete="off">
-<div class="field"><label for="contact-hotel">Hôtel associé</label><select id="contact-hotel"></select></div>
+<div class="field" id="contact-hotel-picker">
+<label for="contact-hotel-search">Hôtel associé</label>
+<input id="contact-hotel-search" type="search" inputmode="search" autocomplete="off" placeholder="Nom, pseudo ou adresse de l’hôtel">
+<div id="contact-hotel-suggestions" class="person-suggestions" aria-label="Hôtels proposés"></div>
+<p id="contact-hotel-status" class="muted" role="status" hidden></p>
+<div class="catalogue-tabs" id="contact-hotel-picker-actions" hidden>
+<button type="button" id="contact-hotel-clear" hidden>Tous les hôtels</button>
+<button type="button" id="contact-hotel-edit-address" hidden>Renseigner l’adresse</button>
+</div>
+<select id="contact-hotel" aria-label="Hôtel sélectionné" hidden></select>
+</div>
 <details class="hotel-actions-menu"><summary aria-label="Actions sur les contacts de l’hôtel">⋮</summary><div id="hotel-contact-actions" class="hotel-menu-items">
 <button type="button" id="link-driver-contact">Choisir un chauffeur</button>
 <button type="button" id="pick-contact">Importer depuis Samsung</button>
