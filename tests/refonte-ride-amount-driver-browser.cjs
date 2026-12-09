@@ -117,7 +117,7 @@ const bad=unit.snapshot();delete bad.courses.find(x=>x.id===archived.id).charged
   await card("doubletree-external").locator(".course-card-route").click();await p.locator("#ride-next").click();
   assert.equal(await card("doubletree-external").count(),0);assert.equal((await course("doubletree-external")).status,"archived");assert.deepEqual(await p.evaluate(()=>window.calls.filter(value=>!String(value).startsWith("sms:"))),links);
   assert.ok(await p.locator("#planning").isVisible());assert.equal((await course("planned-car")).status,"planned");
-  await card("planned-car").getByRole("button",{name:"Charger",exact:true}).click();assert.equal((await course("planned-car")).status,"loaded");
+  await card("planned-car").getByRole("button",{name:"Charger",exact:true}).click();await p.locator("#ride-confirm-loaded").click();assert.equal((await course("planned-car")).status,"loaded");
   await p.locator("#menu-toggle").click();await p.locator("#main-menu summary").filter({hasText:"Historique"}).click();await p.locator("#main-menu [data-go=archives]").click();
   assert.equal(await p.locator("#archive-list article").filter({hasText:"Chargé par Chauffeur van"}).count(),3);
   const legacy=p.locator("#archive-list article").filter({hasText:"legacy-sms"});
@@ -136,7 +136,7 @@ const bad=unit.snapshot();delete bad.courses.find(x=>x.id===archived.id).charged
   assert.equal(await p.getByRole("button",{name:"Ouvrir WhatsApp",exact:true}).count(),0);
   assert.equal(await p.getByRole("button",{name:"Confirmer l’envoi effectué",exact:true}).count(),0);
   await card("standard-orderer").locator("summary").click();
-  await card("standard-orderer").getByRole("button",{name:"Charger",exact:true}).click();
+  await card("standard-orderer").getByRole("button",{name:"Charger",exact:true}).click();await p.locator("#ride-confirm-loaded").click();
   assert.equal((await course("standard-orderer")).status,"loaded");
   assert.deepEqual(await p.evaluate(()=>window.calls.filter(value=>String(value).startsWith("https://wa.me/"))),
    ["https://wa.me/32470000005","https://wa.me/32470000005","https://wa.me/32470000005"]);

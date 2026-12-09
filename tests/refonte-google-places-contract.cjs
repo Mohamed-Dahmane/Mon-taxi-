@@ -87,13 +87,12 @@ console.log("Place IDs : validation, sauvegarde, arrêts terminés, modification
 // Personal labels are driver-authored, persisted locally, and editable without changing place IDs.
 assert.match(ui,/personalPlaceLabelsKey="taxi:personal-place-labels:v1"/);
 assert.match(ui,/localStorage\.setItem\(personalPlaceLabelsKey,JSON\.stringify\(labels\)\)/);
-assert.match(ui,/personalPlaceLabel\(choice\.placeId\)/);
+assert.match(ui,/registeredGooglePickupName\(choice\.label/);
 assert.match(ui,/dataset\.personalPlaceRename="true"/);
 assert.match(ui,/controller\.saveSavedPlace\(row\)/);
 
-assert.match(ui,/Object\.entries\(personalPlaceLabels\(\)\)/);
-assert.match(ui,/choices\.push\(\{label,placeId,source:"personal"\}\)/);
-assert.match(ui,/choice\.source==="personal"\?legacyPickupRef\(choice\.placeId\):null/);
+assert.match(ui,/dataset\.favoriteToggle/);
+assert.match(ui,/acceptSavedPlace\(field,place\)/);
 
 // Both navigation and arrival must prioritize the selected precise airport access.
 const wazeBlock=ui.slice(ui.indexOf("function launchWaze(c){"),ui.indexOf("function continueAfterStop("));

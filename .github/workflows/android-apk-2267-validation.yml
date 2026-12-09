@@ -1,7 +1,7 @@
 name: Mon Taxi Pro 2267 - preflight et APK signé
 on:
   push:
-    branches: [feature/ticket-44-waze-2267]
+    branches: [feature/ticket-44-final-2267]
 
 permissions:
   contents: read
@@ -66,9 +66,35 @@ jobs:
           node tests/refonte-position-name-browser.cjs
           node tests/refonte-upgrade-2208.cjs --browser
           node tests/refonte-upgrade-2228.cjs --browser
+      - name: Exécuter le service d’arrivée et le parcours Fold dans Docker
+        run: |
+          set -euo pipefail
+          mkdir -p test-evidence
+          gate_dir="$(mktemp -d)"
+          TAXI_NATIVE_SCENARIO_DIR="$gate_dir" python3 tests/refonte-ticket-44-native-service.py
+          docker run --rm -v "$PWD:/src:ro" -v "$gate_dir:/cases" -w /src eclipse-temurin:21-jdk-jammy bash -euc '
+            javac -d /tmp/out $(find /cases -name "*.java") app/src/main/java/be/montaxi/gestion/TaxiArrivalService.java app/src/main/java/be/montaxi/gestion/TaxiArrivalGate.java
+            java -cp /tmp/out be.montaxi.gestion.Scenario
+          ' | tee test-evidence/ticket-44-service.txt
+          docker run --rm --ipc=host -v "$PWD:/src:ro" -w /tmp mcr.microsoft.com/playwright:v1.52.0-noble bash -euc '
+            cp -a /src /tmp/taxi
+            cd /tmp/taxi
+            rm -rf node_modules
+            npm install --no-save playwright@1.52.0
+            export TAXI_BROWSER_WIDTHS=360,412
+            node tests/refonte-ticket-44-browser.cjs
+            node tests/refonte-position-name-browser.cjs
+          ' | tee test-evidence/ticket-44-fold.txt
+      - name: Déposer les preuves du ticket 44
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: preuves-ticket-44
+          path: test-evidence/
+          if-no-files-found: warn
   android:
     needs: preflight
-    if: github.ref_name == 'feature/ticket-44-waze-2267'
+    if: github.ref_name == 'feature/ticket-44-final-2267'
     permissions:
       contents: read
       actions: read

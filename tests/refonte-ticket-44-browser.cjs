@@ -2,6 +2,12 @@
 const assert=require("node:assert/strict"),fs=require("node:fs"),{chromium}=require("playwright");
 const create=require("../refonte/course-controller"),core=require("../refonte/clean-core");
 const c=create(),start={latitude:50.897276,longitude:4.479053},end={latitude:50.8971906,longitude:4.4791818};
+c.saveHotel({id:"standard",name:"The Standard",alias:"Standard Rogier",address:"Boulevard du Roi Albert II 1, Bruxelles"},{id:"standard-day",name:"Standard Accueil",phone:"+32470000001"});
+c.saveDirectory("contacts",{id:"standard-backup",hotelId:"standard",name:"Standard Secours",phone:"+32470000002"});
+c.saveHotel({id:"doubletree",name:"DoubleTree",address:"Rue Gineste 3, Bruxelles"},{id:"double-day",name:"Day",phone:"+32470000003"});
+c.saveDirectory("contacts",{id:"double-night",hotelId:"doubletree",name:"Night",phone:"+32470000004"});
+c.saveDirectory("contacts",{id:"double-papa",hotelId:"doubletree",name:"Papa",phone:"+32470000005"});
+c.saveHotel({id:"cardo",name:"Cardo",address:"Avenue du Boulevard 14, Bruxelles"},{id:"cardo-main",name:"Réception",phone:"+32470000006"});
 c.plan({id:"airport-demo",kind:"reservation",from:"BRU",to:"BRU",placeRefs:{from:core.savedPlaceRef({point:start},true),to:core.savedPlaceRef({point:end},false)},client:"Vol démo"});
 (async()=>{
  const browser=await chromium.launch({...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{}),args:["--no-sandbox"]});
@@ -36,9 +42,24 @@ c.plan({id:"airport-demo",kind:"reservation",from:"BRU",to:"BRU",placeRefs:{from
   const form=p.locator('#reservation form');
   assert.equal(await form.locator(':is(input[name=from],input[name=to])').count(),2);
   assert.equal(await p.evaluate(()=>fixCount),0);
+  const fFrom=form.locator('[name=from]'),fTo=form.locator('[name=to]'),contact=form.locator('[name=contactId]');
+  await fFrom.fill("Standard Rogier");await fTo.fill("BRU");
+  assert.ok(await contact.isVisible());
+  assert.equal(await contact.inputValue(),"standard-day");
+  await contact.selectOption("standard-backup");
+  assert.equal(await contact.inputValue(),"standard-backup");
+  await fFrom.fill("Rue Gineste 3, Bruxelles");
+  await form.locator('[name=time]').fill("05:30");
+  await form.locator('[name=time]').dispatchEvent("change");
+  assert.equal(await contact.inputValue(),"double-night");
+  await contact.selectOption("double-papa");
+  assert.equal(await contact.inputValue(),"double-papa");
+  await fFrom.fill("Avenue du Boulevard 14, Bruxelles");
+  assert.equal(await contact.inputValue(),"cardo-main");
+  await fFrom.fill("");
   await p.locator('[data-order-kind=direct]').click();
   await p.waitForFunction(()=>fixCount===1);
-  assert.equal(await form.locator('[name=from]').inputValue(),"Rue du GPS 12, 1000 Bruxelles");
+  assert.equal(await form.locator('[name=from]').inputValue(),"Position actuelle");
   await form.locator('[name=from]').fill("Rue de la saisie libre 22, 1000 Bruxelles");
   await form.locator('[name=to]').fill("Adresse directe, 1900");
   assert.equal(await form.locator('[name=from]').inputValue(),"Rue de la saisie libre 22, 1000 Bruxelles");
@@ -46,7 +67,7 @@ c.plan({id:"airport-demo",kind:"reservation",from:"BRU",to:"BRU",placeRefs:{from
   await p.locator('[data-go=free-ride]').click();
   await p.waitForFunction(()=>fixCount===2);
   const free=p.locator('#free-ride-form');
-  assert.equal(await free.locator('[name=from]').inputValue(),"Rue du GPS 12, 1000 Bruxelles");
+  assert.equal(await free.locator('[name=from]').inputValue(),"Position actuelle");
   await free.locator('[name=from]').fill("Rue du départ 11, 1000 Bruxelles");
   await free.locator('[name=to]').fill("Rue jamais enregistrée 91, 1000 Bruxelles");
   await free.locator('button[type=submit]').click();
@@ -65,9 +86,10 @@ c.plan({id:"airport-demo",kind:"reservation",from:"BRU",to:"BRU",placeRefs:{from
   assert.deepEqual(await p.evaluate(()=>calls.at(-1)),["search",ride.id,"Avenue de la Liberté 83, 1081 Bruxelles"]);
   await p.locator('[data-page=planning]').click();
   await p.locator('#course-list article').filter({hasText:"Vol démo"}).locator('summary').click();
-  await p.locator('[data-planning-waze=airport-demo]').click();
+  await p.locator('#course-list article').filter({hasText:"Vol démo"}).getByRole('button',{name:'Charger',exact:true}).click();
   assert.deepEqual(await p.evaluate(()=>calls.at(-1)),["airport-demo",50.897276,4.479053]);
   await p.evaluate(()=>window.dispatchEvent(new CustomEvent("taxi-return-active-course",{detail:legs.at(-1)})));
+  assert.equal(await p.locator('#ride-next').innerText(),'Chargé');
   await p.locator('#ride-next').click();await p.locator('#ride-next').click();
   assert.deepEqual(await p.evaluate(()=>calls.at(-1)),["airport-demo",50.8971906,4.4791818]);
   await p.evaluate(()=>window.dispatchEvent(new CustomEvent("taxi-return-active-course",{detail:legs.at(-1)})));
@@ -76,6 +98,6 @@ c.plan({id:"airport-demo",kind:"reservation",from:"BRU",to:"BRU",placeRefs:{from
   assert.equal((await state()).ledger.length,0);
   assert.deepEqual(errors,[]);
   await ctx.close();
-  console.log("Ticket 44 : GPS par défaut, adresse libre, Places sans sauvegarde, secours et navigation BRU à "+width+" px");
+  console.log("Ticket 44 : GPS par défaut, adresse libre, Places sans sauvegarde, secours, contacts Standard/DoubleTree/Cardo et navigation BRU à "+width+" px");
  }}finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

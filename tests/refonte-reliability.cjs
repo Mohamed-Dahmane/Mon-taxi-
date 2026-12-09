@@ -227,7 +227,7 @@ console.log("Destination modifiée et reprise sans double encaissement OK.");
  assert.ok(start>=0&&end>start);
  let c={id:"gps",to:"BRU",status:"in_progress"},token,finished=0,arrivals=0,page="ride",now=100000,bridgeCalls=[];
  const events={};
- const ctx={Date:{now:()=>now},current:()=>c,$:id=>({hidden:page!==id}),window:{TaxiCleanCore:require("../refonte/clean-core"),TaxiLocation:{checkArrival:(t,label)=>{token=t;bridgeCalls.push(label)},checkArrivalBru:t=>{token=t;bridgeCalls.push("BRU fixed")},checkArrivalLuxembourg:t=>{token=t;bridgeCalls.push("Luxembourg fixed")},checkArrivalPlace:(t,id)=>{token=t;bridgeCalls.push(id)}},addEventListener:(k,f)=>events[k]=f,confirm:()=>false},safe:f=>f(),controller:{finish:()=>{finished++;c.status="awaiting_payment";},completeStop:(id,index,revision)=>{assert.equal(id,c.id);assert.equal(index,c.stopIndex||0);assert.equal(revision,c.routeRevision||0);c.stopIndex=index+1;return c;}},show:p=>page=p,message:()=>{},resumeWaze:()=>{},playRideSound:cue=>{assert.equal(cue,"arrived");arrivals++;}};
+ const ctx={monitoredWazeLegs:new Map(),Date:{now:()=>now},current:()=>c,$:id=>({hidden:page!==id}),window:{TaxiCleanCore:require("../refonte/clean-core"),TaxiLocation:{checkArrival:(t,label)=>{token=t;bridgeCalls.push(label)},checkArrivalBru:t=>{token=t;bridgeCalls.push("BRU fixed")},checkArrivalLuxembourg:t=>{token=t;bridgeCalls.push("Luxembourg fixed")},checkArrivalPlace:(t,id)=>{token=t;bridgeCalls.push(id)}},addEventListener:(k,f)=>events[k]=f,confirm:()=>false},safe:f=>f(),controller:{finish:()=>{finished++;c.status="awaiting_payment";},completeStop:(id,index,revision)=>{assert.equal(id,c.id);assert.equal(index,c.stopIndex||0);assert.equal(revision,c.routeRevision||0);c.stopIndex=index+1;return c;}},show:p=>page=p,message:()=>{},resumeWaze:()=>{},playRideSound:cue=>{assert.equal(cue,"arrived");arrivals++;}};
  const helpersStart=source.indexOf("const nextStop="),helpersEnd=source.indexOf("const route=",helpersStart);
  const continueStart=source.indexOf("function continueAfterStop("),continueEnd=source.indexOf("function resumeWaze(",continueStart);
  vm.createContext(ctx);vm.runInContext(source.slice(helpersStart,helpersEnd)+source.slice(continueStart,continueEnd)+source.slice(start,end),ctx);
@@ -254,26 +254,21 @@ console.log("Destination modifiée et reprise sans double encaissement OK.");
  const check=()=>vm.runInContext("checkArrival()",ctx),retry=()=>{now+=16000;check();};
  const emit=(distance,accuracy=10,speed=0,fixTime=10000,t=token,latitude=50.897276,longitude=4.479053)=>events["taxi-arrival"]({detail:{token:t,distance,accuracy,speed,fixTime,latitude,longitude}});
  check();assert.equal(bridgeCalls.at(-1),"BRU fixed");
- emit(16);emit(10,31,0,12000);assert.equal(finished,0);
- emit(12,5,5/3.6,14000);assert.equal(finished,0);
- emit(5,5,0,16000,"stale");assert.equal(finished,0);
- emit(9,10,0,18000);emit(9,10,0,18000);assert.equal(finished,0);
- emit(9,10,0,19000);assert.equal(finished,0);
- emit(9,10,0,20000,token,50.898362);assert.equal(finished,0);
- emit(9,10,0,22000);assert.equal(finished,0);
+ emit(30.01);emit(10,31,0,12000);assert.equal(arrivals,0);
+ emit(5,5,0,16000,"stale");assert.equal(arrivals,0);
  c.to="Place du Luxembourg";retry();assert.equal(bridgeCalls.at(-1),"Luxembourg fixed");
- c.to="CRL";emit(9,10,0,24000);assert.equal(finished,0);
+ c.to="CRL";emit(9,10,0,24000);assert.equal(arrivals,0);
  retry();assert.equal(bridgeCalls.at(-1),"CRL");
- emit(24,27,null,26000);assert.equal(finished,0);
- emit(24,27,null,29000);assert.equal(finished,0);assert.equal(arrivals,1);assert.equal(page,"ride");
- emit(9,10,0,31000);assert.equal(arrivals,1);
+ emit(30,27,null,26000);assert.equal(finished,0);assert.equal(arrivals,1);assert.equal(page,"ride");
+ emit(24,27,null,29000);assert.equal(arrivals,1);
+
  c={id:"free-gps",to:"",stops:["A","B"],stopIndex:0,status:"in_progress"};page="ride";
  retry();const oldToken=token;
  emit(9,10,0,35000);emit(9,10,0,38000);assert.equal(c.stopIndex,1);assert.equal(finished,0);assert.equal(page,"ride");
  retry();emit(9,10,0,40000,oldToken);assert.equal(c.stopIndex,1);
  emit(9,10,0,42000);emit(9,10,0,45000);assert.equal(c.stopIndex,2);assert.equal(finished,0);
 }
-console.log("GPS : BRU fixe, précision adaptative 10–30 m, vitesse facultative, deux positions cohérentes, arrêts et événement répété OK.");
+console.log("GPS : BRU fixe, entrée à 30 m, vitesse facultative, premier point fiable, arrêts et événement répété OK.");
 
  // Reminder scheduling must be read-only and preserve both distinct alarm identifiers.
 {

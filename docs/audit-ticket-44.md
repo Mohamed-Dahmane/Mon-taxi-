@@ -26,3 +26,26 @@ Validation : parcours navigateur en portrait, test Java de la décision
 de lancement, tests de régression et d’intégrité d’APK signée. À vérifier
 sur le Fold réel : Waze s’ouvre depuis le Planning et Démarrer, puis retour
 à Mon Taxi Pro à l’arrivée avec ou sans bouton flottant.
+
+## Révision finale 2267 (consignes actualisées)
+
+| Scénario | Attendu | Preuve |
+|---|---|---|
+| Charger / Chargé / Démarrer | Waze pickup puis confirmation manuelle ; Waze destination après Démarrer | Parcours Chrome ticket 44 |
+| Adresse libre | Waze reçoit le point unique résolu ; le service reçoit les mêmes coordonnées, relues du lien Waze | Pont Android et parcours navigateur ; confirmation réelle sur téléphone à faire |
+| Adresse non résolue | Waze cherche l’adresse, sans inventer des coordonnées ni armer le retour | Pont Android ; avertissement visible |
+| Étoiles et suggestions | Deux champs, deux étoiles ; favoris séparés, adresse libre et établissements du répertoire uniquement | Chrome portrait |
+| Départ GPS | Utilise directement les coordonnées, sans confirmer ni choisir une suggestion | Chrome Direct/Immédiate |
+| Standard, DoubleTree, Cardo | Contact habituel et choix manuel préservé | Chrome portrait |
+| Rayon de 30 m | Une seule mesure fraîche et fiable suffit ; pas de retour à 30,01 m | Service Java exécuté dans le banc de tests |
+| Franchissement et changement de destination | Passage rapide détecté ; ancienne session ignorée ; nouvelle course indépendante | Service Java dans Docker |
+| Restrictions Android | Le retour est tenté ; si bloqué, notification actionnable quand autorisée ; bouton manuel en secours | Service réel exécuté avec doubles Android, pas un test sur téléphone |
+
+Permissions vérifiées dans la configuration : localisation précise et
+service de premier plan de type location, autorisation notifications Android
+13+, bulle optionnelle. Le verrouillage et les restrictions Samsung peuvent
+empêcher l’affichage automatique ; ne pas contourner le verrouillage.
+La navigation avec adresse non résolue ne fournit pas de coordonnées à
+Mon Taxi Pro : elle reste possible dans Waze, mais sans retour GPS exact.
+Une mesure sur Samsung Fold fermé, avec Waze réel, n’est pas effectuée par
+ce pipeline et reste indispensable. Aucun encaissement automatique.

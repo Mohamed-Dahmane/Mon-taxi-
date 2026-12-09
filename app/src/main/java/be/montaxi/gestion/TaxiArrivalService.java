@@ -26,7 +26,7 @@ public final class TaxiArrivalService extends Service implements LocationListene
   try{
    manager=getSystemService(LocationManager.class);
    manager.removeUpdates(this);
-   manager.requestLocationUpdates(LocationManager.GPS_PROVIDER,2000,0,this,Looper.getMainLooper());
+   manager.requestLocationUpdates(LocationManager.GPS_PROVIDER,750,0,this,Looper.getMainLooper());
   }catch(Exception e){stopSelf();}
   return START_NOT_STICKY;
  }
@@ -55,7 +55,7 @@ public final class TaxiArrivalService extends Service implements LocationListene
   stopSelf();
  }
  @Override public void onProviderEnabled(String provider){}
- @Override public void onProviderDisabled(String provider){gate.clear();}
+ @Override public void onProviderDisabled(String provider){gate.breakTrack();}
  @Override public void onStatusChanged(String provider,int status,Bundle extras){}
  @Override public void onDestroy(){if(manager!=null)manager.removeUpdates(this);super.onDestroy();}
 }

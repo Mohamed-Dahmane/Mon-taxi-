@@ -80,7 +80,7 @@ assert.equal(await page.evaluate(()=>active),"reservation");
 await page.setViewportSize({width,height:780});
 await page.evaluate(()=>window.dispatchEvent(new CustomEvent("taxi-return-active-course",{detail:legs[0]})));
 assert.equal(await page.locator('#ride').isVisible(),true);
-assert.equal(await page.locator('#ride-next').innerText(),"Charger");
+assert.equal(await page.locator('#ride-next').innerText(),"Chargé");
 await page.locator('#ride-next').click();await page.locator('#ride-next').click();
 assert.deepEqual(await page.evaluate(()=>calls),[["reservation","Départ reservation"],["reservation","Destination reservation"]]);
 await page.evaluate(()=>window.dispatchEvent(new CustomEvent("taxi-return-active-course",{detail:legs[0]})));
@@ -100,7 +100,7 @@ assert.equal((await arrivalState()).courses.find(x=>x.id==="reservation").status
 await page.locator('#amount').fill('25,00');await page.locator('#finish-unpaid').click();assert.equal(await page.evaluate(()=>active),null);
 assert.equal(await page.locator('[data-planning-waze=reservation]').count(),0);
 await page.locator('[data-planning-waze=direct]').click();await page.evaluate(()=>returnBubble());
-await page.locator('#ride-next').click();await page.locator('#ride-next').click();await page.locator('#ride-next').click();
+await page.locator('#ride-confirm-loaded').click();await page.locator('#ride-next').click();await page.locator('#ride-next').click();
 await page.locator('#amount').fill('30,00');await page.locator('#pay-cash').click();assert.equal(await page.evaluate(()=>soundCalls),1);
 await page.locator('#receipt-confirm-preview').click();
 assert.equal(await page.evaluate(()=>active),"direct");

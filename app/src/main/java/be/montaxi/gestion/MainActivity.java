@@ -1780,6 +1780,18 @@ public class MainActivity extends Activity {
   }
   searchLocalTaxiAddress(token,query);
  }
+ // The packaged Belgian index also handles a manually entered full address
+ // without network. Only a numbered exact row, with no competing point, qualifies.
+ android.location.Address exactOfflineTaxiAddress(String raw){
+  String key=java.text.Normalizer.normalize(raw.toLowerCase(java.util.Locale.ROOT),java.text.Normalizer.Form.NFKD).replaceAll("\\p{M}","").trim().replaceAll("\\s+"," ");
+  try(android.database.sqlite.SQLiteDatabase db=android.database.sqlite.SQLiteDatabase.openDatabase(taxiStreetDatabase().getPath(),null,android.database.sqlite.SQLiteDatabase.OPEN_READONLY);
+      android.database.Cursor rows=db.rawQuery("SELECT DISTINCT lat,lon FROM address WHERE normalized=? AND house_number<>'' AND lat IS NOT NULL AND lon IS NOT NULL LIMIT 2",new String[]{key})){
+   if(!rows.moveToFirst())return null;
+   double lat=rows.getDouble(0),lon=rows.getDouble(1);
+   if(rows.moveToNext()||!Double.isFinite(lat)||!Double.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)return null;
+   android.location.Address a=new android.location.Address(java.util.Locale.getDefault());a.setLatitude(lat);a.setLongitude(lon);return a;
+  }catch(Exception e){return null;}
+ }
  private void searchLocalTaxiAddress(String token,String query){
   new Thread(()->{
    org.json.JSONArray rows=new org.json.JSONArray();boolean ok=false;
@@ -1794,8 +1806,8 @@ public class MainActivity extends Activity {
     String normalized=java.text.Normalizer.normalize(query.toLowerCase(java.util.Locale.ROOT),java.text.Normalizer.Form.NFKD).replaceAll("\\p{M}","").trim().replaceAll("\\s+"," ");
     String prefix=normalized.replace("!","!!").replace("%","!%").replace("_","!_")+"%";
     try(android.database.sqlite.SQLiteDatabase db=android.database.sqlite.SQLiteDatabase.openDatabase(file.getPath(),null,android.database.sqlite.SQLiteDatabase.OPEN_READONLY);
-        android.database.Cursor cursor=db.rawQuery("SELECT label,lat,lon FROM (SELECT label,lat,lon,normalized FROM address WHERE normalized LIKE ? ESCAPE '!' UNION SELECT label,lat,lon,normalized FROM street WHERE normalized LIKE ? ESCAPE '!') ORDER BY normalized LIMIT 20",new String[]{prefix,prefix})){
-     while(cursor.moveToNext()){org.json.JSONObject item=new org.json.JSONObject();item.put("label",cursor.getString(0));item.put("lat",cursor.getDouble(1));item.put("lon",cursor.getDouble(2));rows.put(item);}
+        android.database.Cursor cursor=db.rawQuery("SELECT label,lat,lon,numbered FROM (SELECT label,lat,lon,normalized,CASE WHEN house_number<>'' THEN 1 ELSE 0 END AS numbered FROM address WHERE normalized LIKE ? ESCAPE '!' UNION SELECT label,lat,lon,normalized,0 AS numbered FROM street WHERE normalized LIKE ? ESCAPE '!') ORDER BY normalized LIMIT 20",new String[]{prefix,prefix})){
+     while(cursor.moveToNext()){org.json.JSONObject item=new org.json.JSONObject();item.put("label",cursor.getString(0));item.put("lat",cursor.getDouble(1));item.put("lon",cursor.getDouble(2));item.put("numbered",cursor.getInt(3)==1);rows.put(item);}
     }
     ok=true;
    }catch(Exception e){android.util.Log.w("TaxiAddress","Offline address search unavailable",e);}
@@ -1877,13 +1889,13 @@ public class MainActivity extends Activity {
    android.location.LocationListener listener=new android.location.LocationListener(){
     @Override public void onLocationChanged(android.location.Location location){
      if(seq!=arrivalSequence||!taxiLocationTrusted()){if(arrivalListener==this)stopTaxiArrivalListener();return;}
-     if(location==null||!location.hasAccuracy()||!location.hasSpeed())return;
+     if(location==null||!location.hasAccuracy())return;
      long now=android.os.SystemClock.elapsedRealtimeNanos(),fix=location.getElapsedRealtimeNanos();
      if(now<fix||now-fix>5000000000L)return;
      float[] distance=new float[1];android.location.Location.distanceBetween(location.getLatitude(),location.getLongitude(),lat,lon,distance);
      try{
       org.json.JSONObject d=new org.json.JSONObject();d.put("token",token);d.put("distance",distance[0]);d.put("accuracy",location.getAccuracy());
-      d.put("speed",location.getSpeed());d.put("fixTime",fix/1000000L);d.put("latitude",location.getLatitude());d.put("longitude",location.getLongitude());
+      if(location.hasSpeed())d.put("speed",location.getSpeed());d.put("fixTime",fix/1000000L);d.put("latitude",location.getLatitude());d.put("longitude",location.getLongitude());
       web.evaluateJavascript("window.dispatchEvent(new CustomEvent('taxi-arrival',{detail:"+d.toString()+"}))",null);
      }catch(Exception ignored){}
     }
@@ -1928,6 +1940,7 @@ public class MainActivity extends Activity {
  }
  @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
   super.onRequestPermissionsResult(code,permissions,results);
+  if(code==TaxiContactsBridge.ARRIVAL_LOCATION_PERMISSION){if(taxiContacts!=null)taxiContacts.onArrivalLocationPermission();return;}
   if(code==137){if(checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED)readTaxiPosition();else taxiLocationResult(null,"Localisation précise non autorisée.");return;}
   if(code==36&&results.length>0&&results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED){
    enableExactTaxiReminders();

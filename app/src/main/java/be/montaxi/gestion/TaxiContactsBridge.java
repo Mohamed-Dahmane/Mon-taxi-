@@ -86,10 +86,21 @@ public final class TaxiContactsBridge {
  private void dispatch(String event,JSONObject detail){
   if(trusted())web.evaluateJavascript("window.dispatchEvent(new CustomEvent("+JSONObject.quote(event)+",{detail:"+detail.toString()+"}))",null);
  }
- private void wazeResult(String id,String status,boolean overlay,String error){
-  try{JSONObject d=new JSONObject();d.put("courseId",id);d.put("status",status);d.put("overlay",overlay);if(error!=null)d.put("error",error);dispatch("taxi-waze-result",d);}catch(Exception ignored){}
+ private void wazeResult(String id,String status,boolean overlay,String error){wazeResult(id,status,overlay,error,null);}
+ private void wazeResult(String id,String status,boolean overlay,String error,String tracking){
+  try{JSONObject d=new JSONObject();if(tracking!=null)d.put("tracking",tracking);d.put("courseId",id);d.put("status",status);d.put("overlay",overlay);if(error!=null)d.put("error",error);dispatch("taxi-waze-result",d);}catch(Exception ignored){}
  }
  private static final long WAZE_FOCUS_WAIT_MS=1600;
+ static final int ARRIVAL_LOCATION_PERMISSION=173;
+ private boolean arrivalPermissionAsked;
+ private String waitingCourse;
+ private Uri waitingUri;
+ private int waitingSequence;
+ void onArrivalLocationPermission(){if(waitingUri!=null){
+  String id=waitingCourse;Uri uri=waitingUri;int seq=waitingSequence;waitingUri=null;waitingCourse=null;
+  routeWaze(id,seq,uri);
+ }}
+
  private final android.os.Handler wazeHandler=new android.os.Handler(android.os.Looper.getMainLooper());
  private boolean currentWaze(String courseId,int seq){
   return trusted()&&seq==navigationSequence&&courseId.equals(wazeState().getString("activeCourse",null));
@@ -101,7 +112,15 @@ public final class TaxiContactsBridge {
  private void openWhenFocused(String courseId,int seq,Uri uri,long deadline){
   TaxiWazeFlow.Decision decision=TaxiWazeFlow.decide(currentWaze(courseId,seq),activity.hasWindowFocus(),android.os.SystemClock.uptimeMillis(),deadline);
   if(decision==TaxiWazeFlow.Decision.DROP)return;
-  if(decision==TaxiWazeFlow.Decision.OPEN){openWaze(courseId,uri);return;}
+  if(decision==TaxiWazeFlow.Decision.OPEN){
+   if(uri.getQueryParameter("ll")!=null&&courseId.equals(armedCourse)&&!arrivalPermissionAsked
+       &&activity.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
+    arrivalPermissionAsked=true;waitingCourse=courseId;waitingUri=uri;waitingSequence=seq;
+    activity.requestPermissions(new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION,android.Manifest.permission.ACCESS_COARSE_LOCATION},ARRIVAL_LOCATION_PERMISSION);
+    return;
+   }
+   openWaze(courseId,uri);return;
+  }
   if(decision==TaxiWazeFlow.Decision.WARN){
    wazeResult(courseId,"error",false,"Waze n’a pas pu s’ouvrir. Reviens sur la course et touche « Ouvrir Waze ».");
    return;
@@ -121,20 +140,27 @@ public final class TaxiContactsBridge {
   if(address.isEmpty()||address.length()>250){wazeResult(courseId,"error",false,"Adresse de navigation invalide.");return;}
   final int seq=beginWaze(courseId);
   final java.util.concurrent.atomic.AtomicBoolean delivered=new java.util.concurrent.atomic.AtomicBoolean();
-  // If the device geocoder is slow/unavailable, let Waze resolve the address.
-  Runnable timeout=()->{if(delivered.compareAndSet(false,true))routeWaze(courseId,seq,addressWazeUri(address,true));};
-  wazeHandler.postDelayed(timeout,2500);
+  Runnable timeout=()->{if(delivered.compareAndSet(false,true)&&currentWaze(courseId,seq))
+   routeWaze(courseId,seq,addressWazeUri(address,true));};
+  wazeHandler.postDelayed(timeout,6500);
   new Thread(()->{
-   android.location.Address resolved=null;
-   try{
+   android.location.Address resolved=activity instanceof MainActivity main?main.exactOfflineTaxiAddress(address):null;
+   if(resolved==null)try{
     java.util.List<android.location.Address> matches=new android.location.Geocoder(activity,java.util.Locale.getDefault()).getFromLocationName(address,2);
     if(matches!=null&&matches.size()==1&&matches.get(0).hasLatitude()&&matches.get(0).hasLongitude())resolved=matches.get(0);
+    else if(matches!=null)for(android.location.Address candidate:matches){
+     if(!candidate.hasLatitude()||!candidate.hasLongitude())continue;
+     String line=candidate.getAddressLine(0);
+     if(line!=null&&line.trim().equalsIgnoreCase(address)){if(resolved!=null){resolved=null;break;}resolved=candidate;}
+    }
    }catch(Exception ignored){}
    final android.location.Address point=resolved;
    activity.runOnUiThread(()->{
     if(!delivered.compareAndSet(false,true))return;
     wazeHandler.removeCallbacks(timeout);
-    routeWaze(courseId,seq,point!=null?coordinatesUri(point.getLatitude(),point.getLongitude()):addressWazeUri(address,true));
+    if(!currentWaze(courseId,seq))return;
+    if(point==null){routeWaze(courseId,seq,addressWazeUri(address,true));return;}
+    routeWaze(courseId,seq,coordinatesUri(point.getLatitude(),point.getLongitude()));
    });
   },"taxi-address-geocode").start();
  });}
@@ -211,16 +237,21 @@ public final class TaxiContactsBridge {
    String leg=courseId.equals(armedCourse)?armedLeg:null;
    armedCourse=null;armedLeg=null;
    String ll=uri.getQueryParameter("ll");
+   String tracking="unavailable";
    if(ll!=null&&leg!=null)try{
+    if(activity.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)!=android.content.pm.PackageManager.PERMISSION_GRANTED)
+     throw new SecurityException("precise location permission missing");
+    android.location.LocationManager gps=activity.getSystemService(android.location.LocationManager.class);
+    if(gps==null||!gps.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER))throw new IllegalStateException("GPS disabled");
     String[] xy=ll.split(",");
     String session=java.util.UUID.randomUUID().toString();
     wazeState().edit().putString("arrivalSession",session).apply();
     Intent monitor=new Intent(activity,TaxiArrivalService.class).putExtra("course",courseId).putExtra("lat",Double.parseDouble(xy[0])).putExtra("lon",Double.parseDouble(xy[1])).putExtra("leg",leg).putExtra("session",session);
-    activity.startForegroundService(monitor);
-   }catch(Exception ignored){}
+    activity.startForegroundService(monitor);tracking="armed";
+   }catch(Exception unavailable){android.util.Log.w("TaxiArrival","tracking_not_armed");wazeState().edit().remove("arrivalSession").apply();}
    activity.startActivity(intent);
    if(!overlayVisible)android.widget.Toast.makeText(activity,"Retour manuel à Mon Taxi Pro possible. Autorise le bouton flottant pour la prochaine navigation.",android.widget.Toast.LENGTH_LONG).show();
-   wazeResult(courseId,"opened",overlayVisible,null);
+   wazeResult(courseId,"opened",overlayVisible,null,tracking);
   }catch(Exception e){
    activity.stopService(new Intent(activity,TaxiArrivalService.class));clearWazeArrival();
    wazeResult(courseId,"error",overlay.isShowing(courseId),"Waze indisponible. La course reste enregistrée : ouvre Waze et saisis l’adresse si nécessaire.");

@@ -78,8 +78,8 @@ const core=require("../refonte/clean-core");
   const form=p.locator("#free-ride-form");
   await form.locator("summary").click();
   for(const name of ["from","to"]){
-   await form.locator('input[name="'+name+'"]').fill("Test Bruxelles");
-   await form.locator('input[name="'+name+'"] ~ [data-address-suggestions] [data-place-source="saved"]').click();
+   await form.locator('[data-favorite-toggle="'+name+'"]').click();
+   await form.locator('.address-favorites:not([hidden]) [data-place-source="saved"]').click();
   }
   await form.locator('button[type=submit]').click();
   const state=()=>p.evaluate(()=>JSON.parse(localStorage.getItem("mon-taxi-android-refonte:v1")).state);
