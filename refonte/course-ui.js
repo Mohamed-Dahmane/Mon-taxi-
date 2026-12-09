@@ -808,18 +808,26 @@ function attachChauffeurSearch(select,emptyLabel){
  const toggle=document.createElement("button");toggle.type="button";toggle.className="chauffeur-search-toggle";
  toggle.textContent="⌕";toggle.setAttribute("aria-label",search.getAttribute("aria-label"));
  toggle.setAttribute("aria-expanded","false");
+ const results=document.createElement("div");results.className="person-suggestions";
+ results.setAttribute("aria-label",search.getAttribute("aria-label"));
  toggle.onclick=()=>{search.hidden=!search.hidden;toggle.setAttribute("aria-expanded",String(!search.hidden));if(!search.hidden)search.focus();else{search.value="";update();}};
  let all=Array.from(select.options);
  function update(){
   const current=select.value,query=search.value;
-  select.replaceChildren(...all.filter(o=>!o.value||o.value===current||directorySearchMatch({name:o.textContent,phone:o.dataset.phone||""},query)));
+  const matches=all.filter(o=>o.value&&directorySearchMatch({name:o.textContent,phone:o.dataset.phone||""},query));
+  select.replaceChildren(...all.filter(o=>!o.value||o.value===current||matches.includes(o)));
   select.value=current;
+  showPersonSuggestions(results,search.hidden?"":query,matches.map(o=>({name:o.textContent,phone:o.dataset.phone||"",value:o.value})),choice=>{
+   select.value=choice.value;select.dispatchEvent(new Event("change",{bubbles:true}));
+   search.value="";search.hidden=true;toggle.setAttribute("aria-expanded","false");
+   update();closeAddressKeyboard(search);
+  });
  }
  select.addEventListener("chauffeur-options",()=>{
   all=Array.from(select.options); update();
  });
  select.form?.addEventListener("reset",()=>setTimeout(()=>{search.value="";search.hidden=true;toggle.setAttribute("aria-expanded","false");update();},0));
- select.before(search);select.after(toggle);select.parentElement.classList.add("chauffeur-field");
+ select.before(search,results);select.after(toggle);select.parentElement.classList.add("chauffeur-field");
 }
 function apporteurDriverFields(driver){
  return {ordererDriverId:driver?.id||null,orderer:driver?.name||"",ordererPhone:driver?.phone||""};
@@ -967,6 +975,23 @@ function directorySearchMatch(item,query,hotelName=""){
  return q.split(/\s+/).every(part=>directoryKey([item.name,item.alias,item.code,item.address,item.phone,...(item.otherPhones||[]),hotelName].join(" ")).includes(part))
   ||(/^[+\d ()-]+$/.test(q)&&[item.phone,...(item.otherPhones||[])].some(phone=>String(phone||"").replace(/\D/g,"").includes(q.replace(/\D/g,""))));
 }
+function showPersonSuggestions(host,query,items,onSelect){
+ host.replaceChildren();
+ const key=directoryKey(query).trim();
+ if(!key)return 0;
+ const matches=items.filter(item=>directorySearchMatch(item,query)).sort((a,b)=>
+  Number(directoryKey(b.name).startsWith(key))-Number(directoryKey(a.name).startsWith(key))||a.name.localeCompare(b.name,"fr-BE"));
+ for(const item of matches.slice(0,6)){
+  const button=document.createElement("button");button.type="button";button.textContent=item.name;
+  if(item.phone||item.detail){
+   const detail=document.createElement("small");detail.textContent=[item.phone,item.detail].filter(Boolean).join(" · ");button.append(detail);
+  }
+  button.onmousedown=e=>e.preventDefault();
+  button.onclick=e=>{e.preventDefault();onSelect(item);};
+  host.append(button);
+ }
+ return matches.length;
+}
 function openDirectoryTab(kind){
  if(!["hotels","contacts","drivers"].includes(kind))return;
  directoryTab=kind;directorySelected=null;$("link-driver-contact-form").hidden=true;clearPerson();clearDelete();resetHotel();renderDirectory();
@@ -984,6 +1009,7 @@ function renderDispatchDrivers(){
  const {drivers,contacts}=controller.snapshot();
  selectOptions($("dispatch-driver"),sortDirectoryItems(drivers,$("dispatch-sort").value,contacts),"Choisir un chauffeur");
 }
+attachChauffeurSearch($("dispatch-driver"),"Choisir un chauffeur");
 const driverPriorityDialog=$("driver-priority-dialog");
 let priorityDriverId=null;
 driverPriorityDialog.addEventListener("click",event=>{
@@ -1284,10 +1310,6 @@ function toggleNewHotelContact(){
  $("hotel-new-contact").hidden=!manual;
  for(const id of ["hotel-contact-name","hotel-contact-phone"])$(id).disabled=!manual;
 }
-function hotelContactSearchMatch(name,query){
- const nameParts=directoryKey(name).split(/\s+/);
- return directoryKey(query).trim().split(/\s+/).every(prefix=>nameParts.some(part=>part.startsWith(prefix)));
-}
 function renderHotelContactChoices(state,preferred=$("hotel-primary-contact").value){
  const select=$("hotel-primary-contact"),query=$("hotel-contact-search").value;
  $("hotel-contact-search-label").textContent=hotelEdit?"Rechercher un contact déjà enregistré":"Rechercher un chauffeur ou un contact";
@@ -1295,24 +1317,69 @@ function renderHotelContactChoices(state,preferred=$("hotel-primary-contact").va
  const linked=new Set(contacts.map(contact=>contact.driverId));
  const existing=document.createElement("optgroup");existing.label="Contacts de l’hôtel";
  const drivers=document.createElement("optgroup");drivers.label="Chauffeurs du répertoire";
- for(const contact of contactDisplayRows(contacts).filter(item=>hotelContactSearchMatch(item.name,query)||preferred==="contact:"+item.id))existing.append(new Option(contact.name,"contact:"+contact.id));
- if(!hotelEdit)for(const driver of state.drivers.filter(item=>!linked.has(item.id)&&(hotelContactSearchMatch(item.name,query)||preferred==="driver:"+item.id)).sort((a,b)=>a.name.localeCompare(b.name,"fr")))drivers.append(new Option(driver.name,"driver:"+driver.id));
+ const availableDrivers=hotelEdit?[]:state.drivers.filter(item=>!linked.has(item.id)).sort((a,b)=>a.name.localeCompare(b.name,"fr"));
+ const reusable=hotelEdit?[]:hotelPersonCandidates(state,null).filter(p=>p.kind==="contact");
+ for(const contact of contactDisplayRows(contacts).filter(item=>directorySearchMatch(item,query)||preferred==="contact:"+item.id))existing.append(new Option(contact.name,"contact:"+contact.id));
+ for(const driver of availableDrivers.filter(item=>directorySearchMatch(item,query)||preferred==="driver:"+item.id))drivers.append(new Option(driver.name,"driver:"+driver.id));
+ const other=document.createElement("optgroup");other.label="Contacts d’autres hôtels";
+ for(const item of reusable.filter(p=>directorySearchMatch(p,query,p.detail)||preferred==="reuse:"+p.id))other.append(new Option(item.name+" · "+item.detail,"reuse:"+item.id));
  select.replaceChildren(new Option("Aucun contact par défaut",""));
  if(!hotelEdit)select.append(new Option("Ajouter une autre personne","new"));
  if(existing.children.length)select.append(existing);
  if(drivers.children.length)select.append(drivers);
+ if(other.children.length)select.append(other);
  if([...select.options].some(option=>option.value===preferred))select.value=preferred;
  toggleNewHotelContact();
+ showPersonSuggestions($("hotel-default-person-choices"),query,[
+  ...contacts.map(c=>({...c,value:"contact:"+c.id})),...availableDrivers.map(d=>({...d,value:"driver:"+d.id})),
+  ...reusable.map(p=>({...p,value:"reuse:"+p.id}))
+ ],person=>{
+  const search=$("hotel-contact-search");search.value="";
+  renderHotelContactChoices(state,person.value);closeAddressKeyboard(search);
+ });
 }
 $("hotel-primary-contact").onchange=toggleNewHotelContact;
 $("hotel-contact-search").oninput=()=>renderHotelContactChoices(controller.snapshot());
 let inlineHotelDraft=null;
-function openHotelContactDialog(hotel,contact){
+const hotelInlineName=$("hotel-contact-inline-name"),hotelInlinePhone=$("hotel-contact-inline-phone"),hotelInlineResults=$("hotel-contact-directory-choices"),hotelInlineStatus=$("hotel-contact-directory-status");
+function setInlinePersonStatus(text){
+ hotelInlineStatus.textContent=text;hotelInlineStatus.hidden=!text;
+}
+function hotelPersonCandidates(state,hotelId){
+ const current=state.contacts.filter(c=>c.hotelId===hotelId);
+ const same=(a,b)=>a.phone===b.phone&&directoryKey(a.name)===directoryKey(b.name);
+ const drivers=state.drivers.filter(d=>!current.some(c=>c.driverId===d.id||same(c,d)));
+ const others=state.contacts.filter(c=>c.hotelId!==hotelId&&!c.driverId&&!current.some(x=>same(x,c))&&!drivers.some(d=>same(d,c)));
+ return [...drivers.map(p=>({...p,kind:"driver",detail:"Chauffeur"})),
+  ...others.map(p=>({...p,kind:"contact",detail:hotelLabel(state.hotels.find(h=>h.id===p.hotelId))}))];
+}
+function refreshInlinePersonChoices(){
+ const draft=inlineHotelDraft;
+ if(!draft||draft.contactId||draft.selected){hotelInlineResults.replaceChildren();return;}
+ const count=showPersonSuggestions(hotelInlineResults,hotelInlineName.value,hotelPersonCandidates(controller.snapshot(),draft.hotelId),item=>{
+  draft.selected={kind:item.kind,id:item.id,name:item.name,phone:item.phone};
+  hotelInlineName.value=item.name;hotelInlinePhone.value=item.phone;
+  hotelInlineResults.replaceChildren();setInlinePersonStatus("Nom et numéro repris du répertoire.");
+  closeAddressKeyboard(hotelInlineName);
+ });
+ setInlinePersonStatus(hotelInlineName.value.trim()&&!count?"Aucun nom correspondant. Tu peux saisir le numéro.":"");
+}
+hotelInlineName.oninput=()=>{
+ if(inlineHotelDraft?.selected){inlineHotelDraft.selected=null;setInlinePersonStatus("Saisie manuelle.");}
+ refreshInlinePersonChoices();
+};
+hotelInlinePhone.oninput=()=>{
+ if(inlineHotelDraft?.selected){inlineHotelDraft.selected=null;setInlinePersonStatus("Saisie manuelle.");}
+ hotelInlineResults.replaceChildren();
+};
+function openHotelContactDialog(hotel,contact,fromContacts=false){
  const driver=contact?.driverId&&controller.snapshot().drivers.find(d=>d.id===contact.driverId);
- inlineHotelDraft={hotelId:hotel.id,contactId:contact?.id,driverId:driver?.id};
+ inlineHotelDraft={hotelId:hotel.id,contactId:contact?.id,driverId:driver?.id,fromContacts,selected:null};
  $("hotel-contact-dialog-title").textContent=driver?"Modifier le chauffeur lié":contact?"Modifier le contact":"Ajouter un contact";
- $("hotel-contact-inline-name").value=contact?.name||"";
- $("hotel-contact-inline-phone").value=contact?.phone||"";
+ hotelInlineName.value=contact?.name||"";
+ hotelInlinePhone.value=contact?.phone||"";
+ hotelInlineName.placeholder=contact?"":"Taper un nom du répertoire";
+ hotelInlineResults.replaceChildren();setInlinePersonStatus("");
  $("hotel-contact-inline-note").hidden=!driver;
  $("hotel-contact-inline-note").textContent=driver?"Le nom et le numéro seront mis à jour partout où ce chauffeur est lié dans Mon Taxi Pro. Le répertoire Samsung ne sera pas modifié.":"";
  $("hotel-contact-inline-error").textContent="";
@@ -1357,17 +1424,21 @@ $("hotel-contact-choose-driver").onclick=()=>{
  $("hotel-apporteurs").open=true;$("hotel-apporteur-query").scrollIntoView({block:"nearest"});$("hotel-apporteur-query").focus({preventScroll:true});
 };
 $("hotel-contact-inline-cancel").onclick=()=>$("hotel-contact-dialog").close();
+$("hotel-contact-dialog").addEventListener("close",()=>{inlineHotelDraft=null;hotelInlineResults.replaceChildren();});
 $("hotel-contact-inline-form").onsubmit=e=>{
  e.preventDefault();
  try{
-  const {hotelId,contactId,driverId}=inlineHotelDraft||{},state=controller.snapshot();
+  const {hotelId,contactId,driverId,fromContacts,selected}=inlineHotelDraft||{},state=controller.snapshot();
   const contact=state.contacts.find(c=>c.hotelId===hotelId&&c.id===contactId);
   const driver=state.drivers.find(d=>d.id===driverId);
-  if(hotelId!==hotelEdit||!state.hotels.some(h=>h.id===hotelId)||(contactId&&!contact)||(driverId&&(!driver||contact?.driverId!==driver.id)))throw Error("La fiche a changé. Rouvre le contact.");
+  const target=fromContacts?$("contact-hotel").value:hotelEdit;
+  if(hotelId!==target||!state.hotels.some(h=>h.id===hotelId)||(contactId&&!contact)||(driverId&&(!driver||contact?.driverId!==driver.id)))throw Error("La fiche a changé. Rouvre le contact.");
   const kind=driver?"drivers":"contacts",source=driver||contact||{id:newId(),hotelId};
-  const row={...source,name:$("hotel-contact-inline-name").value,phone:$("hotel-contact-inline-phone").value};
+  const fromDirectory=selected&&hotelPersonCandidates(state,hotelId).find(p=>p.kind===selected.kind&&p.id===selected.id&&p.name===selected.name&&p.phone===selected.phone);
+  if(selected&&!fromDirectory)throw Error("La personne du répertoire a changé ou est déjà rattachée. Sélectionne à nouveau.");
+  const row={...source,name:hotelInlineName.value,phone:hotelInlinePhone.value,...(fromDirectory?.kind==="driver"?{driverId:fromDirectory.id}:{})};
   const duplicates=window.TaxiCleanCore.directoryMatches(state,kind,row);
-  const decision=duplicates.length&&confirm("Un nom ou numéro similaire existe déjà. Enregistrer cette fiche séparément, sans fusion ?")?"keep":undefined;
+  const decision=duplicates.length&&((fromDirectory&&!duplicates.some(p=>p.hotelId===hotelId))||confirm("Un nom ou numéro similaire existe déjà. Enregistrer cette fiche séparément, sans fusion ?"))?"keep":undefined;
   if(duplicates.length&&!decision)return;
   controller.saveDirectory(kind,row,decision);
   $("hotel-contact-dialog").close();renderDirectory();renderHotelApporteurs();
@@ -1405,13 +1476,16 @@ function renderDriverContactChoices(state,hotelId){
  const choice=$("hotel-driver-choice"),previous=choice.value;
  const assigned=new Set(state.contacts.filter(c=>c.hotelId===hotelId).map(c=>c.driverId));
  const query=$("hotel-driver-query").value;
- const drivers=state.drivers.filter(d=>!assigned.has(d.id)&&(
-  hotelContactSearchMatch(d.name,query)||(/^[+\d ()-]+$/.test(query)&&directorySearchMatch(d,query))));
+ const drivers=state.drivers.filter(d=>!assigned.has(d.id)&&directorySearchMatch(d,query));
  drivers.sort((a,b)=>a.name.localeCompare(b.name,"fr-BE"));
  choice.replaceChildren(new Option(drivers.length?"Choisir un chauffeur…":"Aucun chauffeur correspondant",""));
  for(const driver of drivers)choice.add(new Option(driver.name,driver.id));
  choice.value=drivers.some(d=>d.id===previous)?previous:"";
  $("confirm-driver-contact").disabled=!drivers.length;
+ showPersonSuggestions($("hotel-link-driver-choices"),query,drivers,person=>{
+  const search=$("hotel-driver-query");search.value="";
+  renderDriverContactChoices(state,hotelId);choice.value=person.id;closeAddressKeyboard(search);
+ });
 }
 $("link-driver-contact").onclick=()=>safe(()=>{
  const hotelId=$("contact-hotel").value;
@@ -1483,9 +1557,10 @@ $("shift-filter").addEventListener("change",()=>safe(renderDirectory));
 $('contact-hotel').addEventListener("change",()=>safe(()=>{if(personDraft?.kind==="contacts")clearPerson();$('link-driver-contact-form').hidden=true;clearDelete();renderDirectory();}));
 $('add-contact').addEventListener("click",()=>safe(()=>{
  const hotelId=$('contact-hotel').value;
- if(!hotelId||!controller.snapshot().hotels.some(h=>h.id===hotelId))throw Error("Choisir l’hôtel.");
+ const hotel=controller.snapshot().hotels.find(h=>h.id===hotelId);
+ if(!hotel)throw Error("Choisir l’hôtel.");
  if(contactRequest)throw Error("Sélection déjà ouverte.");
- clearPerson();editPerson("contacts",{id:newId(),hotelId,name:"",phone:"",nativeId:""});
+ clearPerson();openHotelContactDialog(hotel,null,true);
 }));
 $('hotel-form').addEventListener("submit",e=>{e.preventDefault();safe(()=>{
  const state=controller.snapshot(),old=state.hotels.find(h=>h.id===hotelEdit);
@@ -1494,8 +1569,11 @@ $('hotel-form').addEventListener("submit",e=>{e.preventDefault();safe(()=>{
  if(type==="contact"&&!contact)throw Error("Contact introuvable.");
  const driver=type==="driver"?state.drivers.find(item=>item.id===selectedId):null;
  if(type==="driver"&&!driver)throw Error("Chauffeur introuvable.");
+ const reuse=type==="reuse"&&!old?hotelPersonCandidates(state,null).find(item=>item.kind==="contact"&&item.id===selectedId):null;
+ if(type==="reuse"&&!reuse)throw Error("Contact introuvable dans le répertoire.");
  const existing=driver&&state.contacts.find(item=>item.hotelId===id&&(item.driverId===driver.id||(!item.driverId&&item.phone===driver.phone&&directoryKey(item.name)===directoryKey(driver.name))));
  const newContact=driver?{...existing,id:existing?.id||newId(),driverId:driver.id,name:driver.name,phone:driver.phone}:
+  reuse?{id:newId(),name:reuse.name,phone:reuse.phone}:
   type==="new"?{id:newId(),name:$("hotel-contact-name").value,phone:$("hotel-contact-phone").value}:null;
  controller.saveHotel({...old,id,name:$("hotel-name").value,alias:$("hotel-alias").value,
   code:$("hotel-code").value,address:$("hotel-address").value,catalogId:hotelCatalogChoice||old?.catalogId,
