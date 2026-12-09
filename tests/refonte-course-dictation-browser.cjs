@@ -60,7 +60,8 @@ const create=require("../refonte/course-controller");
    assert.equal(await reservation.locator("[data-dictate-course]:visible").count(),0);
    assert.equal(await page.locator("[data-dictate-reservation]").count(),0);
    const amounts=reservation.locator(".reservation-amounts");
-   assert.equal(await amounts.evaluate(row=>row.nextElementSibling.tagName),"DETAILS");
+   assert.equal(await amounts.evaluate(row=>row.nextElementSibling.id),"reservation-contact-field");
+   assert.equal(await amounts.evaluate(row=>row.nextElementSibling.nextElementSibling.tagName),"DETAILS");
    for(const name of ["room","client","date","time","vehicle"]){
     assert.ok(await amounts.evaluate((row,name)=>row.compareDocumentPosition(document.getElementById("reservation-"+name))&Node.DOCUMENT_POSITION_PRECEDING,name));
    }

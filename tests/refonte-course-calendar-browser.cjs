@@ -58,6 +58,7 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),{chromium}=requ
    const price=page.locator("#reservation-fixed-price");
    assert.equal(await price.getAttribute("inputmode"),"decimal");
    assert.equal(await price.getAttribute("data-money"),null);
+   await page.locator("#reservation-options-open").click();
    const destinations=page.getByRole("combobox",{name:"Destinations fréquentes"});
    for(const station of ["Gare du Midi","Gare du Nord","Gare Centrale"]){
     await destinations.selectOption(station);

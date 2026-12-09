@@ -3598,7 +3598,7 @@ for(const form of draftForms){
    assignAddress(destination,shortcuts.value);
    shortcuts.value="";
   });
-  destination.closest(".field").after(shortcuts);
+  form.querySelector(".course-options").append(shortcuts);
  }
 }
 // Foreground position selection: show a real place name, never raw GPS coordinates.

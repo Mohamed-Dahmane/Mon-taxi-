@@ -81,8 +81,12 @@ if(process.argv.includes("--browser"))(async()=>{
   await page.locator("#menu-toggle").click();await page.locator('#main-menu summary').filter({hasText:"Historique"}).click();await page.locator('#main-menu [data-go=archives]').click();
   await page.locator("#archives-status").selectOption("false");const fa=page.locator("#archive-list article").filter({hasText:"Pas de client"});assert.equal(await fa.count(),1);assert.equal(await fa.getByRole("button",{name:"Ouvrir le paiement"}).count(),0);
   await page.locator('[data-page=planning]').click();await page.locator('[data-planning-create=reservation]').click();
-  const direct=page.locator("#reservation");assert.ok(await direct.isVisible());await page.locator('[data-order-kind="direct"]').click();await direct.getByRole("button",{name:"Position actuelle",exact:true}).click();await direct.getByRole("button",{name:"Mon lieu",exact:true}).waitFor();
-  assert.equal(await direct.locator("[name=from]").inputValue(),"");assert.equal(await page.evaluate(()=>nearbyCalls),0);await direct.getByRole("button",{name:"Mon lieu",exact:true}).click();assert.equal(await direct.locator("[name=from]").inputValue(),"Mon lieu");
+  const direct=page.locator("#reservation");assert.ok(await direct.isVisible());await page.locator('[data-order-kind="direct"]').click();
+  assert.equal(await direct.locator("[name=from]").inputValue(),"Position actuelle");
+  assert.equal(await page.evaluate(()=>nearbyCalls),0);
+  await direct.locator('[data-favorite-toggle="from"]').click();
+  await direct.getByRole("button",{name:"Mon lieu",exact:true}).click();
+  assert.equal(await direct.locator("[name=from]").inputValue(),"Mon lieu");
   await page.locator("#menu-toggle").click();if(!(await page.locator('#main-menu [data-jump=month-label]').isVisible()))await page.locator('#main-menu summary').filter({hasText:"Historique"}).click();await page.locator('#main-menu [data-jump=month-label]').click();
   await page.locator("#revenue-period").selectOption("week");assert.match(await page.locator("#revenue-range").innerText(),/\d{4}-\d{2}-\d{2} → \d{4}-\d{2}-\d{2}/);
   await page.locator("#revenue-period").selectOption("custom");assert.ok(await page.locator("#revenue-custom").isVisible());
