@@ -397,6 +397,12 @@ function create(core,sumupEvent,storage,options={}){
     correctCash(id,cents,expectedCents){commit(core.correctCash(state,id,cents,expectedCents));return clone(get(id));},
     cash(id,cents,tipCents=0){commitNewReceipt(core.recordCash(state,id,cents,tipCents),id);return clone(get(id))},
     savePaymentDraft(id,cents,explicit=false,tipCents=0){commit(core.savePaymentDraft(state,id,cents,explicit,tipCents));return clone(get(id));},
+    closePendingWithoutCapture(id,expectedAttempt){
+      const c=get(id);
+      if(c.status!=="payment_pending"||c.payment?.attemptId!==expectedAttempt||c.unpaidExplicit)throw Error("Le statut du paiement a changé.");
+      commit({...state,courses:state.courses.map(x=>x.id===id?{...x,unpaidExplicit:true}:x)});
+      return clone(get(id));
+    },
     saveRideAmount(id,cents){commit(core.saveRideAmount(state,id,cents));return clone(get(id));},
     releaseSumUpForRetry(id){
       const c=get(id);

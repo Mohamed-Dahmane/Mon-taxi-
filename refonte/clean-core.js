@@ -27,6 +27,7 @@ function makeCore(){
     c.payment=null;
    }else{
     if(event.result!=="confirmed"||!event.reference)throw Error("Confirmation de paiement manquante");
+    delete c.unpaidExplicit;
     c.payment={...course.payment,reference:event.reference,paidAt:event.paidAt||new Date().toISOString()};
    }
   }
@@ -743,7 +744,7 @@ function makeCore(){
  }
  function archivedMatches(c,{query="",driver="all",status="all"}={}){
   if(driver==="me"&&c.driverIsMe===false||driver==="other"&&c.driverIsMe!==false)return false;
-  const actual=c.closureType==="false"?"false":c.cancelledAt?"cancelled":c.chargedByOtherAt||c.payment?"completed":"unpaid";
+  const actual=c.closureType==="false"?"false":c.cancelledAt?"cancelled":c.chargedByOtherAt||(c.status==="archived"&&c.payment)?"completed":"unpaid";
   if(status!=="all"&&actual!==status)return false;
   const key=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("fr").replace(/[^\p{L}\p{N}]+/gu," ").trim();
   if(/^\+?[0-9 ().-]+$/.test(query.trim())&&query.replace(/\D/g,"").length>=3&&String(c.phone||"").replace(/\D/g,"").includes(query.replace(/\D/g,"")))return true;

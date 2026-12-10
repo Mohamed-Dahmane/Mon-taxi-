@@ -1968,6 +1968,9 @@ function renderPaymentSettings(){
  $("sumup-diagnostic").textContent=note||"";
 }
 function showCardFailure(c){
+ const dialog=$("sumup-finish-unpaid-dialog");
+ if(dialog.open)dialog.close();
+ if(c.unpaidExplicit){selected=null;show("archives");message("Paiement refusé ou annulé. La course reste dans l’historique.");return;}
  sumupDraft={id:c.id,cents:c.paymentDraftCents};
  show("sumup");
 }
@@ -2032,7 +2035,7 @@ window.addEventListener("mon-taxi-sumup-result",e=>{
   if(result.status==="archived"){
    ackSumUp(d.attemptId);
    playConfirmedPayment();
-   if(viewingAttempt){selected=null;sumupDraft=null;$('amount').value="";showPaymentSuccess(result);openReceipt(result.id,"success");}
+   if(viewingAttempt){if($("sumup-finish-unpaid-dialog").open)$("sumup-finish-unpaid-dialog").close();selected=null;sumupDraft=null;$('amount').value="";showPaymentSuccess(result);openReceipt(result.id,"success");}
    else{renderLists();renderCashTotals();}
    message("Paiement SumUp confirmé : "+euros(result.payment.amountCents)+". Course archivée.");
   }else if(result.status==="awaiting_payment"){
@@ -2459,7 +2462,7 @@ function card(c,archived=false,planningDate=null){
  person.hidden=!c.client;
  const phone=document.createElement("p");phone.className="course-card-phone";phone.textContent=c.phone||"";phone.hidden=!c.phone;
  const detail=document.createElement("p");detail.className="course-card-meta";
- detail.textContent=[c.kind==="reservation"?"Course à venir":c.kind==="free"?"Immédiate":"Course directe",c.direction==="pickup"?"Pick-up":c.direction==="dropoff"?"Dépose":"",c.date?c.date.split("-").reverse().join("/"):"",c.closureType==="false"?"Fausse course"+(c.nonCompletionReason?" · "+c.nonCompletionReason:""):c.cancelledAt?"Annulée":c.chargedByOtherAt?"Chargé par "+c.driverName:labels[c.status]].filter(Boolean).join(" · ");
+ detail.textContent=[c.kind==="reservation"?"Course à venir":c.kind==="free"?"Immédiate":"Course directe",c.direction==="pickup"?"Pick-up":c.direction==="dropoff"?"Dépose":"",c.date?c.date.split("-").reverse().join("/"):"",c.closureType==="false"?"Fausse course"+(c.nonCompletionReason?" · "+c.nonCompletionReason:""):c.cancelledAt?"Annulée":c.chargedByOtherAt?"Chargé par "+c.driverName:c.unpaidExplicit&&c.status==="payment_pending"?"Clôturée · Paiement à vérifier":c.unpaidExplicit&&c.status==="awaiting_payment"?"Clôturée sans encaissement":labels[c.status]].filter(Boolean).join(" · ");
  const menu=document.createElement("details"),more=document.createElement("summary");
  more.textContent="Action";more.setAttribute("aria-label","Actions pour "+courseName);
  const activeRide=c.status!=="payment_pending"&&!c.refundPending;
@@ -2549,7 +2552,7 @@ function card(c,archived=false,planningDate=null){
   remove.onclick=()=>{remove.hidden=true;review.hidden=false;yes.focus();};
   yes.onclick=()=>safe(()=>{deleteRide();});no.onclick=()=>{reset();remove.focus();};
   menu.addEventListener("toggle",()=>{if(!menu.open)reset();});
- }else if(c.status==="payment_pending"&&!c.refundPending){
+ }else if(c.status==="payment_pending"&&!c.refundPending&&!c.unpaidExplicit){
   const verify=document.createElement("button");verify.type="button";verify.textContent="Vérifier le paiement avant suppression";
   verify.onclick=()=>safe(()=>{selected=c.id;tipDraft=null;show("sumup");recoverSumUp();});menu.append(verify);
   remove.textContent="Supprimer la course encaissée hors application";
@@ -2751,7 +2754,7 @@ function card(c,archived=false,planningDate=null){
    box.append(send);
   }
  }
- if(archived&&c.payment){
+ if(archived&&c.status==="archived"&&c.payment){
   if(["cash","sumup"].includes(c.payment.method)){const receipt=document.createElement("button");receipt.type="button";receipt.textContent=c.cashCorrections?.length?"Justificatif de paiement initial":"Justificatif de paiement";receipt.dataset.receiptCourse=c.id;box.append(receipt);}
   const actual=window.TaxiCleanCore.cashActual(c),editableCash=c.payment.method==="cash"&&!c.refund&&!c.refundPending&&!c.cancelledAt;
   const pay=document.createElement(editableCash?"button":"p");if(editableCash){pay.type="button";pay.setAttribute("aria-label","Corriger le montant encaissé en espèces");}
@@ -2819,12 +2822,12 @@ function card(c,archived=false,planningDate=null){
    actions.append(load,assign);box.append(actions);
   }else box.append(load);
  }
- if(c.closureType!=="false"&&(!archived||c.status==="awaiting_payment")){
+ if(c.closureType!=="false"&&(!archived||["awaiting_payment","payment_pending"].includes(c.status))){
   const payment=c.status==="awaiting_payment"||c.status==="payment_pending";
   const open=document.createElement("button");
   open.type="button";open.dataset.course=c.id;
   if(payment){
-   open.className="primary";open.textContent="Ouvrir le paiement";box.append(open);
+   open.className="primary";open.textContent=archived&&c.status==="payment_pending"?"Vérifier le paiement":"Ouvrir le paiement";box.append(open);
   }else if(compact){
    open.textContent="Ouvrir la course";box.append(open);
   }else{
@@ -2906,7 +2909,7 @@ function renderLists(){
  }
  // Les horaires du planning sont enregistrés en heure locale au format ISO.
  const planningTime=c=>c.scheduledAt || (c.date ? c.date+"T"+(c.time || "99:99") : "");
- const active=all.filter(c=>c.status!=="archived"&&!(c.status==="awaiting_payment"&&c.unpaidExplicit===true)).sort((a,b)=>{
+ const active=all.filter(c=>c.status!=="archived"&&!c.unpaidExplicit).sort((a,b)=>{
   const first=planningTime(a),second=planningTime(b);
   if(!first || !second)return Number(!first)-Number(!second);
   return first.localeCompare(second);
@@ -2918,7 +2921,7 @@ function renderLists(){
   }
   return -Infinity;
  };
- const archived=all.filter(c=>c.status==="archived"||(c.status==="awaiting_payment"&&c.unpaidExplicit===true)).reverse().sort((a,b)=>executionTime(b)-executionTime(a));
+ const archived=all.filter(c=>c.status==="archived"||(["awaiting_payment","payment_pending"].includes(c.status)&&c.unpaidExplicit===true)).reverse().sort((a,b)=>executionTime(b)-executionTime(a));
  const archiveMonth=$("archives-month");
  const selectedArchiveMonth=archiveMonth.value;
  const availableArchiveMonths=[...new Set(archived.map(c=>{
@@ -3210,8 +3213,9 @@ function show(id,rideSubview){
     $("sumup-confirm").hidden=pending;
     $("sumup-confirm").textContent=failed?"Réessayer":"Envoyer au terminal";
     $("sumup-open-settings").hidden=!pending&&!failed;
-    $("sumup-back").dataset.go=pending?"planning":"payment";
-    $("sumup-back").textContent=pending?"Revenir au Planning":"Changer de moyen de paiement";
+    $("sumup-finish-unpaid").hidden=!!c.unpaidExplicit;
+    $("sumup-back").dataset.go=pending?(c.unpaidExplicit?"archives":"planning"):"payment";
+    $("sumup-back").textContent=pending?(c.unpaidExplicit?"Revenir à l’historique":"Revenir au Planning"):"Changer de moyen de paiement";
     $("sumup-message").textContent=pending?"En attente de confirmation":failed?"Échec du paiement":"Confirme l’envoi au terminal.";
    }
   }
@@ -3252,6 +3256,7 @@ window.taxiSystemNavigateBack=function(nativeKeyboardHandled=false){
   if(!nativeKeyboardHandled&&document.activeElement?.matches("#hotel-contact-dialog input")){document.activeElement.blur();return true;}
   $("hotel-contact-dialog").close();return true;
  }
+ if($("sumup-finish-unpaid-dialog").open){$("sumup-finish-unpaid-dialog").close();return true;}
  if($("saved-place-map").open){$("saved-place-map").close();return true;}
  if($("saved-place-waze").open){$("saved-place-waze").close();return true;}
  if($("saved-place-editor").open){$("saved-place-editor").close();return true;}
@@ -3530,6 +3535,29 @@ document.addEventListener("click",e=>{
   window.TaxiSumUp.findReceipt(c.id,c.payment.amountCents);
  });return;}
  if(b.id==="sumup-recover"){safe(()=>{const c=current();if($("settings").hidden||c?.status!=="payment_pending")throw Error("Aucune tentative à vérifier.");if(typeof window.TaxiSumUp?.recoverInterrupted==="function")window.TaxiSumUp.recoverInterrupted(c.id,c.payment.attemptId);else recoverSumUp();});return;}
+ if(b.id==="sumup-finish-unpaid"){safe(()=>{
+  const c=current(),dialog=$("sumup-finish-unpaid-dialog");
+  if($("sumup").hidden||!c||c.unpaidExplicit||!["payment_pending","awaiting_payment"].includes(c.status))throw Error("La course n’est plus disponible.");
+  dialog.dataset.courseId=c.id;
+  dialog.dataset.attemptId=c.payment?.attemptId||"";
+  $("sumup-finish-unpaid-note").textContent=c.status==="payment_pending"
+   ?"La course passe dans l’historique. Aucun nouveau débit. Le paiement déjà lancé reste à vérifier."
+   :"La course passe dans l’historique. Aucun paiement ne sera lancé.";
+  dialog.showModal();
+ });return;}
+ if(b.id==="sumup-finish-unpaid-cancel"){$("sumup-finish-unpaid-dialog").close();return;}
+ if(b.id==="sumup-finish-unpaid-confirm"){safe(()=>{
+  const c=current(),dialog=$("sumup-finish-unpaid-dialog"),attempt=dialog.dataset.attemptId;
+  if($("sumup").hidden||!dialog.open||!c||c.id!==dialog.dataset.courseId||c.unpaidExplicit)throw Error("La course n’est plus disponible.");
+  if(attempt)controller.closePendingWithoutCapture(c.id,attempt);
+  else{
+   if(c.status!=="awaiting_payment"||sumupDraft?.id!==c.id)throw Error("Le statut du paiement a changé.");
+   controller.savePaymentDraft(c.id,sumupDraft.cents,true,c.tipCents||0);
+  }
+  dialog.close();
+  selected=null;cashDraft=null;sumupDraft=null;tipDraft=null;$("amount").value="";
+  renderLists();show("planning");message(attempt?"Course clôturée. Paiement à vérifier dans l’historique.":"Course clôturée sans encaissement.");
+ });return;}
  if(b.id==="finish-unpaid"){safe(()=>{
   const c=current();if(c?.status!=="awaiting_payment"||$('payment').hidden)throw Error("La course doit être terminée.");
   const raw=$('amount').value.trim();

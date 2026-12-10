@@ -1,0 +1,87 @@
+"use strict";
+const assert=require("node:assert/strict"),fs=require("node:fs"),{chromium}=require("playwright");
+const app=require("../refonte/course-controller")();
+for(const id of ["success","decline","fresh","race"]){
+ app.plan({id,kind:"direct",from:"Départ démo",to:"Arrivée démo",client:"Démo "+id,fixedPriceCents:6480});
+ app.load(id);app.start(id);app.finish(id);
+ if(id!=="fresh")app.beginSumUp(id,6480,"attempt-"+id);
+}
+(async()=>{
+ const browser=await chromium.launch({...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{}),args:["--no-sandbox"]});
+ try{for(const width of require("./refonte-browser-widths.cjs")){
+  const ctx=await browser.newContext({isMobile:true,viewport:{width,height:780},hasTouch:true,timezoneId:"Europe/Brussels"});
+  await ctx.route("**/*",route=>{
+   const u=new URL(route.request().url()),file=u.pathname.slice(1)||"interface.html";
+   if(u.origin!=="http://taxi.test")return route.abort();
+   if(file==="app/mercedes-foreground.webp")return route.fulfill({contentType:"image/webp",body:fs.readFileSync(file)});
+   if(!["interface.html","clean-core.js","course-controller.js","sumup-course-payment.js","course-ui.js"].includes(file))return route.abort();
+   return route.fulfill({contentType:file.endsWith(".js")?"application/javascript":"text/html",body:fs.readFileSync("refonte/"+file)});
+  });
+  await ctx.addInitScript(s=>{
+   localStorage.setItem("mon-taxi-android-refonte:v1",JSON.stringify({version:1,state:s}));
+   window.taxiPayCalls=[];window.payVerifications=[];
+   window.TaxiSumUp={checkout(...x){taxiPayCalls.push(["terminal",...x]);},checkoutWithLocalReceipt(...x){taxiPayCalls.push(["local",...x]);},verifyOnline(...x){payVerifications.push(["online",...x]);},recoverInterrupted(...x){payVerifications.push(["local",...x]);},resolvePreCheckout(...x){payVerifications.push(["release",...x]);},findReceipt(...x){payVerifications.push(["associate",...x]);}};
+  },app.snapshot());
+  const p=await ctx.newPage(),errors=[];p.setDefaultTimeout(7500);p.on("pageerror",err=>errors.push(err.message));
+  const l=id=>p.locator("#"+id), calls=()=>p.evaluate(()=>taxiPayCalls);
+  const state=()=>p.evaluate(()=>JSON.parse(localStorage.getItem("mon-taxi-android-refonte:v1")).state);
+  const result=(courseId,status,extra)=>p.evaluate(detail=>window.dispatchEvent(new CustomEvent("mon-taxi-sumup-result",{detail})),{courseId,attemptId:"attempt-"+courseId,status,...extra});
+  const course=(area,id)=>l(area).locator("article").filter({hasText:"Démo "+id});
+  const toArchive=async()=>{await l("menu-toggle").click();await p.locator("#main-menu summary").filter({hasText:"Historique"}).click();await p.locator('#main-menu [data-go="archives"]').click();};
+  const close=()=>l("sumup-finish-unpaid").click();
+  const confirm=()=>l("sumup-finish-unpaid-confirm").click();
+  const lookup=async id=>(await state()).courses.find(x=>x.id===id);
+  await p.goto("http://taxi.test/");
+  await p.locator('[data-page="planning"]').click();
+  await course("course-list","success").getByRole("button",{name:"Ouvrir le paiement"}).click();
+  await close();
+  assert.match(await l("sumup-finish-unpaid-note").innerText(),/paiement déjà lancé reste à vérifier/);
+  const rect=await l("sumup-finish-unpaid-dialog").boundingBox();
+  assert.ok(rect.x>=0&&rect.x+rect.width<=width,"la confirmation tient en portrait");
+  await l("sumup-finish-unpaid-cancel").click();
+  assert.equal((await lookup("success")).unpaidExplicit,undefined);
+  await close();await confirm();
+  assert.equal(await course("course-list","success").count(),0);
+  assert.equal((await lookup("success")).payment.attemptId,"attempt-success");
+  assert.equal((await state()).ledger.length,0);
+  assert.equal((await state()).lastCustomerReceiptNumber,undefined);
+  await toArchive();
+  const archive=course("archive-list","success");
+  assert.match(await archive.innerText(),/Clôturée · Paiement à vérifier/);
+  assert.equal(await archive.getByRole("button",{name:"Justificatif de paiement"}).count(),0);
+  await archive.getByRole("button",{name:"Vérifier le paiement",exact:true}).click();
+  assert.equal(await l("sumup-finish-unpaid").isVisible(),false);
+  assert.equal(await l("sumup-confirm").isVisible(),false);
+  assert.equal(await l("pay-cash").isVisible(),false);
+  await l("sumup-back").click();
+  assert.ok(await l("archives").isVisible());
+  await result("success","success",{transactionCode:"LATE-CARD",amountCents:6480,currency:"EUR"});
+  await result("success","success",{transactionCode:"LATE-CARD",amountCents:6480,currency:"EUR"});
+  assert.equal((await lookup("success")).status,"archived");
+  assert.equal((await lookup("success")).unpaidExplicit,undefined);
+  assert.equal((await state()).ledger.length,1,"confirmation tardive comptée une seule fois");
+  await p.locator('[data-page="planning"]').click();
+  await course("course-list","decline").getByRole("button",{name:"Ouvrir le paiement"}).click();
+  await close();await confirm();
+  await result("decline","declined");
+  assert.equal((await lookup("decline")).status,"awaiting_payment");
+  assert.equal((await lookup("decline")).unpaidExplicit,true);
+  assert.equal((await lookup("decline")).payment,null);
+  assert.equal(await course("course-list","decline").count(),0);
+  await course("course-list","fresh").getByRole("button",{name:"Ouvrir le paiement"}).click();
+  await l("pay-sumup").click();
+  await close();await confirm();
+  assert.equal((await lookup("fresh")).unpaidExplicit,true);
+  assert.equal((await lookup("fresh")).paymentDraftCents,6480);
+  await course("course-list","race").getByRole("button",{name:"Ouvrir le paiement"}).click();
+  await close();
+  await result("race","success",{transactionCode:"RACE-CARD",amountCents:6480,currency:"EUR"});
+  assert.equal(await l("sumup-finish-unpaid-dialog").isVisible(),false);
+  assert.equal((await lookup("race")).status,"archived");
+  assert.equal((await state()).ledger.length,2);
+  assert.deepEqual(await calls(),[],"aucun nouveau paiement");
+  assert.deepEqual(errors,[]);
+  console.log("Clôture sans nouveau débit : annulation, historique, refus, confirmation tardive unique et résultat pendant la confirmation à "+width+" px.");
+  await ctx.close();
+ }}finally{await browser.close();}
+})().catch(err=>{console.error(err);process.exitCode=1;});
