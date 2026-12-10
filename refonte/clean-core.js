@@ -13,6 +13,7 @@ function makeCore(){
   if(event.type==="beginPayment"){
    if(event.method!=="sumup"||!Number.isSafeInteger(event.amountCents)||event.amountCents<=0||!event.attemptId)throw Error("Paiement invalide");
    if((c.tipCents||0)>0&&c.paymentDraftCents!==event.amountCents)throw Error("Montant avec pourboire modifié.");
+   delete c.paymentDraftCleared;
    c.paymentDraftCents=event.amountCents;
    c.payment={method:event.method,amountCents:event.amountCents,attemptId:event.attemptId};
   }
@@ -71,6 +72,7 @@ function makeCore(){
   // A course closed provisionally at zero can later be collected from History.
   // The old zero draft no longer describes the paid course.
   if(courses[index].paymentDraftCents===0)delete courses[index].paymentDraftCents;
+  delete courses[index].paymentDraftCleared;
   return {...state,courses,ledger:[...state.ledger,{courseId:id,...payment}]};
  }
  function savePaymentDraft(state,id,cents,explicit=false,tipCents=0){
@@ -79,6 +81,7 @@ function makeCore(){
   const index=state.courses.findIndex(c=>c.id===id);
   if(index<0||state.courses[index].closureType==="false"||state.courses[index].status!=="awaiting_payment")throw Error("Course non disponible pour la saisie du montant");
   const courses=state.courses.slice();courses[index]={...courses[index],paymentDraftCents:cents,tipCents,unpaidExplicit:explicit===true};
+  delete courses[index].paymentDraftCleared;
   return {...state,courses};
  }
  // Saisie anticipée : aucun changement de statut, ni écriture comptable.
@@ -86,13 +89,44 @@ function makeCore(){
   return !!c&&!c.payment&&!c.cancelledAt&&!c.unpaidExplicit&&
    (c.status==="in_progress"||(["planned","loaded"].includes(c.status)&&["direct","reservation"].includes(c.kind)&&c.driverIsMe!==false));
  }
+ // The existing navigation matcher also accepts "Zaventem" alone. A tariff must not
+ // treat a ride to the town, a nearby hotel or an airport pickup as a BRU drop-off.
+ function bruFareName(value){
+  return /^(?:airport bru|bru|bruxelles national|brussels airport|aeroport (?:de )?(?:bruxelles(?: national)?|zaventem)|(?:bruxelles|zaventem) (?:airport|aeroport|luchthaven)|luchthaven (?:brussel(?: nationaal)?|zaventem))(?:(?: bru| zaventem| bruxelles national| brussels| belgique| belgium| belgie| 1930| leopoldlaan(?: \d{1,4})?| departures| departs| terminal| arrivals| arrivees))*$/.test(locationKey(value));
+ }
+ function bruFarePoint(value){
+  const point=parseSavedPlaceRef(value)||parseWazePoint(value);
+  if(!point)return false;
+  const known=[{latitude:50.8971906,longitude:4.4791818},{latitude:50.897276,longitude:4.479053},
+   ...["hu151tct9s","hu151tctd1","hu151tctde"].map(code=>parseWazePoint("https://waze.com/ul/"+code))];
+  return known.some(p=>p&&Math.abs(p.latitude-point.latitude)<0.000002&&Math.abs(p.longitude-point.longitude)<0.000002);
+ }
+ function isBruFareDestination(state,c){
+  if(!c||!c.to)return false;
+  const ref=c.placeRefs?.to;
+  if(bruFareName(c.to)||bruFarePoint(c.to)||bruFarePoint(ref))return true;
+  if(!ref)return false;
+  return (state.savedPlaces||[]).some(row=>savedPlaceRef(row,false)===ref&&(bruFareName(row.label)||bruFareName(row.address)));
+ }
+ function rideFareProposal(state,c){
+  if(c?.paymentDraftCents>0)return {cents:c.paymentDraftCents,source:"draft"};
+  if(c?.paymentDraftCleared||c?.unpaidExplicit)return {cents:0,source:null};
+  if(c?.fixedPriceCents>0)return {cents:c.fixedPriceCents,source:"fixed"};
+  if(c&&c.driverIsMe!==false&&isBruFareDestination(state,c))return {cents:c.vehicle==="van"||c.vehicleType==="van"?7640:6480,source:"bru"};
+  return {cents:0,source:null};
+ }
  function saveRideAmount(state,id,cents){
   if(!Number.isSafeInteger(cents)||cents<0||cents>9999900)throw Error("Montant invalide : maximum 99 999 euros.");
   const index=state.courses.findIndex(c=>c.id===id);
   const c=state.courses[index];
   if(!canPrepareRideAmount(c))throw Error("Course non disponible pour la saisie du montant.");
   const next={...c};
-  if(cents>0)next.paymentDraftCents=cents;else delete next.paymentDraftCents;
+  if(cents>0){next.paymentDraftCents=cents;delete next.paymentDraftCleared;}
+  else{
+   delete next.paymentDraftCents;
+   if(isBruFareDestination(state,c))next.paymentDraftCleared=true;
+   else delete next.paymentDraftCleared;
+  }
   const courses=state.courses.slice();courses[index]=next;
   return {...state,courses};
  }
@@ -742,6 +776,7 @@ function makeCore(){
    if(c.commissionCents!==undefined&&!validAmount(c.commissionCents))throw Error("Commission invalide");
    if(c.tipCents!==undefined&&(!validAmount(c.tipCents)||(c.tipCents>0&&(!["awaiting_payment","payment_pending","archived"].includes(c.status)||c.tipCents>=(c.payment?.amountCents??c.paymentDraftCents??0)))))throw Error("Pourboire incohérent");
    if(c.paymentDraftCents!==undefined&&(!validAmount(c.paymentDraftCents)||(c.paymentDraftCents===0&&!(c.status==="awaiting_payment"&&c.unpaidExplicit===true))))throw Error("Montant à payer invalide");
+   if(c.paymentDraftCleared!==undefined&&(c.paymentDraftCleared!==true||c.paymentDraftCents!==undefined))throw Error("Brouillon de paiement incohérent");
    if(c.status==="payment_pending"&&(!c.payment||c.payment.method!=="sumup"||!validAmount(c.payment.amountCents)||c.payment.amountCents<=0||typeof c.payment.attemptId!=="string"||!c.payment.attemptId))throw Error("Tentative en attente invalide");
   }
   for(const p of s.ledger){
@@ -807,7 +842,7 @@ function makeCore(){
   if(s.courses.some(c=>c.status==="payment_pending"||c.refundPending))throw Error("Sauvegarde contenant un paiement incertain : restauration interdite.");
   return s;
  }
- return {cashActual,correctCash,saveRecurring,importRecurring,reviseRecurring,suspendRecurring,removeRecurring,recurringTotal,saveExpense,removeExpense,periodTotals,savePersonalPlace,importPersonalPlaces,removePersonalPlace,nearbyPersonalPlaces,saveSavedPlace,migrateSavedPlaces,locationKey,locationPoint,parseWazePoint,savedPlaceRef,parseSavedPlaceRef,archivedMatches,validPlaceId,withPlaceRefs,defaultAirportCommission,commissionMessage,commissionMessageKey,doubleTreeOrder,doubleTreePot,saveFreeCommission,removeFreeCommission,directoryMatches,hotelContactHotelIds,linkHotelContact,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,canPrepareRideAmount,saveRideAmount,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,addAppReceipt,appReceiptTotals,setFixed,fixedRows,saveFixedRow,removeFixedRow,dayTotals,monthTotals,monthToDate,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory};
+ return {cashActual,correctCash,saveRecurring,importRecurring,reviseRecurring,suspendRecurring,removeRecurring,recurringTotal,saveExpense,removeExpense,periodTotals,savePersonalPlace,importPersonalPlaces,removePersonalPlace,nearbyPersonalPlaces,saveSavedPlace,migrateSavedPlaces,locationKey,locationPoint,parseWazePoint,savedPlaceRef,parseSavedPlaceRef,archivedMatches,validPlaceId,withPlaceRefs,defaultAirportCommission,commissionMessage,commissionMessageKey,doubleTreeOrder,doubleTreePot,saveFreeCommission,removeFreeCommission,directoryMatches,hotelContactHotelIds,linkHotelContact,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,canPrepareRideAmount,saveRideAmount,isBruFareDestination,rideFareProposal,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,addAppReceipt,appReceiptTotals,setFixed,fixedRows,saveFixedRow,removeFixedRow,dayTotals,monthTotals,monthToDate,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory};
 }
 if(typeof module==='object'&&module.exports)module.exports=makeCore();
 else if(typeof window!=='undefined')window.TaxiCleanCore=makeCore();

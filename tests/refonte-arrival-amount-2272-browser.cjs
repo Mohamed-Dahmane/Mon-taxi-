@@ -51,7 +51,7 @@ for(const [id,kind,fixedPriceCents] of [["direct-fixe","direct",6480],["reservat
   await nativeArrival();  // A repeated event must not reset the draft or remove the keypad.
   assert.equal(await editor.inputValue(),"71,50");
   assert.ok(await p.locator(".money-pad").isVisible());
-  await key("done");
+  assert.equal(await p.locator('[data-money-key="done"]').isVisible(),false);
   assert.equal((await course("direct-fixe")).paymentDraftCents,7150);
   assert.equal((await course("direct-fixe")).status,"in_progress");
   assert.deepEqual((await snapshot()).ledger,[]);
@@ -72,7 +72,7 @@ for(const [id,kind,fixedPriceCents] of [["direct-fixe","direct",6480],["reservat
   assert.equal(await editor.inputValue(),"27,40");
   assert.ok(await p.locator(".money-pad").isVisible());
   assert.ok(await finish.isVisible());
-  await key("done");
+  assert.equal(await p.locator('[data-money-key="done"]').isVisible(),false);
   assert.equal((await course("reservation-libre")).status,"in_progress");
   await finish.click();
   assert.equal(await p.locator("#amount").inputValue(),"27,40");

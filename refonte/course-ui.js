@@ -384,7 +384,7 @@ document.addEventListener("click",e=>{
   requestAnimationFrame(()=>{if(moneyTarget===el&&el.isConnected)(el.closest(".field")||el).scrollIntoView({block:"start",inline:"nearest"});});
   return;
  }
- if(moneyTarget&&!moneyPad.contains(e.target))closeMoneyPad();
+ if(moneyTarget&&!moneyPad.contains(e.target)&&!(moneyTarget.id==="ride-amount-value"&&$("ride-amount").hasAttribute("data-arrival-review")))closeMoneyPad();
 });
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&moneyTarget){e.preventDefault();closeMoneyPad();}});
 // Dedicated client entry keyboard: independent of Samsung's current language.
@@ -472,20 +472,24 @@ function entryCents(raw){
  return Number(whole)*100+Number(fraction.padEnd(2,"0"));
 }
 function persistRideAmount(){
- const c=current();
- if(!window.TaxiCleanCore.canPrepareRideAmount(c)||$("ride-amount").hidden)throw Error("Course non disponible.");
+ const state=controller.snapshot(),c=state.courses.find(x=>x.id===selected),core=window.TaxiCleanCore;
+ if(!core.canPrepareRideAmount(c)||$("ride-amount").hidden)throw Error("Course non disponible.");
  const raw=$("ride-amount-value").value.trim().replace(/[,.]$/,"");
  const cents=entryCents(raw);
- if((c.paymentDraftCents||0)!==cents)controller.saveRideAmount(c.id,cents);
+ if((c.paymentDraftCents||0)!==cents||!cents&&!c.paymentDraftCleared&&core.isBruFareDestination(state,c))controller.saveRideAmount(c.id,cents);
+ const hint=$("ride-amount-source");
+ if(hint&&!hint.hidden)hint.textContent=cents?"Montant personnalisé":"Montant à renseigner";
  $("amount").value=cents?(cents/100).toFixed(2).replace(".",","):"";
 }
 $("ride-amount-value").addEventListener("input",()=>{moneyFresh=false;safe(persistRideAmount);});
 function renderRideAmountMode(course){
  const reviewing=course.status==="in_progress"&&arrivalWasDisplayed(course)&&!nextStop(course);
+ $("ride-amount").toggleAttribute("data-arrival-review",reviewing);
  $("ride-amount-heading").textContent=reviewing?"Arrivée à destination":"Montant de la course";
  $("ride-amount-finish").hidden=!reviewing;
  $("ride-amount-return").hidden=reviewing&&usesArrivalReview(course);
  $("ride-amount-return").classList.toggle("primary",!reviewing);
+ if(reviewing)openMoneyPad($("ride-amount-value")); // No focus jump or extra tap needed on arrival.
 }
 function returnFromRideAmount(){
  if(backTrail[backTrail.length-1]==="ride")backTrail.pop();
@@ -3019,7 +3023,9 @@ function show(id,rideSubview){
  if(id==="ride-amount"){
   const c=current();if(!window.TaxiCleanCore.canPrepareRideAmount(c))throw Error("Course non disponible.");
   $("ride-amount-route").textContent=route(c);
-  const cents=c.paymentDraftCents||c.fixedPriceCents||0;
+  const {cents,source}=window.TaxiCleanCore.rideFareProposal(controller.snapshot(),c);
+  const hint=$("ride-amount-source");
+  if(hint){hint.hidden=source!=="bru";hint.textContent=source==="bru"?"Tarif proposé · Airport BRU":"";}
   $("ride-amount-value").value=cents?(cents/100).toFixed(2).replace(".",","):"";
   renderRideAmountMode(c);
  }
@@ -3063,7 +3069,8 @@ function show(id,rideSubview){
    const anchor=$(id+"-route"),badge=c.fixedPriceCents>0?fixedPriceBadge(c.fixedPriceCents):null;
    $(id+"-fixed-badge")?.remove();if(badge&&anchor){badge.id=id+"-fixed-badge";anchor.after(badge);}
    if(id==='payment'){
-    if(!$('amount').value&&c.fixedPriceCents>0)$('amount').value=(c.fixedPriceCents/100).toFixed(2).replace('.',',');
+    const {cents}=window.TaxiCleanCore.rideFareProposal(controller.snapshot(),c);
+    if(!$('amount').value&&cents>0)$('amount').value=(cents/100).toFixed(2).replace('.',',');
     if(tipDraft?.id!==c.id){tipDraft=c.tipCents>0&&c.paymentDraftCents>c.tipCents?{id:c.id,base:c.paymentDraftCents-c.tipCents}:null;}
     closeTipPanel();
    }
@@ -3309,7 +3316,7 @@ document.addEventListener("click",e=>{
   else if(c.status==="loaded"){controller.start(c.id);playRideSound("started");activateCourseBubble(current());show("ride");if(target(current()))launchWaze(current());else message("Course démarrée. Ajoute une destination pour ouvrir Waze.",true);}
   else if(c.status==="in_progress"){
    if(nextStop(c))continueAfterStop(c,c.stopIndex||0,c.routeRevision||0);
-   else if(usesArrivalReview(c)||arrivalWasDisplayed(c))showFinalArrival(c,true);
+   else if(usesArrivalReview(c)||arrivalWasDisplayed(c)||window.TaxiCleanCore.isBruFareDestination(controller.snapshot(),c))showFinalArrival(c,true);
    else{controller.finish(c.id);playRideSound("arrived");show("payment");}
   }
   else if(c.status==="awaiting_payment")show("payment");

@@ -170,7 +170,7 @@ function create(core,sumupEvent,storage){
       if(!canReopen(c))throw Error("Cette course ne peut pas être remise au planning.");
       const next={...c,status:"planned",payment:null};
       for(const field of ["chargedByOtherAt","loadedAt","startedAt","finishedAt","stopIndex","unpaidExplicit",
-        "cancelledAt","closureType","nonCompletionReason","paymentDraftCents","tipCents"])delete next[field];
+        "cancelledAt","closureType","nonCompletionReason","paymentDraftCents","paymentDraftCleared","tipCents"])delete next[field];
       commit({...state,courses:state.courses.map(course=>course.id===id?next:course)});
       return clone(get(id));
     },

@@ -146,7 +146,16 @@ select{font:inherit;color:inherit;min-height:48px;width:100%;min-width:0;backgro
 #status{padding:10px;border:1px solid var(--line);border-radius:10px}
 #status[data-error=true]{border-color:#c2c2c2;color:#ffffff;font-weight:700;border-style:dashed}
 #ride-amount-route{margin:0;overflow-wrap:anywhere}
-#ride-amount-value{font-size:1.55rem;font-weight:750;font-variant-numeric:tabular-nums;min-height:58px}
+#ride-amount-source{margin:0}
+#ride-amount .fare-amount-card{text-align:center;gap:12px}
+#ride-amount-value,#amount{font-size:clamp(2.5rem,9cqw,3.75rem);font-weight:750;font-variant-numeric:tabular-nums;text-align:center;min-height:90px;padding:10px 4px}
+#ride-amount[data-arrival-review] .fare-amount-card{gap:4px}
+#ride-amount[data-arrival-review] .money-pad .money-pad-currency,
+#ride-amount[data-arrival-review] .money-pad [data-money-key="00"],
+#ride-amount[data-arrival-review] .money-pad [data-money-key="clear"],
+#ride-amount[data-arrival-review] .money-pad [data-money-key="done"]{display:none}
+#ride-amount[data-arrival-review] .money-pad [data-money-key="back"]{font-size:1.35rem}
+#ride-amount-finish{min-height:54px;font-size:1.15rem;font-weight:750}
 #ride-amount .actions{grid-template-columns:1fr;gap:8px}
 #payment .card,#cash .card,#sumup .card,#success .card{text-align:center;gap:16px}
 [data-money]{font-variant-numeric:tabular-nums;text-align:right}
@@ -155,7 +164,6 @@ select{font:inherit;color:inherit;min-height:48px;width:100%;min-width:0;backgro
 .money-pad .money-pad-action{grid-column:span 3;font-size:1rem;min-height:48px}
 .money-pad button[data-money-key="00"]{border-color:#bdbdbd;font-weight:800}
 .money-pad button[data-money-key="done"]{background:#555555;border-color:#a0a0a0}
-#amount{font-size:clamp(2.5rem,9cqw,3.75rem);font-weight:750;font-variant-numeric:tabular-nums;text-align:center;min-height:90px;padding:10px 4px}
 #cash-confirm-amount,#sumup-amount{font-size:clamp(2.5rem,8cqw,3.75rem);line-height:1.15}
 #success-amount{font-size:clamp(1.9rem,6cqw,2.3rem)}
 #success-method{font-size:1.5rem}#success-next-time{font-size:1.4rem}
@@ -916,8 +924,9 @@ input,textarea,select{scroll-margin-block:12px}
 </div><small id="course-shortcuts-selection" class="muted" hidden></small></nav>
 <div class="card"><h3 id="ride-step"></h3><p id="ride-shortcut-note" role="status" hidden></p><p id="ride-route"></p><button id="ride-next" class="primary"></button><button id="ride-confirm-loaded" type="button" hidden>Déjà sur place · confirmer le chargement</button><button id="waze-reopen" hidden>Ouvrir Waze</button><button id="change-destination" hidden>Modifier la destination</button><button id="waze-overlay" hidden>Autoriser le bouton flottant</button></div>
 </section>
-<section class="screen" id="ride-amount" hidden><h2 id="ride-amount-heading">Montant de la course</h2><div class="card">
+<section class="screen" id="ride-amount" hidden><h2 id="ride-amount-heading">Montant de la course</h2><div class="card fare-amount-card">
 <p id="ride-amount-route" class="muted"></p>
+<p id="ride-amount-source" class="muted" hidden></p>
 <div class="field"><label for="ride-amount-value">Montant à payer (€)</label><div style="position:relative"><input id="ride-amount-value" type="text" inputmode="none" data-money autocomplete="off" placeholder="0,00" style="padding-right:52px"><span aria-hidden="true" style="position:absolute;right:14px;top:50%;transform:translateY(-50%);font-size:1.6rem;pointer-events:none">€</span></div></div>
 <div class="actions"><button id="ride-amount-finish" type="button" class="primary" hidden>Terminer la course</button>
 <button id="ride-amount-return" type="button">Retour à la course</button></div>
