@@ -138,6 +138,10 @@ main:has(#main-menu:not([hidden])) > :not(header):not(#main-menu){display:none}
 .address-choice-row button[aria-pressed=true]{color:var(--focus);border-color:var(--focus)}
 .address-favorites{display:grid;gap:4px;}
 .address-favorites button{min-height:48px}
+
+.commission-recipient-list{max-height:min(44vh,24rem);overflow-y:auto;overscroll-behavior:contain}
+.commission-recipient-list button{display:block;width:100%;text-align:left;overflow-wrap:anywhere;min-height:48px}
+.commission-recipient-list small{display:block;font-weight:400}
 </style>
 <style>
 select{font:inherit;color:inherit;min-height:48px;width:100%;min-width:0;background:#191919;border:1px solid var(--line);border-radius:10px;padding:10px}

@@ -311,20 +311,38 @@ function create(core,sumupEvent,storage){
         }else if(id){next.orderer=c.orderer;next.ordererPhone=c.ordererPhone;}
         next.ordererDriverId=id||null;
       }
-      const recipientChanged=(c.ordererDriverId||null)!==(next.ordererDriverId||null)||(c.orderer||next.orderer
+      if(Object.prototype.hasOwnProperty.call(patch,"commissionDirectoryPerson")){
+        if(c.cancelledAt||c.closureType==="false"||!["reservation","direct"].includes(c.kind)||!["planned","loaded","in_progress","awaiting_payment"].includes(c.status))throw Error("Bénéficiaire non modifiable.");
+        const {kind,id}=patch.commissionDirectoryPerson||{};
+        const person=(kind==="contact"?state.contacts:kind==="driver"?state.drivers:[]).find(row=>row.id===id);
+        if(!person)throw Error("Personne introuvable dans le répertoire.");
+        const hotelContact=kind==="contact"&&person.hotelId===c.hotelId;
+        if(hotelContact)Object.assign(next,{contactId:id,contactName:person.name,orderer:"",ordererPhone:""});
+        else Object.assign(next,{orderer:person.name,ordererPhone:person.phone||""});
+        next.ordererDriverId=kind==="driver"?id:null;
+        next.commissionDirectoryContactId=kind==="contact"?id:null;
+      }else if(c.commissionDirectoryContactId&&(
+        (c.contactId||null)!==(next.contactId||null)||c.orderer!==next.orderer||
+        c.ordererPhone!==next.ordererPhone||(c.ordererDriverId||null)!==(next.ordererDriverId||null)
+      ))next.commissionDirectoryContactId=null;
+      const previousContact=c.commissionDirectoryContactId||null;
+      const directoryIdChanged=!!previousContact&&previousContact!==(next.commissionDirectoryContactId||null)||
+        !!next.commissionDirectoryContactId&&next.commissionDirectoryContactId!==(previousContact||(!c.orderer?c.contactId:null));
+      const recipientChanged=directoryIdChanged||(c.ordererDriverId||null)!==(next.ordererDriverId||null)||(c.orderer||next.orderer
         ? c.orderer!==next.orderer||c.ordererPhone!==next.ordererPhone
         : (c.contactId||"")!==(next.contactId||"")||(["reservation","direct"].includes(c.kind)&&(c.phone||"")!==(next.phone||"")));
       const amountChanged=(c.commissionCents||0)!==(next.commissionCents||0);
       if(recipientChanged||amountChanged){
         const revision=(c.commissionRevision||0)+1;
         const previous=core.commissionMessage(c);
-        if(recipientChanged)next.commissionPreviousContact={id:c.ordererDriverId||c.contactId||null,name:c.orderer||c.contactName||"",amountCents:c.commissionCents||0};
+        if(recipientChanged)next.commissionPreviousContact={id:c.ordererDriverId||c.commissionDirectoryContactId||c.contactId||null,name:c.orderer||c.contactName||"",amountCents:c.commissionCents||0};
         if(previous&&(c.commissionMessagesSent||[]).includes(core.commissionMessageKey(c))){
           const subject="Rectificatif : la commission de "+(c.commissionCents/100)+" €"+(c.hotelName?" pour "+c.hotelName:"");
           const text=subject+(recipientChanged?" ne vous est plus attribuée.":" est remplacée par "+((next.commissionCents||0)/100)+" €.");
-          const phone=["reservation","direct"].includes(c.kind)?(c.orderer?c.ordererPhone:c.phone):undefined;
+          const phone=["reservation","direct"].includes(c.kind)?(c.orderer?c.ordererPhone:(state.contacts.find(row=>row.id===c.contactId&&row.hotelId===c.hotelId)?.phone||(!c.commissionDirectoryContactId?c.phone:""))):undefined;
+          const correctionContact=c.orderer?(c.commissionDirectoryContactId||null):c.contactId;
           next.commissionCorrections=[...(c.commissionCorrections||[]),{
-            id:c.contactId,name:c.orderer||c.contactName,channel:previous.channel,text,key:"correction:"+revision+":"+c.contactId,...(phone?{phone}:{})
+            id:correctionContact,name:c.orderer||c.contactName,channel:previous.channel,text,key:"correction:"+revision+":"+correctionContact,...(phone?{phone}:{})
           }];
         }
         next.commissionRevision=revision;
