@@ -154,10 +154,14 @@ final class TaxiTransportReceiptPdf {
   if(refund>0)modernWrap("Refund recorded: "+money(refund),9,true,INK,left,14);
   if(row.optBoolean("tipIncluded",false))modernWrap("Tip included",8,false,gray,left,12);
   if(!note.isEmpty())modernWrap("Note: "+note,9,false,INK,left,13);
-  y+=13;modernRule(y,0xffb5b5b5,.65f);
-  at("Supplementary payment receipt.",8,false,gray,left,y+17,false);
-  at("Not a taxi-meter ticket or VAT invoice.",8,false,gray,left,y+29,false);
-  y+=53;
+  if("transport-taxi-v3".equals(row.optString("layout"))){
+   y+=13; // Keep a small bottom margin, without a footer or replacement text.
+  }else{
+   y+=13;modernRule(y,0xffb5b5b5,.65f);
+   at("Supplementary payment receipt.",8,false,gray,left,y+17,false);
+   at("Not a taxi-meter ticket or VAT invoice.",8,false,gray,left,y+29,false);
+   y+=53;
+  }
   return pdf();
  }
  static byte[] render(JSONObject row,boolean card)throws Exception{

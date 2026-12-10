@@ -60,14 +60,15 @@ for name, code, method in (("numbered-cash","ESP-15000","Cash"),("numbered-card"
     assert png.read_bytes().startswith(bytes.fromhex("89504e470d0a1a0a"))
     s = re.sub(r"\s+", " ", subprocess.check_output(["pdftotext","-layout",str(pdf),"-"],text=True))
     assert "No. "+code in s and "PAYMENT METHOD "+method in s, s
-    assert not re.search(r"PRIVATE|cash:TEST|CARD-TEST|rectif:",s),s
+    assert not re.search(r"PRIVATE|cash:TEST|CARD-TEST|rectif:|supplementary payment|taxi-meter|VAT invoice",s,re.I),s
     data=ET.fromstring(subprocess.check_output(["pdftotext","-bbox",str(pdf),"-"]))
     page=data.find(".//{*}page")
     assert float(page.get("width"))==227
     if name.endswith("corrected"):
         assert "Original receipt: ESP-15000" in s and "Refund recorded: 2,50 €" in s
     else:
-        assert float(page.get("height"))==337
+        assert float(page.get("height"))==284
+        assert s.strip().endswith("PAYMENT METHOD "+method),s
         word=next(w for w in page.findall(".//{*}word") if w.text==code)
         assert 65<float(word.get("yMin"))<81,word.attrib
         assert float(word.get("xMax"))<=215,word.attrib

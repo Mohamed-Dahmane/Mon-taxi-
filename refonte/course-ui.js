@@ -239,7 +239,7 @@ function receiptData(id){
    r.originalReference?"Original receipt: "+(r.customerReceiptCode||r.originalReference):"",
    r.correctionRevision?"Original total: "+euros(r.originalAmountCents):"",
    r.refundCents?"Refund recorded: "+euros(r.refundCents):"",r.tipIncluded?"Tip included":"",
-   r.remark?"Note: "+r.remark:"","Supplementary payment receipt. Not a taxi-meter ticket or VAT invoice.",modern?"":"Thank you for travelling with us."].filter(Boolean).join("\n");
+   r.remark?"Note: "+r.remark:"",r.customerReceiptCode?"":"Supplementary payment receipt. Not a taxi-meter ticket or VAT invoice.",modern?"":"Thank you for travelling with us."].filter(Boolean).join("\n");
  }
  if(p.method==="cash"){const r=cashReceipt(id);return "TAXIMO TRANSPORT\n"+(r.correctionRevision?"Rectificatif espèces / Corrected cash receipt\nMontant initial : "+euros(r.originalAmountCents)+"\n":"Reçu espèces / Cash receipt\n")+euros(r.amountCents)+" — Payé / Paid\n"+receiptDateLine(r.paidAt)+"\nTransport taxi / Taxi service"+(r.route?"\n"+r.route:"")+(r.vehicle?"\n"+r.vehicle:"")+"\nRéférence / Reference : "+r.reference+(r.driverNumber?"\nN° chauffeur / Driver ID : "+r.driverNumber:"")+(r.tipIncluded?"\nTip included":"")+(r.refundCents?"\nRemboursement / Refund : "+euros(r.refundCents):"");}
  if(p.method!=="sumup")throw Error("Paiement inconnu.");

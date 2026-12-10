@@ -83,7 +83,11 @@ const pixel="iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwM
      assert.equal(payload.customerReceiptCode,card?"CB-15001":"ESP-15000");
      assert.ok(summary.includes(payload.customerReceiptCode));
      assert.ok(!summary.includes(payload.reference),"technical reference is not customer-facing");
-    }else assert.equal(payload.customerReceiptCode,undefined);
+     assert.doesNotMatch(summary,/supplementary payment|taxi-meter|vat invoice/i);
+    }else{
+     assert.equal(payload.customerReceiptCode,undefined);
+     assert.match(summary,/Not a taxi-meter ticket or VAT invoice/);
+    }
     assert.match(summary,new RegExp("PAYMENT METHOD · "+(modern?(card?"Card":"Cash"):(card?"CARD":"CASH")+" · PAID")));
     assert.equal(summary.includes("BRUSSELS · BELGIUM"),!modern);
     assert.doesNotMatch(summary,/Taximo|PROTECTED-LEGACY|\b[0-9]{2}:[0-9]{2}\b/i);
