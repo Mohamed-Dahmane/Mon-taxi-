@@ -112,9 +112,11 @@ if(process.argv.includes("--browser"))(async()=>{
   await expense.locator("summary").click();
   assert.ok(await expense.getByRole("button",{name:"Supprimer",exact:true}).isVisible());
   await page.locator("#menu-toggle").click();await page.locator('#main-menu [data-go=trash]').click();
-  const purgeButton=page.locator("#trash").getByRole("button",{name:"Supprimer définitivement"});
-  await purgeButton.click();assert.equal(await purgeButton.count(),1);
-  await page.evaluate(()=>allowPurge=true);await purgeButton.click();assert.equal(await purgeButton.count(),0);
+  const purgeButton=page.locator("#trash-purge-selected");
+  assert.ok(await purgeButton.isDisabled());
+  await page.locator("#trash-select-all").check();
+  await purgeButton.click();assert.ok(await purgeButton.isVisible());
+  await page.evaluate(()=>allowPurge=true);await purgeButton.click();assert.equal(await purgeButton.isVisible(),false);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   assert.deepEqual(errors,[]);
   console.log("Conformité navigateur : rappels, Planning, sélection GPS, rapport périodes — "+width+" px");await ctx.close();

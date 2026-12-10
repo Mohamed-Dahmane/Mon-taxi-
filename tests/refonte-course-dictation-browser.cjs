@@ -61,7 +61,8 @@ const create=require("../refonte/course-controller");
    assert.equal(await page.locator("[data-dictate-reservation]").count(),0);
    const amounts=reservation.locator(".reservation-amounts");
    assert.equal(await amounts.evaluate(row=>row.nextElementSibling.id),"reservation-contact-field");
-   assert.equal(await amounts.evaluate(row=>row.nextElementSibling.nextElementSibling.tagName),"DETAILS");
+   assert.equal(await amounts.evaluate(row=>row.nextElementSibling.nextElementSibling.id),"reservation-doubletree");
+   assert.equal(await amounts.evaluate(row=>row.nextElementSibling.nextElementSibling.nextElementSibling.tagName),"DETAILS");
    for(const name of ["room","client","date","time","vehicle"]){
     assert.ok(await amounts.evaluate((row,name)=>row.compareDocumentPosition(document.getElementById("reservation-"+name))&Node.DOCUMENT_POSITION_PRECEDING,name));
    }
@@ -76,7 +77,7 @@ const create=require("../refonte/course-controller");
    await page.locator("#reservation-vehicle").selectOption("van");
    assert.deepEqual(await fields(["commission","room","client","fixed-price"]),["20","305","Jean Dupont","70,50"]);
    await reservation.locator("summary").click();
-   await page.locator("#reservation-contact").selectOption("papa");
+   await page.locator("#reservation-doubletree-papa").check();
    assert.deepEqual(await courses(),[]);
    await reservation.locator("button[type=submit]").click();
    const [course]=await courses();

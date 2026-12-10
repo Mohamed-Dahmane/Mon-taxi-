@@ -158,6 +158,24 @@ main:has(#main-menu:not([hidden])) > :not(header):not(#main-menu){display:none}
 .reservation-contact-check>input[type=checkbox]{width:22px;height:22px;margin:0}
 #reservation-quick-orderer-choice{margin:0;color:var(--muted)}
 .pickup-opening-actions{display:grid;gap:6px}
+.commission-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.commission-tabs button{padding:7px 4px;line-height:1.15;font-size:.86rem}
+.commission-tabs button[aria-pressed=true]{border:2px solid #ffbc68;text-decoration:underline;text-underline-offset:.2em}
+#commission-report{position:relative;display:flex;align-items:flex-start;gap:12px;min-width:0;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain}
+.commission-panel{flex:0 0 100%;width:100%;margin:0;scroll-snap-align:start;scroll-snap-stop:always}
+.commission-panel h3{font-size:1.23rem;letter-spacing:.015em}
+.commission-block{display:grid;gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.commission-block h4{margin:0;padding:9px 10px;background:#344e62;color:#fff;font-size:1.03rem}
+.commission-block[data-pot="Night"] h4{background:#324365}
+.commission-block[data-pot="Papa"] h4{background:#6b482a}
+.commission-row{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:8px;align-items:baseline;padding:9px 10px;font-size:1rem}
+.commission-row+.commission-row{border-top:1px solid var(--line)}
+.commission-row small{display:block;color:var(--muted);font-size:.82rem}
+.commission-row strong{font-variant-numeric:tabular-nums;white-space:nowrap}
+.commission-total{border:2px solid #ffbc68;border-radius:9px;font-weight:800;font-size:1.07rem}
+.commission-free-row{display:grid;gap:6px;border-top:1px solid var(--line);padding-block:7px}
+.doubletree-assignment{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px}
+.doubletree-assignment label{margin:0;min-height:48px}
 </style>
 <style>
 select{font:inherit;color:inherit;min-height:48px;width:100%;min-width:0;background:#191919;border:1px solid var(--line);border-radius:10px;padding:10px}
@@ -618,6 +636,10 @@ main:has(:is(#reservation,#direct,#free-ride,#ride,#payment,#cash,#sumup,#receip
 #course-list [data-compact-reservation] summary::after{content:"▾";grid-column:3;grid-row:2}
 #course-list [data-compact-reservation] details[open]>summary::after{content:"▴"}
 #course-list [data-compact-reservation] summary .course-card-time,.planning-card-heading .course-card-time{grid-column:1;grid-row:2;font-size:1.75rem;white-space:nowrap}
+.trash-check{display:flex;align-items:center;gap:10px;min-height:48px;cursor:pointer}
+.trash-check input[type=checkbox]{width:22px;height:22px;min-height:22px;flex-shrink:0;margin:0}
+.trash-check strong{overflow-wrap:anywhere}
+#trash-list{display:grid;gap:10px}
 .commission-on-site{display:flex;align-items:center;gap:8px;min-height:48px;line-height:1.2}
 .commission-on-site input[type="checkbox"]{width:20px;min-width:20px;height:20px;min-height:20px;margin:0}
 .course-card-schedule{grid-column:1/-1;min-width:0;font-size:.95rem;color:var(--muted);overflow-wrap:anywhere}
@@ -897,7 +919,7 @@ input,textarea,select{scroll-margin-block:12px}
 <div class="reservation-pair"><label class="commission-on-site"><input id="reservation-commission-payment" type="checkbox" name="commissionPayment" value="on-site"> Payé directement</label>
 <div class="field"><label for="reservation-driver">Chauffeur</label><select id="reservation-driver" name="driverId"><option value="">Moi</option></select></div></div>
 <div class="reservation-pair reservation-amounts"><div class="field"><label for="reservation-commission">Commission (€)</label><input id="reservation-commission" name="commission" inputmode="numeric" pattern="[0-9]{0,9}" placeholder="Aucune"><input name="commissionMode" type="hidden" value="auto"><button type="button" id="reservation-commission-default" hidden>Reprendre la commission par défaut</button></div><div class="field"><label for="reservation-fixed-price">Prix fixe (€)</label><input id="reservation-fixed-price" name="fixedPrice" inputmode="decimal"><div id="reservation-fixed-indicator" class="fixed-price-indicator" aria-live="polite"></div></div></div>
-<div class="field" id="reservation-contact-field" hidden><label for="reservation-contact">Contact de l'hôtel</label><div class="reservation-contact-row"><select id="reservation-contact" name="contactId"><option value="">Aucun</option></select><label class="reservation-contact-check" title="Le contact de l’hôtel est l’apporteur"><input id="reservation-use-hotel-orderer" type="checkbox" checked aria-label="Le contact de l’hôtel est l’apporteur" aria-controls="reservation-quick-orderer"></label></div><input type="hidden" name="hotelOrdererMode" value="hotel"><div id="reservation-quick-orderer" class="field" hidden><label for="reservation-quick-orderer-search">Apporteur de cette course</label><input id="reservation-quick-orderer-search" type="search" autocomplete="off" placeholder="Nom ou téléphone d’un chauffeur"><div id="reservation-quick-orderer-results" class="person-suggestions" aria-label="Chauffeurs proposés"></div><p id="reservation-quick-orderer-choice" aria-live="polite"></p></div></div><details id="reservation-options"><summary>Options · Contact, arrêts et remarques</summary><div class="course-options"><div hidden><select hidden aria-label="Hôtel associé au trajet" id="reservation-hotel" name="hotelId"><option value="">Autre / aucun</option></select></div>
+<div class="field" id="reservation-contact-field" hidden><label for="reservation-contact">Contact de l'hôtel</label><div class="reservation-contact-row"><select id="reservation-contact" name="contactId"><option value="">Aucun</option></select><label class="reservation-contact-check" title="Le contact de l’hôtel est l’apporteur"><input id="reservation-use-hotel-orderer" type="checkbox" checked aria-label="Le contact de l’hôtel est l’apporteur" aria-controls="reservation-quick-orderer"></label></div><input type="hidden" name="hotelOrdererMode" value="hotel"><div id="reservation-quick-orderer" class="field" hidden><label for="reservation-quick-orderer-search">Apporteur de cette course</label><input id="reservation-quick-orderer-search" type="search" autocomplete="off" placeholder="Nom ou téléphone d’un chauffeur"><div id="reservation-quick-orderer-results" class="person-suggestions" aria-label="Chauffeurs proposés"></div><p id="reservation-quick-orderer-choice" aria-live="polite"></p></div></div><div id="reservation-doubletree" class="field doubletree-assignment" hidden><span>Commission DoubleTree : <strong id="reservation-doubletree-pot"></strong></span><label id="reservation-doubletree-papa-field" class="commission-on-site" hidden><input id="reservation-doubletree-papa" type="checkbox" name="doubleTreePapa" value="yes" disabled> Papa</label></div><details id="reservation-options"><summary>Options · Contact, arrêts et remarques</summary><div class="course-options"><div hidden><select hidden aria-label="Hôtel associé au trajet" id="reservation-hotel" name="hotelId"><option value="">Autre / aucun</option></select></div>
 
 <div class="field"><label for="reservation-notes">Remarques</label><textarea id="reservation-notes" name="notes" maxlength="500" rows="2" placeholder="Bagages, personnes…"></textarea></div><div class="field"><label for="reservation-phone">Téléphone du contact</label><input id="reservation-phone" name="phone" type="tel" autocomplete="off" maxlength="40"></div>
 <div class="course-options" id="reservation-orderer-options"><div class="field"><label for="reservation-orderer-driver">Apporteur du répertoire</label><select id="reservation-orderer-driver" name="ordererDriverId"><option value="">Contact hôtel / saisie libre</option></select></div><div class="field"><label for="reservation-orderer">Autre donneur d’ordre</label><input id="reservation-orderer" name="orderer" maxlength="160" placeholder="Contact de l’hôtel par défaut"></div>
@@ -916,7 +938,7 @@ input,textarea,select{scroll-margin-block:12px}
 <div class="reservation-pair"><div class="field"><span id="direct-date-label">Date (facultative)</span><input id="direct-date" type="date" name="date" hidden><button type="button" id="direct-date-open" data-open-course-date="direct-date" aria-haspopup="dialog" aria-labelledby="direct-date-label direct-date-open">Choisir</button></div>
 <div class="field"><label for="direct-time">Heure prévue</label><input id="direct-time" type="text" name="time" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="0715"></div></div>
 <div class="field"><label for="direct-client">Nom du client</label><input id="direct-client" name="client" autocomplete="off" maxlength="160"></div>
-<details><summary>Options de la course</summary><div class="course-options"><div class="field"><label for="direct-hotel">Hôtel (facultatif)</label><select id="direct-hotel" name="hotelId"><option value="">Autre / aucun</option></select></div>
+<div id="direct-doubletree" class="field doubletree-assignment" hidden><span>Commission DoubleTree : <strong id="direct-doubletree-pot"></strong></span><label id="direct-doubletree-papa-field" class="commission-on-site" hidden><input id="direct-doubletree-papa" type="checkbox" name="doubleTreePapa" value="yes" disabled> Papa</label></div><details><summary>Options de la course</summary><div class="course-options"><div class="field"><label for="direct-hotel">Hôtel (facultatif)</label><select id="direct-hotel" name="hotelId"><option value="">Autre / aucun</option></select></div>
 <div class="field"><label for="direct-contact">Contact de l'hôtel</label><select id="direct-contact" name="contactId"><option value="">Aucun</option></select></div>
 
 
@@ -931,7 +953,7 @@ input,textarea,select{scroll-margin-block:12px}
 <form class="card" id="free-ride-form"><p class="muted">Démarrage immédiat, sans saisie obligatoire.</p>
 <label class="field">Départ<input name="from" maxlength="250" autocomplete="off"></label>
 <label class="field">Destination<input name="to" maxlength="250" autocomplete="off"></label><input type="hidden" name="hotelId"><div class="field" id="free-contact-field" hidden><label for="free-contact">Contact de l’hôtel</label><select id="free-contact" name="contactId"><option value="">Aucun</option></select></div>
-<details><summary>Informations facultatives</summary>
+<div id="free-doubletree" class="field doubletree-assignment" hidden><span>Commission DoubleTree : <strong id="free-doubletree-pot"></strong></span><label id="free-doubletree-papa-field" class="commission-on-site" hidden><input id="free-doubletree-papa" type="checkbox" name="doubleTreePapa" value="yes" disabled> Papa</label></div><details><summary>Informations facultatives</summary>
 <label class="field">Libellé<input name="label" maxlength="160" autocomplete="off"></label>
 <label class="field">Prix fixe (€) — facultatif<input name="fixedPrice" inputmode="decimal" placeholder="Sans prix fixe"></label>
 <label class="field">Véhicule<select name="vehicle"><option value="car">Voiture</option><option value="van">Van</option></select></label>
@@ -1079,8 +1101,22 @@ input,textarea,select{scroll-margin-block:12px}
 #personal-places-list .catalogue-action{width:48px;min-width:48px;padding:0;font-size:1.25rem}
 #personal-places-list h3{margin:12px 0 4px}
 </style>
-<section class="screen" id="trash" hidden><h2>Corbeille</h2><p class="muted">Courses supprimées récupérables pendant 30 jours. Restaurer une course rétablit aussi ses écritures comptables.</p><div id="trash-list"></div></section>
-<section class="screen" id="commissions" hidden><h2>Commissions hôtels</h2><label>Mois <input type="month" id="commission-month"></label><div id="commission-report" class="card"></div></section>
+<section class="screen" id="trash" hidden><h2>Corbeille</h2><p class="muted">Courses supprimées récupérables pendant 30 jours. Restaurer une course rétablit aussi ses écritures comptables.</p>
+<div id="trash-controls" class="card" hidden>
+<label class="trash-check"><input id="trash-select-all" type="checkbox"> Tout sélectionner</label>
+<p id="trash-count" class="muted" aria-live="polite"></p>
+<button id="trash-purge-selected" type="button" class="danger-action" disabled>Supprimer définitivement</button>
+</div><div id="trash-list"></div></section>
+<section class="screen" id="commissions" hidden><h2>Commissions hôtels</h2>
+<label class="field" for="commission-month">Mois<input type="month" id="commission-month"></label>
+<div class="commission-tabs" role="group" aria-label="Tableaux de commissions">
+<button type="button" data-commission-tab="0" aria-controls="commission-doubletree" aria-pressed="true">DoubleTree</button>
+<button type="button" data-commission-tab="1" aria-controls="commission-standard" aria-pressed="false">The Standard</button>
+<button type="button" data-commission-tab="2" aria-controls="commission-other" aria-pressed="false">Autres</button>
+</div>
+<p class="muted" id="commission-swipe-hint">Glisse à gauche ou à droite pour changer de tableau.</p>
+<div id="commission-report" aria-label="Tableaux mensuels" aria-describedby="commission-swipe-hint"></div>
+</section>
 <section class="screen" id="dispatch" hidden><h2>Appels et SMS chauffeurs</h2><label class="field">Classement des chauffeurs<select id="dispatch-sort"><option value="az">A → Z</option><option value="za">Z → A</option><option value="level">Priorité</option><option value="priority" selected>Manuel</option></select></label><div class="field"><label for="dispatch-driver">Chauffeur</label><select id="dispatch-driver"></select></div><label>Message<textarea id="dispatch-body"></textarea></label><div class="grid"><button id="dispatch-call">Appeler</button><button id="dispatch-sms">Préparer le SMS</button></div></section>
 <section class="screen" id="directory" hidden><h2>Répertoire</h2><button type="button" id="back-to-catalogue" data-go="saved-places" hidden>← Mes lieux et chauffeurs</button>
 <div class="directory-shortcuts" aria-label="Accès au répertoire"><button type="button" data-directory-tab="hotels">Hôtels</button><button type="button" data-directory-tab="contacts">Personnes de contact (hôtel)</button><button type="button" data-directory-tab="drivers">Chauffeurs</button></div>

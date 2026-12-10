@@ -1,0 +1,100 @@
+"use strict";
+const assert=require("node:assert/strict"),fs=require("node:fs"),{chromium}=require("playwright");
+const create=require("../refonte/course-controller"),app=create();
+for(const [id,origin] of [["delete-one","Premier"],["delete-two","Second"],["restore","À restaurer"],["protected","Protégée"],["active","Hors corbeille"]]){
+ app.plan({id,kind:"direct",from:origin,to:"Arrivée"});
+}
+for(const id of ["active","protected","delete-one"]){app.load(id);app.start(id);app.finish(id);}
+app.cash("active",1400);app.cash("delete-one",9900);
+app.beginSumUp("protected",3020,"fictif-attempt");
+app.removeExternallyPaidPendingCourse("protected","T12345678");
+for(const id of ["delete-one","delete-two","restore"])app.removeCourse(id);
+const initial=app.snapshot();
+assert.throws(()=>app.purgeTrashCourses(["delete-one","protected"]),/Paiement externe/);
+assert.throws(()=>app.purgeTrashCourses(["delete-one","absent"]),/n’est plus dans la corbeille/);
+assert.throws(()=>app.purgeTrashCourses(["delete-one","delete-one"]),/invalide/);
+assert.deepEqual(app.snapshot(),initial,"aucun effacement partiel ni mutation comptable");
+app.purgeTrashCourses(["delete-one","delete-two"]);
+assert.deepEqual(app.snapshot().trash.map(x=>x.course.id),["protected","restore"]);
+assert.deepEqual(app.snapshot().ledger,initial.ledger);
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,args:["--no-sandbox"]});
+ try{for(const width of require("./refonte-browser-widths.cjs")){
+  const ctx=await browser.newContext({hasTouch:true,isMobile:true,viewport:{width,height:780},timezoneId:"Europe/Brussels"});
+  await ctx.route("**/*",route=>{
+   const u=new URL(route.request().url()),file=u.pathname.slice(1)||"interface.html";
+   if(u.origin!=="http://taxi.test")return route.abort();
+   if(file==="app/mercedes-foreground.webp")return route.fulfill({contentType:"image/webp",body:fs.readFileSync(file)});
+   if(!["interface.html","clean-core.js","course-controller.js","sumup-course-payment.js","course-ui.js"].includes(file))return route.abort();
+   return route.fulfill({contentType:file.endsWith(".js")?"application/javascript":"text/html",body:fs.readFileSync("refonte/"+file)});
+  });
+  await ctx.addInitScript(s=>{
+   localStorage.setItem("mon-taxi-android-refonte:v1",JSON.stringify({version:1,state:s}));
+   window.purgeAuthCalls=[];
+   window.TaxiArchive={authorizePurge(id,token){purgeAuthCalls.push({id,token});}};
+  },initial);
+  const p=await ctx.newPage(),errors=[];p.setDefaultTimeout(7500);p.on("pageerror",err=>errors.push(err.message));
+  let confirm=true,seen=[];
+  p.on("dialog",async d=>{seen.push(d.message());if(confirm)await d.accept();else await d.dismiss();});
+  const get=()=>p.evaluate(()=>JSON.parse(localStorage.getItem("mon-taxi-android-refonte:v1")).state);
+  const currentIds=async()=>(await get()).trash.map(x=>x.course.id);
+  const calls=()=>p.evaluate(()=>purgeAuthCalls);
+  const deliver=(result)=>p.evaluate(x=>window.dispatchEvent(new CustomEvent("taxi-trash-auth",{detail:x})),result);
+  const open=async()=>{await p.locator("#menu-toggle").click();await p.locator('#main-menu [data-go="trash"]').click();};
+  await p.goto("http://taxi.test/");await open();
+  const select=p.locator("#trash-select-all"),purge=p.locator("#trash-purge-selected");
+  const check=id=>p.locator('[data-trash-course="'+id+'"]');
+  assert.ok(await purge.isDisabled());
+  assert.equal(await p.locator("#trash-list input[type=checkbox]").count(),3);
+  assert.equal(await check("protected").count(),0);
+  assert.equal(await p.getByRole("button",{name:"Supprimer définitivement",exact:true}).count(),1);
+  await check("delete-one").check();
+  assert.equal(await select.evaluate(el=>el.indeterminate),true);
+  confirm=false;await purge.click();assert.equal((await calls()).length,0);
+  assert.deepEqual(await currentIds(),["protected","delete-one","delete-two","restore"]);
+  confirm=true;await purge.click();
+  let first=(await calls())[0];
+  assert.equal(first.id,"delete-one");
+  assert.ok(await select.isDisabled());
+  assert.ok(await check("delete-two").isDisabled());
+  assert.ok(await p.getByRole("button",{name:"Restaurer"}).first().isDisabled());
+  await deliver({...first,token:"ancien",approved:true});
+  assert.equal((await currentIds()).length,4);
+  await deliver({...first,approved:false});
+  assert.equal((await currentIds()).length,4);
+  assert.equal(await purge.isDisabled(),false);
+  await purge.click();let second=(await calls())[1];
+  await deliver({...first,approved:true});assert.equal((await currentIds()).length,4);
+  await deliver({...second,approved:true});
+  assert.deepEqual(await currentIds(),["protected","delete-two","restore"]);
+  await p.locator("#trash-list article").filter({hasText:"À restaurer"}).getByRole("button",{name:"Restaurer"}).click();
+  assert.ok((await get()).courses.some(c=>c.id==="restore"));
+  await select.check();assert.equal(await check("delete-two").isChecked(),true);
+  await select.uncheck();assert.equal(await check("delete-two").isChecked(),false);
+  await select.check();
+  await purge.click();let aborted=(await calls())[2];
+  await p.locator('[data-page="home"]').click();await deliver({...aborted,approved:true});
+  assert.deepEqual(await currentIds(),["protected","delete-two"]);await open();
+  assert.equal(await select.isChecked(),false);
+  // Add a new normal trash row through the app to test a true two-item select-all batch.
+  await p.locator('[data-page="planning"]').click();
+  const planningCard=p.locator("#course-list article").filter({hasText:"À restaurer"});
+  await planningCard.locator("summary").click();
+  await planningCard.getByRole("button",{name:"Supprimer cette course"}).click();
+  await planningCard.getByRole("button",{name:"Confirmer la suppression"}).click();
+  await open();await select.check();
+  assert.equal(await check("delete-two").isChecked(),true);assert.equal(await check("restore").isChecked(),true);
+  await purge.click();
+  const batch=(await calls())[3];
+  assert.match(seen.at(-1),/2 courses/);
+  assert.equal((await currentIds()).length,3);
+  await deliver({...batch,approved:true});
+  assert.deepEqual(await currentIds(),["protected"]);
+  assert.deepEqual((await get()).ledger,initial.ledger);
+  assert.equal(await purge.isVisible(),false);
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  assert.deepEqual(errors,[]);
+  console.log("Corbeille : lot atomique, rejet, annulation, sélection partielle, sélection totale et preuve protégée · "+width+" px");
+  await ctx.close();
+ }}finally{await browser.close();}
+})().catch(err=>{console.error(err);process.exitCode=1;});

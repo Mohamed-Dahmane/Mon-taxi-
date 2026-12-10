@@ -52,8 +52,8 @@ c.plan({id:"airport-demo",kind:"reservation",from:"BRU",to:"BRU",placeRefs:{from
   await form.locator('[name=time]').fill("05:30");
   await form.locator('[name=time]').dispatchEvent("change");
   assert.equal(await contact.inputValue(),"double-night");
-  await contact.selectOption("double-papa");
-  assert.equal(await contact.inputValue(),"double-papa");
+  assert.ok(await p.locator("#reservation-doubletree-papa-field").isHidden());
+  assert.ok(await contact.isDisabled());
   await fFrom.fill("Avenue du Boulevard 14, Bruxelles");
   assert.equal(await contact.inputValue(),"cardo-main");
   await fFrom.fill("");

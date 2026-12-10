@@ -21,6 +21,20 @@ function create(core,sumupEvent,storage,options={}){
   }
   const canReopen=c=>!c.payment&&!c.refundPending&&!c.unresolvedPaymentAttempts?.length&&
     ((c.status==="archived"&&!!c.chargedByOtherAt)||(c.status==="awaiting_payment"&&c.unpaidExplicit===true));
+  function purgeTrashCourses(ids){
+    if(!Array.isArray(ids)||!ids.length||ids.some(id=>typeof id!=="string"))throw Error("Sélection de la corbeille invalide.");
+    const selected=new Set(ids);
+    if(selected.size!==ids.length)throw Error("Sélection de la corbeille invalide.");
+    const available=new Map((state.trash||[]).map(item=>[item.course.id,item]));
+    const now=Date.now();
+    // Check the whole batch before committing: no partial purge on a stale or protected item.
+    for(const id of selected){
+      const item=available.get(id);
+      if(!item||now-Date.parse(item.deletedAt)>=30*86400000)throw Error("Une course sélectionnée n’est plus dans la corbeille.");
+      if(item.course.status==="payment_pending")throw Error("Paiement externe à tracer : conserve cette preuve pendant le délai de récupération.");
+    }
+    commit({...state,trash:state.trash.filter(x=>!selected.has(x.course.id))});
+  }
   return {
     snapshot:()=>clone(state),
     setStops(id,stops,placeIds){
@@ -229,12 +243,8 @@ function create(core,sumupEvent,storage,options={}){
       if(!item)throw Error("Course absente ou délai de récupération dépassé.");
       commit({...state,trash:state.trash.filter(x=>x.course.id!==id),courses:[...state.courses,item.course],ledger:[...state.ledger,...item.ledger]});
     },
-    purgeTrashCourse(id){
-      const item=(state.trash||[]).find(x=>x.course.id===id);
-      if(!item)throw Error("Course absente de la corbeille.");
-      if(item.course.status==="payment_pending")throw Error("Paiement externe à tracer : conserve cette preuve pendant le délai de récupération.");
-      commit({...state,trash:state.trash.filter(x=>x.course.id!==id)});
-    },
+    purgeTrashCourse(id){purgeTrashCourses([id]);},
+    purgeTrashCourses,
     clearRideHistory(){
       if(state.courses.some(c=>c.status==="payment_pending"||c.refundPending))throw Error("Attends la confirmation du paiement ou du remboursement en cours.");
       const entries=Object.fromEntries(Object.entries(state.entries||{}).map(([day,row])=>[

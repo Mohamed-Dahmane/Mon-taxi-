@@ -930,22 +930,46 @@ function courseHotelFromField(field,state){
  const matches=state.hotels.filter(h=>[h.id,h.catalogId,h.code,h.name,h.alias,h.address].some(label=>label&&keys.has(key(label))));
  return matches.length===1?matches[0]:null;
 }
-function contactOptionsFor(state,hotel,time){
+const doubleTreeCore=window.TaxiCleanCore;
+const brusselsTimeFormat=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Brussels",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+const doubleTreeTime=now=>brusselsTimeFormat.format(now);
+function doubleTreeParsedTime(value){
+ const m=String(value||"").trim().match(/^(\d{1,2})(?:[:hH])?(\d{2})$/);
+ const time=m?m[1].padStart(2,"0")+":"+m[2]:"";
+ return doubleTreeCore.doubleTreeShift(time)?time:"";
+}
+function doubleTreeRepresentative(contacts,pot){
+ const key=pot.toLowerCase(),matches=c=>placeModel.locationKey(c.name).split(" ").includes(key);
+ return contacts.find(c=>placeModel.locationKey(c.name)===key)||contacts.find(matches)||null;
+}
+function doubleTreeEntry(form,hotel,contacts,time,now=new Date()){
+ if(!doubleTreeCore.isDoubleTreeHotel(hotel?.name))return null;
+ const shift=doubleTreeCore.doubleTreeShift(doubleTreeParsedTime(time)||doubleTreeTime(now));
+ const pot=shift==="Day"&&form.elements.doubleTreePapa?.checked?"Papa":shift;
+ return {pot,shift,representative:doubleTreeRepresentative(contacts,pot)};
+}
+function updateDoubleTreeForm(kind,entry){
+ const container=$(kind+"-doubletree"),check=$(kind+"-doubletree-papa"),label=$(kind+"-doubletree-papa-field");
+ const day=entry?.shift==="Day";
+ container.hidden=!entry;label.hidden=!day;check.disabled=!day;
+ if(!day)check.checked=false;
+ $(kind+"-doubletree-pot").textContent=entry?.pot||"";
+ $(kind+"-contact").disabled=!!entry;
+}
+function contactOptionsFor(state,hotel){
  const contacts=state.contacts.filter(c=>c.hotelId===hotel?.id);
- if(/double\s*tree/i.test(hotel?.name||"")){
-  const order=window.TaxiCleanCore.doubleTreeOrder(time||localTime(new Date()));
-  const rank=c=>{const words=placeModel.locationKey(c.name).split(" ");const i=order.findIndex(n=>words.includes(n.toLowerCase()));return i<0?99:i;};
-  contacts.sort((a,b)=>rank(a)-rank(b));
-  return {contacts,preferred:contacts[0]?.id||""};
- }
  const preferred=hotel?.defaultContactId||(contacts.length===1?contacts[0].id:"");
  return {contacts,preferred};
 }
-function refreshCourseContacts(kind,applyDefault=false){
- const state=controller.snapshot(),hotel=state.hotels.find(h=>h.id===$(kind+'-hotel').value);
- const select=$(kind+'-contact'),{contacts,preferred}=contactOptionsFor(state,hotel,$(kind+"-time")?.value);
- selectOptions(select,contactDisplayRows(contacts),"Aucun",applyDefault?preferred:select.value);
- const wrapper=$(kind+"-contact-field");if(wrapper)wrapper.hidden=!hotel;
+function refreshCourseContacts(kind,applyDefault=false,state=controller.snapshot(),hotel){
+ const select=$(kind+'-contact'),form=select.form;
+ const linked=hotel||state.hotels.find(h=>h.id===form.elements.hotelId?.value);
+ const {contacts,preferred}=contactOptionsFor(state,linked);
+ const wasDoubleTree=select.disabled;
+ const entry=doubleTreeEntry(form,linked,contacts,form.elements.time?.value);
+ updateDoubleTreeForm(kind,entry);
+ selectOptions(select,contactDisplayRows(contacts),"Aucun",entry?entry.representative?.id||"":(applyDefault||wasDoubleTree)?preferred:select.value);
+ const wrapper=$(kind+"-contact-field");if(wrapper)wrapper.hidden=!linked;
  if(kind==="reservation")syncReservationOrderer();
 }
 function linkCourseHotel(form){
@@ -956,9 +980,8 @@ function linkCourseHotel(form){
  const hotel=courseHotelFromField(from,state)||(direction?.value==="pickup"?courseHotelFromField(to,state):null);
  const id=hotel?.id||"";
  if(form.id==="free-ride-form"){
-  const preferCurrent=hotelId.value===id&&contactId.value;
-  hotelId.value=id;const {contacts,preferred}=contactOptionsFor(state,hotel);
-  selectOptions(contactId,contactDisplayRows(contacts),"Aucun",preferCurrent||preferred);$("free-contact-field").hidden=!hotel;return;
+  const changed=hotelId.value!==id;
+  hotelId.value=id;refreshCourseContacts("free",changed,state,hotel);return;
  }
  if(hotelId.value!==id){hotelId.value=id;hotelId.dispatchEvent(new Event("change",{bubbles:true}));}
  else if(hotel&&$(form.dataset.kind+"-contact-field"))$(form.dataset.kind+"-contact-field").hidden=false;
@@ -971,10 +994,25 @@ function refreshCourseDirectory(){
   selectOptions($(kind+'-driver'),s.drivers,"Moi");selectOptions($(kind+"-orderer-driver"),s.drivers,"Contact hôtel / saisie libre");refreshCourseContacts(kind);
  }
 }
+function bindDoubleTreePapa(kind){
+ const check=$(kind+"-doubletree-papa");
+ check.closest("label").addEventListener("mousedown",e=>e.preventDefault());
+ check.addEventListener("change",()=>{
+  refreshCourseContacts(kind,true);
+  const active=document.activeElement;
+  if(active?.form===check.form&&["from","to"].includes(active.name))closeAddressKeyboard(active);
+ });
+}
 for(const kind of ["reservation","direct"]){
  $(kind+"-hotel").addEventListener("change",()=>{const sel=$(kind+"-contact");delete sel.dataset.manual;refreshCourseContacts(kind,true);});
  $(kind+"-contact").addEventListener("change",e=>{if(e.isTrusted)e.target.dataset.manual="true";});
- $(kind+"-time").addEventListener("change",()=>{if(!$(kind+"-contact").dataset.manual&&/double\s*tree/i.test(controller.snapshot().hotels.find(h=>h.id===$(kind+"-hotel").value)?.name||""))refreshCourseContacts(kind,true);});
+ for(const event of ["input","change"])$(kind+"-time").addEventListener(event,e=>{
+  if(e.target.value.trim()&&!doubleTreeParsedTime(e.target.value))return;
+  if(doubleTreeCore.isDoubleTreeHotel(controller.snapshot().hotels.find(h=>h.id===$(kind+"-hotel").value)?.name))refreshCourseContacts(kind,true);
+ });
+ bindDoubleTreePapa(kind);
+ $(kind+"-contact").form.addEventListener("reset",()=>queueMicrotask(()=>refreshCourseContacts(kind)));
+
  attachChauffeurSearch($(kind+"-driver"),"Moi");
  const picker=$(kind+"-orderer-driver");
  attachChauffeurSearch(picker,"Contact hôtel / saisie libre");
@@ -984,6 +1022,8 @@ for(const kind of ["reservation","direct"]){
  const update=()=>{let cents;try{cents=entryCents(price.value);}catch{return indicator.replaceChildren();} indicator.replaceChildren(...(cents>0?[fixedPriceBadge(cents)]:[]));};
  price.addEventListener("input",update);price.addEventListener("change",update);form.addEventListener("reset",()=>setTimeout(update,0));
 }
+bindDoubleTreePapa("free");
+$("free-ride-form").addEventListener("reset",()=>queueMicrotask(()=>refreshCourseContacts("free")));
 const reservationOrderer=$("reservation-orderer-driver"),reservationOrdererForm=reservationOrderer.form;
 const useHotelOrderer=$("reservation-use-hotel-orderer"),quickOrderer=$("reservation-quick-orderer");
 const quickOrdererSearch=$("reservation-quick-orderer-search"),quickOrdererResults=$("reservation-quick-orderer-results");
@@ -994,7 +1034,10 @@ function setReservationOrderer(id,notify=true){
 }
 function syncReservationOrderer(){
  const hotel=!!$("reservation-hotel").value;
- useHotelOrderer.checked=reservationOrdererMode.value!=="directory";
+ const doubleTree=!$("reservation-doubletree").hidden;
+ useHotelOrderer.disabled=doubleTree;
+ useHotelOrderer.closest("label").hidden=doubleTree;
+ useHotelOrderer.checked=doubleTree||reservationOrdererMode.value!=="directory";
  quickOrderer.hidden=!hotel||useHotelOrderer.checked;
  $("reservation-orderer-options").hidden=hotel;
  quickOrdererSearch.setCustomValidity(!quickOrderer.hidden&&!reservationOrderer.value?"Choisis un chauffeur dans les résultats.":"");
@@ -2468,7 +2511,7 @@ function commissionSmsRecipients(course,state){
  return linked.filter(recipient=>recipient.message?.channel==="sms");
 }
 function canChooseCommissionRecipient(course){
- return !!course&&!course.cancelledAt&&!course.refundPending&&course.closureType!=="false"&&
+ return !!course&&!course.doubleTreeCommissionPot&&!course.cancelledAt&&!course.refundPending&&course.closureType!=="false"&&
   ["reservation","direct"].includes(course.kind)&&["planned","loaded","in_progress","awaiting_payment"].includes(course.status);
 }
 function commissionRecipientButton(course,refresh){
@@ -2718,12 +2761,12 @@ function card(c,archived=false,planningDate=null){
    const payment=document.createElement("input");payment.type="checkbox";payment.name="commissionPayment";
    payment.value="on-site";payment.defaultChecked=!!c.commissionPaidOnSite;
    paymentLabel.append(payment," Payé directement");panel.append(paymentLabel);
-   for(const [name,title,type,maxLength] of [["orderer","Autre donneur d’ordre","text",160],["ordererPhone","Téléphone de l’autre donneur d’ordre","tel",40]]){
+   if(!c.doubleTreeCommissionPot)for(const [name,title,type,maxLength] of [["orderer","Autre donneur d’ordre","text",160],["ordererPhone","Téléphone de l’autre donneur d’ordre","tel",40]]){
     const wrapper=document.createElement("label");wrapper.className="field";wrapper.textContent=title;
     const input=document.createElement("input");input.name=name;input.type=type;input.maxLength=maxLength;input.defaultValue=c[name]||"";
     wrapper.append(input);panel.append(wrapper);
    }
-   if(c.closureType!=="false"){
+   if(c.closureType!=="false"&&!c.doubleTreeCommissionPot){
     const label=document.createElement("label");label.textContent="Apporteur du répertoire";label.className="field";
     const select=document.createElement("select");select.name="ordererDriverId";label.append(select);panel.append(label);
     const drivers=controller.snapshot().drivers;
@@ -2735,7 +2778,7 @@ function card(c,archived=false,planningDate=null){
     attachChauffeurSearch(select,"Contact hôtel / saisie libre");
    }
   }
-  if(c.hotelId){const wrapper=document.createElement("label");wrapper.className="field";wrapper.textContent=c.kind==="reservation"?"Contact de l’hôtel":"Bénéficiaire de la commission";const sel=document.createElement("select");sel.name="commissionContactId";const contacts=controller.snapshot().contacts.filter(x=>x.hotelId===c.hotelId);if(c.contactId&&!contacts.some(x=>x.id===c.contactId))contacts.push({id:c.contactId,name:(c.contactName||"Ancien contact")+" (supprimé)"});selectOptions(sel,contacts,"Sans bénéficiaire",c.contactId||"");wrapper.append(sel);panel.append(wrapper);}
+  if(c.hotelId&&!c.doubleTreeCommissionPot){const wrapper=document.createElement("label");wrapper.className="field";wrapper.textContent=c.kind==="reservation"?"Contact de l’hôtel":"Bénéficiaire de la commission";const sel=document.createElement("select");sel.name="commissionContactId";const contacts=controller.snapshot().contacts.filter(x=>x.hotelId===c.hotelId);if(c.contactId&&!contacts.some(x=>x.id===c.contactId))contacts.push({id:c.contactId,name:(c.contactName||"Ancien contact")+" (supprimé)"});selectOptions(sel,contacts,"Sans bénéficiaire",c.contactId||"");wrapper.append(sel);panel.append(wrapper);}
   const save=document.createElement("button");save.type="submit";save.textContent="Enregistrer les modifications";
   const cancel=document.createElement("button");cancel.type="button";cancel.className="danger-action";cancel.textContent="Annuler les modifications";
   const commission=document.createElement("button");
@@ -3064,80 +3107,162 @@ $("menu-toggle").addEventListener("click",()=>{
  $("main-menu").hidden=!open;
  $("menu-toggle").setAttribute("aria-expanded",String(open));
 });
+const commissionCarousel=$("commission-report");
+const commissionTabs=[...document.querySelectorAll("[data-commission-tab]")];
+let commissionPage=0;
+function selectCommissionPage(index,scroll=false){
+ const panel=commissionCarousel.children[index];
+ if(!panel)return;
+ commissionPage=index;
+ commissionTabs.forEach((tab,i)=>tab.setAttribute("aria-pressed",String(i===index)));
+ if(scroll)commissionCarousel.scrollLeft=panel.offsetLeft;
+}
+for(const button of commissionTabs)button.onclick=()=>selectCommissionPage(Number(button.dataset.commissionTab),true);
+commissionCarousel.addEventListener("scroll",()=>{
+ const panels=[...commissionCarousel.children];
+ if(!panels.length||!commissionCarousel.clientWidth)return;
+ const left=commissionCarousel.scrollLeft;
+ const nearest=panels.reduce((best,panel,i)=>Math.abs(panel.offsetLeft-left)<Math.abs(panels[best].offsetLeft-left)?i:best,0);
+ selectCommissionPage(nearest);
+},{passive:true});
+function commissionAmountRow(name,amountCents,detail="",total=false){
+ const row=document.createElement("div");row.className="commission-row"+(total?" commission-total":"");
+ const label=document.createElement("span");label.textContent=name;
+ if(detail){const small=document.createElement("small");small.textContent=detail;label.append(small);}
+ const amount=document.createElement("strong");amount.textContent=euros(amountCents);row.append(label,amount);
+ return row;
+}
 function renderCommissions(){
- const month=$("commission-month").value;
- const groups=new Map();let monthly=0,total=0,standardMonthly=0;
- for(const c of controller.snapshot().courses){
-  if(!c.commissionCents||!(c.finishedAt||c.status==="archived"))continue;
-  total+=c.commissionCents;
-  const day=c.finishedAt?window.TaxiCleanCore.paymentDay(c.finishedAt):c.date;
-  if(!day||day.slice(0,7)!==month)continue;
-  monthly+=c.commissionCents;
-  if(!c.orderer&&/\bstandard\b/i.test(c.hotelName||""))standardMonthly+=c.commissionCents;
-  const pot=window.TaxiCleanCore.doubleTreePot(c);
-  const label=c.orderer?"Apporteur · "+c.orderer:pot?c.hotelName+" · Pot "+pot:[(c.hotelName||"Sans hôtel"),...(c.commissionDirectoryContactId||/double\s*tree|standard/i.test(c.hotelName)?[c.contactName||"Sans contact"]:[])].join(" · ");
-  groups.set(label,(groups.get(label)||0)+c.commissionCents);
+ const summary=window.TaxiCleanCore.monthlyHotelCommissions(controller.snapshot(),$("commission-month").value);
+ function panel(id,title){
+  const section=document.createElement("section");section.className="card commission-panel";section.id=id;
+  const heading=document.createElement("h3");heading.textContent=title;section.append(heading);return section;
  }
- const free=controller.snapshot().freeCommissions||[];
- for(const c of free){total+=c.amountCents;if(c.day.slice(0,7)===month){monthly+=c.amountCents;groups.set("Commissions libres",(groups.get("Commissions libres")||0)+c.amountCents);}}
- const root=$("commission-report");root.replaceChildren();
- const add=document.createElement("button");add.type="button";add.textContent="Commission libre";root.append(add);
+ const double=panel("commission-doubletree","DoubleTree"),standard=panel("commission-standard","The Standard"),other=panel("commission-other","Autres");
+ for(const [name,amount] of Object.entries(summary.doubleTree.pots)){
+  const section=document.createElement("section");section.className="commission-block";section.dataset.pot=name;
+  const h=document.createElement("h4");h.textContent=name;section.append(h,commissionAmountRow("Total "+name,amount));double.append(section);
+ }
+ const namedRows=(target,entries,venue=false)=>{
+  if(!entries.length){const none=document.createElement("p");none.className="muted";none.textContent="Aucune commission pour ce mois.";target.append(none);return;}
+  const notes=new Map();for(const r of entries)notes.set(r.name,(notes.get(r.name)||0)+1);
+  const list=document.createElement("div");list.className="commission-block";
+  for(const r of entries)list.append(commissionAmountRow(r.name,r.amountCents,venue||notes.get(r.name)>1?r.venues.join(" · "):""));
+  target.append(list);
+ };
+ if(summary.doubleTree.extra.length){
+  const h=document.createElement("h3");h.textContent="Autres bénéficiaires DoubleTree";double.append(h);
+  namedRows(double,summary.doubleTree.extra);
+ }
+ double.append(commissionAmountRow("Total DoubleTree",summary.doubleTree.totalCents,"",true));
+ namedRows(standard,summary.standard.rows);standard.append(commissionAmountRow("Total The Standard",summary.standard.totalCents,"",true));
+ namedRows(other,summary.other.rows,true);other.append(commissionAmountRow("Total Autres",summary.other.totalCents,"",true));
+ const registration=document.createElement("details");const title=document.createElement("summary");title.textContent="Commissions libres";registration.append(title);
+ const add=document.createElement("button");add.type="button";add.textContent="Ajouter une commission libre";registration.append(add);
+ let activeEditor;
  function editor(row){
-  const form=document.createElement("form");
+  activeEditor?.remove();
+  const form=document.createElement("form");form.className="card";activeEditor=form;
   const field=(label,type,value)=>{const l=document.createElement("label");l.className="field";l.textContent=label;const i=document.createElement("input");i.type=type;i.value=value;l.append(i);form.append(l);return i;};
   const day=field("Date","date",row?.day||localDate(new Date()));day.required=true;
   const amount=field("Montant (€ entiers)","text",row?String(row.amountCents/100):"");amount.inputMode="numeric";amount.pattern="[0-9]{1,9}";amount.required=true;
   const beneficiary=field("Bénéficiaire (facultatif)","text",row?.beneficiary||"");beneficiary.maxLength=160;
   const paid=field("Payée par moi","checkbox","");paid.checked=row?.paidByMe??true;
-  const save=document.createElement("button");save.type="submit";save.textContent="Enregistrer";form.append(save);
-  const cancel=document.createElement("button");cancel.type="button";cancel.textContent="Annuler";cancel.onclick=()=>form.remove();form.append(cancel);
+  const save=document.createElement("button");save.type="submit";save.textContent="Enregistrer";
+  const cancel=document.createElement("button");cancel.type="button";cancel.textContent="Annuler";cancel.onclick=()=>form.remove();form.append(save,cancel);
   form.onsubmit=e=>{e.preventDefault();safe(()=>{if(!form.reportValidity())return;controller.saveFreeCommission({id:row?.id||newId(),day:day.value,amountCents:Number(amount.value)*100,beneficiary:beneficiary.value.trim(),paidByMe:paid.checked});renderCommissions();renderCashTotals();});};
-  root.append(form);
+  registration.append(form);
  }
  add.onclick=()=>editor();
- for(const row of free.filter(c=>c.day.slice(0,7)===month)){
+ for(const row of summary.other.free){
+  const wrap=document.createElement("div");wrap.className="commission-free-row";
   const line=document.createElement("p");line.textContent=row.day+" · "+euros(row.amountCents)+" · "+(row.beneficiary||"Sans bénéficiaire")+" · "+(row.paidByMe?"Payée par moi":"Payée par un autre chauffeur");
   const edit=document.createElement("button");edit.type="button";edit.textContent="Modifier";edit.onclick=()=>editor(row);
   const del=document.createElement("button");del.type="button";del.className="danger-action";del.textContent="Supprimer";del.onclick=()=>safe(()=>{if(confirm("Supprimer cette commission libre ?")){controller.removeFreeCommission(row.id);renderCommissions();renderCashTotals();}});
-  root.append(line,edit,del);
+  const actions=document.createElement("div");actions.className="grid";actions.append(edit,del);wrap.append(line,actions);registration.append(wrap);
  }
- if(standardMonthly||[...groups.keys()].some(name=>/\bstandard\b/i.test(name))){const line=document.createElement("p");line.textContent="Total des pots The Standard · "+month+" · "+euros(standardMonthly);root.append(line);}
- for(const [name,amount] of [...groups,["Total du mois",monthly],["Total général",total]]){
-  const line=document.createElement("p");line.textContent=name+" · "+euros(amount);root.append(line);
- }
+ other.append(registration);
+ commissionCarousel.replaceChildren(double,standard,other);
+ const page=commissionPage;
+ requestAnimationFrame(()=>selectCommissionPage(page,true));
 }
 $("commission-month").addEventListener("change",renderCommissions);
 const backTrail=[];
 let navigatingBack=false,trashPurgeRequest=null;
+const trashSelection=new Set();
+function clearTrashPurgeRequest(){
+ if(trashPurgeRequest)clearTimeout(trashPurgeRequest.timer);
+ trashPurgeRequest=null;
+}
+function updateTrashControls(){
+ const checkboxes=[...$("trash-list").querySelectorAll('input[data-trash-course]')];
+ const all=$("trash-select-all"),count=trashSelection.size,locked=!!trashPurgeRequest;
+ $("trash-controls").hidden=!checkboxes.length;
+ all.disabled=locked;all.checked=!!count&&count===checkboxes.length;all.indeterminate=count>0&&count<checkboxes.length;
+ $("trash-count").textContent=count===1?"1 course sélectionnée":count+" courses sélectionnées";
+ $("trash-purge-selected").disabled=!count||locked;
+ for(const checkbox of checkboxes){checkbox.checked=trashSelection.has(checkbox.dataset.trashCourse);checkbox.disabled=locked;}
+ for(const restore of $("trash-list").querySelectorAll('[data-trash-restore]'))restore.disabled=locked;
+}
+$("trash-select-all").addEventListener("change",e=>{
+ if(trashPurgeRequest)return;
+ trashSelection.clear();
+ if(e.target.checked)for(const box of $("trash-list").querySelectorAll('input[data-trash-course]'))trashSelection.add(box.dataset.trashCourse);
+ updateTrashControls();
+});
+$("trash-purge-selected").onclick=()=>safe(()=>{
+ if(trashPurgeRequest||$("trash").hidden||!trashSelection.size)return;
+ if(typeof window.TaxiArchive?.authorizePurge!=="function")throw Error("Authentification biométrique disponible uniquement sur Android.");
+ const items=controller.snapshot().trash||[];
+ const picked=items.filter(item=>trashSelection.has(item.course.id)&&item.course.status!=="payment_pending");
+ if(picked.length!==trashSelection.size)throw Error("La sélection a changé. Rouvre la corbeille.");
+ const amount=picked.length;
+ if(!confirm("Supprimer définitivement "+(amount===1?"cette course et ses écritures":amount+" courses et leurs écritures")+" de la corbeille ? Cette action est irréversible."))return;
+ // A single strong biometric result authorizes only this immutable, pre-confirmed set.
+ const token=newId(),id=picked[0].course.id,entries=picked.map(item=>Object.freeze({id:item.course.id,deletedAt:item.deletedAt}));
+ const timer=setTimeout(()=>{if(trashPurgeRequest?.token===token){clearTrashPurgeRequest();updateTrashControls();message("Authentification expirée.",true);}},60000);
+ trashPurgeRequest={id,token,entries:Object.freeze(entries),expires:Date.now()+60000,timer};
+ updateTrashControls();
+ try{window.TaxiArchive.authorizePurge(id,token);}
+ catch(error){clearTrashPurgeRequest();updateTrashControls();throw error;}
+});
 window.addEventListener("taxi-trash-auth",e=>safe(()=>{
  const d=e.detail,request=trashPurgeRequest;
  if(!request||!d||d.token!==request.token||d.id!==request.id)return;
- trashPurgeRequest=null;
- if(!d.approved||$("trash").hidden||Date.now()>request.expires){message("Suppression définitive non autorisée.",true);return;}
- controller.purgeTrashCourse(request.id);renderTrash();message("Course supprimée définitivement.");
+ clearTrashPurgeRequest();updateTrashControls();
+ if(d.approved!==true||$("trash").hidden||Date.now()>request.expires){message("Suppression définitive non autorisée.",true);return;}
+ const items=new Map((controller.snapshot().trash||[]).map(item=>[item.course.id,item]));
+ if(!request.entries.every(entry=>items.get(entry.id)?.deletedAt===entry.deletedAt))throw Error("La sélection a changé. Aucune course supprimée.");
+ controller.purgeTrashCourses(request.entries.map(entry=>entry.id));
+ const count=request.entries.length;
+ trashSelection.clear();renderTrash();
+ message(count===1?"Course supprimée définitivement.":count+" courses supprimées définitivement.");
 }));
 function renderTrash(){
  const list=$("trash-list");list.replaceChildren();
  const items=controller.trashItems();
- if(!items.length){list.textContent="Corbeille vide.";return;}
+ const eligible=new Set(items.filter(item=>item.course.status!=="payment_pending").map(item=>item.course.id));
+ for(const id of trashSelection)if(!eligible.has(id))trashSelection.delete(id);
+ if(!items.length)list.textContent="Corbeille vide.";
  for(const item of items){
   const card=document.createElement("article");card.className="card";
-  const title=document.createElement("h3");title.textContent=route(item.course);
+  const title=document.createElement("strong");title.textContent=route(item.course);
   const detail=document.createElement("p");detail.textContent="Supprimée le "+new Date(item.deletedAt).toLocaleDateString("fr-BE");
-  const restore=document.createElement("button");restore.type="button";restore.textContent="Restaurer";
-  restore.onclick=()=>safe(()=>{controller.restoreCourse(item.course.id);renderLists();renderCashTotals();renderTrash();message("Course restaurée.");});
-  card.append(title,detail,restore);
-  if(item.course.status!=="payment_pending"){
-   const purge=document.createElement("button");purge.type="button";purge.textContent="Supprimer définitivement";purge.className="danger-action";
-   purge.onclick=()=>safe(()=>{
-    if(typeof window.TaxiArchive?.authorizePurge!=="function")throw Error("Authentification biométrique disponible uniquement sur Android.");
-    if(!confirm("Supprimer définitivement cette course et ses écritures de la corbeille ? Cette action est irréversible."))return;
-    const token=newId();trashPurgeRequest={id:item.course.id,token,expires:Date.now()+60000};
-    window.TaxiArchive.authorizePurge(item.course.id,token);
-   });card.append(purge);
+  const restore=document.createElement("button");restore.type="button";restore.textContent="Restaurer";restore.dataset.trashRestore="";
+  const id=item.course.id;
+  restore.onclick=()=>safe(()=>{if(trashPurgeRequest)return;controller.restoreCourse(id);trashSelection.delete(id);renderLists();renderCashTotals();renderTrash();message("Course restaurée.");});
+  if(eligible.has(id)){
+   const label=document.createElement("label");label.className="trash-check";
+   const check=document.createElement("input");check.type="checkbox";check.dataset.trashCourse=id;
+   check.addEventListener("change",()=>{if(!trashPurgeRequest){if(check.checked)trashSelection.add(id);else trashSelection.delete(id);}updateTrashControls();});
+   label.append(check,title);card.append(label);
+  }else{
+   const locked=document.createElement("p");locked.className="muted";locked.textContent="Paiement externe : preuve conservée pendant le délai de récupération.";
+   card.append(title,locked);
   }
-  list.append(card);
+  card.append(detail,restore);list.append(card);
  }
+ updateTrashControls();
 }
 const swipePages=[...document.querySelectorAll(".nav [data-swipe-page]")].map(button=>button.dataset.page);
 for(const page of swipePages)$(page).dataset.swipePane="";
@@ -3216,7 +3341,7 @@ $("course-shortcuts").addEventListener("click",event=>{
 });
 function show(id,rideSubview){
  const previous=screens.find(e=>!e.hidden)?.id;
- if(id!=="trash")trashPurgeRequest=null;
+ if(id!=="trash"){clearTrashPurgeRequest();trashSelection.clear();}
  if(previous!==id){window.TaxiContacts?.cancelWazeLookup?.();$("waze-search-fallback").hidden=true;}
  closeMenu();
  if(id==="trash")renderTrash();
@@ -3406,9 +3531,16 @@ function updateHeaderClock(){
  const clock=$("taxi-header-clock");if(!clock)return;
  const now=new Date();clock.dateTime=now.toISOString();clock.textContent=now.toLocaleDateString("fr-BE",{day:"2-digit",month:"2-digit",year:"numeric"})+" · "+now.toLocaleTimeString("fr-BE",{hour:"2-digit",minute:"2-digit",hour12:false});
 }
-let planningDay=today();
+let planningDay=today(),previousDoubleTreeMinute="";
 function refreshClockAndDay(){
  updateHeaderClock();
+ const minute=doubleTreeTime(new Date());
+ if(minute!==previousDoubleTreeMinute){
+  previousDoubleTreeMinute=minute;
+  for(const kind of ["reservation","direct","free"]){
+   if(!$(kind+"-doubletree").hidden&&!$(kind+"-time")?.value)refreshCourseContacts(kind,true);
+  }
+ }
  const day=today();if(day!==planningDay){planningDay=day;renderLists();renderCashTotals();}
 }
 refreshClockAndDay();setInterval(refreshClockAndDay,1000);
@@ -3420,14 +3552,17 @@ function readPlannedCourse(form){
  normalizeCourseTime(form.elements.time);
  if(!form.reportValidity())return null;
  const fields=Object.fromEntries(new FormData(form)),now=new Date(),kind=fields.orderKind||form.dataset.kind;
- if(form===reservationOrdererForm&&fields.hotelId){
+ const state=controller.snapshot(),hotel=state.hotels.find(h=>h.id===fields.hotelId);
+ const linkedDoubleTree=doubleTreeCore.isDoubleTreeHotel(hotel?.name);
+ if(linkedDoubleTree)fields.ordererDriverId=fields.orderer=fields.ordererPhone="";
+ else if(form===reservationOrdererForm&&fields.hotelId){
   // The hotel stays on the course; the directory choice only overrides its commission recipient.
   if(fields.hotelOrdererMode==="directory"&&!fields.ordererDriverId)throw Error("Choisis un chauffeur du répertoire comme apporteur.");
   if(fields.hotelOrdererMode!=="directory")fields.ordererDriverId=fields.orderer=fields.ordererPhone="";
  }
  const from=String(fields.from||"").trim(),to=String(fields.to||"").trim();
  if(!fields.orderKind&&kind!=="reservation"&&(!from||!to))throw Error("Renseigne le départ et la destination.");
- const currentDay=localDate(now),currentTime=localTime(now);
+ const currentDay=linkedDoubleTree?doubleTreeCore.paymentDay(now):localDate(now),currentTime=linkedDoubleTree?doubleTreeTime(now):localTime(now);
  if(kind==="direct"&&fields.date&&fields.date!==currentDay&&!fields.time)throw Error("Renseigne l’heure prévue pour ce jour.");
  let date=fields.date||(kind==="direct"?currentDay:"");
  const time=fields.time||(kind==="direct"?currentTime:"");
@@ -3435,13 +3570,17 @@ function readPlannedCourse(form){
  if(date&&date<currentDay)throw Error("Choisis aujourd’hui ou une date à venir.");
  const movedToTomorrow=!!time&&date===currentDay&&time<currentTime;
  if(movedToTomorrow){
-  date=localDate(new Date(now.getFullYear(),now.getMonth(),now.getDate()+1,12));
+  if(linkedDoubleTree){
+   const tomorrow=new Date(currentDay+"T12:00:00Z");
+   tomorrow.setUTCDate(tomorrow.getUTCDate()+1);
+   date=tomorrow.toISOString().slice(0,10);
+  }else date=localDate(new Date(now.getFullYear(),now.getMonth(),now.getDate()+1,12));
   form.elements.date.value=date;
   form.elements.date.dispatchEvent(new Event("change",{bubbles:true}));
  }
  return {
   fields,movedToTomorrow,
-  course:{kind,...(kind==="direct"?{directScheduled:!!fields.time}:{}),from,to,date,time,
+  course:{kind,...(linkedDoubleTree?{doubleTreeCommissionPot:doubleTreeEntry(form,hotel,[],time,now).pot}:{}),...(kind==="direct"?{directScheduled:!!fields.time}:{}),from,to,date,time,
    fixedPriceCents:entryCents(fields.fixedPrice||""),notes:String(fields.notes||"").trim().slice(0,500),
    commissionCents:Number(fields.commission||0)*100,
    ...(fields.commissionPayment==="on-site"?{commissionPaidOnSite:true}:{}),
@@ -3457,8 +3596,11 @@ document.addEventListener("submit",e=>{
    if(!free.reportValidity())return;
    const fields=Object.fromEntries(new FormData(free)),now=new Date();
    const from=String(fields.from||"").trim().slice(0,250),to=String(fields.to||"").trim().slice(0,250);
-   const state=controller.snapshot(),hotel=state.hotels.find(x=>x.id===fields.hotelId),contact=state.contacts.find(x=>x.id===fields.contactId&&x.hotelId===hotel?.id);
-   const id=newId();controller.startFree({id,from,to,hotelId:hotel?.id||null,hotelName:hotel?.name||"",contactId:contact?.id||null,contactName:contact?.name||"",stops:readDraftStops(free),...formPlaceRefs(free),client:String(fields.label||"").trim().slice(0,160),notes:String(fields.notes||"").trim().slice(0,500),fixedPriceCents:entryCents(fields.fixedPrice||""),vehicle:fields.vehicle||"car",date:localDate(now),time:localTime(now),scheduledAt:localDate(now)+"T"+localTime(now)});
+   const state=controller.snapshot(),hotel=state.hotels.find(x=>x.id===fields.hotelId),contacts=state.contacts.filter(x=>x.hotelId===hotel?.id);
+   const entry=doubleTreeEntry(free,hotel,contacts,"",now);
+   const contact=entry?entry.representative:contacts.find(x=>x.id===fields.contactId);
+   const date=entry?doubleTreeCore.paymentDay(now):localDate(now),time=entry?doubleTreeTime(now):localTime(now);
+   const id=newId();controller.startFree({id,from,to,hotelId:hotel?.id||null,hotelName:hotel?.name||"",contactId:contact?.id||null,contactName:contact?.name||"",stops:readDraftStops(free),...formPlaceRefs(free),client:String(fields.label||"").trim().slice(0,160),notes:String(fields.notes||"").trim().slice(0,500),fixedPriceCents:entryCents(fields.fixedPrice||""),vehicle:fields.vehicle||"car",date,time,scheduledAt:date+"T"+time,...(entry?{doubleTreeCommissionPot:entry.pot}:{})});
    playRideSound("started");
    selected=id;activateCourseBubble(current());$('amount').value="";clearCourseDraft(free);free.reset();show("ride");if(target(current()))launchWaze(current());
  });return;}
@@ -3467,7 +3609,8 @@ document.addEventListener("submit",e=>{
   const draft=readPlannedCourse(form);
   if(!draft)return;
   const {fields,course}=draft;
-  const s=controller.snapshot(),hotel=s.hotels.find(x=>x.id===fields.hotelId),contact=s.contacts.find(x=>x.id===fields.contactId&&x.hotelId===hotel?.id),driver=s.drivers.find(x=>x.id===fields.driverId);
+  const s=controller.snapshot(),hotel=s.hotels.find(x=>x.id===fields.hotelId),contacts=s.contacts.filter(x=>x.hotelId===hotel?.id),driver=s.drivers.find(x=>x.id===fields.driverId);
+  const contact=course.doubleTreeCommissionPot?doubleTreeRepresentative(contacts,course.doubleTreeCommissionPot):contacts.find(x=>x.id===fields.contactId);
   const orderer=s.drivers.find(x=>x.id===fields.ordererDriverId);
   if(fields.ordererDriverId&&!orderer)throw Error("Apporteur introuvable.");
   if((fields.hotelId&&!hotel)||(fields.contactId&&!contact)||(fields.driverId&&!driver))throw Error("Répertoire modifié : vérifier la sélection.");
@@ -4530,8 +4673,9 @@ for(const form of draftForms){
  const raw=localStorage.getItem(draftKey(form));
  if(raw){try{const values=JSON.parse(raw);if(form.dataset.kind&&values.commissionMode===undefined){values.commissionMode="manual";if(typeof values.commission==="string"&&/^\d+[,.]00$/.test(values.commission))values.commission=values.commission.split(/[,.]/)[0];}if(Array.isArray(values.stops)){values.stops.filter(x=>typeof x==="string").forEach(addRow);if(form.dataset.kind==="reservation"&&list.children.length)form.querySelector("details").open=true;}for(const [name,value] of Object.entries(values)){
  const field=form.elements.namedItem(name);
- if(field&&typeof value==="string"){if(name==="commissionPayment")field.checked=value==="on-site";else field.value=value;if(name==="hotelId")field.dispatchEvent(new Event("change",{bubbles:true}));}
+ if(field&&typeof value==="string"){if(name==="commissionPayment")field.checked=value==="on-site";else if(name==="doubleTreePapa")field.checked=value==="yes";else field.value=value;if(name==="hotelId")field.dispatchEvent(new Event("change",{bubbles:true}));}
  }restoreFormPlaceRefs(form,values.placeRefs);
+ refreshCourseContacts(form.dataset.kind||"free");
  if(form===reservationOrdererForm){
   const driver=controller.snapshot().drivers.find(row=>row.id===reservationOrderer.value);
   if(values.hotelOrdererMode===undefined&&driver)reservationOrdererMode.value="directory";
