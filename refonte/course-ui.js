@@ -85,9 +85,34 @@ const soundActions=[
  ["checkout","Ouverture du paiement par carte",[523]],
  ["paid","Paiement confirmé",[523,659,784]]
 ];
+const rideToneOptions=[
+ ["chime","Signal bref"],["soft","Carillon doux"],["taxi-bell","Cloche taxi"],
+ ["warm-pluck","Bois feutré"],["clear-pulse","Impulsion nette"],["arrival-chord","Accord léger"]
+];
+// Frequencies are action-specific; each style gives the same cue a distinct texture.
+const rideToneProfiles={
+ "chime":{length:.085,gap:.018,voices:[["triangle",1,.09,.012]]},
+ "soft":{length:.16,gap:.018,voices:[["sine",.75,.12,.012]]},
+ "taxi-bell":{length:.19,gap:-.035,voices:[["sine",1,.085,.008],["sine",2.01,.018,.005,.075],["sine",2.72,.009,.006,.05]]},
+ "warm-pluck":{length:.14,gap:-.01,voices:[["sine",.75,.13,.01],["sine",1.5,.035,.01,.085]]},
+ "clear-pulse":{length:.09,gap:.033,voices:[["triangle",1,.078,.008],["sine",.5,.037,.008,.075]]},
+ "arrival-chord":{length:.25,gap:-.155,voices:[["sine",1,.073,.02],["sine",1.5,.024,.024,.20]]}
+};
 let actionSounds;
 try{actionSounds=JSON.parse(localStorage.getItem(soundChoicesKey))||{};}catch(_){actionSounds={};}
-let soundContext;
+let soundContext,previewTones=[];
+function stopSoundPreview(){
+ const tones=previewTones;previewTones=[];
+ if(!soundContext)return;
+ for(const {tone,gain} of tones){
+  try{
+   const now=soundContext.currentTime;
+   gain.gain.cancelScheduledValues(now);
+   gain.gain.setTargetAtTime(.001,now,.008);
+   tone.stop(now+.035);
+  }catch(_){}
+ }
+}
 function openSoundContext(){
  const AudioContext=window.AudioContext||window.webkitAudioContext;
  if(!AudioContext)return;
@@ -107,11 +132,12 @@ function originalSound(action){
 }
 function selectedSound(action){
  const choice=actionSounds[action],original=originalSound(action);
- if(["chime","soft","silent"].includes(choice)||choice==="original"&&original)return choice;
+ if(Object.prototype.hasOwnProperty.call(rideToneProfiles,choice)||choice==="silent"||choice==="original"&&original)return choice;
  return action==="paid"&&original?"original":"chime";
 }
 function playRideSound(action,preview=false){
  if(!preview&&localStorage.getItem("taxiQuietSounds")==="off")return;
+ if(preview)stopSoundPreview();
  const choice=selectedSound(action);
  if(choice==="silent")return;
  try{
@@ -119,17 +145,25 @@ function playRideSound(action,preview=false){
   const context=openSoundContext();
   if(!context)return;
   const frequencies=soundActions.find(([name])=>name===action)[2];
-  const soft=choice==="soft",length=soft ? .16 : .085;
+  const {length,gap,voices}=rideToneProfiles[choice];
   frequencies.forEach((frequency,index)=>{
-   const start=context.currentTime+.015+index*(length+.018);
-   const tone=context.createOscillator(),gain=context.createGain();
-   tone.type=soft?"sine":"triangle";
-   tone.frequency.value=soft?frequency*.75:frequency;
-   gain.gain.setValueAtTime(.001,start);
-   gain.gain.exponentialRampToValueAtTime(soft ? .12 : .09,start+.012);
-   gain.gain.exponentialRampToValueAtTime(.001,start+length);
-   tone.connect(gain);gain.connect(context.destination);
-   tone.start(start);tone.stop(start+length);
+   const start=context.currentTime+.015+index*(length+gap);
+   for(const [shape,ratio,peak,attack,tail=length] of voices){
+    const end=start+tail,tone=context.createOscillator(),gain=context.createGain();
+    tone.type=shape;
+    tone.frequency.value=frequency*ratio;
+    gain.gain.setValueAtTime(.001,start);
+    gain.gain.exponentialRampToValueAtTime(peak,start+attack);
+    gain.gain.exponentialRampToValueAtTime(.001,end);
+    tone.connect(gain);gain.connect(context.destination);
+    const scheduled={tone,gain};
+    if(preview)previewTones.push(scheduled);
+    tone.onended=()=>{
+     tone.disconnect();gain.disconnect();
+     if(preview)previewTones=previewTones.filter(item=>item!==scheduled);
+    };
+    tone.start(start);tone.stop(end);
+   }
   });
  }catch(_){/* L’audio ne doit pas interrompre une action enregistrée. */}
 }
@@ -139,13 +173,15 @@ for(const [action,label] of soundActions){
  const caption=document.createElement("label"),select=document.createElement("select"),preview=document.createElement("button");
  row.className="sound-choice";field.className="field";
  select.id="sound-"+action;caption.htmlFor=select.id;caption.textContent=label;
- const options=[["chime","Signal bref"],["soft","Carillon doux"],["silent","Silencieux"]];
- if(originalSound(action))options.splice(2,0,["original","Son d’origine"]);
+ const options=[...rideToneOptions];
+ if(originalSound(action))options.push(["original","Son d’origine"]);
+ options.push(["silent","Silencieux"]);
  for(const [value,name] of options)select.add(new Option(name,value));
  select.value=selectedSound(action);
  preview.type="button";preview.textContent="Écouter";preview.setAttribute("aria-label","Écouter · "+label);
  preview.disabled=select.value==="silent";
  select.addEventListener("change",()=>safe(()=>{
+  stopSoundPreview();
   const updated={...actionSounds,[action]:select.value};
   localStorage.setItem(soundChoicesKey,JSON.stringify(updated));actionSounds=updated;
   preview.disabled=select.value==="silent";
@@ -2399,7 +2435,7 @@ function courseAlerts(course){
  alerts.className="course-alerts";
  if(course.fixedPriceCents>0)alerts.append(fixedPriceBadge(course.fixedPriceCents));
  const entries=[
-  [course.commissionPaidOnSite,"on-site","⚠","Payer sur place"],
+  [course.commissionPaidOnSite,"on-site","⚠","Payé directement"],
   [course.vehicle==="van"||course.vehicleType==="van","van","▰","Van"]
  ];
  for(const [visible,kind,icon,label] of entries){
@@ -2681,7 +2717,7 @@ function card(c,archived=false,planningDate=null){
    const paymentLabel=document.createElement("label");paymentLabel.className="commission-on-site";
    const payment=document.createElement("input");payment.type="checkbox";payment.name="commissionPayment";
    payment.value="on-site";payment.defaultChecked=!!c.commissionPaidOnSite;
-   paymentLabel.append(payment," Payer sur place");panel.append(paymentLabel);
+   paymentLabel.append(payment," Payé directement");panel.append(paymentLabel);
    for(const [name,title,type,maxLength] of [["orderer","Autre donneur d’ordre","text",160],["ordererPhone","Téléphone de l’autre donneur d’ordre","tel",40]]){
     const wrapper=document.createElement("label");wrapper.className="field";wrapper.textContent=title;
     const input=document.createElement("input");input.name=name;input.type=type;input.maxLength=maxLength;input.defaultValue=c[name]||"";
@@ -3967,88 +4003,6 @@ function favoriteAddressRows(state){
  for(const old of state.personalPlaces||[])if(!seen.has(placeModel.locationKey(old.label)))rows.push({label:old.label,address:"",googleId:old.id,...(old.gps?{pickup:old.gps}:{})});
  return rows;
 }
-const reservationFavoriteKey=storeKey+":reservation-favorites";
-const reservationFavoriteModes=[["relevance","Pertinence"],["az","A → Z"],["za","Z → A"]];
-const reservationFavoriteCollator=new Intl.Collator("fr-BE",{sensitivity:"base",numeric:true});
-const reservationFavoriteId=place=>place.id?"saved:"+place.id:"legacy:"+place.googleId;
-function loadReservationFavorites(){
- try{
-  const prefs=JSON.parse(localStorage.getItem(reservationFavoriteKey)||"{}");
-  if(!prefs||typeof prefs!=="object")throw Error();
-  return {mode:reservationFavoriteModes.some(([key])=>key===prefs.mode)?prefs.mode:"relevance",
-   order:Array.isArray(prefs.order)?prefs.order.filter(id=>typeof id==="string"):[],
-   hidden:Array.isArray(prefs.hidden)?prefs.hidden.filter(id=>typeof id==="string"):[]};
- }catch(_){return {mode:"relevance",order:[],hidden:[]};}
-}
-function sortReservationFavorites(rows,state,prefs){
- const ranks=new Map(prefs.order.map((id,i)=>[id,i]));
- const frequency=placeChoiceFrequency(state.courses);
- const relevance=place=>Math.max(...[placeModel.savedPlaceRef(place,true),placeModel.savedPlaceRef(place,false),place.googleId].map(ref=>frequency.get(ref)||0));
- return rows.filter(place=>!prefs.hidden.includes(reservationFavoriteId(place))).sort((a,b)=>{
-  const alphabetical=reservationFavoriteCollator.compare(a.label,b.label);
-  if(prefs.mode!=="relevance")return prefs.mode==="za"?-alphabetical:alphabetical;
-  return (ranks.get(reservationFavoriteId(a))??Infinity)-(ranks.get(reservationFavoriteId(b))??Infinity)||relevance(b)-relevance(a)||alphabetical;
- });
-}
-const reservationFavoriteDialog=$("reservation-favorite-actions");
-let reservationFavoriteAction=null;
-$("reservation-favorite-cancel").onclick=()=>reservationFavoriteDialog.close();
-for(const [id,delta] of [["reservation-favorite-up",-1],["reservation-favorite-down",1],["reservation-favorite-remove",0]]){
- $(id).onclick=()=>safe(()=>{
-  if(!reservationFavoriteAction)return;
-  const {place,rows,render}=reservationFavoriteAction,prefs=loadReservationFavorites();
-  const key=reservationFavoriteId(place);
-  if(delta===0){
-   prefs.hidden=[...new Set([...prefs.hidden,key])];
-   prefs.order=prefs.order.filter(id=>id!==key);
-  }else{
-   const ids=rows.map(reservationFavoriteId),from=ids.indexOf(key),to=from+delta;
-   if(from<0||to<0||to>=ids.length)return;
-   [ids[from],ids[to]]=[ids[to],ids[from]];
-   prefs.mode="relevance";prefs.order=ids;
-  }
-  localStorage.setItem(reservationFavoriteKey,JSON.stringify(prefs));
-  reservationFavoriteDialog.close();
-  render(delta===0?null:key);
-  if(delta===0)message("Favori retiré de la réservation. Le lieu reste dans Mes lieux.");
- });
-}
-function openReservationFavoriteActions(place,rows,render){
- if(reservationFavoriteDialog.open)return;
- const index=rows.findIndex(row=>reservationFavoriteId(row)===reservationFavoriteId(place));
- if(index<0)return;
- reservationFavoriteAction={place,rows,render};
- $("reservation-favorite-title").textContent=place.label;
- $("reservation-favorite-up").disabled=index===0;
- $("reservation-favorite-down").disabled=index===rows.length-1;
- reservationFavoriteDialog.showModal();
-}
-function onFavoriteHold(button,open){
- let start=null;
- button.setAttribute("aria-description","Appui long pour déplacer ou retirer");
- button.addEventListener("pointerdown",e=>{start=e.isPrimary&&e.button===0?{id:e.pointerId,x:e.clientX,y:e.clientY,time:performance.now()}:null;});
- button.addEventListener("pointermove",e=>{if(start?.id===e.pointerId&&Math.hypot(e.clientX-start.x,e.clientY-start.y)>10)start=null;});
- for(const type of ["pointercancel","pointerleave"])button.addEventListener(type,()=>{start=null;});
- button.addEventListener("pointerup",e=>{
-  const held=start?.id===e.pointerId&&performance.now()-start.time>=500;
-  start=null;
-  if(!held)return;
-  // Do not let the click from this same gesture select a place or a dialog action.
-  const cleanup=()=>{document.removeEventListener("click",suppress,true);document.removeEventListener("pointerdown",cleanup,true);};
-  const suppress=event=>{cleanup();event.preventDefault();event.stopPropagation();};
-  document.addEventListener("click",suppress,true);
-  document.addEventListener("pointerdown",cleanup,{once:true,capture:true});
-  setTimeout(cleanup,400);
-  open();
- });
- button.addEventListener("contextmenu",e=>{
-  e.preventDefault();
-  if(!start)open();
- });
- button.addEventListener("keydown",e=>{
-  if(e.key==="ContextMenu"||(e.shiftKey&&e.key==="F10")){e.preventDefault();open();}
- });
-}
 function addressWordsMatch(query,label){
  const text=placeModel.locationKey(label);
  return placeModel.locationKey(query).split(" ").every(part=>text.includes(part));
@@ -4281,6 +4235,88 @@ for(const field of document.querySelectorAll("input[name=from],input[name=to],in
  if(["from","to"].includes(field.name))attachAddressSuggestions(field);
  else suggest(field,()=>Array.from(new Set(controller.snapshot().courses.map(c=>c.client).filter(Boolean)),label=>({label})),choice=>{
   field.value=choice.label;field.dispatchEvent(new Event("input",{bubbles:true}));field.dispatchEvent(new Event("change",{bubbles:true}));
+ });
+}
+const reservationFavoriteKey=storeKey+":reservation-favorites";
+const reservationFavoriteModes=[["relevance","Pertinence"],["az","A → Z"],["za","Z → A"]];
+const reservationFavoriteCollator=new Intl.Collator("fr-BE",{sensitivity:"base",numeric:true});
+const reservationFavoriteId=place=>place.id?"saved:"+place.id:"legacy:"+place.googleId;
+function loadReservationFavorites(){
+ try{
+  const prefs=JSON.parse(localStorage.getItem(reservationFavoriteKey)||"{}");
+  if(!prefs||typeof prefs!=="object")throw Error();
+  return {mode:reservationFavoriteModes.some(([key])=>key===prefs.mode)?prefs.mode:"relevance",
+   order:Array.isArray(prefs.order)?prefs.order.filter(id=>typeof id==="string"):[],
+   hidden:Array.isArray(prefs.hidden)?prefs.hidden.filter(id=>typeof id==="string"):[]};
+ }catch(_){return {mode:"relevance",order:[],hidden:[]};}
+}
+function sortReservationFavorites(rows,state,prefs){
+ const ranks=new Map(prefs.order.map((id,i)=>[id,i]));
+ const frequency=placeChoiceFrequency(state.courses);
+ const relevance=place=>Math.max(...[placeModel.savedPlaceRef(place,true),placeModel.savedPlaceRef(place,false),place.googleId].map(ref=>frequency.get(ref)||0));
+ return rows.filter(place=>!prefs.hidden.includes(reservationFavoriteId(place))).sort((a,b)=>{
+  const alphabetical=reservationFavoriteCollator.compare(a.label,b.label);
+  if(prefs.mode!=="relevance")return prefs.mode==="za"?-alphabetical:alphabetical;
+  return (ranks.get(reservationFavoriteId(a))??Infinity)-(ranks.get(reservationFavoriteId(b))??Infinity)||relevance(b)-relevance(a)||alphabetical;
+ });
+}
+const reservationFavoriteDialog=$("reservation-favorite-actions");
+let reservationFavoriteAction=null;
+$("reservation-favorite-cancel").onclick=()=>reservationFavoriteDialog.close();
+for(const [id,delta] of [["reservation-favorite-up",-1],["reservation-favorite-down",1],["reservation-favorite-remove",0]]){
+ $(id).onclick=()=>safe(()=>{
+  if(!reservationFavoriteAction)return;
+  const {place,rows,render}=reservationFavoriteAction,prefs=loadReservationFavorites();
+  const key=reservationFavoriteId(place);
+  if(delta===0){
+   prefs.hidden=[...new Set([...prefs.hidden,key])];
+   prefs.order=prefs.order.filter(id=>id!==key);
+  }else{
+   const ids=rows.map(reservationFavoriteId),from=ids.indexOf(key),to=from+delta;
+   if(from<0||to<0||to>=ids.length)return;
+   [ids[from],ids[to]]=[ids[to],ids[from]];
+   prefs.mode="relevance";prefs.order=ids;
+  }
+  localStorage.setItem(reservationFavoriteKey,JSON.stringify(prefs));
+  reservationFavoriteDialog.close();
+  render(delta===0?null:key);
+  if(delta===0)message("Favori retiré de la réservation. Le lieu reste dans Mes lieux.");
+ });
+}
+function openReservationFavoriteActions(place,rows,render){
+ if(reservationFavoriteDialog.open)return;
+ const index=rows.findIndex(row=>reservationFavoriteId(row)===reservationFavoriteId(place));
+ if(index<0)return;
+ reservationFavoriteAction={place,rows,render};
+ $("reservation-favorite-title").textContent=place.label;
+ $("reservation-favorite-up").disabled=index===0;
+ $("reservation-favorite-down").disabled=index===rows.length-1;
+ reservationFavoriteDialog.showModal();
+}
+function onFavoriteHold(button,open){
+ let start=null;
+ button.setAttribute("aria-description","Appui long pour déplacer ou retirer");
+ button.addEventListener("pointerdown",e=>{start=e.isPrimary&&e.button===0?{id:e.pointerId,x:e.clientX,y:e.clientY,time:performance.now()}:null;});
+ button.addEventListener("pointermove",e=>{if(start?.id===e.pointerId&&Math.hypot(e.clientX-start.x,e.clientY-start.y)>10)start=null;});
+ for(const type of ["pointercancel","pointerleave"])button.addEventListener(type,()=>{start=null;});
+ button.addEventListener("pointerup",e=>{
+  const held=start?.id===e.pointerId&&performance.now()-start.time>=500;
+  start=null;
+  if(!held)return;
+  // Do not let the click from this same gesture select a place or a dialog action.
+  const cleanup=()=>{document.removeEventListener("click",suppress,true);document.removeEventListener("pointerdown",cleanup,true);};
+  const suppress=event=>{cleanup();event.preventDefault();event.stopPropagation();};
+  document.addEventListener("click",suppress,true);
+  document.addEventListener("pointerdown",cleanup,{once:true,capture:true});
+  setTimeout(cleanup,400);
+  open();
+ });
+ button.addEventListener("contextmenu",e=>{
+  e.preventDefault();
+  if(!start)open();
+ });
+ button.addEventListener("keydown",e=>{
+  if(e.key==="ContextMenu"||(e.shiftKey&&e.key==="F10")){e.preventDefault();open();}
  });
 }
 function attachAddressSuggestions(field){

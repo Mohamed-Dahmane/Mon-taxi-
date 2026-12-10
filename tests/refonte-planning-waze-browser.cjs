@@ -45,7 +45,7 @@ const room=todayCard.locator("summary .course-card-room");
 assert.ok(await room.isVisible());
 assert.equal(await room.innerText(),"Chambre 204");
 const alerts=todayCard.locator("summary .course-alerts");
-for(const [kind,text] of [["van","Van"],["fixed-price","PRIX FIXE"],["on-site","Payer sur place"]]){
+for(const [kind,text] of [["van","Van"],["fixed-price","PRIX FIXE"],["on-site","Payé directement"]]){
  assert.ok(await alerts.locator(".course-alert--"+kind).isVisible());
  assert.ok((await alerts.locator(".course-alert--"+kind).innerText()).includes(text));
 }

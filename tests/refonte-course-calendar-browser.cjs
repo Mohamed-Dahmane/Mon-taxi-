@@ -54,7 +54,7 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),{chromium}=requ
    await open("reservation");
    await checkFieldSpacing("reservation");
    assert.equal(await date.inputValue(),"2026-12-05");
-   const onSite=page.getByRole("checkbox",{name:"Payer sur place"});
+   const onSite=page.getByRole("checkbox",{name:"Payé directement"});
    assert.equal(await onSite.isChecked(),false);
    await onSite.check();
    assert.equal(await page.locator("#reservation-date-open").count(),0);

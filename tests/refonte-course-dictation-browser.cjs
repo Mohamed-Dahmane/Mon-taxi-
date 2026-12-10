@@ -152,7 +152,7 @@ const create=require("../refonte/course-controller");
    await page.locator('[data-page=planning]').click();
    const directCard=page.locator("#course-list article").filter({hasText:"Gare Centrale"});
    assert.match(await directCard.locator(".course-alert--fixed-price").innerText(),/35,00/);
-   assert.match(await directCard.locator(".course-alert--on-site").innerText(),/Payer sur place/);
+   assert.match(await directCard.locator(".course-alert--on-site").innerText(),/Payé directement/);
    assert.match(await directCard.locator(".course-alert--van").innerText(),/Van/);
    await page.locator('[data-page=home]').click();
 
