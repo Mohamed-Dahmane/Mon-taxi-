@@ -2220,9 +2220,10 @@ function commissionWhatsAppPhone(value){
  return phone.slice(1);
 }
 function isStandardHotel(c){return /\bstandard\b/i.test(c.hotelName||"");}
+const hasDirectoryCommissionOverride=course=>!!(course.ordererDriverId||course.orderer&&course.commissionDirectoryContactId);
 function standardHotelContact(course,state){
  // Le téléphone de la course appartient au client : aucun repli vers ce champ.
- if(!isStandardHotel(course)||course.orderer||!course.hotelId||!course.contactId)return null;
+ if(!isStandardHotel(course)||hasDirectoryCommissionOverride(course)||!course.hotelId||!course.contactId)return null;
  return state.contacts.find(item=>item.id===course.contactId&&item.hotelId===course.hotelId)||null;
 }
 function openStandardHotelWhatsApp(course,state){
@@ -2244,7 +2245,7 @@ function loadFromPlanning(c,afterLoad){
   renderLists();
   if(afterLoad)afterLoad();
  }
- if(!isStandardHotel(loaded)||loaded.orderer||loaded.commissionPaidOnSite)return;
+ if(!isStandardHotel(loaded)||hasDirectoryCommissionOverride(loaded)||loaded.commissionPaidOnSite)return;
  const state=controller.snapshot(),contact=standardHotelContact(loaded,state);
  if(!contact?.phone){message("Course chargée. Numéro du contact Standard manquant.",true);return;}
  if(window.confirm("Course chargée. Ouvrir WhatsApp avec "+contact.name+" pour la commission ?"))openStandardHotelWhatsApp(loaded,state);
@@ -2631,7 +2632,7 @@ function card(c,archived=false,planningDate=null){
  remove.style.marginTop="8px";
  if(c.startedAt||c.finishedAt){const times=document.createElement("p");times.className="muted";const format=t=>t?new Date(t).toLocaleString("fr-BE",{timeZone:"Europe/Brussels",dateStyle:"short",timeStyle:"short"}):"—";times.textContent="Début : "+format(c.startedAt)+" · Fin : "+format(c.finishedAt);box.append(times);}
  if(c.driverName&&c.driverIsMe===false){const a=document.createElement("p");a.className="course-card-meta";a.textContent="Chauffeur : "+c.driverName;box.append(a);}
- if(isStandardHotel(c)&&!c.orderer&&c.contactId&&c.closureType!=="false"){
+ if(isStandardHotel(c)&&!hasDirectoryCommissionOverride(c)&&c.contactId&&c.closureType!=="false"){
   const contactButton=document.createElement("button");contactButton.type="button";
   contactButton.textContent="WhatsApp · Contact hôtel";
   contactButton.onclick=()=>safe(()=>openStandardHotelWhatsApp(c,controller.snapshot()));
