@@ -21,11 +21,12 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),{chromium}=requ
     await page.locator(`[data-order-kind="${kind}"]`).click();
    };
    const courses=()=>page.evaluate(()=>JSON.parse(localStorage.getItem("mon-taxi-android-refonte:v1")||"null")?.state.courses||[]);
-   const date=page.getByLabel("Date",{exact:true});
+   const date=page.locator("#reservation-date");
    const choose=async value=>{
     await date.fill(value);
     assert.equal(await date.inputValue(),value);
    };
+   const pReloadWithDraft=async()=>{await page.reload();await open("direct");};
    const submit=kind=>page.locator("#reservation"+' form button[type=submit]').click();
    async function fill(kind,origin,time){
     await page.locator("#reservation"+"-from").fill(origin);
@@ -96,8 +97,10 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),{chromium}=requ
    ]);
    await open("reservation");
    assert.equal(await date.inputValue(),"2026-12-05");
-   assert.equal(await date.getAttribute("min"),"2026-12-05");
+   assert.equal(await date.getAttribute("min"),null);
    await fill("reservation","Départ de nuit","315");
+   assert.equal(await date.inputValue(),"2026-12-06","date ajustée dès la saisie");
+   assert.match(await page.locator("#reservation-weekday").innerText(),/Demain/);
    await submit("reservation");
    assert.equal((await courses()).at(-1).scheduledAt,"2026-12-06T03:15");
    assert.match(await page.locator("#status").innerText(),/demain à 03:15/);
@@ -109,12 +112,23 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),{chromium}=requ
    await fill("direct","Départ cet après-midi","1515");
    await submit("direct");
    assert.equal((await courses()).at(-1).scheduledAt,"2026-12-05T15:15");
+   await page.clock.setFixedTime(new Date("2026-12-05T20:10:00Z"));
    await open("reservation");
-   await fill("reservation","Brouillon périmé","1500");
-   await page.locator("#reservation-date").evaluate(field=>{field.value="2026-12-04";});
+   await fill("reservation","Réservation rétroactive","650");
+   assert.equal(await date.inputValue(),"2026-12-06");
+   await choose("2026-12-05");
+   await page.locator("#reservation-time").fill("0655");
+   assert.equal(await date.inputValue(),"2026-12-05","le choix explicite prime");
    await submit("reservation");
-   assert.equal((await courses()).length,6);
-   assert.equal(await date.evaluate(field=>field.validity.rangeUnderflow),true);
+   assert.equal((await courses()).at(-1).scheduledAt,"2026-12-05T06:55");
+   await open("direct");
+   await fill("direct","Direct rétroactif","0650");
+   assert.equal(await date.inputValue(),"2026-12-06");
+   await choose("2026-12-04");
+   await pReloadWithDraft();
+   assert.equal(await date.inputValue(),"2026-12-04","la date passée reste après réouverture");
+   await submit("direct");
+   assert.equal((await courses()).at(-1).scheduledAt,"2026-12-04T06:50");
    assert.deepEqual(errors,[]);
    console.log("Calendrier et heures de réservation / Direct : "+width+" px OK");
    await context.close();

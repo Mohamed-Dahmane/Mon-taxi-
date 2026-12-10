@@ -356,6 +356,36 @@ function makeCore(){
   const name=String(c.contactName||"").trim().toLowerCase();
   return ["day","night","papa"].includes(name)?name[0].toUpperCase()+name.slice(1):null;
  }
+ const editableDoubleTreeStatuses=["planned","loaded","in_progress","awaiting_payment"];
+ function canEditDoubleTreePot(c){
+  return !!c&&isDoubleTreeHotel(c.hotelName)&&editableDoubleTreeStatuses.includes(c.status)&&
+   !c.payment&&!c.refundPending&&!c.unresolvedPaymentAttempts?.length&&!c.cancelledAt&&!c.unpaidExplicit&&c.closureType!=="false";
+ }
+ const doubleTreeBrusselsClock=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Brussels",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+ function canChooseDoubleTreePapa(c){
+  if(!c||!isDoubleTreeHotel(c.hotelName))return false;
+  const time=doubleTreeShift(c.time);
+  if(time)return time==="Day";
+  // Scheduled timestamps without a zone already encode Brussels wall time.
+  for(const stamp of [c.scheduledAt,c.initialScheduledAt,c.startedAt,c.loadedAt]){
+   if(typeof stamp!=="string")continue;
+   const local=stamp.match(/^\d{4}-\d{2}-\d{2}T(\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?$/);
+   const shift=local?doubleTreeShift(local[1]):Number.isFinite(Date.parse(stamp))?doubleTreeShift(doubleTreeBrusselsClock.format(new Date(stamp))):null;
+   if(shift)return shift==="Day";
+  }
+  if(typeof c.doubleTreePapaDayEligible==="boolean")return c.doubleTreePapaDayEligible;
+  // A new unscheduled booking uses the Brussels shift at creation. Its
+  // explicit initial Day/Papa assignment is evidence; legacy contacts are not.
+  return c.doubleTreeCommissionPot==="Day"||c.doubleTreeCommissionPot==="Papa";
+ }
+ function changeDoubleTreePot(c,pot){
+  if(!canEditDoubleTreePot(c))throw Error("La caisse DoubleTree de cette course n’est plus modifiable.");
+  if(!["Day","Night","Papa"].includes(pot))throw Error("Caisse DoubleTree invalide.");
+  if(doubleTreePot(c)===pot)return c;
+  const day=canChooseDoubleTreePapa(c);
+  if(pot==="Papa"&&!day)throw Error("Papa est disponible uniquement pour les courses de jour.");
+  return {...c,doubleTreeCommissionPot:pot,doubleTreePapaDayEligible:day};
+ }
  function defaultAirportCommission(hotel,vehicle,from,to,direction,allowWithoutHotel=false,orderDefaults=false){
   const normalize=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
   const name=normalize(hotel),address=normalize(direction==="pickup"?from:to);
@@ -838,6 +868,7 @@ function makeCore(){
     receiptNumbers.add(n);
    }else if(c.customerReceiptNumber!==undefined)throw Error("Numéro de reçu incompatible");
    if(c.doubleTreeCommissionPot!==undefined&&(!isDoubleTreeHotel(c.hotelName)||!["Day","Night","Papa"].includes(c.doubleTreeCommissionPot)))throw Error("Caisse DoubleTree invalide");
+   if(c.doubleTreePapaDayEligible!==undefined&&(typeof c.doubleTreePapaDayEligible!=="boolean"||!c.doubleTreeCommissionPot))throw Error("Horaire de caisse DoubleTree invalide");
    if(c.commissionDirectoryContactId!=null&&!validId(c.commissionDirectoryContactId))throw Error("Contact de commission invalide");
    if(c.ordererDriverId!=null&&(!validId(c.ordererDriverId)||typeof c.orderer!=="string"||!c.orderer.trim()||c.orderer.length>160||typeof c.ordererPhone!=="string"||c.ordererPhone.length>40))throw Error("Apporteur invalide");
    if(c.commissionPaidOnSite!==undefined&&typeof c.commissionPaidOnSite!=="boolean")throw Error("Règlement de commission invalide");
@@ -910,7 +941,7 @@ function makeCore(){
   if(s.courses.some(c=>c.status==="payment_pending"||c.refundPending))throw Error("Sauvegarde contenant un paiement incertain : restauration interdite.");
   return s;
  }
- return {customerReceiptCode,cashActual,correctCash,saveRecurring,importRecurring,reviseRecurring,suspendRecurring,removeRecurring,recurringTotal,saveExpense,removeExpense,periodTotals,savePersonalPlace,importPersonalPlaces,removePersonalPlace,nearbyPersonalPlaces,saveSavedPlace,migrateSavedPlaces,locationKey,locationPoint,parseWazePoint,savedPlaceRef,parseSavedPlaceRef,archivedMatches,monthlyHotelCommissions,validPlaceId,withPlaceRefs,defaultAirportCommission,commissionMessage,commissionMessageKey,isDoubleTreeHotel,doubleTreeShift,doubleTreeOrder,doubleTreePot,saveFreeCommission,removeFreeCommission,directoryMatches,hotelContactHotelIds,linkHotelContact,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,canPrepareRideAmount,saveRideAmount,isBruFareDestination,rideFareProposal,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,addAppReceipt,appReceiptTotals,setFixed,fixedRows,saveFixedRow,removeFixedRow,dayTotals,monthTotals,monthToDate,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory};
+ return {customerReceiptCode,cashActual,correctCash,saveRecurring,importRecurring,reviseRecurring,suspendRecurring,removeRecurring,recurringTotal,saveExpense,removeExpense,periodTotals,savePersonalPlace,importPersonalPlaces,removePersonalPlace,nearbyPersonalPlaces,saveSavedPlace,migrateSavedPlaces,locationKey,locationPoint,parseWazePoint,savedPlaceRef,parseSavedPlaceRef,archivedMatches,monthlyHotelCommissions,validPlaceId,withPlaceRefs,defaultAirportCommission,commissionMessage,commissionMessageKey,isDoubleTreeHotel,doubleTreeShift,doubleTreeOrder,doubleTreePot,canEditDoubleTreePot,canChooseDoubleTreePapa,changeDoubleTreePot,saveFreeCommission,removeFreeCommission,directoryMatches,hotelContactHotelIds,linkHotelContact,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,canPrepareRideAmount,saveRideAmount,isBruFareDestination,rideFareProposal,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,addAppReceipt,appReceiptTotals,setFixed,fixedRows,saveFixedRow,removeFixedRow,dayTotals,monthTotals,monthToDate,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory};
 }
 if(typeof module==='object'&&module.exports)module.exports=makeCore();
 else if(typeof window!=='undefined')window.TaxiCleanCore=makeCore();

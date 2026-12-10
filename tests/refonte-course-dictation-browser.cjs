@@ -68,7 +68,7 @@ const create=require("../refonte/course-controller");
    }
    await page.locator("#reservation-from").fill("DoubleTree");
    await page.locator("#reservation-to").fill("Aéroport de Charleroi");
-   await page.locator("#reservation-date").evaluate(field=>{field.value="2026-12-06";field.dispatchEvent(new Event("change",{bubbles:true}));});
+   await page.locator("#reservation-date").fill("2026-12-06");
    await page.locator("#reservation-time").fill("1425");
    await page.locator("#reservation-room").fill("305");
    await page.locator("#reservation-client").fill("Jean Dupont");

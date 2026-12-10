@@ -225,6 +225,11 @@ function create(core,sumupEvent,storage,options={}){
       if(course.status==="payment_pending"||course.refundPending)throw Error("Attends la confirmation du paiement ou du remboursement.");
       commit({...state,trash:[...(state.trash||[]),{course,ledger:state.ledger.filter(row=>row.courseId===id),deletedAt:new Date().toISOString()}],courses:state.courses.filter(c=>c.id!==id),ledger:state.ledger.filter(row=>row.courseId!==id)});
     },
+    setDoubleTreeCommissionPot(id,pot){
+      const current=get(id),next=core.changeDoubleTreePot(current,pot);
+      if(next!==current)commit({...state,courses:state.courses.map(row=>row.id===id?next:row)});
+      return clone(next);
+    },
     assignDriver(id,driverId){
       const c=get(id);
       if(c.status!=="planned"||c.cancelledAt||c.payment)throw Error("La course a déjà commencé.");

@@ -81,6 +81,7 @@ jobs:
           node tests/refonte-sounds-browser.cjs
           node tests/refonte-commissions-2283-browser.cjs
           node tests/refonte-doubletree-entry-browser.cjs
+          node tests/refonte-doubletree-pot-edit-browser.cjs
           node tests/refonte-trash-batch-browser.cjs
           node tests/refonte-receipt-browser.cjs
           node tests/refonte-course-shortcuts-2272-browser.cjs
@@ -118,6 +119,7 @@ jobs:
           node tests/refonte-sounds-browser.cjs
           node tests/refonte-commissions-2283-browser.cjs
           node tests/refonte-doubletree-entry-browser.cjs
+          node tests/refonte-doubletree-pot-edit-browser.cjs
           node tests/refonte-trash-batch-browser.cjs
             node tests/refonte-course-shortcuts-2272-browser.cjs
             node tests/refonte-position-name-browser.cjs

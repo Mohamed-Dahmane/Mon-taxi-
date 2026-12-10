@@ -1075,9 +1075,10 @@ const reservationOptions=$("reservation-options"),optionsButton=$("reservation-o
 optionsButton.onclick=()=>{reservationOptions.open=!reservationOptions.open;optionsButton.setAttribute("aria-expanded",String(reservationOptions.open));if(reservationOptions.open)reservationOptions.scrollIntoView({block:"start"});};
 reservationOptions.addEventListener("toggle",()=>optionsButton.setAttribute("aria-expanded",String(reservationOptions.open)));
 function refreshReservationDate(){
- const date=$("reservation-date").value, output=$("reservation-weekday");
+ const field=$("reservation-date"),date=field.value,output=$("reservation-weekday");
  const match=/^\d{4}-\d{2}-\d{2}$/.test(date);
- output.textContent=match?new Intl.DateTimeFormat("fr-BE",{weekday:"long",timeZone:"UTC"}).format(new Date(date+"T12:00:00Z")):"";
+ const weekday=match?new Intl.DateTimeFormat("fr-BE",{weekday:"long",timeZone:"UTC"}).format(new Date(date+"T12:00:00Z")):"";
+ output.textContent=field.dataset.dateMode!=="manual"&&field.dataset.dateTomorrow==="true"&&weekday?"Demain · "+weekday:weekday;
 }
 $("reservation-date").addEventListener("change",refreshReservationDate);
 $("reservation-date").form.addEventListener("reset",()=>setTimeout(refreshReservationDate,0));
@@ -2514,6 +2515,50 @@ function canChooseCommissionRecipient(course){
  return !!course&&!course.doubleTreeCommissionPot&&!course.cancelledAt&&!course.refundPending&&course.closureType!=="false"&&
   ["reservation","direct"].includes(course.kind)&&["planned","loaded","in_progress","awaiting_payment"].includes(course.status);
 }
+function doubleTreePotControl(course,scope,refresh){
+ const core=window.TaxiCleanCore;
+ if(!core.isDoubleTreeHotel(course.hotelName))return null;
+ const chosen=core.doubleTreePot(course),editable=core.canEditDoubleTreePot(course);
+ if(!editable&&!chosen)return null;
+ const group=document.createElement("fieldset"),legend=document.createElement("legend");
+ group.className="doubletree-course-pot";
+ group.dataset.doubletreeCommissionCourse=course.id;
+ legend.textContent="Commission DoubleTree";
+ group.append(legend);
+ if(!editable){
+  const readOnly=document.createElement("p");readOnly.textContent=chosen;
+  group.append(readOnly);return group;
+ }
+ const radioRow=document.createElement("div");radioRow.className="doubletree-pot-options";group.append(radioRow);
+ const papa=core.canChooseDoubleTreePapa(course);
+ for(const pot of ["Day","Night","Papa"]){
+  const choice=document.createElement("input"),label=document.createElement("label");
+  choice.type="radio";choice.name="doubletree-pot-"+scope+"-"+course.id;choice.value=pot;choice.checked=chosen===pot;
+  choice.disabled=pot==="Papa"&&!papa&&chosen!=="Papa";
+  label.append(choice,document.createTextNode(pot));radioRow.append(label);
+  choice.addEventListener("change",()=>{
+   if(!choice.checked)return;
+   try{
+    controller.setDoubleTreeCommissionPot(course.id,pot);
+    refresh(pot);
+    message("Commission de cette course : "+pot+".");
+   }catch(error){
+    for(const input of radioRow.querySelectorAll("input"))input.checked=input.value===chosen;
+    message(error.message||"Caisse DoubleTree non modifiée.",true);
+   }
+  });
+ }
+ if(!papa){
+  const note=document.createElement("small");note.textContent="Papa est réservé aux courses de jour (07:00–23:59).";
+  group.append(note);
+ }
+ if(!chosen){
+  const note=document.createElement("small");note.textContent="Aucune caisse n’était enregistrée pour cette course.";
+  group.append(note);
+ }
+ group.addEventListener("click",event=>event.stopPropagation());
+ return group;
+}
 function commissionRecipientButton(course,refresh){
  const button=document.createElement("button");button.type="button";button.dataset.commissionRecipient=course.id;
  const name=course.orderer||course.contactName;
@@ -2819,7 +2864,18 @@ function card(c,archived=false,planningDate=null){
  box.append(person,phone);
  if(!compact||c.fixedPriceCents>0)box.append(alerts);
  box.append(detail);
- if(canChooseCommissionRecipient(c))box.append(commissionRecipientButton(c,renderLists));
+ const doubleTreeControl=doubleTreePotControl(c,archived?"archive":"planning",pot=>{
+  renderLists();
+  const currentControl=[...$("course-list").querySelectorAll("[data-doubletree-commission-course]")].find(node=>node.dataset.doubletreeCommissionCourse===c.id);
+  const expanded=currentControl?.closest("details");
+  if(expanded)expanded.open=true;
+  currentControl?.querySelector('input[value="'+pot+'"]')?.focus({preventScroll:true});
+ });
+ if(doubleTreeControl){
+  // The compact booking card moves box contents into its expanded view.
+  if(compact||archived)box.append(doubleTreeControl);
+  else menu.append(doubleTreeControl);
+ }else if(canChooseCommissionRecipient(c))box.append(commissionRecipientButton(c,renderLists));
  if(!archived&&!c.cancelledAt&&!c.unpaidExplicit&&((c.status==="planned"&&c.from&&!personalPickup(c))||(c.status==="in_progress"&&target(c)))){
   const waze=document.createElement("button");waze.type="button";waze.className="planning-waze";
   waze.textContent=c.status==="planned"?"↗ Charger · Waze":"↗ Waze · Continuer";
@@ -3352,11 +3408,7 @@ function show(id,rideSubview){
   renderCommissions();
  }
  if(id==="dispatch")renderDispatchDrivers();
- if(id==="reservation"){
-  const date=$("reservation-date");
-  date.min=localDate(new Date());
-  if(!date.value)date.value=date.min;
- }
+ if(id==="reservation"||id==="direct")proposeCourseDate($(id+"-date").form);
  for(const list of ["planning","archives"])if(list!==id)$(list+"-reverse").setAttribute("aria-pressed","false");
  if(id!=="receipt"){closeReceiptKeyboard();$("receipt-email").inputMode="none";clearReceiptPreview();}
  closeMoneyPad();
@@ -3379,8 +3431,13 @@ function show(id,rideSubview){
    alerts.id="ride-course-alerts";
    if(previousAlerts)previousAlerts.replaceWith(alerts);else $("ride-route").after(alerts);
    $("ride-commission-recipient")?.remove();
-   if(canChooseCommissionRecipient(c)){
-    const recipient=commissionRecipientButton(c,()=>show("ride"));recipient.id="ride-commission-recipient";info.after(recipient);
+   const doubleTreeControl=doubleTreePotControl(c,"ride",pot=>{
+    renderLists();show("ride",rideSubview);
+    $("ride-commission-recipient")?.querySelector('input[value="'+pot+'"]')?.focus({preventScroll:true});
+   });
+   if(doubleTreeControl||canChooseCommissionRecipient(c)){
+    const recipient=doubleTreeControl||commissionRecipientButton(c,()=>show("ride"));
+    recipient.id="ride-commission-recipient";info.after(recipient);
    }
    let editor=$("ride-stops-editor");
    if(!editor){editor=document.createElement("details");editor.id="ride-stops-editor";editor.className="card";$("ride-next").after(editor);}
@@ -3548,10 +3605,24 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshClo
 function localDate(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");}
 function localTime(d){return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");}
 function newId(){if(globalThis.crypto?.randomUUID)return crypto.randomUUID();const bytes=crypto.getRandomValues(new Uint8Array(16));return Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");}
+function proposeCourseDate(form,now=new Date()){
+ const field=form.elements.date;
+ if(!field||field.dataset.dateMode==="manual")return false;
+ const day=doubleTreeCore.paymentDay(now),time=doubleTreeParsedTime(form.elements.time?.value);
+ const tomorrow=!!time&&time<doubleTreeTime(now);
+ const proposed=new Date(day+"T12:00:00Z");
+ if(tomorrow)proposed.setUTCDate(proposed.getUTCDate()+1);
+ field.value=proposed.toISOString().slice(0,10);
+ field.dataset.dateTomorrow=String(tomorrow);
+ if(field.id==="reservation-date")refreshReservationDate();
+ renderCourseDateButton(field);
+ return tomorrow;
+}
 function readPlannedCourse(form){
  normalizeCourseTime(form.elements.time);
+ const now=new Date(),movedToTomorrow=proposeCourseDate(form,now);
  if(!form.reportValidity())return null;
- const fields=Object.fromEntries(new FormData(form)),now=new Date(),kind=fields.orderKind||form.dataset.kind;
+ const fields=Object.fromEntries(new FormData(form)),kind=fields.orderKind||form.dataset.kind;
  const state=controller.snapshot(),hotel=state.hotels.find(h=>h.id===fields.hotelId);
  const linkedDoubleTree=doubleTreeCore.isDoubleTreeHotel(hotel?.name);
  if(linkedDoubleTree)fields.ordererDriverId=fields.orderer=fields.ordererPhone="";
@@ -3562,22 +3633,11 @@ function readPlannedCourse(form){
  }
  const from=String(fields.from||"").trim(),to=String(fields.to||"").trim();
  if(!fields.orderKind&&kind!=="reservation"&&(!from||!to))throw Error("Renseigne le départ et la destination.");
- const currentDay=linkedDoubleTree?doubleTreeCore.paymentDay(now):localDate(now),currentTime=linkedDoubleTree?doubleTreeTime(now):localTime(now);
+ const currentDay=doubleTreeCore.paymentDay(now),currentTime=doubleTreeTime(now);
  if(kind==="direct"&&fields.date&&fields.date!==currentDay&&!fields.time)throw Error("Renseigne l’heure prévue pour ce jour.");
- let date=fields.date||(kind==="direct"?currentDay:"");
+ const date=fields.date||(kind==="direct"?currentDay:"");
  const time=fields.time||(kind==="direct"?currentTime:"");
  if(kind!=="reservation"&&(!date||!time))throw Error("Renseigne la date et l’heure.");
- if(date&&date<currentDay)throw Error("Choisis aujourd’hui ou une date à venir.");
- const movedToTomorrow=!!time&&date===currentDay&&time<currentTime;
- if(movedToTomorrow){
-  if(linkedDoubleTree){
-   const tomorrow=new Date(currentDay+"T12:00:00Z");
-   tomorrow.setUTCDate(tomorrow.getUTCDate()+1);
-   date=tomorrow.toISOString().slice(0,10);
-  }else date=localDate(new Date(now.getFullYear(),now.getMonth(),now.getDate()+1,12));
-  form.elements.date.value=date;
-  form.elements.date.dispatchEvent(new Event("change",{bubbles:true}));
- }
  return {
   fields,movedToTomorrow,
   course:{kind,...(linkedDoubleTree?{doubleTreeCommissionPot:doubleTreeEntry(form,hotel,[],time,now).pot}:{}),...(kind==="direct"?{directScheduled:!!fields.time}:{}),from,to,date,time,
@@ -4577,6 +4637,7 @@ let courseDateField=null,calendarMonth=null;
 const calendarMonthLabel=new Intl.DateTimeFormat("fr-BE",{month:"long",year:"numeric"});
 
 function chooseCourseDate(value){
+ if(["reservation","direct"].includes(courseDateField.form?.dataset.kind))courseDateField.dataset.dateMode="manual";
  courseDateField.value=value;
  courseDateField.dispatchEvent(new Event("change",{bubbles:true}));
  courseCalendar.close();
@@ -4594,7 +4655,7 @@ function renderCourseCalendar(){
   if(day===1)button.style.gridColumnStart=String(offset+1);
   button.setAttribute("aria-label",calendarDayLabel.format(date));
   button.setAttribute("aria-pressed",String(value===courseDateField.value));
-   button.disabled=value<currentDay;
+  button.disabled=value<currentDay&&!["reservation","direct"].includes(courseDateField.form?.dataset.kind);
   if(value===currentDay)button.setAttribute("aria-current","date");
   button.onclick=()=>chooseCourseDate(value);
   days.append(button);
@@ -4621,7 +4682,7 @@ for(const button of document.querySelectorAll("[data-open-course-date]")){
  button.addEventListener("click",()=>{
   courseDateField=field;
   const now=new Date();
-  const selected=field.value>=localDate(now)?new Date(field.value+"T12:00:00"):now;
+  const selected=field.value?new Date(field.value+"T12:00:00"):now;
   calendarMonth=new Date(selected.getFullYear(),selected.getMonth(),1,12);
   $("course-calendar-clear").hidden=!field.value;
   renderCourseCalendar();
@@ -4642,9 +4703,15 @@ function normalizeCourseTime(field){
 }
 for(const field of [$("reservation-time"),$("direct-time")]){
  field.addEventListener("focus",()=>field.select());
- field.addEventListener("input",()=>field.setCustomValidity(""));
+ const date=field.form.elements.date;
+ for(const event of ["input","change"])date.addEventListener(event,()=>{
+  // Automatic proposals only set .value, so a change event denotes an explicit choice.
+  date.dataset.dateMode="manual";delete date.dataset.dateTomorrow;if(date.id==="reservation-date")refreshReservationDate();
+ });
+ field.addEventListener("input",()=>{field.setCustomValidity("");proposeCourseDate(field.form);});
  field.addEventListener("blur",()=>normalizeCourseTime(field));
- field.form.addEventListener("reset",()=>field.setCustomValidity(""));
+ date.removeAttribute("min");
+ field.form.addEventListener("reset",()=>{field.setCustomValidity("");delete date.dataset.dateMode;delete date.dataset.dateTomorrow;});
 }
 
 // Persistent local drafts, separate from committed courses and accounting.
@@ -4652,6 +4719,7 @@ const draftForms=Array.from(document.querySelectorAll("form[data-kind],#free-rid
 function draftKey(form){return "mon-taxi-pro:draft:v1:"+(form.dataset.kind||"free");}
 function saveCourseDraft(form){
  const values=Object.fromEntries(new FormData(form));
+ if(form.elements.date)values.dateChoice=form.elements.date.dataset.dateMode==="manual"?"manual":"auto";
  values.stops=[...form.querySelectorAll("[data-stop-address]")].map(x=>x.value);
  Object.assign(values,formPlaceRefs(form));
  localStorage.setItem(draftKey(form),JSON.stringify(values));
@@ -4675,6 +4743,7 @@ for(const form of draftForms){
  const field=form.elements.namedItem(name);
  if(field&&typeof value==="string"){if(name==="commissionPayment")field.checked=value==="on-site";else if(name==="doubleTreePapa")field.checked=value==="yes";else field.value=value;if(name==="hotelId")field.dispatchEvent(new Event("change",{bubbles:true}));}
  }restoreFormPlaceRefs(form,values.placeRefs);
+ if(form.elements.date&&(values.dateChoice==="manual"||(!values.dateChoice&&values.date&&values.date!==doubleTreeCore.paymentDay(new Date()))))form.elements.date.dataset.dateMode="manual";
  refreshCourseContacts(form.dataset.kind||"free");
  if(form===reservationOrdererForm){
   const driver=controller.snapshot().drivers.find(row=>row.id===reservationOrderer.value);
