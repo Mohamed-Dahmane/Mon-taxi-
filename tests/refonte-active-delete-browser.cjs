@@ -44,6 +44,9 @@ assert.throws(()=>c.removeCourse("pending"),/confirmation du paiement/);
   for(const id of ["due","other"]){await card(id).locator("summary").click();await card(id).getByRole("button",{name:"Supprimer cette course",exact:true}).click();await card(id).getByRole("button",{name:"Confirmer la suppression",exact:true}).click();assert.equal(await card(id).count(),0);}
   await card("association").getByRole("button",{name:"Ouvrir le paiement",exact:true}).click();
   await page.locator("#amount").click();await page.locator('[data-money-key="clear"]').click();await page.locator('[data-money-key="2"]').click();await page.locator('[data-money-key="0"]').click();await page.locator('[data-money-key="done"]').click();
+  assert.equal(await page.locator("#associate-sumup").isVisible(),false);
+  await page.locator("#payment-open-settings").click();
+  assert.ok(await page.locator("#payment-settings").isVisible());
   page.once("dialog",d=>d.accept());await page.locator("#associate-sumup").click();
   assert.deepEqual(await page.evaluate(()=>window.lookup),{courseId:"association",cents:2000});
   assert.equal((await state()).courses.find(x=>x.id==="association").status,"archived");assert.equal((await state()).courses.find(x=>x.id==="pending").status,"payment_pending");
