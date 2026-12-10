@@ -4544,35 +4544,7 @@ for(const form of draftForms){
   });
   form.addEventListener("reset",()=>queueMicrotask(renderKind));
   renderKind();
-  const legacyForm=$("direct").querySelector("form");
-  if(localStorage.getItem(draftKey(legacyForm))){
-   const recover=document.createElement("button");
-   recover.type="button";recover.textContent="Reprendre l’ancien brouillon direct";
-   recover.onclick=()=>safe(()=>{
-    if(!confirm("Remplacer les champs de cette réservation par l’ancien brouillon direct ?"))return;
-    form.reset();
-    for(const [name,value] of new FormData(legacyForm)){
-     const field=form.elements.namedItem(name);
-     if(!field||typeof value!=="string")continue;
-     if(name==="commissionPayment")field.checked=value==="on-site";
-     else field.value=value;
-    }
-    form.elements.orderKind.value="direct";
-    for(const stop of readDraftStops(legacyForm))addRow(stop);
-    if(list.children.length)form.querySelector("details").open=true;
-    restoreFormPlaceRefs(form,formPlaceRefs(legacyForm).placeRefs);
-    for(const name of ["hotelId","orderKind","date"])form.elements.namedItem(name).dispatchEvent(new Event("change",{bubbles:true}));
-    const driver=controller.snapshot().drivers.find(row=>row.id===reservationOrderer.value);
-    if(driver){reservationOrdererMode.value="directory";quickOrdererSearch.value=driver.name;
-     $("reservation-quick-orderer-choice").textContent=driver.phone?"Téléphone : "+driver.phone:"Aucun numéro dans le répertoire";
-     syncReservationOrderer();
-    }
-    saveCourseDraft(form);
-    clearCourseDraft(legacyForm);
-    recover.remove();
-   });
-   form.querySelector(".course-options").append(recover);
-  }
+  // The retired Direct draft is left untouched; no migration button clutters the form.
   const save=document.createElement("button");save.type="submit";save.className="primary";save.textContent="Enregistrer";
   form.append(save);
 

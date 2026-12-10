@@ -11,6 +11,7 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),{chromium}=requ
     if(url.origin!=="http://taxi.test"||!["interface.html","course-ui.js","clean-core.js","course-controller.js","sumup-course-payment.js"].includes(file))return route.abort();
     return route.fulfill({contentType:file.endsWith(".js")?"application/javascript":"text/html",body:fs.readFileSync("refonte/"+file)});
    });
+   await context.addInitScript(()=>localStorage.setItem("mon-taxi-pro:draft:v1:direct",JSON.stringify({from:"Départ ancien",to:"Arrivée ancienne"})));
    const page=await context.newPage(),errors=[];
    page.on("pageerror",error=>errors.push(error.message));
    await page.clock.setFixedTime(new Date("2026-12-05T11:00:00Z"));
@@ -62,6 +63,8 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),{chromium}=requ
    assert.equal(await price.getAttribute("data-money"),null);
    await page.locator("#reservation-options-open").click();
    assert.equal(await page.getByRole("combobox",{name:"Destinations fréquentes"}).count(),0);
+   assert.equal(await page.getByRole("button",{name:"Reprendre l’ancien brouillon direct"}).count(),0);
+   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("mon-taxi-pro:draft:v1:direct")).from),"Départ ancien");
    const destination=page.locator("#reservation-to");
    for(const station of ["Gare du Midi","Gare du Nord","Gare Centrale"]){
     await destination.fill("gare");
