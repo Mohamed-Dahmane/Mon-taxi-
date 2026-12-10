@@ -61,10 +61,12 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),{chromium}=requ
    assert.equal(await price.getAttribute("inputmode"),"decimal");
    assert.equal(await price.getAttribute("data-money"),null);
    await page.locator("#reservation-options-open").click();
-   const destinations=page.getByRole("combobox",{name:"Destinations fréquentes"});
+   assert.equal(await page.getByRole("combobox",{name:"Destinations fréquentes"}).count(),0);
+   const destination=page.locator("#reservation-to");
    for(const station of ["Gare du Midi","Gare du Nord","Gare Centrale"]){
-    await destinations.selectOption(station);
-    assert.equal(await page.locator("#reservation-to").inputValue(),station);
+    await destination.fill("gare");
+    await page.locator("#reservation [data-address-suggestions]").getByRole("button",{name:station,exact:true}).click();
+    assert.equal(await destination.inputValue(),station);
    }
    await choose("2026-12-10");
    assert.deepEqual(await courses(),[]);

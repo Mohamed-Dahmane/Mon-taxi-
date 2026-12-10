@@ -987,11 +987,11 @@ quickOrdererSearch.addEventListener("input",()=>{
 $("reservation-contact").addEventListener("change",syncReservationOrderer);
 reservationOrderer.addEventListener("change",syncReservationOrderer);
 reservationOrderer.addEventListener("chauffeur-options",syncReservationOrderer);
-reservationOrdererForm.addEventListener("reset",()=>setTimeout(()=>{
+reservationOrdererForm.addEventListener("reset",()=>{
  quickOrdererSearch.value="";quickOrdererResults.replaceChildren();$("reservation-quick-orderer-choice").textContent="";
  reservationOrdererMode.value="hotel";
  setReservationOrderer("",false);syncReservationOrderer();
-},0));
+});
 const reservationOptions=$("reservation-options"),optionsButton=$("reservation-options-open");
 optionsButton.onclick=()=>{reservationOptions.open=!reservationOptions.open;optionsButton.setAttribute("aria-expanded",String(reservationOptions.open));if(reservationOptions.open)reservationOptions.scrollIntoView({block:"start"});};
 reservationOptions.addEventListener("toggle",()=>optionsButton.setAttribute("aria-expanded",String(reservationOptions.open)));
@@ -4057,15 +4057,30 @@ function favoriteSearchText(row,state){
  const hotel=state.hotels.find(h=>h.id===row.hotelId);
  return [row.label,row.address,hotel?.name,hotel?.alias,hotel?.address].filter(Boolean).join(" ");
 }
+const commonReservationDestinations=[
+ ["Airport BRU","Aéroport Bruxelles Zaventem Brussels National"],
+ ["Airport Charleroi","Aéroport Charleroi CRL Brussels South"],
+ ["Gare du Midi",""],["Gare du Nord",""],["Gare Centrale",""],
+ ["NATO","OTAN"],["Eurocontrol",""],["European Parliament","Parlement européen"]
+];
 function placeSuggestions(state,field){
- return [...favoriteAddressRows(state).map(row=>({label:row.label,source:"saved",row,keywords:favoriteSearchText(row,state)})),
+ const entries=[...favoriteAddressRows(state).map(row=>({label:row.label,source:"saved",row,keywords:favoriteSearchText(row,state)})),
  ...state.hotels.map(hotel=>({
   label:hotelLabel(hotel),source:"directory",hotelId:hotel.id,hotelName:hotel.name,
   keywords:[hotel.name,hotel.alias,hotel.address,hotel.code,hotelDetails(hotel,state)].filter(Boolean).join(" "),
   detail:hotelDetails(hotel,state),
   row:uniqueHotelPlace(state,hotel.id)
  }))];
+ // Keep the former shortcuts in the same address search, below saved places.
+ if(field.id==="reservation-to"&&field.value.trim().length>=3){
+  const existing=new Set(entries.map(choice=>placeModel.locationKey(choice.label)));
+  for(const [label,aliases] of commonReservationDestinations){
+   if(!existing.has(placeModel.locationKey(label)))entries.push({label,source:"common",keywords:aliases});
+  }
+ }
+ return entries;
 }
+
 function closeAddressKeyboard(field){
  field.blur();
  window.TaxiContacts?.dismissAddressKeyboard?.();
@@ -4547,6 +4562,11 @@ for(const form of draftForms){
     if(list.children.length)form.querySelector("details").open=true;
     restoreFormPlaceRefs(form,formPlaceRefs(legacyForm).placeRefs);
     for(const name of ["hotelId","orderKind","date"])form.elements.namedItem(name).dispatchEvent(new Event("change",{bubbles:true}));
+    const driver=controller.snapshot().drivers.find(row=>row.id===reservationOrderer.value);
+    if(driver){reservationOrdererMode.value="directory";quickOrdererSearch.value=driver.name;
+     $("reservation-quick-orderer-choice").textContent=driver.phone?"Téléphone : "+driver.phone:"Aucun numéro dans le répertoire";
+     syncReservationOrderer();
+    }
     saveCourseDraft(form);
     clearCourseDraft(legacyForm);
     recover.remove();
@@ -4555,20 +4575,7 @@ for(const form of draftForms){
   }
   const save=document.createElement("button");save.type="submit";save.className="primary";save.textContent="Enregistrer";
   form.append(save);
-  const destination=form.elements.to;
-  const shortcuts=document.createElement("select");
-  shortcuts.setAttribute("aria-label","Destinations fréquentes");
-  const placeholder=new Option("Destinations fréquentes","");
-  placeholder.disabled=true;placeholder.defaultSelected=true;
-  shortcuts.add(placeholder);
-  for(const place of ["Airport BRU","Airport Charleroi","Gare du Midi","Gare du Nord","Gare Centrale","NATO","Eurocontrol","European Parliament"]){
-   shortcuts.add(new Option(place,place));
-  }
-  shortcuts.addEventListener("change",()=>{
-   assignAddress(destination,shortcuts.value);
-   shortcuts.value="";
-  });
-  form.querySelector(".course-options").append(shortcuts);
+
  }
 }
 // Foreground position selection: show a real place name, never raw GPS coordinates.
