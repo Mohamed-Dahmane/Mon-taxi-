@@ -737,6 +737,10 @@ function makeCore(){
   const personalPlaces=(s.personalPlaces||[]).filter(r=>r.gps?.source==="driver-gps"||pickup.has(r.id)||!dropoff.has(r.id));
   return {...s,personalPlaces,savedPlaces:s.savedPlaces||[],placeMigration43:true};
  }
+ function customerReceiptCode(c){
+  if(c?.paymentReceiptLayout!=="transport-taxi-v3")return "";
+  return (c.payment.method==="cash"?"ESP":"CB")+"-"+c.customerReceiptNumber;
+ }
  function archivedMatches(c,{query="",driver="all",status="all"}={}){
   if(driver==="me"&&c.driverIsMe===false||driver==="other"&&c.driverIsMe!==false)return false;
   const actual=c.closureType==="false"?"false":c.cancelledAt?"cancelled":c.chargedByOtherAt||c.payment?"completed":"unpaid";
@@ -744,7 +748,7 @@ function makeCore(){
   const key=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("fr").replace(/[^\p{L}\p{N}]+/gu," ").trim();
   if(/^\+?[0-9 ().-]+$/.test(query.trim())&&query.replace(/\D/g,"").length>=3&&String(c.phone||"").replace(/\D/g,"").includes(query.replace(/\D/g,"")))return true;
   const terms=key(query).split(/\s+/).filter(Boolean);
-  const hay=key([c.client,c.room,c.phone,c.from,c.to,c.hotelName,c.contactName,c.driverName,c.nonCompletionReason,...(c.stops||[])].join(" "));
+  const hay=key([c.client,c.room,c.phone,c.from,c.to,c.hotelName,c.contactName,c.driverName,c.nonCompletionReason,customerReceiptCode(c),...(c.stops||[])].join(" "));
   return terms.every(t=>hay.includes(t));
  }
  function validateState(s){
@@ -757,6 +761,8 @@ function makeCore(){
   if(s.expenseRows!==undefined)validateExpenses(s.expenseRows);
   if(s.freeCommissions!==undefined)validateFreeCommissions(s.freeCommissions);
   if(s.receiptProfile!==undefined)validateReceiptProfile(s.receiptProfile);
+  if(s.lastCustomerReceiptNumber!==undefined&&(!Number.isSafeInteger(s.lastCustomerReceiptNumber)||s.lastCustomerReceiptNumber<15000))throw Error("Compteur des reçus invalide");
+  const receiptNumbers=new Set();
   const ids=new Set(),ledgerIds=new Set(),attempts=new Set(),references=new Set(),statuses=new Set(["planned","loaded","in_progress","awaiting_payment","payment_pending","archived"]);
   for(const c of s.courses){
    if(!c||typeof c.id!=="string"||!c.id||ids.has(c.id)||!statuses.has(c.status))throw Error("Course invalide ou doublon");
@@ -771,7 +777,13 @@ function makeCore(){
    if(c.stopIndex!==undefined&&(!Number.isSafeInteger(c.stopIndex)||c.stopIndex<0||c.stopIndex>(c.stops||[]).length))throw Error("Progression des arrêts invalide");
    validateCashCorrections(c);
    if(c.receiptIdentity!==undefined){if(c.status!=="archived"||c.payment?.method!=="cash")throw Error("Identité de reçu incompatible");validateReceiptProfile(c.receiptIdentity);}
-   if(c.paymentReceiptLayout!==undefined&&!["transport-taxi-v1","transport-taxi-v2"].includes(c.paymentReceiptLayout))throw Error("Modèle de reçu invalide");
+   if(c.paymentReceiptLayout!==undefined&&!["transport-taxi-v1","transport-taxi-v2","transport-taxi-v3"].includes(c.paymentReceiptLayout))throw Error("Modèle de reçu invalide");
+   if(c.paymentReceiptLayout==="transport-taxi-v3"){
+    const n=c.customerReceiptNumber;
+    if(c.status!=="archived"||!["cash","sumup"].includes(c.payment?.method)||!Number.isSafeInteger(n)||n<15000||
+       s.lastCustomerReceiptNumber===undefined||n>s.lastCustomerReceiptNumber||receiptNumbers.has(n))throw Error("Numéro de reçu invalide ou doublon");
+    receiptNumbers.add(n);
+   }else if(c.customerReceiptNumber!==undefined)throw Error("Numéro de reçu incompatible");
    if(c.commissionDirectoryContactId!=null&&!validId(c.commissionDirectoryContactId))throw Error("Contact de commission invalide");
    if(c.ordererDriverId!=null&&(!validId(c.ordererDriverId)||typeof c.orderer!=="string"||!c.orderer.trim()||c.orderer.length>160||typeof c.ordererPhone!=="string"||c.ordererPhone.length>40))throw Error("Apporteur invalide");
    if(c.commissionPaidOnSite!==undefined&&typeof c.commissionPaidOnSite!=="boolean")throw Error("Règlement de commission invalide");
@@ -844,7 +856,7 @@ function makeCore(){
   if(s.courses.some(c=>c.status==="payment_pending"||c.refundPending))throw Error("Sauvegarde contenant un paiement incertain : restauration interdite.");
   return s;
  }
- return {cashActual,correctCash,saveRecurring,importRecurring,reviseRecurring,suspendRecurring,removeRecurring,recurringTotal,saveExpense,removeExpense,periodTotals,savePersonalPlace,importPersonalPlaces,removePersonalPlace,nearbyPersonalPlaces,saveSavedPlace,migrateSavedPlaces,locationKey,locationPoint,parseWazePoint,savedPlaceRef,parseSavedPlaceRef,archivedMatches,validPlaceId,withPlaceRefs,defaultAirportCommission,commissionMessage,commissionMessageKey,doubleTreeOrder,doubleTreePot,saveFreeCommission,removeFreeCommission,directoryMatches,hotelContactHotelIds,linkHotelContact,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,canPrepareRideAmount,saveRideAmount,isBruFareDestination,rideFareProposal,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,addAppReceipt,appReceiptTotals,setFixed,fixedRows,saveFixedRow,removeFixedRow,dayTotals,monthTotals,monthToDate,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory};
+ return {customerReceiptCode,cashActual,correctCash,saveRecurring,importRecurring,reviseRecurring,suspendRecurring,removeRecurring,recurringTotal,saveExpense,removeExpense,periodTotals,savePersonalPlace,importPersonalPlaces,removePersonalPlace,nearbyPersonalPlaces,saveSavedPlace,migrateSavedPlaces,locationKey,locationPoint,parseWazePoint,savedPlaceRef,parseSavedPlaceRef,archivedMatches,validPlaceId,withPlaceRefs,defaultAirportCommission,commissionMessage,commissionMessageKey,doubleTreeOrder,doubleTreePot,saveFreeCommission,removeFreeCommission,directoryMatches,hotelContactHotelIds,linkHotelContact,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,canPrepareRideAmount,saveRideAmount,isBruFareDestination,rideFareProposal,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,addAppReceipt,appReceiptTotals,setFixed,fixedRows,saveFixedRow,removeFixedRow,dayTotals,monthTotals,monthToDate,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory};
 }
 if(typeof module==='object'&&module.exports)module.exports=makeCore();
 else if(typeof window!=='undefined')window.TaxiCleanCore=makeCore();

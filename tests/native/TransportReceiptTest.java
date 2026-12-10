@@ -19,12 +19,19 @@ public class TransportReceiptTest extends Activity {
    same.put("layout","transport-taxi-v2").put("from","Thon Rogier\nAvenue du Boulevard, Brussels").put("to","Brussels Airport (BRU)\nZaventem");
    save("modern-cash",same.put("reference","cash:TEST"),false);
    save("modern-card",same.put("reference","CARD-TEST"),true);
-   same.remove("layout");
+   save("numbered-cash",same.put("layout","transport-taxi-v3").put("customerReceiptCode","ESP-15000").put("reference","cash:PRIVATE_TEST"),false);
+   save("numbered-card",same.put("customerReceiptCode","CB-15001").put("reference","CARD-PRIVATE-TEST"),true);
+   try {
+    TaxiTransportReceiptPdf.render(same.put("customerReceiptCode","ESP-15001"),true);
+    throw new IllegalStateException("Card receipt accepted cash prefix");
+   } catch(IOException expected) { }
+   same.remove("customerReceiptCode");same.remove("layout");
    StringBuilder address=new StringBuilder();for(int i=0;i<200;i++)address.append('W');
    save("corrected",same.put("reference","cash:TEST:rectif:1").put("originalReference","cash:TEST").put("originalAmountCents",6480)
        .put("amountCents",7640).put("correctionRevision",1).put("correctedAt","2026-12-12T10:01:00Z").put("refundCents",250)
        .put("from",address+" End pickup").put("to",address+" End dropoff").put("remark",address+" End note"),false);
    save("modern-corrected",same.put("layout","transport-taxi-v2"),false);
+   save("numbered-corrected",same.put("layout","transport-taxi-v3").put("customerReceiptCode","ESP-15000"),false);
    try(FileOutputStream ready=openFileOutput("ready",MODE_PRIVATE)){ready.write(1);}
   }catch(Exception e){throw new RuntimeException(e);}
  }

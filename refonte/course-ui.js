@@ -192,8 +192,8 @@ function setSignatureEditing(editing){
 function loadReceiptProfile(){displayReceiptProfile(controller.snapshot().receiptProfile);setSignatureEditing(false);}
 $("signature-edit").onclick=()=>safe(()=>{displayReceiptProfile(controller.snapshot().receiptProfile);setSignatureEditing(true);});
 $("signature-cancel").onclick=()=>{loadReceiptProfile();message("Modifications annulées. Signature enregistrée conservée.");};
-const usesTransportTaxiReceipt=c=>["transport-taxi-v1","transport-taxi-v2"].includes(c?.paymentReceiptLayout);
-const transportTaxiReceiptFields=c=>usesTransportTaxiReceipt(c)?{layout:c.paymentReceiptLayout,from:c.from||"",to:c.to||""}:{};
+const usesTransportTaxiReceipt=c=>["transport-taxi-v1","transport-taxi-v2","transport-taxi-v3"].includes(c?.paymentReceiptLayout);
+const transportTaxiReceiptFields=c=>usesTransportTaxiReceipt(c)?{layout:c.paymentReceiptLayout,from:c.from||"",to:c.to||"",...(c.paymentReceiptLayout==="transport-taxi-v3"?{customerReceiptCode:window.TaxiCleanCore.customerReceiptCode(c)}:{})}:{};
 const transportDateFormat=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Brussels",weekday:"long",day:"numeric",month:"long",year:"numeric"});
 function transportDate(at){
  const parts=Object.fromEntries(transportDateFormat.formatToParts(new Date(at)).map(({type,value})=>[type,value]));
@@ -231,11 +231,12 @@ function receiptData(id){
  if(c?.status!=="archived"||!p?.reference||!Number.isSafeInteger(p.amountCents))throw Error("Aucun paiement confirmé.");
  if(usesTransportTaxiReceipt(c)){
   const cash=p.method==="cash",r=cash?cashReceipt(id):cardReceipt(id);
-  const modern=r.layout==="transport-taxi-v2",d=transportDate(r.paidAt);
-  return ["TRANSPORT TAXI",modern?"":"BRUSSELS · BELGIUM",(r.correctionRevision?"CORRECTED PAYMENT RECEIPT":"PAYMENT RECEIPT")+" · "+r.reference,
+  const modern=r.layout!=="transport-taxi-v1",d=transportDate(r.paidAt);
+  const number=r.customerReceiptCode?r.customerReceiptCode+(r.correctionRevision?"-R"+r.correctionRevision:""):r.reference;
+  return ["TRANSPORT TAXI",modern?"":"BRUSSELS · BELGIUM",(r.correctionRevision?"CORRECTED PAYMENT RECEIPT":"PAYMENT RECEIPT")+" · "+number,
    ...(modern?[transportDateFormat.format(new Date(r.paidAt))]:Object.values(d)),modern?"PICK-UP":"PICK-UP ADDRESS",r.from||"—",modern?"DESTINATION":"DESTINATION ADDRESS",r.to||"—",
    "TOTAL PAID · "+euros(r.amountCents),"PAYMENT METHOD · "+(modern?(cash?"Cash":"Card"):(cash?"CASH":"CARD")+" · PAID"),
-   r.originalReference?"Original receipt: "+r.originalReference:"",
+   r.originalReference?"Original receipt: "+(r.customerReceiptCode||r.originalReference):"",
    r.correctionRevision?"Original total: "+euros(r.originalAmountCents):"",
    r.refundCents?"Refund recorded: "+euros(r.refundCents):"",r.tipIncluded?"Tip included":"",
    r.remark?"Note: "+r.remark:"","Supplementary payment receipt. Not a taxi-meter ticket or VAT invoice.",modern?"":"Thank you for travelling with us."].filter(Boolean).join("\n");

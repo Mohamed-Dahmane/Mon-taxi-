@@ -168,7 +168,16 @@ final class TaxiTransportReceiptPdf {
   if(amount<=0||refund<0||refund>amount||revision<0||revision>100||revision>0&&(card||!original.startsWith("cash:")||
       !ref.equals(original+":rectif:"+revision)||row.optInt("originalAmountCents",0)<=0))throw new IOException("Invalid payment details");
   TaxiTransportReceiptPdf ticket=new TaxiTransportReceiptPdf();
-  if("transport-taxi-v2".equals(row.optString("layout")))return ticket.modern(row,card,ref,amount,refund,revision,original,note);
+  String layout=row.optString("layout");
+  if("transport-taxi-v3".equals(layout)){
+   String code=field(row,"customerReceiptCode",20);
+   if(!code.matches((card?"CB":"ESP")+"-[1-9][0-9]{4,15}"))throw new IOException("Invalid customer receipt number");
+   long serial=Long.parseLong(code.substring(code.indexOf('-')+1));
+   if(serial<15000||serial>9007199254740991L)throw new IOException("Customer receipt number out of range");
+   String display=revision>0?code+"-R"+revision:code;
+   return ticket.modern(row,card,display,amount,refund,revision,code,note);
+  }
+  if("transport-taxi-v2".equals(layout))return ticket.modern(row,card,ref,amount,refund,revision,original,note);
   ticket.rule(4,true,false);
   ticket.text("T R A N S P O R T",11,false,true,INK,25);
   ticket.text("T A X I",32,true,true,INK,31);

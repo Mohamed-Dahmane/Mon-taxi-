@@ -447,7 +447,7 @@ public class MainActivity extends Activity {
  private boolean sharePreviewCard;
  private static boolean isTransportTaxiReceipt(org.json.JSONObject receipt){
   String layout=receipt.optString("layout");
-  return "transport-taxi-v1".equals(layout)||"transport-taxi-v2".equals(layout);
+  return "transport-taxi-v1".equals(layout)||"transport-taxi-v2".equals(layout)||"transport-taxi-v3".equals(layout);
  }
  private byte[] renderPaymentReceipt(org.json.JSONObject receipt,boolean card)throws Exception{
   if(isTransportTaxiReceipt(receipt))return TaxiTransportReceiptPdf.render(receipt,card);

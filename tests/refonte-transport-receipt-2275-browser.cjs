@@ -8,8 +8,10 @@ pending(original,"legacy-cash");original.cash("legacy-cash",6480);
 original.setReceiptProfile({driverNumber:"PROTECTED-LEGACY",enabled:true,strokes:[[[10,20],[30,40]]]});
 for(const id of ["modern-cash","modern-card","modern-recovery"])pending(original,id);
 pending(original,"previous-model-cash");original.cash("previous-model-cash",6480);
+pending(original,"previous-v2-cash");original.cash("previous-v2-cash",6480);
 const before=original.snapshot();
 before.courses.find(x=>x.id==="previous-model-cash").paymentReceiptLayout="transport-taxi-v1";
+before.courses.find(x=>x.id==="previous-v2-cash").paymentReceiptLayout="transport-taxi-v2";
 const changed=create({load:()=>before,save:()=>{}},{transportTaxiReceipt:true});
 changed.cash("modern-cash",6480,100);
 changed.beginSumUp("modern-card",6480,"test-card");
@@ -17,10 +19,27 @@ changed.receiveSumUp("modern-card",{status:"success",transactionCode:"CARD-FIXTU
 changed.associateSumUp("modern-recovery",6480,0,"CARD-RECOVERY","2026-12-10T23:10:00Z");
 const fixture=changed.snapshot(),byId=id=>fixture.courses.find(x=>x.id===id);
 assert.equal(byId("legacy-cash").paymentReceiptLayout,undefined);
-for(const id of ["modern-cash","modern-card","modern-recovery"])assert.equal(byId(id).paymentReceiptLayout,"transport-taxi-v2");
+for(const id of ["modern-cash","modern-card","modern-recovery"])assert.equal(byId(id).paymentReceiptLayout,"transport-taxi-v3");
 assert.equal(byId("previous-model-cash").paymentReceiptLayout,"transport-taxi-v1");
-assert.deepEqual(fixture.ledger.map(p=>[p.courseId,p.method,p.amountCents]),[["legacy-cash","cash",6480],["previous-model-cash","cash",6480],["modern-cash","cash",6480],["modern-card","sumup",6480],["modern-recovery","sumup",6480]]);
+assert.deepEqual(fixture.ledger.map(p=>[p.courseId,p.method,p.amountCents]),[["legacy-cash","cash",6480],["previous-model-cash","cash",6480],["previous-v2-cash","cash",6480],["modern-cash","cash",6480],["modern-card","sumup",6480],["modern-recovery","sumup",6480]]);
 assert.deepEqual(core.readBackup(changed.backup()),fixture);
+assert.deepEqual(["modern-cash","modern-card","modern-recovery"].map(id=>core.customerReceiptCode(byId(id))),["ESP-15000","CB-15001","CB-15002"]);
+assert.equal(fixture.lastCustomerReceiptNumber,15002);
+assert.ok(core.archivedMatches(byId("modern-card"),{query:"CB-15001"}));
+const duplicate=structuredClone(fixture);
+duplicate.courses.find(x=>x.id==="modern-cash").customerReceiptNumber=15001;
+assert.throws(()=>core.validateState(duplicate),/doublon/);
+const restored=create({load:()=>core.readBackup(changed.backup()),save:()=>{}},{transportTaxiReceipt:true});
+restored.removeCourse("modern-recovery");restored.restoreCourse("modern-recovery");
+assert.equal(core.customerReceiptCode(restored.snapshot().courses.find(x=>x.id==="modern-recovery")),"CB-15002");
+restored.clearRideHistory();restored.restore(original.backup());
+assert.equal(restored.snapshot().lastCustomerReceiptNumber,15002);
+pending(restored,"next-cash");
+assert.equal(core.customerReceiptCode(restored.cash("next-cash",6480)),"ESP-15003");
+const failing=create({load:()=>before,save:()=>{throw Error("disk");}},{transportTaxiReceipt:true});
+assert.throws(()=>failing.cash("modern-cash",6480),/disk/);
+assert.equal(failing.snapshot().lastCustomerReceiptNumber,undefined);
+assert.equal(failing.snapshot().courses.find(x=>x.id==="modern-cash").payment,null);
 const pixel="iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aVJkAAAAASUVORK5CYII=";
 (async()=>{
  const browser=await chromium.launch({...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{}),args:["--no-sandbox"]});
@@ -48,7 +67,7 @@ const pixel="iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwM
   },{fixture,pixel});
   const p=await ctx.newPage(),errors=[];p.setDefaultTimeout(7500);p.on("pageerror",err=>errors.push(err.message));
   await p.goto("http://receipt.test/");await p.locator("#menu-toggle").click();await p.locator("#main-menu summary").filter({hasText:"Historique"}).click();await p.locator('#main-menu [data-go="archives"]').click();
-  for(const [id,card,layout] of [["legacy-cash",false,undefined],["previous-model-cash",false,"transport-taxi-v1"],["modern-cash",false,"transport-taxi-v2"],["modern-card",true,"transport-taxi-v2"]]){
+  for(const [id,card,layout] of [["legacy-cash",false,undefined],["previous-model-cash",false,"transport-taxi-v1"],["previous-v2-cash",false,"transport-taxi-v2"],["modern-cash",false,"transport-taxi-v3"],["modern-card",true,"transport-taxi-v3"]]){
    await p.evaluate(()=>{window.receiptCalls.length=0;});
    await p.locator('[data-receipt-course="'+id+'"]').click();await p.locator("#receipt-pdf-preview").waitFor();
    const preview=(await p.evaluate(()=>window.receiptCalls))[0],payload=JSON.parse(preview.raw);
@@ -59,7 +78,12 @@ const pixel="iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwM
     assert.deepEqual([payload.from,payload.to],[base.from,base.to]);
     const summary=await p.locator("#receipt-summary").textContent();
     assert.match(summary,/TRANSPORT TAXI[\s\S]*PICK-UP[\s\S]*DESTINATION[\s\S]*TOTAL PAID/);
-    const modern=layout==="transport-taxi-v2";
+    const modern=layout!=="transport-taxi-v1";
+    if(layout==="transport-taxi-v3"){
+     assert.equal(payload.customerReceiptCode,card?"CB-15001":"ESP-15000");
+     assert.ok(summary.includes(payload.customerReceiptCode));
+     assert.ok(!summary.includes(payload.reference),"technical reference is not customer-facing");
+    }else assert.equal(payload.customerReceiptCode,undefined);
     assert.match(summary,new RegExp("PAYMENT METHOD · "+(modern?(card?"Card":"Cash"):(card?"CARD":"CASH")+" · PAID")));
     assert.equal(summary.includes("BRUSSELS · BELGIUM"),!modern);
     assert.doesNotMatch(summary,/Taximo|PROTECTED-LEGACY|\b[0-9]{2}:[0-9]{2}\b/i);

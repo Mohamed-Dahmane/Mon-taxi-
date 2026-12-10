@@ -8,7 +8,11 @@ function create(core,sumupEvent,storage,options={}){
   function clone(value){return JSON.parse(JSON.stringify(value));}
   const get=id=>{const c=state.courses.find(c=>c.id===id);if(!c)throw Error("Course inconnue");return c};
   function commitNewReceipt(next,id){
-    commit(options.transportTaxiReceipt?{...next,courses:next.courses.map(c=>c.id===id?{...c,paymentReceiptLayout:"transport-taxi-v2"}:c)}:next);
+    const course=next.courses.find(c=>c.id===id);
+    if(!options.transportTaxiReceipt||course?.status!=="archived"||!course.payment||course.customerReceiptNumber!==undefined){commit(next);return;}
+    const lastCustomerReceiptNumber=(state.lastCustomerReceiptNumber??14999)+1;
+    commit({...next,lastCustomerReceiptNumber,courses:next.courses.map(c=>c.id===id?{
+      ...c,paymentReceiptLayout:"transport-taxi-v3",customerReceiptNumber:lastCustomerReceiptNumber}:c)});
   }
   function apply(id,event){
     const next=core.apply(state,id,event);
@@ -250,6 +254,8 @@ function create(core,sumupEvent,storage,options={}){
         next.savedPlaces=clone(state.savedPlaces||[]);
         next.placeMigration43=true;
       }
+      if(state.lastCustomerReceiptNumber!==undefined)
+        next.lastCustomerReceiptNumber=Math.max(next.lastCustomerReceiptNumber??14999,state.lastCustomerReceiptNumber);
       commit(clone(next));
     },
     markCommissionMessage(id,key){

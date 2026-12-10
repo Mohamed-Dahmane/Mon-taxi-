@@ -53,3 +53,24 @@ for name in ("modern-cash", "modern-card", "modern-corrected"):
 assert modern["modern-cash"].replace("cash:TEST","CARD-TEST").replace("METHOD Cash","METHOD Card")==modern["modern-card"]
 assert all(x in modern["modern-corrected"] for x in ("End pickup","End dropoff","End note","Original total: 64,80 €","Refund recorded: 2,50 €"))
 print("Transport Taxi : nouveau modèle commun contrôlé ; relecture 2275, PDF/PNG, 80 mm, longues adresses, date, correction et remboursement.")
+
+headers = {}
+for name, code, method in (("numbered-cash","ESP-15000","Cash"),("numbered-card","CB-15001","Card"),("numbered-corrected","ESP-15000-R1","Cash")):
+    pdf, png = (base / (name + suffix) for suffix in (".pdf", ".png"))
+    assert png.read_bytes().startswith(bytes.fromhex("89504e470d0a1a0a"))
+    s = re.sub(r"\s+", " ", subprocess.check_output(["pdftotext","-layout",str(pdf),"-"],text=True))
+    assert "No. "+code in s and "PAYMENT METHOD "+method in s, s
+    assert not re.search(r"PRIVATE|cash:TEST|CARD-TEST|rectif:",s),s
+    data=ET.fromstring(subprocess.check_output(["pdftotext","-bbox",str(pdf),"-"]))
+    page=data.find(".//{*}page")
+    assert float(page.get("width"))==227
+    if name.endswith("corrected"):
+        assert "Original receipt: ESP-15000" in s and "Refund recorded: 2,50 €" in s
+    else:
+        assert float(page.get("height"))==337
+        word=next(w for w in page.findall(".//{*}word") if w.text==code)
+        assert 65<float(word.get("yMin"))<81,word.attrib
+        assert float(word.get("xMax"))<=215,word.attrib
+    headers[name]=s
+assert headers["numbered-cash"].replace("ESP-15000","CB-15001").replace("METHOD Cash","METHOD Card")==headers["numbered-card"]
+print("Numéros clients 80 mm : ESP-15000, CB-15001 et rectificatif ESP-15000-R1, références techniques non imprimées.")
