@@ -861,7 +861,7 @@ window.addEventListener("taxi-backup-result",e=>safe(()=>{
  if(d.action==="exported"){message("Sauvegarde enregistrée dans Téléchargements.");return;}
  if(d.action==="restore-approved"){
   if(!restoreDraft||$('accounts').hidden)throw Error("Restauration non confirmée.");
-  controller.restore(restoreDraft);migrateSavedCatalogue();clearRestore();selected=null;renderLists();loadAccountFields();message("Sauvegarde restaurée localement.");return;
+  controller.restore(restoreDraft);simplifiedHotelNames=!!controller.snapshot().hotelDirectorySimplified;migrateSavedCatalogue();clearRestore();selected=null;renderLists();loadAccountFields();message("Sauvegarde restaurée localement.");return;
  }
  if(d.action==="imported"){
   clearRestore();const candidate=window.TaxiCleanCore.readBackup(d.content);
@@ -920,16 +920,19 @@ function selectOptions(select,items,emptyLabel,preferred=select.value){
 }
 function courseHotelFromField(field,state){
  if(!field)return null;
- const ref=fieldPlaceRef(field);
- const saved=fieldPlaceMetadata.get(field);
- const exact=state.hotels.find(h=>h.id===saved?.hotelId);
+ const ref=fieldPlaceRef(field),saved=fieldPlaceMetadata.get(field);
+ const view=hotelDirectoryView(state);
+ const exact=visibleHotelFor(view,saved?.hotelId);
  if(exact)return exact;
  const fallback=(state.savedPlaces||[]).filter(row=>ref&&(row.googleId===ref||placeModel.savedPlaceRef(row,field.name==="from")===ref));
+ const linked=[...new Set(fallback.map(row=>visibleHotelFor(view,row.hotelId)?.id).filter(Boolean))];
+ if(state.hotelDirectorySimplified&&linked.length===1)return visibleHotelFor(view,linked[0]);
  const key=placeModel.locationKey;
  const keys=new Set([field.value,saved?.label,saved?.address,fallback.length===1?fallback[0].address:null,ref].map(key).filter(Boolean));
- const matches=state.hotels.filter(h=>[h.id,h.catalogId,h.code,h.name,h.alias,h.address].some(label=>label&&keys.has(key(label))));
+ const matches=view.hotels.filter(h=>[h.id,h.catalogId,h.code,h.name,h.alias,h.address,hotelLabel(h),...(view.aliases.get(h.id)||[])].some(label=>label&&keys.has(key(label))));
  return matches.length===1?matches[0]:null;
 }
+
 const doubleTreeCore=window.TaxiCleanCore;
 const brusselsTimeFormat=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Brussels",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
 const doubleTreeTime=now=>brusselsTimeFormat.format(now);
@@ -990,7 +993,7 @@ function linkReservationHotel(){linkCourseHotel($("reservation-from").form);}
 function refreshCourseDirectory(){
  const s=controller.snapshot();
  for(const kind of ["reservation","direct"]){
-  selectOptions($(kind+'-hotel'),s.hotels.map(h=>({...h,name:hotelOptionLabel(h,s)})),"Autre / aucun");
+  selectOptions($(kind+'-hotel'),activeHotels(s).map(h=>({...h,name:hotelOptionLabel(h,s)})),"Autre / aucun");
   selectOptions($(kind+'-driver'),s.drivers,"Moi");selectOptions($(kind+"-orderer-driver"),s.drivers,"Contact hôtel / saisie libre");refreshCourseContacts(kind);
  }
 }
@@ -1101,7 +1104,11 @@ function driverRank(driver,contacts){
  return sameContact?1:3;
 }
 let directoryTab="drivers",directorySelected=null,directoryScroll=0;
-const hotelLabel=hotel=>hotel?.alias||hotel?.name||"";
+let simplifiedHotelNames=!!controller.snapshot().hotelDirectorySimplified;
+const hotelDirectoryView=state=>window.TaxiCleanCore.directoryHotelView(state);
+const activeHotels=state=>hotelDirectoryView(state).hotels;
+const visibleHotelFor=(view,id)=>view.hotels.find(h=>h.id===(view.links.get(id)||id));
+const hotelLabel=hotel=>hotel?(simplifiedHotelNames?window.TaxiCleanCore.officialDirectoryHotelName(hotel):hotel.alias||hotel.name):"";
 function contactDisplayRows(contacts){
  return contacts.map(c=>contacts.some(other=>other.id!==c.id&&directoryKey(other.name)===directoryKey(c.name))?{...c,name:c.name+" · "+c.phone}:c);
 }
@@ -1122,7 +1129,7 @@ function hotelContactSummary(hotel,state){
 }
 function hotelOptionLabel(hotel,state){
  const label=hotelLabel(hotel);
- const same=state.hotels.filter(h=>directoryKey(hotelLabel(h))===directoryKey(label));
+ const same=activeHotels(state).filter(h=>directoryKey(hotelLabel(h))===directoryKey(label));
  const hint=hotelDetails(hotel,state);
  if(same.length<2)return label;
  const index=same.findIndex(h=>h.id===hotel.id)+1;
@@ -1354,8 +1361,18 @@ function contactHotelsPanel(contact,state){
  panel.append(options);refresh();refreshSelection();return panel;
 }
 let directoryVehicle="";
+$("hotel-directory-cleanup").onclick=()=>safe(()=>{
+ const state=controller.snapshot(),enabled=!state.hotelDirectorySimplified;
+ controller.setHotelDirectorySimplified(enabled);simplifiedHotelNames=enabled;
+ directorySelected=null;resetHotel();renderDirectory();
+ message(enabled?"Répertoire allégé. Contacts, courses et points Waze conservés.":"Toutes les fiches sont de nouveau visibles.");
+});
 function renderDirectory(){
- const s=controller.snapshot();
+ const s=controller.snapshot(),hotels=activeHotels(s),cleanup=$("hotel-directory-cleanup-status");
+ $("hotel-directory-cleanup").textContent=s.hotelDirectorySimplified?"Réafficher toutes les fiches":"Nettoyer le répertoire";
+ cleanup.hidden=!s.hotelDirectorySimplified;
+ cleanup.textContent=s.hotelDirectorySimplified?(s.hotels.length-hotels.length)+" fiche(s) sans contact retirée(s) de la liste. Les données restent conservées.":"";
+
  renderHotelContactChoices(s);
  renderHotelSavedContacts(s);
  const contactsByHotel=new Map();
@@ -1378,7 +1395,7 @@ function renderDirectory(){
   const names=[...new Set([primary?.name,...contacts.map(contact=>contact.name)].filter(Boolean))];
   return hotelLabel(hotel)+(names.length?" ("+names.join(", ")+")":"");
  };
- selectOptions($('contact-hotel'),s.hotels.map(h=>({...h,name:hotelOptionLabel(h,s)})),"Choisir un hôtel");
+ selectOptions($('contact-hotel'),activeHotels(s).map(h=>({...h,name:hotelOptionLabel(h,s)})),"Choisir un hôtel");
  syncContactHotelPicker(s);
  renderStandardImport();
  const hotelId=$('contact-hotel').value,hotel=s.hotels.find(h=>h.id===hotelId);
@@ -1397,7 +1414,7 @@ function renderDirectory(){
  for(const kind of ["hotels","contacts","drivers"]){
   $("directory-"+kind).hidden=kind!==directoryTab;
   const mode=$(kind+"-sort").value,query=$(kind+"-search").value;
-  const items=(kind==="drivers"?s.drivers.filter(d=>matchesDriverService(d,directoryVehicle,$("shift-filter").value)):kind==="contacts"&&hotelId?s.contacts.filter(p=>p.hotelId===hotelId):s[kind].slice()).filter(item=>directorySearchMatch(item,query,kind==="hotels"?hotelWithContacts(item):s.hotels.find(h=>h.id===item.hotelId)?.name));
+  const items=(kind==="drivers"?s.drivers.filter(d=>matchesDriverService(d,directoryVehicle,$("shift-filter").value)):kind==="contacts"&&hotelId?s.contacts.filter(p=>p.hotelId===hotelId):kind==="hotels"?hotels:s[kind].slice()).filter(item=>directorySearchMatch(item,query,kind==="hotels"?hotelWithContacts(item):s.hotels.find(h=>h.id===item.hotelId)?.name));
   sortDirectoryItems(items,mode,s.contacts);
   const root=$(kind+'-list');root.replaceChildren();
   $(kind+'-empty').hidden=items.length>0;
@@ -1406,7 +1423,7 @@ function renderDirectory(){
    const row=localButton("","open",kind,item.id);row.className="directory-name";
    if(kind==="drivers"){const badge=document.createElement("span");badge.className="directory-priority";badge.dataset.rank=String(driverRank(item,s.contacts));badge.textContent=badge.dataset.rank+" "+driverPriorityLabel(Number(badge.dataset.rank));badge.setAttribute("aria-label","Priorité "+badge.textContent);row.append(badge);enableDriverGesture(badge,row,root,mode==="priority");}
    const info=document.createElement("span"),name=document.createElement("strong");name.textContent=kind==="hotels"?hotelWithContacts(item):item.name;info.append(name);
-   if(kind==="hotels"&&(item.alias||item.address)){const meta=document.createElement("small");meta.textContent=[item.alias&&item.name,item.address].filter(Boolean).join(" · ");info.append(meta);}
+   if(kind==="hotels"&&(item.alias||item.address)){const meta=document.createElement("small");meta.textContent=[!simplifiedHotelNames&&item.alias&&item.name,item.address].filter(Boolean).join(" · ");info.append(meta);}
    if(kind!=="hotels"){
     const meta=document.createElement("small");
     if(kind==="drivers"){
@@ -1565,7 +1582,7 @@ function setContactHotel(id){
 function renderContactHotelSuggestions(){
  const state=controller.snapshot(),query=contactHotelSearch.value.trim();
  const sort=(a,b)=>Number(directoryKey(b.name).startsWith(directoryKey(query)))-Number(directoryKey(a.name).startsWith(directoryKey(query)))||a.name.localeCompare(b.name,"fr-BE");
- const local=state.hotels.filter(h=>addressWordsMatch(query,[h.name,h.alias,h.address,h.code].filter(Boolean).join(" ")))
+ const local=activeHotels(state).filter(h=>addressWordsMatch(query,[h.name,h.alias,h.address,h.code].filter(Boolean).join(" ")))
   .map(h=>({id:h.id,name:hotelLabel(h),detail:[h.address||"Adresse non renseignée",hotelContactSummary(h,state)].join(" · ")})).sort(sort);
  const catalog=(!query?[]:hotelCatalog.filter(item=>{
   const [id,name,address]=item;
@@ -3979,7 +3996,7 @@ function renderPersonalPlaces(){
   }
  }else{
   const heading=text=>{const h=document.createElement("h3");h.textContent=text;root.append(h);};
-  const hotels=state.hotels.filter(h=>directorySearchMatch(h,q,state.contacts.filter(c=>c.hotelId===h.id).map(c=>c.name+" "+c.phone).join(" "))).sort((a,b)=>hotelLabel(a).localeCompare(hotelLabel(b),"fr"));
+  const hotels=activeHotels(state).filter(h=>directorySearchMatch(h,q,state.contacts.filter(c=>c.hotelId===h.id).map(c=>c.name+" "+c.phone).join(" "))).sort((a,b)=>hotelLabel(a).localeCompare(hotelLabel(b),"fr"));
   if(hotels.length){
    heading("Établissements du répertoire");
    for(const hotel of hotels)catalogueRow(root,hotelLabel(hotel),[hotelContactSummary(hotel,state),state.hotels.some(h=>h.id!==hotel.id&&directoryKey(hotelLabel(h))===directoryKey(hotelLabel(hotel)))&&hotelOptionLabel(hotel,state).slice(hotelLabel(hotel).length+3)].filter(Boolean).join(" · "),()=>openCatalogueDirectory("hotels",hotel),()=>remove("hotels",hotel));
@@ -4011,7 +4028,10 @@ function openSavedPlace(row={},field=null,seed=null){
  $("saved-place-label").value=row.label||"";
  $("saved-place-address").value=row.address||"";
  const state=controller.snapshot();
- selectOptions($("saved-place-hotel"),state.hotels.map(h=>({...h,name:hotelOptionLabel(h,state)})),"Aucun (lieu simple)",row.hotelId||"");
+ const view=hotelDirectoryView(state),canonical=visibleHotelFor(view,row.hotelId);
+ const old=state.hotels.find(h=>h.id===row.hotelId);
+ const hotels=[...view.hotels,...(!canonical&&old?[old]:[])];
+ selectOptions($("saved-place-hotel"),hotels.map(h=>({...h,name:hotelOptionLabel(h,state)})),"Aucun (lieu simple)",canonical?.id||row.hotelId||"");
  $("saved-place-hotel-edit").hidden=!$("saved-place-hotel").value;
  $("saved-place-error").textContent="";
  renderSavedPlacePoints();$("saved-place-editor").showModal();
@@ -4137,7 +4157,8 @@ function savedPlaceIsPickup(field){return field.name==="from";}
 function acceptSavedPlace(field,row){
  const pickup=savedPlaceIsPickup(field),ref=placeModel.savedPlaceRef(row,pickup);
  // A manual address without map coordinates remains routable without Google.
- return assignAddress(field,ref?row.label:row.address||row.label,ref||null,true,row);
+ const state=controller.snapshot(),hotel=state.hotelDirectorySimplified&&hotelForSavedDirectoryPlace(hotelDirectoryView(state),row,true);
+ return assignAddress(field,hotel?hotelLabel(hotel):ref?row.label:row.address||row.label,ref||null,true,hotel?{...row,hotelId:hotel.id}:row);
 }
 migratePersonalPlaces();
 safe(migrateSavedCatalogue);
@@ -4210,9 +4231,22 @@ function addressWordsMatch(query,label){
  const text=placeModel.locationKey(label);
  return placeModel.locationKey(query).split(" ").every(part=>text.includes(part));
 }
+function hotelForSavedDirectoryPlace(view,row,simplified){
+ const byId=visibleHotelFor(view,row.hotelId);
+ if(byId||row.hotelId||!simplified)return byId;
+ const key=placeModel.locationKey(row.label),address=placeModel.locationKey(row.address);
+ if(!address)return null;
+ const matches=view.hotels.filter(h=>{
+  const named=[h.name,h.alias,hotelLabel(h),...(view.aliases.get(h.id)||[])].some(x=>x&&placeModel.locationKey(x)===key);
+  const knownAddress=placeModel.locationKey(h.address);
+  return named&&(!!knownAddress&&knownAddress===address||
+   hotelLabel(h)==="DoubleTree by Hilton Brussels City"&&/^rue gineste 3(?: |$)/.test(address));
+ });
+ return matches.length===1?matches[0]:null;
+}
 function favoriteSearchText(row,state){
- const hotel=state.hotels.find(h=>h.id===row.hotelId);
- return [row.label,row.address,hotel?.name,hotel?.alias,hotel?.address].filter(Boolean).join(" ");
+ const view=hotelDirectoryView(state),hotel=hotelForSavedDirectoryPlace(view,row,state.hotelDirectorySimplified);
+ return [row.label,row.address,hotel?.name,hotel?.alias,hotel?.address,hotelLabel(hotel),...(view.aliases.get(hotel?.id)||[])].filter(Boolean).join(" ");
 }
 const commonReservationDestinations=[
  ["Airport BRU","Aéroport Bruxelles Zaventem Brussels National"],
@@ -4221,12 +4255,25 @@ const commonReservationDestinations=[
  ["NATO","OTAN"],["Eurocontrol",""],["European Parliament","Parlement européen"]
 ];
 function placeSuggestions(state,field){
- const entries=[...favoriteAddressRows(state).map(row=>({label:row.label,source:"saved",row,keywords:favoriteSearchText(row,state)})),
- ...state.hotels.map(hotel=>({
+ const view=hotelDirectoryView(state),rows=favoriteAddressRows(state),simplified=state.hotelDirectorySimplified;
+ const linked=row=>hotelForSavedDirectoryPlace(view,row,simplified);
+ const hotelWazeRow=hotel=>{
+  if(!simplified)return uniqueHotelPlace(state,hotel.id);
+  const all=rows.filter(row=>linked(row)?.id===hotel.id);
+  const local=all.filter(row=>row.hotelId===hotel.id);
+  const choose=list=>{
+   const withRef=list.filter(row=>placeModel.savedPlaceRef(row,savedPlaceIsPickup(field)));
+   const refs=new Set(withRef.map(row=>placeModel.savedPlaceRef(row,savedPlaceIsPickup(field))));
+   return refs.size===1?withRef[0]:list.length===1?list[0]:null;
+  };
+  return choose(local)||choose(all);
+ };
+ const entries=[...rows.filter(row=>!simplified||(!row.hotelId&&!linked(row))).map(row=>({label:row.label,source:"saved",row,keywords:favoriteSearchText(row,state)})),
+ ...view.hotels.map(hotel=>({
   label:hotelLabel(hotel),source:"directory",hotelId:hotel.id,hotelName:hotel.name,
-  keywords:[hotel.name,hotel.alias,hotel.address,hotel.code,hotelDetails(hotel,state)].filter(Boolean).join(" "),
+  keywords:[hotel.name,hotel.alias,hotel.address,hotel.code,hotelDetails(hotel,state),...(view.aliases.get(hotel.id)||[]),...rows.filter(row=>simplified&&linked(row)?.id===hotel.id).flatMap(row=>[row.label,row.address])].filter(Boolean).join(" "),
   detail:hotelDetails(hotel,state),
-  row:uniqueHotelPlace(state,hotel.id)
+  row:hotelWazeRow(hotel)
  }))];
  // Keep the former shortcuts in the same address search, below saved places.
  if(field.id==="reservation-to"&&field.value.trim().length>=3){
@@ -4580,8 +4627,18 @@ function attachAddressSuggestions(field){
    favorites.append(tools);
   }
   let target=null;
+  const view=hotelDirectoryView(state),simplified=state.hotelDirectorySimplified;
+  const favoriteHotels=simplified?new Map(rows.map(row=>[row,hotelForSavedDirectoryPlace(view,row,true)])):new Map();
+  const pinKey=row=>placeModel.savedPlaceRef(row,savedPlaceIsPickup(field))||placeModel.locationKey(row.address);
+  const seenPins=new Set();
   for(const place of rows){
-   const b=document.createElement("button");b.type="button";b.dataset.placeSource="saved";b.textContent=place.label;
+   const hotel=favoriteHotels.get(place);
+   const pin=hotel&&hotel.id+"|"+pinKey(place);
+   if(pin&&seenPins.has(pin))continue;
+   if(pin)seenPins.add(pin);
+   const different=hotel&&rows.some(row=>favoriteHotels.get(row)?.id===hotel.id&&pinKey(row)!==pinKey(place));
+   const b=document.createElement("button");b.type="button";b.dataset.placeSource="saved";
+   b.textContent=hotel?hotelLabel(hotel)+(different?" · "+(place.address||place.label):""):place.label;
    // Keep the text field stable until the explicit selection, even with the IME open.
    b.onmousedown=e=>e.preventDefault();
    b.onclick=e=>{
@@ -4616,7 +4673,7 @@ function attachAddressSuggestions(field){
   if(choice.hotelId){
    const hotel=controller.snapshot().hotels.find(h=>h.id===choice.hotelId);
    if(!hotel)return false;
-   if(choice.row)return acceptSavedPlace(field,choice.row);
+   if(choice.row)return acceptSavedPlace(field,controller.snapshot().hotelDirectorySimplified?{...choice.row,hotelId:hotel.id}:choice.row);
    const ambiguous=controller.snapshot().hotels.filter(h=>directoryKey(hotelLabel(h))===directoryKey(choice.label)).length>1;
    return assignAddress(field,ambiguous&&hotel.address?hotel.address:choice.label,choice.placeId||null,true,{hotelId:hotel.id});
   }

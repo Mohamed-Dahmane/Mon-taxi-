@@ -636,6 +636,36 @@ function makeCore(){
    {...c,name:next.name,phone:next.phone}:c);
   validateDirectory(result);return result;
  }
+ // The tidy directory is a reversible view. Never rewrite historical hotels, courses or GPS pins.
+ const doubleTreeBrusselsName="DoubleTree by Hilton Brussels City",doubleTreeBrusselsId="osm:relation/3245216";
+ function officialDirectoryHotelName(h){
+  const name=locationKey(h.name),address=locationKey(h.address);
+  const known=/^double ?tree(?: by hilton(?: brussels city)?)?$/.test(name);
+  return h.catalogId===doubleTreeBrusselsId||known&&!h.catalogId&&(!address||/^rue gineste 3(?: |$)/.test(address))?doubleTreeBrusselsName:h.name;
+ }
+ function directoryHotelView(state){
+  if(!state.hotelDirectorySimplified)return {hotels:state.hotels,links:new Map(),aliases:new Map()};
+  const contacted=new Set(state.contacts.map(c=>c.hotelId));
+  const hotels=state.hotels.filter(h=>contacted.has(h.id));
+  const links=new Map(),aliases=new Map();
+  const standard=h=>/\bstandard\b/.test(locationKey(h.name+" "+(h.alias||"")));
+  for(const old of state.hotels){
+   if(contacted.has(old.id)||standard(old))continue;
+   const oldName=locationKey(officialDirectoryHotelName(old)),oldAddress=locationKey(old.address);
+   const candidates=hotels.filter(h=>{
+    if(standard(h)||old.catalogId&&h.catalogId&&old.catalogId!==h.catalogId)return false;
+    const name=locationKey(officialDirectoryHotelName(h)),address=locationKey(h.address);
+    if(old.catalogId&&old.catalogId===h.catalogId)return true;
+    if(oldName!==name)return false;
+    if(oldName===locationKey(doubleTreeBrusselsName))return (!oldAddress||/^rue gineste 3(?: |$)/.test(oldAddress))&&(!address||/^rue gineste 3(?: |$)/.test(address));
+    return !!oldAddress&&oldAddress===address;
+   });
+   if(candidates.length!==1)continue;
+   const id=candidates[0].id;links.set(old.id,id);
+   aliases.set(id,[...(aliases.get(id)||[]),old.name,old.alias,old.address].filter(Boolean));
+  }
+  return {hotels,links,aliases};
+ }
  function removeDirectory(s,kind,id){
   if(!["hotels","contacts","drivers"].includes(kind)||!s[kind].some(x=>x.id===id))throw Error("Élément inconnu");
   let next={...s,[kind]:s[kind].filter(x=>x.id!==id)};
@@ -837,6 +867,7 @@ function makeCore(){
  function validateState(s){
   if(!s||typeof s!=="object"||!["hotels","contacts","drivers","courses","ledger"].every(k=>Array.isArray(s[k])))throw Error("Sauvegarde invalide");
   validateDirectory(s);
+  if(s.hotelDirectorySimplified!==undefined&&typeof s.hotelDirectorySimplified!=="boolean")throw Error("Réglage du répertoire invalide");
   if(s.savedPlaces!==undefined)validateSavedPlaces(s.savedPlaces);
   if(s.placeMigration43!==undefined&&s.placeMigration43!==true)throw Error("Version de Mes lieux invalide");
   if(s.personalPlaces!==undefined)validatePersonalPlaces(s.personalPlaces);
@@ -941,7 +972,7 @@ function makeCore(){
   if(s.courses.some(c=>c.status==="payment_pending"||c.refundPending))throw Error("Sauvegarde contenant un paiement incertain : restauration interdite.");
   return s;
  }
- return {customerReceiptCode,cashActual,correctCash,saveRecurring,importRecurring,reviseRecurring,suspendRecurring,removeRecurring,recurringTotal,saveExpense,removeExpense,periodTotals,savePersonalPlace,importPersonalPlaces,removePersonalPlace,nearbyPersonalPlaces,saveSavedPlace,migrateSavedPlaces,locationKey,locationPoint,parseWazePoint,savedPlaceRef,parseSavedPlaceRef,archivedMatches,monthlyHotelCommissions,validPlaceId,withPlaceRefs,defaultAirportCommission,commissionMessage,commissionMessageKey,isDoubleTreeHotel,doubleTreeShift,doubleTreeOrder,doubleTreePot,canEditDoubleTreePot,canChooseDoubleTreePapa,changeDoubleTreePot,saveFreeCommission,removeFreeCommission,directoryMatches,hotelContactHotelIds,linkHotelContact,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,canPrepareRideAmount,saveRideAmount,isBruFareDestination,rideFareProposal,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,addAppReceipt,appReceiptTotals,setFixed,fixedRows,saveFixedRow,removeFixedRow,dayTotals,monthTotals,monthToDate,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory};
+ return {customerReceiptCode,cashActual,correctCash,saveRecurring,importRecurring,reviseRecurring,suspendRecurring,removeRecurring,recurringTotal,saveExpense,removeExpense,periodTotals,savePersonalPlace,importPersonalPlaces,removePersonalPlace,nearbyPersonalPlaces,saveSavedPlace,migrateSavedPlaces,locationKey,locationPoint,parseWazePoint,savedPlaceRef,parseSavedPlaceRef,archivedMatches,monthlyHotelCommissions,validPlaceId,withPlaceRefs,defaultAirportCommission,commissionMessage,commissionMessageKey,isDoubleTreeHotel,doubleTreeShift,doubleTreeOrder,doubleTreePot,canEditDoubleTreePot,canChooseDoubleTreePapa,changeDoubleTreePot,saveFreeCommission,removeFreeCommission,directoryMatches,hotelContactHotelIds,linkHotelContact,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,canPrepareRideAmount,saveRideAmount,isBruFareDestination,rideFareProposal,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,addAppReceipt,appReceiptTotals,setFixed,fixedRows,saveFixedRow,removeFixedRow,dayTotals,monthTotals,monthToDate,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory,directoryHotelView,officialDirectoryHotelName};
 }
 if(typeof module==='object'&&module.exports)module.exports=makeCore();
 else if(typeof window!=='undefined')window.TaxiCleanCore=makeCore();
