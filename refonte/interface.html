@@ -557,6 +557,12 @@ main:has(:is(#reservation,#direct,#free-ride,#ride,#payment,#cash,#sumup,#receip
 #planning-date{display:block;color:var(--ink);font-weight:750;margin-block:3px 6px}
 .planning-counts{align-items:center;flex-wrap:wrap;gap:6px 12px}
 .planning-counts .planning-today-count{padding:4px 8px;border-radius:8px;color:var(--planning-today-ink);background:var(--planning-today);font-size:.95rem;font-weight:700}
+#course-shortcuts{margin:8px 0}
+#course-shortcuts .course-shortcut-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+#course-shortcuts .course-shortcut-grid button{min-width:0;min-height:48px;margin:0;padding:4px 2px;font-size:clamp(.72rem,3.8vw,.9rem);overflow-wrap:anywhere}
+#course-shortcuts .course-shortcut-grid button[aria-current=page]{box-shadow:inset 0 0 0 2px var(--focus);font-weight:750}
+#course-shortcuts[data-single] .course-shortcut-grid{grid-template-columns:1fr}
+#course-shortcuts-selection{display:block;margin:4px 0;overflow-wrap:anywhere}
 .planning-today-count strong{font-size:1.1em;color:inherit}
 #course-list{gap:14px}
 #course-list>article{--course-border:var(--line);--course-tag:var(--control);background:var(--planning-odd);border:1px solid var(--course-border);border-inline-start-width:5px}
@@ -905,7 +911,10 @@ input,textarea,select{scroll-margin-block:12px}
 </details><button type="submit" class="primary">Démarrer la course</button></form></section>
 <section class="screen" id="ride" hidden>
 <h2>Course</h2>
-<div class="card"><h3 id="ride-step"></h3><p id="ride-route"></p><button id="ride-next" class="primary"></button><button id="ride-confirm-loaded" type="button" hidden>Déjà sur place · confirmer le chargement</button><button id="ride-amount-open" type="button" hidden>Modifier le montant</button><button id="waze-reopen" hidden>Ouvrir Waze</button><button id="change-destination" hidden>Modifier la destination</button><button id="waze-overlay" hidden>Autoriser le bouton flottant</button></div>
+<nav id="course-shortcuts" aria-label="Raccourcis de la course" hidden><div class="course-shortcut-grid">
+<button type="button" data-course-shortcut="planning">Planning</button><button type="button" data-course-shortcut="pickup">Charger</button><button type="button" data-course-shortcut="start">Démarrage</button><button id="ride-amount-open" type="button" data-course-shortcut="payment">Paiement</button>
+</div><small id="course-shortcuts-selection" class="muted" hidden></small></nav>
+<div class="card"><h3 id="ride-step"></h3><p id="ride-shortcut-note" role="status" hidden></p><p id="ride-route"></p><button id="ride-next" class="primary"></button><button id="ride-confirm-loaded" type="button" hidden>Déjà sur place · confirmer le chargement</button><button id="waze-reopen" hidden>Ouvrir Waze</button><button id="change-destination" hidden>Modifier la destination</button><button id="waze-overlay" hidden>Autoriser le bouton flottant</button></div>
 </section>
 <section class="screen" id="ride-amount" hidden><h2 id="ride-amount-heading">Montant de la course</h2><div class="card">
 <p id="ride-amount-route" class="muted"></p>

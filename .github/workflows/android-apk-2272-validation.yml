@@ -70,6 +70,7 @@ jobs:
           node tests/refonte-ride-amount-driver-browser.cjs
           node tests/refonte-pickup-2272-browser.cjs
           node tests/refonte-arrival-amount-2272-browser.cjs
+          node tests/refonte-course-shortcuts-2272-browser.cjs
           node tests/refonte-refund-browser.cjs
           node tests/refonte-position-name-browser.cjs
           node tests/refonte-upgrade-2208.cjs --browser
@@ -93,6 +94,7 @@ jobs:
             node tests/refonte-ticket-44-browser.cjs
             node tests/refonte-pickup-2272-browser.cjs
             node tests/refonte-arrival-amount-2272-browser.cjs
+            node tests/refonte-course-shortcuts-2272-browser.cjs
             node tests/refonte-position-name-browser.cjs
             node tests/refonte-ticket-45-browser.cjs
             node tests/refonte-hotel-contact-simple-browser.cjs
