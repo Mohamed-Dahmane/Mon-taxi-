@@ -219,7 +219,7 @@ console.log("Historique : paiement différé, corrections de commission et caiss
 }
 console.log("Destination modifiée et reprise sans double encaissement OK.");
 
- // Arrival bridge: no speed dependency, two independent GPS readings, identical destination and one transition.
+ // Arrival bridge: first reliable GPS reading, same destination, and one amount review without closing.
 {
  const vm=require("node:vm"),fs=require("node:fs");
  const source=fs.readFileSync("refonte/course-ui.js","utf8");
@@ -259,7 +259,7 @@ console.log("Destination modifiée et reprise sans double encaissement OK.");
  c.to="Place du Luxembourg";retry();assert.equal(bridgeCalls.at(-1),"Luxembourg fixed");
  c.to="CRL";emit(9,10,0,24000);assert.equal(arrivals,0);
  retry();assert.equal(bridgeCalls.at(-1),"CRL");
- emit(30,27,null,26000);assert.equal(finished,0);assert.equal(arrivals,1);assert.equal(page,"ride");
+ emit(30,27,null,26000);assert.equal(finished,0);assert.equal(arrivals,1);assert.equal(page,"ride-amount");assert.equal(c.status,"in_progress");
  emit(24,27,null,29000);assert.equal(arrivals,1);
 
  c={id:"free-gps",to:"",stops:["A","B"],stopIndex:0,status:"in_progress"};page="ride";
