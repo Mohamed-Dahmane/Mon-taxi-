@@ -19,7 +19,7 @@ assert.throws(()=>core.validateState({...c.snapshot(),courses:[{...explicit,doub
 assert.throws(()=>core.validateState({...c.snapshot(),courses:[{...explicit,hotelName:"Autre Hôtel"}]}),/Caisse DoubleTree/);
 assert.equal(core.readBackup(core.backup({...c.snapshot(),courses:[explicit]})).courses[0].doubleTreeCommissionPot,"Night");
 (async()=>{
- const browser=await chromium.launch();
+ const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,args:["--no-sandbox"]});
  try{for(const width of require("./refonte-browser-widths.cjs")){
   const ctx=await browser.newContext({isMobile:true,viewport:{width,height:780},hasTouch:true,timezoneId:"America/New_York"});
   await ctx.route("**/*",route=>{

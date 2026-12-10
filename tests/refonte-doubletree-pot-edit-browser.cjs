@@ -35,7 +35,7 @@ assert.deepEqual(unit.snapshot().ledger,snapshot.ledger);
 assert.equal(core.commissionMessage(edit),null);
 assert.equal(ride(core.readBackup(unit.backup()),"planned").doubleTreeCommissionPot,"Papa");
 (async()=>{
- const browser=await chromium.launch();
+ const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,args:["--no-sandbox"]});
  try{for(const width of require("./refonte-browser-widths.cjs")){
   const ctx=await browser.newContext({isMobile:true,viewport:{width,height:780},hasTouch:true,timezoneId:"America/New_York"});
   await ctx.route("**/*",route=>{
