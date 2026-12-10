@@ -4,7 +4,7 @@ const create=require("../refonte/course-controller"),base=create();
 const initial=new Date(Date.now()+4*3600e3).toISOString().slice(0,16);
 base.plan({id:"reminder1",kind:"reservation",client:"Futur client",driverIsMe:true,from:"Départ",to:"Destination",date:initial.slice(0,10),time:initial.slice(11),scheduledAt:initial});
 (async()=>{
- const browser=await chromium.launch();
+ const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,args:["--no-sandbox"]});
  try{for(const width of require("./refonte-browser-widths.cjs")){
   const ctx=await browser.newContext({isMobile:true,viewport:{width,height:780},hasTouch:true,timezoneId:"Europe/Brussels"});
   await ctx.route("**/*",route=>{

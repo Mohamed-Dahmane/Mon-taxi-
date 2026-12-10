@@ -8,7 +8,7 @@ c.saveSavedPlace({id:"zulu",label:"Zèbre",address:"Rue Zèbre 1",point:gps});
 for(let i=0;i<2;i++)c.plan({id:"known-"+i,kind:"reservation",from:"Rue du Départ 1",to:"Zèbre",placeRefs:{from:null,to:core.savedPlaceRef({point:gps},false)}});
 const stateKey="mon-taxi-android-refonte:v1";
 (async()=>{
- const browser=await chromium.launch();
+ const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,args:["--no-sandbox"]});
  try{for(const width of require("./refonte-browser-widths.cjs")){
   const ctx=await browser.newContext({isMobile:true,viewport:{width,height:780},hasTouch:true,timezoneId:"Europe/Brussels"});
   await ctx.route("**/*",r=>{
