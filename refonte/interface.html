@@ -145,8 +145,9 @@ select{font:inherit;color:inherit;min-height:48px;width:100%;min-width:0;backgro
 #course-list:empty,#archive-list:empty,#status:empty{display:none}
 #status{padding:10px;border:1px solid var(--line);border-radius:10px}
 #status[data-error=true]{border-color:#c2c2c2;color:#ffffff;font-weight:700;border-style:dashed}
-.steps span[aria-current=step]{background:#404040;color:white;border-color:#dedede;font-weight:700}
-.steps #ride-amount-open{min-height:48px;padding:7px;font-size:inherit;font-weight:650;background:var(--surface);border-color:var(--line)}
+#ride-amount-route{margin:0;overflow-wrap:anywhere}
+#ride-amount-value{font-size:1.55rem;font-weight:750;font-variant-numeric:tabular-nums;min-height:58px}
+#ride-amount .actions{grid-template-columns:1fr;gap:8px}
 #payment .card,#cash .card,#sumup .card,#success .card{text-align:center;gap:16px}
 [data-money]{font-variant-numeric:tabular-nums;text-align:right}
 .money-pad{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;width:100%;min-width:0;margin:0 auto;max-width:450px;padding:4px 0}
@@ -903,13 +904,14 @@ input,textarea,select{scroll-margin-block:12px}
 <label class="field">Remarques<textarea name="notes" maxlength="500" rows="2"></textarea></label>
 </details><button type="submit" class="primary">Démarrer la course</button></form></section>
 <section class="screen" id="ride" hidden>
-<h2>Course sélectionnée</h2><div class="steps" aria-label="Étapes de course"><span data-step="planned">Planning</span><span data-step="loaded">Chargement</span><span data-step="in_progress">Démarrage</span><span id="ride-payment-label" data-step="awaiting_payment">Paiement</span><button id="ride-amount-open" type="button" hidden>Paiement</button></div>
-<div class="card"><h3 id="ride-step"></h3><p id="ride-route"></p><button id="ride-next" class="primary"></button><button id="ride-confirm-loaded" type="button" hidden>Déjà sur place · confirmer le chargement</button><button id="waze-reopen" hidden>Ouvrir Waze</button><button id="change-destination" hidden>Modifier la destination</button><button id="waze-overlay" hidden>Autoriser le bouton flottant</button></div>
+<h2>Course</h2>
+<div class="card"><h3 id="ride-step"></h3><p id="ride-route"></p><button id="ride-next" class="primary"></button><button id="ride-confirm-loaded" type="button" hidden>Déjà sur place · confirmer le chargement</button><button id="ride-amount-open" type="button" hidden>Modifier le montant</button><button id="waze-reopen" hidden>Ouvrir Waze</button><button id="change-destination" hidden>Modifier la destination</button><button id="waze-overlay" hidden>Autoriser le bouton flottant</button></div>
 </section>
-<section class="screen" id="ride-amount" hidden><h2>Paiement</h2><div class="card">
-<p id="ride-amount-route"></p>
+<section class="screen" id="ride-amount" hidden><h2 id="ride-amount-heading">Montant de la course</h2><div class="card">
+<p id="ride-amount-route" class="muted"></p>
 <div class="field"><label for="ride-amount-value">Montant à payer (€)</label><div style="position:relative"><input id="ride-amount-value" type="text" inputmode="none" data-money autocomplete="off" placeholder="0,00" style="padding-right:52px"><span aria-hidden="true" style="position:absolute;right:14px;top:50%;transform:translateY(-50%);font-size:1.6rem;pointer-events:none">€</span></div></div>
-<button id="ride-amount-return" type="button" class="primary">Démarrage</button>
+<div class="actions"><button id="ride-amount-finish" type="button" class="primary" hidden>Terminer la course</button>
+<button id="ride-amount-return" type="button">Retour à la course</button></div>
 </div></section>
 <section class="screen" id="payment" hidden><h2>Paiement</h2><div class="card">
 <p id="payment-route"></p>

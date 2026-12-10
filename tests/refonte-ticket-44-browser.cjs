@@ -86,14 +86,15 @@ c.plan({id:"airport-demo",kind:"reservation",from:"BRU",to:"BRU",placeRefs:{from
   assert.deepEqual(await p.evaluate(()=>calls.at(-1)),["search",ride.id,"Avenue de la Liberté 83, 1081 Bruxelles"]);
   await p.locator('[data-page=planning]').click();
   await p.locator('#course-list article').filter({hasText:"Vol démo"}).locator('summary').click();
-  await p.locator('#course-list article').filter({hasText:"Vol démo"}).getByRole('button',{name:'Charger',exact:true}).click();
+  await p.locator('#course-list article').filter({hasText:"Vol démo"}).getByRole('button',{name:'Naviguer vers la prise en charge',exact:true}).click();
   assert.deepEqual(await p.evaluate(()=>calls.at(-1)),["airport-demo",50.897276,4.479053]);
   await p.evaluate(()=>window.dispatchEvent(new CustomEvent("taxi-return-active-course",{detail:legs.at(-1)})));
-  assert.equal(await p.locator('#ride-next').innerText(),'Chargé');
+  assert.equal(await p.locator('#ride-next').innerText(),'Charger');
   await p.locator('#ride-next').click();await p.locator('#ride-next').click();
   assert.deepEqual(await p.evaluate(()=>calls.at(-1)),["airport-demo",50.8971906,4.4791818]);
   await p.evaluate(()=>window.dispatchEvent(new CustomEvent("taxi-return-active-course",{detail:legs.at(-1)})));
-  assert.equal(await p.locator('#ride-next').innerText(),"Terminer la course");
+  assert.ok(await p.locator("#ride-amount").isVisible());
+  assert.equal(await p.locator("#ride-amount-finish").innerText(),"Terminer la course");
   assert.equal((await state()).courses.find(x=>x.id==="airport-demo").status,"in_progress");
   assert.equal((await state()).ledger.length,0);
   assert.deepEqual(errors,[]);
