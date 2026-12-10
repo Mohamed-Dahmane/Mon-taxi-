@@ -16,10 +16,15 @@ public class TransportReceiptTest extends Activity {
        .put("driverNumber","EXCLUDED-DRIVER").put("business","EXCLUDED-COMPANY").put("vat","EXCLUDED-VAT");
    save("cash",same.put("reference","cash:TEST"),false);
    save("card",same.put("reference","CARD-TEST"),true);
+   same.put("layout","transport-taxi-v2").put("from","Thon Rogier\nAvenue du Boulevard, Brussels").put("to","Brussels Airport (BRU)\nZaventem");
+   save("modern-cash",same.put("reference","cash:TEST"),false);
+   save("modern-card",same.put("reference","CARD-TEST"),true);
+   same.remove("layout");
    StringBuilder address=new StringBuilder();for(int i=0;i<200;i++)address.append('W');
    save("corrected",same.put("reference","cash:TEST:rectif:1").put("originalReference","cash:TEST").put("originalAmountCents",6480)
        .put("amountCents",7640).put("correctionRevision",1).put("correctedAt","2026-12-12T10:01:00Z").put("refundCents",250)
        .put("from",address+" End pickup").put("to",address+" End dropoff").put("remark",address+" End note"),false);
+   save("modern-corrected",same.put("layout","transport-taxi-v2"),false);
    try(FileOutputStream ready=openFileOutput("ready",MODE_PRIVATE)){ready.write(1);}
   }catch(Exception e){throw new RuntimeException(e);}
  }

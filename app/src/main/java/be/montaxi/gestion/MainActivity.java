@@ -445,8 +445,12 @@ public class MainActivity extends Activity {
  private String sharePreviewToken,sharePreviewRaw;
  private byte[] sharePreviewBytes, sharePreviewPng;
  private boolean sharePreviewCard;
+ private static boolean isTransportTaxiReceipt(org.json.JSONObject receipt){
+  String layout=receipt.optString("layout");
+  return "transport-taxi-v1".equals(layout)||"transport-taxi-v2".equals(layout);
+ }
  private byte[] renderPaymentReceipt(org.json.JSONObject receipt,boolean card)throws Exception{
-  if("transport-taxi-v1".equals(receipt.optString("layout")))return TaxiTransportReceiptPdf.render(receipt,card);
+  if(isTransportTaxiReceipt(receipt))return TaxiTransportReceiptPdf.render(receipt,card);
   return card?TaxiCardReceiptPdf.render(receipt):TaxiCashReceiptPdf.render(receipt);
  }
  private void previewReceiptPdf(String token,String raw,boolean card){
@@ -719,7 +723,7 @@ public class MainActivity extends Activity {
   try{
    org.json.JSONObject r=new org.json.JSONObject(raw);
    pendingCashPdf=renderPaymentReceipt(r,card);
-   Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT);intent.addCategory(Intent.CATEGORY_OPENABLE);intent.setType("application/pdf");intent.putExtra(Intent.EXTRA_TITLE,"transport-taxi-v1".equals(r.optString("layout"))?"Transport-Taxi-Receipt.pdf":card?"Taximo-Transport-recu-carte.pdf":"Taximo-Transport-recu-especes.pdf");
+   Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT);intent.addCategory(Intent.CATEGORY_OPENABLE);intent.setType("application/pdf");intent.putExtra(Intent.EXTRA_TITLE,isTransportTaxiReceipt(r)?"Transport-Taxi-Receipt.pdf":card?"Taximo-Transport-recu-carte.pdf":"Taximo-Transport-recu-especes.pdf");
    startActivityForResult(intent,CASH_RECEIPT_PICK);
   }catch(Exception ex){pendingCashPdf=null;Toast.makeText(this,"Impossible de préparer le reçu PDF.",Toast.LENGTH_LONG).show();}
  }

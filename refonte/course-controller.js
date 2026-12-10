@@ -8,7 +8,7 @@ function create(core,sumupEvent,storage,options={}){
   function clone(value){return JSON.parse(JSON.stringify(value));}
   const get=id=>{const c=state.courses.find(c=>c.id===id);if(!c)throw Error("Course inconnue");return c};
   function commitNewReceipt(next,id){
-    commit(options.transportTaxiReceipt?{...next,courses:next.courses.map(c=>c.id===id?{...c,paymentReceiptLayout:"transport-taxi-v1"}:c)}:next);
+    commit(options.transportTaxiReceipt?{...next,courses:next.courses.map(c=>c.id===id?{...c,paymentReceiptLayout:"transport-taxi-v2"}:c)}:next);
   }
   function apply(id,event){
     const next=core.apply(state,id,event);

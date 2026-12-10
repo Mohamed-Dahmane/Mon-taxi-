@@ -7,15 +7,19 @@ function pending(t,id){t.plan({id,client:id,...base});t.load(id);t.start(id);t.f
 pending(original,"legacy-cash");original.cash("legacy-cash",6480);
 original.setReceiptProfile({driverNumber:"PROTECTED-LEGACY",enabled:true,strokes:[[[10,20],[30,40]]]});
 for(const id of ["modern-cash","modern-card","modern-recovery"])pending(original,id);
-const changed=create({load:()=>original.snapshot(),save:()=>{}},{transportTaxiReceipt:true});
+pending(original,"previous-model-cash");original.cash("previous-model-cash",6480);
+const before=original.snapshot();
+before.courses.find(x=>x.id==="previous-model-cash").paymentReceiptLayout="transport-taxi-v1";
+const changed=create({load:()=>before,save:()=>{}},{transportTaxiReceipt:true});
 changed.cash("modern-cash",6480,100);
 changed.beginSumUp("modern-card",6480,"test-card");
 changed.receiveSumUp("modern-card",{status:"success",transactionCode:"CARD-FIXTURE",attemptId:"test-card",amountCents:6480,currency:"EUR",verifiedBy:"sumup_transactions_api",paidAt:"2026-12-10T23:10:00Z"});
 changed.associateSumUp("modern-recovery",6480,0,"CARD-RECOVERY","2026-12-10T23:10:00Z");
 const fixture=changed.snapshot(),byId=id=>fixture.courses.find(x=>x.id===id);
 assert.equal(byId("legacy-cash").paymentReceiptLayout,undefined);
-for(const id of ["modern-cash","modern-card","modern-recovery"])assert.equal(byId(id).paymentReceiptLayout,"transport-taxi-v1");
-assert.deepEqual(fixture.ledger.map(p=>[p.courseId,p.method,p.amountCents]),[["legacy-cash","cash",6480],["modern-cash","cash",6480],["modern-card","sumup",6480],["modern-recovery","sumup",6480]]);
+for(const id of ["modern-cash","modern-card","modern-recovery"])assert.equal(byId(id).paymentReceiptLayout,"transport-taxi-v2");
+assert.equal(byId("previous-model-cash").paymentReceiptLayout,"transport-taxi-v1");
+assert.deepEqual(fixture.ledger.map(p=>[p.courseId,p.method,p.amountCents]),[["legacy-cash","cash",6480],["previous-model-cash","cash",6480],["modern-cash","cash",6480],["modern-card","sumup",6480],["modern-recovery","sumup",6480]]);
 assert.deepEqual(core.readBackup(changed.backup()),fixture);
 const pixel="iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aVJkAAAAASUVORK5CYII=";
 (async()=>{
@@ -44,18 +48,20 @@ const pixel="iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwM
   },{fixture,pixel});
   const p=await ctx.newPage(),errors=[];p.setDefaultTimeout(7500);p.on("pageerror",err=>errors.push(err.message));
   await p.goto("http://receipt.test/");await p.locator("#menu-toggle").click();await p.locator("#main-menu summary").filter({hasText:"Historique"}).click();await p.locator('#main-menu [data-go="archives"]').click();
-  for(const [id,card,legacy] of [["legacy-cash",false,true],["modern-cash",false,false],["modern-card",true,false]]){
+  for(const [id,card,layout] of [["legacy-cash",false,undefined],["previous-model-cash",false,"transport-taxi-v1"],["modern-cash",false,"transport-taxi-v2"],["modern-card",true,"transport-taxi-v2"]]){
    await p.evaluate(()=>{window.receiptCalls.length=0;});
    await p.locator('[data-receipt-course="'+id+'"]').click();await p.locator("#receipt-pdf-preview").waitFor();
    const preview=(await p.evaluate(()=>window.receiptCalls))[0],payload=JSON.parse(preview.raw);
    assert.equal(preview.card,card);
-   assert.equal(payload.layout,legacy?undefined:"transport-taxi-v1");
+   assert.equal(payload.layout,layout);
    assert.equal(payload.amountCents,6480);
-   if(!legacy){
+   if(layout){
     assert.deepEqual([payload.from,payload.to],[base.from,base.to]);
     const summary=await p.locator("#receipt-summary").textContent();
-    assert.match(summary,/TRANSPORT TAXI[\s\S]*PICK-UP ADDRESS[\s\S]*DESTINATION ADDRESS[\s\S]*TOTAL PAID/);
-    assert.match(summary,new RegExp("PAYMENT METHOD · "+(card?"CARD":"CASH")+" · PAID"));
+    assert.match(summary,/TRANSPORT TAXI[\s\S]*PICK-UP[\s\S]*DESTINATION[\s\S]*TOTAL PAID/);
+    const modern=layout==="transport-taxi-v2";
+    assert.match(summary,new RegExp("PAYMENT METHOD · "+(modern?(card?"Card":"Cash"):(card?"CARD":"CASH")+" · PAID")));
+    assert.equal(summary.includes("BRUSSELS · BELGIUM"),!modern);
     assert.doesNotMatch(summary,/Taximo|PROTECTED-LEGACY|\b[0-9]{2}:[0-9]{2}\b/i);
     assert.match(await p.locator("#receipt-privacy").textContent(),/ne remplace ni le ticket réglementaire/);
     if(card)assert.equal(await p.locator("#receipt-date").getAttribute("aria-label"),"FRIDAY, 11 December 2026");

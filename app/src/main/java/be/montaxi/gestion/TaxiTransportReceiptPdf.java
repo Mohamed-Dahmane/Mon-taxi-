@@ -82,6 +82,79 @@ final class TaxiTransportReceiptPdf {
   });
   wrap(address.isEmpty()?"—":address,12,true,false,INK);
  }
+ // 2276: a single layout for both methods. Keep 2275 PDF reprints unchanged.
+ private void at(String value,int size,boolean bold,int color,float x,float baseline,boolean right){
+  items.add(c->{configure(size,bold,color,right?Paint.Align.RIGHT:Paint.Align.LEFT);
+   c.drawText(value,x,baseline,paint);});
+ }
+ private void modernRule(float baseline,int color,float weight){
+  items.add(c->{paint.setColor(color);c.drawRect(16,baseline,WIDTH-16,baseline+weight,paint);});
+ }
+ private void modernWrap(String value,int font,boolean bold,int color,int x,int leading){
+  for(String paragraph:value.split("\\R",-1)){
+   String remaining=paragraph.trim();
+   while(!remaining.isEmpty()){
+    configure(font,bold,color,Paint.Align.LEFT);
+    int end=paint.breakText(remaining,true,WIDTH-16-x,null);
+    if(end<remaining.length()){
+     int space=remaining.lastIndexOf(' ',end);
+     if(space>0)end=space;
+     else if(end>0&&Character.isHighSurrogate(remaining.charAt(end-1)))end--;
+    }
+    if(end==0)end=Character.charCount(remaining.codePointAt(0));
+    at(remaining.substring(0,end),font,bold,color,x,y+=leading,false);
+    remaining=remaining.substring(end).trim();
+   }
+  }
+ }
+ private byte[] modern(JSONObject row,boolean card,String ref,int amount,int refund,int revision,String original,String note)throws Exception{
+  final int left=16,right=WIDTH-16,routeX=32,gray=0xff4b4b4b;
+  at("TRANSPORT TAXI",18,true,INK,left,32,false);
+  at(revision>0?"CORRECTED PAYMENT RECEIPT":"PAYMENT RECEIPT",8,true,gray,left,49,false);
+  modernRule(60,INK,.9f);
+  String stamp=date(row.getString("paidAt")),number="No. "+ref;
+  at(stamp,9,false,INK,left,80,false);
+  configure(9,false,INK,Paint.Align.LEFT);
+  float stampWidth=paint.measureText(stamp);
+  configure(8,false,gray,Paint.Align.LEFT);
+  y=80;
+  if(stampWidth+12+paint.measureText(number)<=right-left)at(number,8,false,gray,right,y,true);
+  else modernWrap(number,8,false,gray,left,12);
+  float pickup=y+30;
+  at("PICK-UP",8,true,gray,routeX,pickup,false);
+  y=pickup;
+  String from=field(row,"from",250),to=field(row,"to",250);
+  modernWrap(from.isEmpty()?"—":from,11,true,INK,routeX,15);
+  float destination=Math.max(y+22,pickup+50);
+  at("DESTINATION",8,true,gray,routeX,destination,false);
+  items.add(c->{float x=19.5f,a=pickup-2,b=destination-2;
+   paint.setColor(gray);c.drawRect(x-.4f,a+4,x+.4f,b-4,paint);
+   paint.setColor(INK);c.drawCircle(x,a,3,paint);c.drawCircle(x,b,3,paint);
+   paint.setColor(Color.WHITE);c.drawCircle(x,b,2,paint);});
+  y=destination;
+  modernWrap(to.isEmpty()?"—":to,11,true,INK,routeX,15);
+  y=Math.max(y+18,destination+46);
+  modernRule(y,INK,1.1f);
+  at("TOTAL PAID",8,true,INK,left,y+22,false);
+  at(money(amount),30,true,INK,right,y+44,true);
+  y+=65;
+  at("PAYMENT METHOD",8,true,gray,left,y,false);
+  at(card?"Card":"Cash",9,true,INK,right,y,true);
+  if(revision>0){
+   y+=6;
+   modernWrap("Original receipt: "+original,8,false,gray,left,12);
+   modernWrap("Original total: "+money(row.getInt("originalAmountCents")),9,false,INK,left,13);
+   modernWrap("Corrected on "+date(row.getString("correctedAt")),8,false,gray,left,12);
+  }
+  if(refund>0)modernWrap("Refund recorded: "+money(refund),9,true,INK,left,14);
+  if(row.optBoolean("tipIncluded",false))modernWrap("Tip included",8,false,gray,left,12);
+  if(!note.isEmpty())modernWrap("Note: "+note,9,false,INK,left,13);
+  y+=13;modernRule(y,0xffb5b5b5,.65f);
+  at("Supplementary payment receipt.",8,false,gray,left,y+17,false);
+  at("Not a taxi-meter ticket or VAT invoice.",8,false,gray,left,y+29,false);
+  y+=53;
+  return pdf();
+ }
  static byte[] render(JSONObject row,boolean card)throws Exception{
   String ref=field(row,"reference",160);
   if(card?!ref.matches("[A-Za-z0-9_-]{1,128}"):!ref.startsWith("cash:"))throw new IOException("Invalid payment reference");
@@ -90,6 +163,7 @@ final class TaxiTransportReceiptPdf {
   if(amount<=0||refund<0||refund>amount||revision<0||revision>100||revision>0&&(card||!original.startsWith("cash:")||
       !ref.equals(original+":rectif:"+revision)||row.optInt("originalAmountCents",0)<=0))throw new IOException("Invalid payment details");
   TaxiTransportReceiptPdf ticket=new TaxiTransportReceiptPdf();
+  if("transport-taxi-v2".equals(row.optString("layout")))return ticket.modern(row,card,ref,amount,refund,revision,original,note);
   ticket.rule(4,true,false);
   ticket.text("T R A N S P O R T",11,false,true,INK,25);
   ticket.text("T A X I",32,true,true,INK,31);
