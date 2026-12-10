@@ -59,7 +59,7 @@ const initial=app.snapshot();
   assert.equal(await currentTab(),"Charger");
   assert.equal((await course("personal")).paymentDraftCents,4500);
   assert.deepEqual(await p.evaluate(()=>({waze,pay})),{waze:[],pay:baselinePay});
-  await p.locator("#ride-confirm-loaded").click();
+  await p.locator("#ride-confirm-loaded").click();await p.locator("#ride-next").click();
   assert.equal((await course("personal")).status,"loaded");
   assert.equal(await next.innerText(),"Démarrer la course");
   assert.equal(await currentTab(),"Démarrage");

@@ -910,6 +910,7 @@ function refreshCourseContacts(kind,applyDefault=false){
  const select=$(kind+'-contact'),{contacts,preferred}=contactOptionsFor(state,hotel,$(kind+"-time")?.value);
  selectOptions(select,contactDisplayRows(contacts),"Aucun",applyDefault?preferred:select.value);
  const wrapper=$(kind+"-contact-field");if(wrapper)wrapper.hidden=!hotel;
+ if(kind==="reservation")syncReservationOrderer();
 }
 function linkCourseHotel(form){
  const {direction,from,to,hotelId,contactId}=form.elements;
@@ -947,6 +948,50 @@ for(const kind of ["reservation","direct"]){
  const update=()=>{let cents;try{cents=entryCents(price.value);}catch{return indicator.replaceChildren();} indicator.replaceChildren(...(cents>0?[fixedPriceBadge(cents)]:[]));};
  price.addEventListener("input",update);price.addEventListener("change",update);form.addEventListener("reset",()=>setTimeout(update,0));
 }
+const reservationOrderer=$("reservation-orderer-driver"),reservationOrdererForm=reservationOrderer.form;
+const useHotelOrderer=$("reservation-use-hotel-orderer"),quickOrderer=$("reservation-quick-orderer");
+const quickOrdererSearch=$("reservation-quick-orderer-search"),quickOrdererResults=$("reservation-quick-orderer-results");
+const reservationOrdererMode=reservationOrdererForm.elements.hotelOrdererMode;
+function setReservationOrderer(id,notify=true){
+ selectOptions(reservationOrderer,controller.snapshot().drivers,"Contact hôtel / saisie libre",id);
+ reservationOrderer.dispatchEvent(new Event("change",{bubbles:notify}));
+}
+function syncReservationOrderer(){
+ const hotel=!!$("reservation-hotel").value;
+ useHotelOrderer.checked=reservationOrdererMode.value!=="directory";
+ quickOrderer.hidden=!hotel||useHotelOrderer.checked;
+ $("reservation-orderer-options").hidden=hotel;
+ quickOrdererSearch.setCustomValidity(!quickOrderer.hidden&&!reservationOrderer.value?"Choisis un chauffeur dans les résultats.":"");
+ if(quickOrderer.hidden)quickOrdererResults.replaceChildren();
+}
+function renderQuickOrderer(){
+ const query=quickOrdererSearch.value.trim();
+ const count=showPersonSuggestions(quickOrdererResults,query,controller.snapshot().drivers,driver=>{
+  quickOrdererSearch.value=driver.name;quickOrdererResults.replaceChildren();
+  $("reservation-quick-orderer-choice").textContent=driver.phone?"Téléphone : "+driver.phone:"Aucun numéro dans le répertoire";
+  setReservationOrderer(driver.id);closeAddressKeyboard(quickOrdererSearch);
+ });
+ if(query&&!count)$("reservation-quick-orderer-choice").textContent="Aucun chauffeur correspondant.";
+}
+useHotelOrderer.addEventListener("change",()=>{
+ reservationOrdererMode.value=useHotelOrderer.checked?"hotel":"directory";
+ quickOrdererSearch.value="";quickOrdererResults.replaceChildren();$("reservation-quick-orderer-choice").textContent="";
+ setReservationOrderer("");
+ if(!quickOrderer.hidden)quickOrdererSearch.focus();
+});
+quickOrdererSearch.addEventListener("input",()=>{
+ $("reservation-quick-orderer-choice").textContent="";
+ if(reservationOrderer.value)setReservationOrderer("");
+ syncReservationOrderer();renderQuickOrderer();
+});
+$("reservation-contact").addEventListener("change",syncReservationOrderer);
+reservationOrderer.addEventListener("change",syncReservationOrderer);
+reservationOrderer.addEventListener("chauffeur-options",syncReservationOrderer);
+reservationOrdererForm.addEventListener("reset",()=>setTimeout(()=>{
+ quickOrdererSearch.value="";quickOrdererResults.replaceChildren();$("reservation-quick-orderer-choice").textContent="";
+ reservationOrdererMode.value="hotel";
+ setReservationOrderer("",false);syncReservationOrderer();
+},0));
 const reservationOptions=$("reservation-options"),optionsButton=$("reservation-options-open");
 optionsButton.onclick=()=>{reservationOptions.open=!reservationOptions.open;optionsButton.setAttribute("aria-expanded",String(reservationOptions.open));if(reservationOptions.open)reservationOptions.scrollIntoView({block:"start"});};
 reservationOptions.addEventListener("toggle",()=>optionsButton.setAttribute("aria-expanded",String(reservationOptions.open)));
@@ -2125,6 +2170,14 @@ function launchWaze(c){
   window.TaxiContacts.navigateWazeLuxembourg(c.id);
  }else window.TaxiContacts.navigateWaze(c.id,address);
 }
+function choosePickupOnSite(c){
+ if(!personalPickup(c)||!c.from||c.cancelledAt||c.unpaidExplicit)throw Error("Prise en charge indisponible.");
+ pickupReady.add(wazeArrivalLeg(c)+"|"+c.id);
+ selected=c.id;
+ $("amount").value=c.paymentDraftCents?(c.paymentDraftCents/100).toFixed(2).replace(".",","):"";
+ show("ride");
+ $("ride-next").focus({preventScroll:true});
+}
 function openPickupFromPlanning(c){
  if(c.driverIsMe===false&&c.driverId||!c.from||isPickupReady(c)){
   if(personalPickup(c)){selected=c.id;loadFromPlanning(c,()=>show("ride"));}
@@ -2817,7 +2870,12 @@ function card(c,archived=false,planningDate=null){
   const load=document.createElement("button");load.type="button";load.className="primary";load.textContent=pickupActionLabel(c);
   if(personalPickup(c)&&c.from&&!isPickupReady(c))load.dataset.planningWaze=c.id;
   load.onclick=()=>safe(()=>openPickupFromPlanning(c));
-  if(assign){
+  if(personalPickup(c)&&c.from&&!isPickupReady(c)){
+   const choices=document.createElement("div");choices.className="pickup-opening-actions";
+   const onSite=document.createElement("button");onSite.type="button";onSite.textContent="Déjà sur place";
+   onSite.onclick=()=>safe(()=>{const live=controller.snapshot().courses.find(x=>x.id===c.id);if(live)choosePickupOnSite(live);});
+   choices.append(load,onSite);if(assign)choices.append(assign);box.append(choices);
+  }else if(assign){
    const actions=document.createElement("div");actions.className="grid course-planning-actions";
    actions.append(load,assign);box.append(actions);
   }else box.append(load);
@@ -3188,6 +3246,7 @@ function show(id,rideSubview){
    const loadedReady=c.status==="planned"&&isPickupReady(c);
    if(loadedReady&&!personalPickup(c)&&!(c.driverIsMe===false&&c.driverId))$("ride-next").textContent="Chargé";
    $("ride-confirm-loaded").hidden=!(c.status==="planned"&&c.from&&!(c.driverIsMe===false&&c.driverId)&&!loadedReady);
+   $("ride-confirm-loaded").textContent=personalPickup(c)?"Déjà sur place":"Déjà sur place · confirmer le chargement";
    $('waze-reopen').hidden=!(c.status==="planned"&&c.from&&!personalPickup(c)||c.status==="in_progress"&&target(c));$('waze-reopen').textContent=c.status==="planned"?"Charger · Waze":"Ouvrir Waze";
    $('waze-overlay').hidden=!["planned","loaded","in_progress"].includes(c.status);$('change-destination').hidden=c.status!=="in_progress";
   }else {
@@ -3261,6 +3320,7 @@ window.taxiSystemNavigateBack=function(nativeKeyboardHandled=false){
  if($("saved-place-waze").open){$("saved-place-waze").close();return true;}
  if($("saved-place-editor").open){$("saved-place-editor").close();return true;}
  if(courseCalendar.open){courseCalendar.close();return true;}
+ if(reservationFavoriteDialog.open){reservationFavoriteDialog.close();return true;}
  if(driverPriorityDialog.open){driverPriorityDialog.close();return true;}
  const driverPicker=document.querySelector(".course-driver-picker[open]");
  if(driverPicker){driverPicker.close();return true;}
@@ -3324,6 +3384,11 @@ function readPlannedCourse(form){
  normalizeCourseTime(form.elements.time);
  if(!form.reportValidity())return null;
  const fields=Object.fromEntries(new FormData(form)),now=new Date(),kind=fields.orderKind||form.dataset.kind;
+ if(form===reservationOrdererForm&&fields.hotelId){
+  // The hotel stays on the course; the directory choice only overrides its commission recipient.
+  if(fields.hotelOrdererMode==="directory"&&!fields.ordererDriverId)throw Error("Choisis un chauffeur du répertoire comme apporteur.");
+  if(fields.hotelOrdererMode!=="directory")fields.ordererDriverId=fields.orderer=fields.ordererPhone="";
+ }
  const from=String(fields.from||"").trim(),to=String(fields.to||"").trim();
  if(!fields.orderKind&&kind!=="reservation"&&(!from||!to))throw Error("Renseigne le départ et la destination.");
  const currentDay=localDate(now),currentTime=localTime(now);
@@ -3445,7 +3510,10 @@ document.addEventListener("click",e=>{
   persistRideAmount();
   controller.finish(c.id);show("payment");
  });return;}
- if(b.id==="ride-confirm-loaded"){safe(()=>{const c=current();if(c?.status==="planned")loadFromPlanning(c,()=>show("ride"));});return;}
+ if(b.id==="ride-confirm-loaded"){safe(()=>{
+  const c=current();if($("ride").hidden||b.hidden||c?.status!=="planned")return;
+  if(personalPickup(c))choosePickupOnSite(c);else loadFromPlanning(c,()=>show("ride"));
+ });return;}
  if(b.id==="ride-next"){safe(()=>{
   const c=current();if(!c)throw Error("Course inconnue");
   if(c.status==="planned"){
@@ -3899,6 +3967,88 @@ function favoriteAddressRows(state){
  for(const old of state.personalPlaces||[])if(!seen.has(placeModel.locationKey(old.label)))rows.push({label:old.label,address:"",googleId:old.id,...(old.gps?{pickup:old.gps}:{})});
  return rows;
 }
+const reservationFavoriteKey=storeKey+":reservation-favorites";
+const reservationFavoriteModes=[["relevance","Pertinence"],["az","A → Z"],["za","Z → A"]];
+const reservationFavoriteCollator=new Intl.Collator("fr-BE",{sensitivity:"base",numeric:true});
+const reservationFavoriteId=place=>place.id?"saved:"+place.id:"legacy:"+place.googleId;
+function loadReservationFavorites(){
+ try{
+  const prefs=JSON.parse(localStorage.getItem(reservationFavoriteKey)||"{}");
+  if(!prefs||typeof prefs!=="object")throw Error();
+  return {mode:reservationFavoriteModes.some(([key])=>key===prefs.mode)?prefs.mode:"relevance",
+   order:Array.isArray(prefs.order)?prefs.order.filter(id=>typeof id==="string"):[],
+   hidden:Array.isArray(prefs.hidden)?prefs.hidden.filter(id=>typeof id==="string"):[]};
+ }catch(_){return {mode:"relevance",order:[],hidden:[]};}
+}
+function sortReservationFavorites(rows,state,prefs){
+ const ranks=new Map(prefs.order.map((id,i)=>[id,i]));
+ const frequency=placeChoiceFrequency(state.courses);
+ const relevance=place=>Math.max(...[placeModel.savedPlaceRef(place,true),placeModel.savedPlaceRef(place,false),place.googleId].map(ref=>frequency.get(ref)||0));
+ return rows.filter(place=>!prefs.hidden.includes(reservationFavoriteId(place))).sort((a,b)=>{
+  const alphabetical=reservationFavoriteCollator.compare(a.label,b.label);
+  if(prefs.mode!=="relevance")return prefs.mode==="za"?-alphabetical:alphabetical;
+  return (ranks.get(reservationFavoriteId(a))??Infinity)-(ranks.get(reservationFavoriteId(b))??Infinity)||relevance(b)-relevance(a)||alphabetical;
+ });
+}
+const reservationFavoriteDialog=$("reservation-favorite-actions");
+let reservationFavoriteAction=null;
+$("reservation-favorite-cancel").onclick=()=>reservationFavoriteDialog.close();
+for(const [id,delta] of [["reservation-favorite-up",-1],["reservation-favorite-down",1],["reservation-favorite-remove",0]]){
+ $(id).onclick=()=>safe(()=>{
+  if(!reservationFavoriteAction)return;
+  const {place,rows,render}=reservationFavoriteAction,prefs=loadReservationFavorites();
+  const key=reservationFavoriteId(place);
+  if(delta===0){
+   prefs.hidden=[...new Set([...prefs.hidden,key])];
+   prefs.order=prefs.order.filter(id=>id!==key);
+  }else{
+   const ids=rows.map(reservationFavoriteId),from=ids.indexOf(key),to=from+delta;
+   if(from<0||to<0||to>=ids.length)return;
+   [ids[from],ids[to]]=[ids[to],ids[from]];
+   prefs.mode="relevance";prefs.order=ids;
+  }
+  localStorage.setItem(reservationFavoriteKey,JSON.stringify(prefs));
+  reservationFavoriteDialog.close();
+  render(delta===0?null:key);
+  if(delta===0)message("Favori retiré de la réservation. Le lieu reste dans Mes lieux.");
+ });
+}
+function openReservationFavoriteActions(place,rows,render){
+ if(reservationFavoriteDialog.open)return;
+ const index=rows.findIndex(row=>reservationFavoriteId(row)===reservationFavoriteId(place));
+ if(index<0)return;
+ reservationFavoriteAction={place,rows,render};
+ $("reservation-favorite-title").textContent=place.label;
+ $("reservation-favorite-up").disabled=index===0;
+ $("reservation-favorite-down").disabled=index===rows.length-1;
+ reservationFavoriteDialog.showModal();
+}
+function onFavoriteHold(button,open){
+ let start=null;
+ button.setAttribute("aria-description","Appui long pour déplacer ou retirer");
+ button.addEventListener("pointerdown",e=>{start=e.isPrimary&&e.button===0?{id:e.pointerId,x:e.clientX,y:e.clientY,time:performance.now()}:null;});
+ button.addEventListener("pointermove",e=>{if(start?.id===e.pointerId&&Math.hypot(e.clientX-start.x,e.clientY-start.y)>10)start=null;});
+ for(const type of ["pointercancel","pointerleave"])button.addEventListener(type,()=>{start=null;});
+ button.addEventListener("pointerup",e=>{
+  const held=start?.id===e.pointerId&&performance.now()-start.time>=500;
+  start=null;
+  if(!held)return;
+  // Do not let the click from this same gesture select a place or a dialog action.
+  const cleanup=()=>{document.removeEventListener("click",suppress,true);document.removeEventListener("pointerdown",cleanup,true);};
+  const suppress=event=>{cleanup();event.preventDefault();event.stopPropagation();};
+  document.addEventListener("click",suppress,true);
+  document.addEventListener("pointerdown",cleanup,{once:true,capture:true});
+  setTimeout(cleanup,400);
+  open();
+ });
+ button.addEventListener("contextmenu",e=>{
+  e.preventDefault();
+  if(!start)open();
+ });
+ button.addEventListener("keydown",e=>{
+  if(e.key==="ContextMenu"||(e.shiftKey&&e.key==="F10")){e.preventDefault();open();}
+ });
+}
 function addressWordsMatch(query,label){
  const text=placeModel.locationKey(label);
  return placeModel.locationKey(query).split(" ").every(part=>text.includes(part));
@@ -4125,11 +4275,26 @@ function attachAddressSuggestions(field){
  star.setAttribute("aria-pressed","false");
  const row=document.createElement("div");row.className="address-choice-row";field.before(row);row.append(field,star);
  const favorites=document.createElement("div");favorites.className="address-favorites";favorites.hidden=true;row.after(favorites);
+ const reservationFavoriteField=field.id==="reservation-from"||field.id==="reservation-to";
+ const manageFavorites=()=>reservationFavoriteField&&field.form.elements.orderKind?.value==="reservation";
+ if(reservationFavoriteField)field.form.elements.orderKind?.addEventListener("change",()=>setMode(false));
+ let favoritesQuery="";
  const save=document.createElement("button");save.type="button";save.textContent="Ajouter ce lieu aux favoris";save.dataset.personalPlaceRename="true";
  save.addEventListener("click",()=>{
   const text=field.value.trim(),ref=fieldPlaceRef(field);
   if(!text){message("Saisis d’abord un lieu ou une adresse.",true);return;}
   const state=controller.snapshot(),existing=(state.savedPlaces||[]).find(r=>r.googleId&&r.googleId===ref||placeModel.locationKey(r.label)===placeModel.locationKey(text));
+  if(manageFavorites()){
+   const prefs=loadReservationFavorites();
+   const known=existing||favoriteAddressRows(state).find(place=>place.googleId&&place.googleId===ref||
+    placeModel.locationKey(place.label)===placeModel.locationKey(text));
+   if(known&&prefs.hidden.includes(reservationFavoriteId(known))){
+    prefs.hidden=prefs.hidden.filter(id=>id!==reservationFavoriteId(known));
+    localStorage.setItem(reservationFavoriteKey,JSON.stringify(prefs));
+    renderFavorites(favoritesQuery);message("Lieu rétabli dans les favoris.");
+    return;
+   }
+  }
   const coords=placeModel.parseSavedPlaceRef(ref),hotel=courseHotelFromField(field,state);
   setMode(false);
   openSavedPlace(existing||{label:text.slice(0,160),address:ref?"":text,hotelId:hotel?.id||null,...(coords?{point:coords}:ref?{googleId:ref}:{})},field);
@@ -4140,9 +4305,27 @@ function attachAddressSuggestions(field){
   favorites.replaceChildren();
   if(open)renderFavorites(fieldPlaceRef(field)||fieldPlaceMetadata.has(field)?"":field.value);
  }
- function renderFavorites(query){
-  const state=controller.snapshot(),rows=favoriteAddressRows(state).filter(row=>addressWordsMatch(query,favoriteSearchText(row,state)));
+ function renderFavorites(query,focusKey=null){
+  favoritesQuery=query;
+  const state=controller.snapshot(),all=favoriteAddressRows(state),managed=manageFavorites();
+  const prefs=managed?loadReservationFavorites():null;
+  const sorted=managed?sortReservationFavorites(all,state,prefs):all;
+  const rows=sorted.filter(row=>addressWordsMatch(query,favoriteSearchText(row,state)));
   favorites.replaceChildren();
+  if(managed){
+   const tools=document.createElement("div"),sort=document.createElement("select"),label=document.createElement("label");
+   tools.className="reservation-favorite-tools";sort.setAttribute("aria-label","Trier les favoris");
+   for(const [key,name] of reservationFavoriteModes)sort.add(new Option(name,key));
+   sort.value=prefs.mode;
+   sort.onchange=()=>safe(()=>{
+    localStorage.setItem(reservationFavoriteKey,JSON.stringify({...loadReservationFavorites(),mode:sort.value}));
+    renderFavorites(favoritesQuery);favorites.querySelector("select").focus();
+   });
+   label.append(document.createTextNode("Tri "),sort);tools.append(label);
+   const hint=document.createElement("small");hint.textContent="Appui long pour déplacer ou retirer";tools.append(hint);
+   favorites.append(tools);
+  }
+  let target=null;
   for(const place of rows){
    const b=document.createElement("button");b.type="button";b.dataset.placeSource="saved";b.textContent=place.label;
    // Keep the text field stable until the explicit selection, even with the IME open.
@@ -4152,6 +4335,8 @@ function attachAddressSuggestions(field){
     setMode(false);
     if(acceptSavedPlace(field,place)){closeSuggestions?.();closeAddressKeyboard(field);}
    };
+   if(managed)onFavoriteHold(b,()=>openReservationFavoriteActions(place,sorted,key=>renderFavorites(favoritesQuery,key)));
+   if(focusKey&&reservationFavoriteId(place)===focusKey)target=b;
    favorites.append(b);
   }
   if(!rows.length){
@@ -4160,6 +4345,7 @@ function attachAddressSuggestions(field){
    favorites.append(status);
   }
   if(field.value.trim())favorites.append(save);
+  target?.focus({preventScroll:true});
  }
  star.onclick=()=>{
   const open=favorites.hidden;
@@ -4278,6 +4464,7 @@ function saveCourseDraft(form){
 }
 function clearCourseDraft(form){localStorage.removeItem(draftKey(form));}
 function readDraftStops(form){return [...form.querySelectorAll("[data-stop-address]")].map(x=>x.value.trim()).filter(Boolean);}
+refreshCourseDirectory(); // Populate the directory IDs before restoring form drafts.
 for(const form of draftForms){
  const list=document.createElement("div"),add=document.createElement("button");list.className="stop-list";
  add.type="button";add.textContent="+ Ajouter un arrêt";
@@ -4293,7 +4480,16 @@ for(const form of draftForms){
  if(raw){try{const values=JSON.parse(raw);if(form.dataset.kind&&values.commissionMode===undefined){values.commissionMode="manual";if(typeof values.commission==="string"&&/^\d+[,.]00$/.test(values.commission))values.commission=values.commission.split(/[,.]/)[0];}if(Array.isArray(values.stops)){values.stops.filter(x=>typeof x==="string").forEach(addRow);if(form.dataset.kind==="reservation"&&list.children.length)form.querySelector("details").open=true;}for(const [name,value] of Object.entries(values)){
  const field=form.elements.namedItem(name);
  if(field&&typeof value==="string"){if(name==="commissionPayment")field.checked=value==="on-site";else field.value=value;if(name==="hotelId")field.dispatchEvent(new Event("change",{bubbles:true}));}
- }restoreFormPlaceRefs(form,values.placeRefs);}catch(e){message("Brouillon non récupéré : "+e.message,true);}}
+ }restoreFormPlaceRefs(form,values.placeRefs);
+ if(form===reservationOrdererForm){
+  const driver=controller.snapshot().drivers.find(row=>row.id===reservationOrderer.value);
+  if(values.hotelOrdererMode===undefined&&driver)reservationOrdererMode.value="directory";
+  if(driver&&reservationOrdererMode.value==="directory"){
+   quickOrdererSearch.value=driver.name;$("reservation-quick-orderer-choice").textContent=driver.phone?"Téléphone : "+driver.phone:"Aucun numéro dans le répertoire";
+  }
+  syncReservationOrderer();
+ }
+ }catch(e){message("Brouillon non récupéré : "+e.message,true);}}
  if(form.dataset.kind){
   renderCourseDateButton(form.elements.date);
   const kind=form.dataset.kind,amount=form.elements.namedItem("commission"),mode=form.elements.namedItem("commissionMode"),reset=$(kind+"-commission-default");

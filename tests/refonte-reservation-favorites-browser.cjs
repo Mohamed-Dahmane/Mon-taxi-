@@ -1,0 +1,80 @@
+"use strict";
+const assert=require("node:assert/strict"),fs=require("node:fs"),{chromium}=require("playwright");
+const core=require("../refonte/clean-core"),create=require("../refonte/course-controller");
+const c=create(),gps={latitude:50.8471,longitude:4.3522};
+c.saveSavedPlace({id:"alpha",label:"Éclat",address:"Rue Éclat 1",point:{latitude:50.8501,longitude:4.3541}});
+c.saveSavedPlace({id:"beta",label:"Hôtel Central",address:"Rue Centrale 1",point:{latitude:50.8458,longitude:4.3544}});
+c.saveSavedPlace({id:"zulu",label:"Zèbre",address:"Rue Zèbre 1",point:gps});
+for(let i=0;i<2;i++)c.plan({id:"known-"+i,kind:"reservation",from:"Rue du Départ 1",to:"Zèbre",placeRefs:{from:null,to:core.savedPlaceRef({point:gps},false)}});
+const stateKey="mon-taxi-android-refonte:v1";
+(async()=>{
+ const browser=await chromium.launch();
+ try{for(const width of require("./refonte-browser-widths.cjs")){
+  const ctx=await browser.newContext({isMobile:true,viewport:{width,height:780},hasTouch:true,timezoneId:"Europe/Brussels"});
+  await ctx.route("**/*",r=>{
+   const u=new URL(r.request().url()),file=u.pathname.slice(1)||"interface.html";
+   if(u.origin!=="http://taxi.test")return r.abort();
+   if(file==="app/mercedes-foreground.webp")return r.fulfill({contentType:"image/webp",body:fs.readFileSync(file)});
+   if(!["interface.html","clean-core.js","course-controller.js","sumup-course-payment.js","course-ui.js"].includes(file))return r.abort();
+   return r.fulfill({contentType:file.endsWith(".js")?"application/javascript":"text/html",body:fs.readFileSync("refonte/"+file)});
+  });
+  await ctx.addInitScript(({key,state})=>{
+   if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({version:1,state}));
+  },{key:stateKey,state:c.snapshot()});
+  const p=await ctx.newPage(),errors=[];p.setDefaultTimeout(7500);p.on("pageerror",e=>errors.push(e.message));
+  const cdp=await ctx.newCDPSession(p);
+  const openReservation=async()=>p.locator('#home [data-go=reservation]').click();
+  const panel=name=>p.locator(`#reservation input[name=${name}]`).locator("xpath=../following-sibling::div[contains(@class,'address-favorites')]");
+  const star=name=>p.locator(`#reservation [data-favorite-toggle=${name}]`);
+  const sort=name=>panel(name).getByRole("combobox",{name:"Trier les favoris"});
+  const names=name=>panel(name).locator('button[data-place-source=saved]').allTextContents();
+  async function hold(button){
+   await button.scrollIntoViewIfNeeded();
+   const box=await button.boundingBox();
+   await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x:box.x+box.width/2,y:box.y+box.height/2}]});
+   await p.waitForTimeout(600);
+   await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+   await p.locator("#reservation-favorite-actions").waitFor();
+  }
+  await p.goto("http://taxi.test/");
+  await openReservation();
+  await star("from").click();
+  assert.equal(await sort("from").inputValue(),"relevance");
+  assert.deepEqual(await names("from"),["Zèbre","Éclat","Hôtel Central"]);
+  await sort("from").selectOption("az");assert.deepEqual(await names("from"),["Éclat","Hôtel Central","Zèbre"]);
+  await sort("from").selectOption("za");assert.deepEqual(await names("from"),["Zèbre","Hôtel Central","Éclat"]);
+  await hold(panel("from").getByRole("button",{name:"Hôtel Central"}));
+  assert.equal(await p.locator("#reservation-from").inputValue(),"");
+  await p.getByRole("button",{name:"Remonter",exact:true}).click();
+  assert.equal(await sort("from").inputValue(),"relevance");
+  assert.deepEqual(await names("from"),["Hôtel Central","Zèbre","Éclat"]);
+  await hold(panel("from").getByRole("button",{name:"Hôtel Central"}));
+  await p.getByRole("button",{name:"Descendre",exact:true}).click();
+  assert.deepEqual(await names("from"),["Zèbre","Hôtel Central","Éclat"]);
+  await star("from").click();
+  await star("to").click();assert.deepEqual(await names("to"),["Zèbre","Hôtel Central","Éclat"]);
+  await hold(panel("to").getByRole("button",{name:"Hôtel Central"}));
+  await p.getByRole("button",{name:"Retirer des favoris",exact:true}).click();
+  assert.deepEqual(await names("to"),["Zèbre","Éclat"]);
+  const snapshot=()=>p.evaluate(key=>JSON.parse(localStorage.getItem(key)).state,stateKey);
+  assert.deepEqual((await snapshot()).savedPlaces,c.snapshot().savedPlaces);
+  await p.reload();await openReservation();await star("to").click();
+  assert.deepEqual(await names("to"),["Zèbre","Éclat"]);
+  await panel("to").getByRole("button",{name:"Zèbre"}).tap();
+  assert.equal(await p.locator("#reservation-to").inputValue(),"Zèbre");
+  await p.locator("#reservation-from").fill("Rue du Départ 2");
+  await p.locator("#reservation [name=client]").fill("Test réservation");
+  await p.locator("#reservation [name=time]").fill("15:15");
+  await p.locator("#reservation form button[type=submit]").click();
+  const trip=(await snapshot()).courses.find(x=>x.client==="Test réservation");
+  assert.deepEqual(core.parseSavedPlaceRef(trip.placeRefs.to),gps);
+  await p.locator('[data-page=home]').click();
+  await p.locator('#home [data-go=free-ride]').click();
+  await p.locator('#free-ride-form [data-favorite-toggle=to]').click();
+  assert.equal(await p.locator('#free-ride-form .address-favorites select').count(),0);
+  assert.ok(await p.locator('#free-ride-form .address-favorites').getByRole("button",{name:"Hôtel Central"}).isVisible());
+  assert.deepEqual(errors,[]);
+  console.log(`Favoris Réservation : tri des deux étoiles, appui long tactile, restauration du tri, retrait non destructif et GPS exact · ${width}px`);
+  await ctx.close();
+ }}finally{await browser.close();}
+})().catch(err=>{console.error(err);process.exitCode=1;});

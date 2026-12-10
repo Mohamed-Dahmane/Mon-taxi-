@@ -138,12 +138,26 @@ main:has(#main-menu:not([hidden])) > :not(header):not(#main-menu){display:none}
 .address-choice-row button[aria-pressed=true]{color:var(--focus);border-color:var(--focus)}
 .address-favorites{display:grid;gap:4px;}
 .address-favorites button{min-height:48px}
+.reservation-favorite-tools{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:8px}
+.reservation-favorite-tools label{display:flex;align-items:center;gap:5px;min-width:0}
+.reservation-favorite-tools select{width:100%;min-width:0;min-height:48px}
+.reservation-favorite-tools small{line-height:1.2}
+#reservation-favorite-actions{width:min(calc(100% - 32px),340px);box-sizing:border-box;color:var(--ink);background:var(--surface);border:1px solid var(--line);margin:auto}
+#reservation-favorite-actions:not([open]){display:none}
+#reservation-favorite-actions button{min-height:48px}
+#reservation-favorite-actions::backdrop{background:#0008}
 
 .commission-recipient-list{max-height:min(44vh,24rem);overflow-y:auto;overscroll-behavior:contain}
 .commission-recipient-list button{display:block;width:100%;text-align:left;overflow-wrap:anywhere;min-height:48px}
 .commission-recipient-list small{display:block;font-weight:400}
 
 #sumup-finish-unpaid-dialog:not([open]){display:none}
+.reservation-contact-row{display:grid;grid-template-columns:minmax(0,1fr) 48px;align-items:center;gap:4px}
+.reservation-contact-row>select{min-width:0}
+.reservation-contact-check{display:grid;place-items:center;min-height:48px;cursor:pointer}
+.reservation-contact-check>input[type=checkbox]{width:22px;height:22px;margin:0}
+#reservation-quick-orderer-choice{margin:0;color:var(--muted)}
+.pickup-opening-actions{display:grid;gap:6px}
 </style>
 <style>
 select{font:inherit;color:inherit;min-height:48px;width:100%;min-width:0;background:#191919;border:1px solid var(--line);border-radius:10px;padding:10px}
@@ -883,11 +897,11 @@ input,textarea,select{scroll-margin-block:12px}
 <div class="reservation-pair"><label class="commission-on-site"><input id="reservation-commission-payment" type="checkbox" name="commissionPayment" value="on-site"> Payer sur place</label>
 <div class="field"><label for="reservation-driver">Chauffeur</label><select id="reservation-driver" name="driverId"><option value="">Moi</option></select></div></div>
 <div class="reservation-pair reservation-amounts"><div class="field"><label for="reservation-commission">Commission (€)</label><input id="reservation-commission" name="commission" inputmode="numeric" pattern="[0-9]{0,9}" placeholder="Aucune"><input name="commissionMode" type="hidden" value="auto"><button type="button" id="reservation-commission-default" hidden>Reprendre la commission par défaut</button></div><div class="field"><label for="reservation-fixed-price">Prix fixe (€)</label><input id="reservation-fixed-price" name="fixedPrice" inputmode="decimal"><div id="reservation-fixed-indicator" class="fixed-price-indicator" aria-live="polite"></div></div></div>
-<div class="field" id="reservation-contact-field" hidden><label for="reservation-contact">Contact de l'hôtel</label><select id="reservation-contact" name="contactId"><option value="">Aucun</option></select></div><details id="reservation-options"><summary>Options · Contact, arrêts et remarques</summary><div class="course-options"><div hidden><select hidden aria-label="Hôtel associé au trajet" id="reservation-hotel" name="hotelId"><option value="">Autre / aucun</option></select></div>
+<div class="field" id="reservation-contact-field" hidden><label for="reservation-contact">Contact de l'hôtel</label><div class="reservation-contact-row"><select id="reservation-contact" name="contactId"><option value="">Aucun</option></select><label class="reservation-contact-check" title="Le contact de l’hôtel est l’apporteur"><input id="reservation-use-hotel-orderer" type="checkbox" checked aria-label="Le contact de l’hôtel est l’apporteur" aria-controls="reservation-quick-orderer"></label></div><input type="hidden" name="hotelOrdererMode" value="hotel"><div id="reservation-quick-orderer" class="field" hidden><label for="reservation-quick-orderer-search">Apporteur de cette course</label><input id="reservation-quick-orderer-search" type="search" autocomplete="off" placeholder="Nom ou téléphone d’un chauffeur"><div id="reservation-quick-orderer-results" class="person-suggestions" aria-label="Chauffeurs proposés"></div><p id="reservation-quick-orderer-choice" aria-live="polite"></p></div></div><details id="reservation-options"><summary>Options · Contact, arrêts et remarques</summary><div class="course-options"><div hidden><select hidden aria-label="Hôtel associé au trajet" id="reservation-hotel" name="hotelId"><option value="">Autre / aucun</option></select></div>
 
 <div class="field"><label for="reservation-notes">Remarques</label><textarea id="reservation-notes" name="notes" maxlength="500" rows="2" placeholder="Bagages, personnes…"></textarea></div><div class="field"><label for="reservation-phone">Téléphone du contact</label><input id="reservation-phone" name="phone" type="tel" autocomplete="off" maxlength="40"></div>
-<div class="field"><label for="reservation-orderer-driver">Apporteur du répertoire</label><select id="reservation-orderer-driver" name="ordererDriverId"><option value="">Contact hôtel / saisie libre</option></select></div><div class="field"><label for="reservation-orderer">Autre donneur d’ordre</label><input id="reservation-orderer" name="orderer" maxlength="160" placeholder="Contact de l’hôtel par défaut"></div>
-<div class="field"><label for="reservation-orderer-phone">Téléphone de l’autre donneur d’ordre</label><input id="reservation-orderer-phone" name="ordererPhone" type="tel" maxlength="40"></div>
+<div class="course-options" id="reservation-orderer-options"><div class="field"><label for="reservation-orderer-driver">Apporteur du répertoire</label><select id="reservation-orderer-driver" name="ordererDriverId"><option value="">Contact hôtel / saisie libre</option></select></div><div class="field"><label for="reservation-orderer">Autre donneur d’ordre</label><input id="reservation-orderer" name="orderer" maxlength="160" placeholder="Contact de l’hôtel par défaut"></div>
+<div class="field"><label for="reservation-orderer-phone">Téléphone de l’autre donneur d’ordre</label><input id="reservation-orderer-phone" name="ordererPhone" type="tel" maxlength="40"></div></div>
 </div></details>
 </form></section>
 <section class="screen" id="direct" hidden><div class="reservation-heading"><h2>Direct</h2></div>
@@ -928,7 +942,7 @@ input,textarea,select{scroll-margin-block:12px}
 <nav id="course-shortcuts" aria-label="Raccourcis de la course" hidden><div class="course-shortcut-grid">
 <button type="button" data-course-shortcut="planning">Planning</button><button type="button" data-course-shortcut="pickup">Charger</button><button type="button" data-course-shortcut="start">Démarrage</button><button id="ride-amount-open" type="button" data-course-shortcut="payment">Paiement</button>
 </div><small id="course-shortcuts-selection" class="muted" hidden></small></nav>
-<div class="card"><h3 id="ride-step"></h3><p id="ride-shortcut-note" role="status" hidden></p><p id="ride-route"></p><button id="ride-next" class="primary"></button><button id="ride-confirm-loaded" type="button" hidden>Déjà sur place · confirmer le chargement</button><button id="waze-reopen" hidden>Ouvrir Waze</button><button id="change-destination" hidden>Modifier la destination</button><button id="waze-overlay" hidden>Autoriser le bouton flottant</button></div>
+<div class="card"><h3 id="ride-step"></h3><p id="ride-shortcut-note" role="status" hidden></p><p id="ride-route"></p><button id="ride-next" class="primary"></button><button id="ride-confirm-loaded" type="button" hidden>Déjà sur place</button><button id="waze-reopen" hidden>Ouvrir Waze</button><button id="change-destination" hidden>Modifier la destination</button><button id="waze-overlay" hidden>Autoriser le bouton flottant</button></div>
 </section>
 <section class="screen" id="ride-amount" hidden><h2 id="ride-amount-heading">Montant de la course</h2><div class="card fare-amount-card">
 <p id="ride-amount-route" class="muted"></p>
@@ -1190,6 +1204,16 @@ input,textarea,select{scroll-margin-block:12px}
 <div class="card" id="directory-delete" hidden><p id="directory-delete-label"></p><button id="directory-delete-confirm" type="button">Confirmer la suppression locale</button><button id="directory-delete-cancel" type="button">Annuler</button></div>
 </section>
 </main>
+<dialog id="reservation-favorite-actions" class="card" aria-labelledby="reservation-favorite-title">
+<h3 id="reservation-favorite-title">Favori</h3>
+<div class="actions">
+<button type="button" id="reservation-favorite-up">Remonter</button>
+<button type="button" id="reservation-favorite-down">Descendre</button>
+<button type="button" id="reservation-favorite-remove" class="danger-action">Retirer des favoris</button>
+<button type="button" id="reservation-favorite-cancel">Fermer</button>
+</div>
+<small>Déplacer un favori règle son ordre de pertinence. Le retirer conserve le lieu dans Mes lieux.</small>
+</dialog>
 <dialog id="course-calendar" class="card" aria-labelledby="course-calendar-month">
 <div class="calendar-header"><button type="button" id="course-calendar-prev" aria-label="Mois précédent">‹</button><strong id="course-calendar-month" aria-live="polite"></strong><button type="button" id="course-calendar-next" aria-label="Mois suivant">›</button></div>
 <div class="calendar-grid" aria-hidden="true"><span>Lu</span><span>Ma</span><span>Me</span><span>Je</span><span>Ve</span><span>Sa</span><span>Di</span></div>

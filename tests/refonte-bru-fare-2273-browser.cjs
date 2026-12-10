@@ -58,7 +58,7 @@ assert.equal(core.rideFareProposal(preferred.snapshot(),preferred.snapshot().cou
   await editor.fill("");assert.equal((await c("c-van")).paymentDraftCleared,true);
   await tab("pickup").click();await tab("payment").click();assert.equal(await editor.inputValue(),"");
   await p.locator("#ride-amount-return").click();
-  await p.locator("#ride-confirm-loaded").click();
+  await p.locator("#ride-confirm-loaded").click();await p.locator("#ride-next").click();
   assert.equal((await c("c-van")).status,"loaded");
   await tab("payment").click();await editor.fill("72,50");assert.equal(await hint.isVisible(),false);
   await tab("start").click();await p.locator("#ride-next").click();assert.equal((await c("c-van")).status,"in_progress");
@@ -70,7 +70,7 @@ assert.equal(core.rideFareProposal(preferred.snapshot(),preferred.snapshot().cou
   assert.equal(await p.locator("#amount").inputValue(),"72,50");
   assert.equal((await c("c-van")).status,"awaiting_payment");
   await open("c-voiture");
-  await tab("pickup").click();await p.locator("#ride-confirm-loaded").click();
+  await tab("pickup").click();await p.locator("#ride-confirm-loaded").click();await p.locator("#ride-next").click();
   await p.locator("#ride-next").click();await p.locator("#ride-next").click();
   assert.equal(await editor.inputValue(),"64,80");
   assert.ok(await hint.isVisible());

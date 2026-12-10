@@ -38,7 +38,9 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),{chromium}=requ
     const options=page.locator("#reservation"+" form > details");
     await options.locator("summary").click();
     const contact=page.locator("#reservation"+"-contact");
-    assert.equal(await contact.locator("..").locator("input,select").count(),1);
+    const contactRow=contact.locator("..");
+    assert.equal(await contactRow.locator("select").count(),1,"un seul sélecteur de contact");
+    assert.equal(await contactRow.locator("input[type=checkbox]").count(),1,"la case apporteur est à côté du contact");
     const commission=await page.locator("#reservation"+"-commission").boundingBox();
     const payment=await page.locator("#reservation"+"-commission-payment").boundingBox();
     assert.ok(commission&&payment);
