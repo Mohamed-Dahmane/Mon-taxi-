@@ -92,7 +92,10 @@ public class MainActivity extends Activity {
  private void persistSumUp(org.json.JSONObject p){
   if(!sumUpState().edit().putString("pending",p.toString()).commit())throw new IllegalStateException("Journal SumUp non enregistré");
  }
- private void showSumUpMessage(String message){Toast.makeText(this,message,Toast.LENGTH_LONG).show();}
+ private void showSumUpMessage(String message){
+  if(web==null||!unlocked||!isLocalAppPage(web.getUrl()))return;
+  web.evaluateJavascript("window.dispatchEvent(new CustomEvent('taxi-sumup-technical',{detail:"+org.json.JSONObject.quote(message)+"}))",null);
+ }
  private void publishSumUp(){
   if(web==null||!unlocked||!isLocalAppPage(web.getUrl()))return;
   try{
@@ -315,15 +318,8 @@ public class MainActivity extends Activity {
  private void askSumUpAffiliateKey(){
   String saved=getSharedPreferences("taxi-sumup",MODE_PRIVATE).getString("affiliate","");
   if(!saved.isEmpty()){openSumUpLogin(saved);return;}
-  EditText field=new EditText(this);field.setSingleLine(true);field.setHint("Clé d'affiliation SumUp");
-  new AlertDialog.Builder(this).setTitle("Configurer SumUp").setMessage("Saisis la clé d'affiliation une seule fois sur ton téléphone.")
-   .setView(field).setNegativeButton("Annuler",(d,w)->cancelSumUpSetup())
-   .setOnCancelListener(d->cancelSumUpSetup())
-   .setPositiveButton("Enregistrer",(d,w)->{
-     String key=field.getText().toString().trim();
-     if(key.isEmpty()){cancelSumUpSetup();return;}
-     getSharedPreferences("taxi-sumup",MODE_PRIVATE).edit().putString("affiliate",key).apply();openSumUpLogin(key);
-   }).show();
+  showSumUpMessage("Clé d’affiliation manquante. Configure la connexion dans Paramètres → Paiement par carte.");
+  cancelSumUpSetup();
  }
  private void openSumUpLogin(String key){
   try{setSumUpStage("login");SumUpAPI.openLoginActivity(this,SumUpLogin.builder(key).build(),SUMUP_LOGIN);}
