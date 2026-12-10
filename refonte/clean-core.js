@@ -771,6 +771,7 @@ function makeCore(){
    if(c.stopIndex!==undefined&&(!Number.isSafeInteger(c.stopIndex)||c.stopIndex<0||c.stopIndex>(c.stops||[]).length))throw Error("Progression des arrêts invalide");
    validateCashCorrections(c);
    if(c.receiptIdentity!==undefined){if(c.status!=="archived"||c.payment?.method!=="cash")throw Error("Identité de reçu incompatible");validateReceiptProfile(c.receiptIdentity);}
+   if(c.paymentReceiptLayout!==undefined&&c.paymentReceiptLayout!=="transport-taxi-v1")throw Error("Modèle de reçu invalide");
    if(c.commissionDirectoryContactId!=null&&!validId(c.commissionDirectoryContactId))throw Error("Contact de commission invalide");
    if(c.ordererDriverId!=null&&(!validId(c.ordererDriverId)||typeof c.orderer!=="string"||!c.orderer.trim()||c.orderer.length>160||typeof c.ordererPhone!=="string"||c.ordererPhone.length>40))throw Error("Apporteur invalide");
    if(c.commissionPaidOnSite!==undefined&&typeof c.commissionPaidOnSite!=="boolean")throw Error("Règlement de commission invalide");

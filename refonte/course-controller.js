@@ -2,12 +2,19 @@
 // Le stockage et le terminal seront injectés seulement après validation.
 (function(root){
 "use strict";
-function create(core,sumupEvent,storage){
+function create(core,sumupEvent,storage,options={}){
   let state=core.validateState(storage?.load()??core.empty());
   function commit(next){const validated=core.validateState(next);if(storage)storage.save(validated);state=validated;}
   function clone(value){return JSON.parse(JSON.stringify(value));}
   const get=id=>{const c=state.courses.find(c=>c.id===id);if(!c)throw Error("Course inconnue");return c};
-  function apply(id,event){commit(core.apply(state,id,event));return clone(get(id))}
+  function commitNewReceipt(next,id){
+    commit(options.transportTaxiReceipt?{...next,courses:next.courses.map(c=>c.id===id?{...c,paymentReceiptLayout:"transport-taxi-v1"}:c)}:next);
+  }
+  function apply(id,event){
+    const next=core.apply(state,id,event);
+    if(event.type==="paymentConfirmed")commitNewReceipt(next,id);else commit(next);
+    return clone(get(id));
+  }
   const canReopen=c=>!c.payment&&!c.refundPending&&!c.unresolvedPaymentAttempts?.length&&
     ((c.status==="archived"&&!!c.chargedByOtherAt)||(c.status==="awaiting_payment"&&c.unpaidExplicit===true));
   return {
@@ -382,7 +389,7 @@ function create(core,sumupEvent,storage){
     confirmRefund(id,result){commit(core.confirmRefund(state,id,result));return clone(get(id))},
     refund(id,day,amountCents){commit(core.recordRefund(state,id,day,amountCents));return clone(get(id))},
     correctCash(id,cents,expectedCents){commit(core.correctCash(state,id,cents,expectedCents));return clone(get(id));},
-    cash(id,cents,tipCents=0){commit(core.recordCash(state,id,cents,tipCents));return clone(get(id))},
+    cash(id,cents,tipCents=0){commitNewReceipt(core.recordCash(state,id,cents,tipCents),id);return clone(get(id))},
     savePaymentDraft(id,cents,explicit=false,tipCents=0){commit(core.savePaymentDraft(state,id,cents,explicit,tipCents));return clone(get(id));},
     saveRideAmount(id,cents){commit(core.saveRideAmount(state,id,cents));return clone(get(id));},
     releaseSumUpForRetry(id){
@@ -409,7 +416,7 @@ function create(core,sumupEvent,storage){
        next=core.apply(next,id,{type:"beginPayment",method:"sumup",amountCents:cents,attemptId,externalVerified:true});
       }
       next=core.apply(next,id,{type:"paymentConfirmed",attemptId,result:"confirmed",reference,paidAt});
-      commit(next);return clone(get(id));
+      commitNewReceipt(next,id);return clone(get(id));
     },
     receiveSumUp(id,result){
       const event=sumupEvent(get(id),result);
@@ -417,6 +424,6 @@ function create(core,sumupEvent,storage){
     }
   };
 }
-if(typeof module==="object"&&module.exports)module.exports=(storage)=>create(require("./clean-core"),require("./sumup-course-payment"),storage);
-else root.createTaxiCourseController=(storage)=>create(root.TaxiCleanCore,root.TaxiSumUpEvent,storage);
+if(typeof module==="object"&&module.exports)module.exports=(storage,options)=>create(require("./clean-core"),require("./sumup-course-payment"),storage,options);
+else root.createTaxiCourseController=(storage,options)=>create(root.TaxiCleanCore,root.TaxiSumUpEvent,storage,options);
 })(typeof window==="undefined"?globalThis:window);
