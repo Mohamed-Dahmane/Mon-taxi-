@@ -107,6 +107,11 @@ final class TaxiTransportReceiptPdf {
    }
   }
  }
+ private void modernAddress(String value,int x){
+  String[] lines=(value.isEmpty()?"—":value).split("\\R",2);
+  modernWrap(lines[0],11,true,INK,x,15);
+  if(lines.length>1)modernWrap(lines[1],9,false,INK,x,13);
+ }
  private byte[] modern(JSONObject row,boolean card,String ref,int amount,int refund,int revision,String original,String note)throws Exception{
   final int left=16,right=WIDTH-16,routeX=32,gray=0xff4b4b4b;
   at("TRANSPORT TAXI",18,true,INK,left,32,false);
@@ -124,7 +129,7 @@ final class TaxiTransportReceiptPdf {
   at("PICK-UP",8,true,gray,routeX,pickup,false);
   y=pickup;
   String from=field(row,"from",250),to=field(row,"to",250);
-  modernWrap(from.isEmpty()?"—":from,11,true,INK,routeX,15);
+  modernAddress(from,routeX);
   float destination=Math.max(y+22,pickup+50);
   at("DESTINATION",8,true,gray,routeX,destination,false);
   items.add(c->{float x=19.5f,a=pickup-2,b=destination-2;
@@ -132,7 +137,7 @@ final class TaxiTransportReceiptPdf {
    paint.setColor(INK);c.drawCircle(x,a,3,paint);c.drawCircle(x,b,3,paint);
    paint.setColor(Color.WHITE);c.drawCircle(x,b,2,paint);});
   y=destination;
-  modernWrap(to.isEmpty()?"—":to,11,true,INK,routeX,15);
+  modernAddress(to,routeX);
   y=Math.max(y+18,destination+46);
   modernRule(y,INK,1.1f);
   at("TOTAL PAID",8,true,INK,left,y+22,false);

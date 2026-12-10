@@ -169,6 +169,7 @@ jobs:
           disable-animations: true
           script: bash tests/native/run-transport-receipt-android.sh
       - uses: actions/upload-artifact@v6
+        if: always()
         with:
           name: apercus-recus-demonstration-2276
           path: receipt-evidence/
