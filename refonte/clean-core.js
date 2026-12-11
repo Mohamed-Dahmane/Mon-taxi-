@@ -513,6 +513,7 @@ function makeCore(){
    if(!item||!validId(item.id)||ids.has(item.id)||!cleanName(item.name)||item.name.length>160)throw Error("Répertoire invalide ou doublon");
    ids.add(item.id);
    if(k==="hotels"){
+    if(item.hotelSearchAliases!==undefined&&(!Array.isArray(item.hotelSearchAliases)||item.hotelSearchAliases.length>30||item.hotelSearchAliases.some(x=>typeof x!=="string"||x.length>160)))throw Error("Alias hôtel invalides");
     for(const [field,limit] of [["alias",160],["address",250],["code",80],["catalogId",80]]){
      if(item[field]!==undefined&&(typeof item[field]!=="string"||item[field].length>limit))throw Error("Fiche hôtel invalide");
     }
@@ -586,6 +587,7 @@ function makeCore(){
   const next=kind==="hotels"?{id:item.id,name,defaultContactId:item.defaultContactId||null}:
    {id:item.id,name,phone:phoneKey(item.phone),nativeId:String(item.nativeId||"").slice(0,120),...(kind==="contacts"?{hotelId:item.hotelId}:{})};
   if(kind==="hotels"){
+   if(existing?.hotelSearchAliases)next.hotelSearchAliases=existing.hotelSearchAliases;
    for(const field of ["alias","address","code","catalogId"]){
     const value=cleanName(item[field]??existing?.[field]);
     if(value)next[field]=value;
@@ -643,28 +645,81 @@ function makeCore(){
   const known=/^double ?tree(?: by hilton(?: brussels city)?)?$/.test(name);
   return h.catalogId===doubleTreeBrusselsId||known&&!h.catalogId&&(!address||/^rue gineste 3(?: |$)/.test(address))?doubleTreeBrusselsName:h.name;
  }
- function directoryHotelView(state){
-  if(!state.hotelDirectorySimplified)return {hotels:state.hotels,links:new Map(),aliases:new Map()};
-  const contacted=new Set(state.contacts.map(c=>c.hotelId));
-  const hotels=state.hotels.filter(h=>contacted.has(h.id));
-  const links=new Map(),aliases=new Map();
-  const standard=h=>/\bstandard\b/.test(locationKey(h.name+" "+(h.alias||"")));
-  for(const old of state.hotels){
-   if(contacted.has(old.id)||standard(old))continue;
-   const oldName=locationKey(officialDirectoryHotelName(old)),oldAddress=locationKey(old.address);
-   const candidates=hotels.filter(h=>{
-    if(standard(h)||old.catalogId&&h.catalogId&&old.catalogId!==h.catalogId)return false;
-    const name=locationKey(officialDirectoryHotelName(h)),address=locationKey(h.address);
-    if(old.catalogId&&old.catalogId===h.catalogId)return true;
-    if(oldName!==name)return false;
-    if(oldName===locationKey(doubleTreeBrusselsName))return (!oldAddress||/^rue gineste 3(?: |$)/.test(oldAddress))&&(!address||/^rue gineste 3(?: |$)/.test(address));
-    return !!oldAddress&&oldAddress===address;
-   });
-   if(candidates.length!==1)continue;
-   const id=candidates[0].id;links.set(old.id,id);
-   aliases.set(id,[...(aliases.get(id)||[]),old.name,old.alias,old.address].filter(Boolean));
+ const doubleTreeBrusselsAddress="Rue Gineste 3, 1210 Bruxelles";
+ const distinctStandard=h=>/\bstandard\b/.test(locationKey(h.name+" "+(h.alias||"")));
+ function hotelIdentityKeys(h){
+  return [h.name,h.alias,h.address,h.code,h.catalogId,officialDirectoryHotelName(h),...(h.hotelSearchAliases||[])].filter(Boolean);
+ }
+ function sameRegisteredHotel(a,b){
+  if(distinctStandard(a)||distinctStandard(b)||a.catalogId&&b.catalogId&&a.catalogId!==b.catalogId)return false;
+  const x=locationKey(a.address),y=locationKey(b.address);
+  if(a.catalogId&&a.catalogId===b.catalogId)return true;
+  const xn=locationKey(officialDirectoryHotelName(a)),yn=locationKey(officialDirectoryHotelName(b));
+  if(xn===locationKey(doubleTreeBrusselsName)&&yn===xn)
+   return (!x||/^rue gineste 3(?: |$)/.test(x))&&(!y||/^rue gineste 3(?: |$)/.test(y));
+  if(!x||x!==y)return false;
+  const left=[a.name,a.alias].map(locationKey).filter(Boolean),right=[b.name,b.alias].map(locationKey).filter(Boolean);
+  return left.some(n=>right.includes(n));
+ }
+ function consolidateRegisteredHotels(state,catalog=[]){
+  let hotels=state.hotels.slice(),contacts=state.contacts.slice(),saved=(state.savedPlaces||[]).slice();
+  const redirects=new Map();
+  let changed=false;
+  const official=catalog.filter(row=>Array.isArray(row)&&row.length>=3&&row.every(x=>typeof x==="string"));
+  if(!official.some(([id])=>id===doubleTreeBrusselsId))official.push([doubleTreeBrusselsId,doubleTreeBrusselsName,doubleTreeBrusselsAddress]);
+  for(const [catalogId,name,address] of official){
+   if(hotels.some(h=>sameRegisteredHotel(h,{name,address,catalogId})||h.catalogId===catalogId))continue;
+   if(/\bstandard\b/.test(locationKey(name)))continue;
+   const candidate=saved.some(row=>!row.hotelId&&
+    locationKey(row.label)===locationKey(name)&&locationKey(row.address)===locationKey(address))||
+    catalogId===doubleTreeBrusselsId&&saved.some(row=>!row.hotelId&&
+     officialDirectoryHotelName({name:row.label,address:row.address})===name);
+   if(!candidate)continue;
+   const used=new Set([...hotels,...contacts,...state.drivers].map(x=>x.id));
+   let id="hotel-catalog-"+catalogId.replace(/[^a-zA-Z0-9_-]/g,"-").slice(0,59);
+   while(used.has(id))id=id.slice(0,76)+"-x";
+   hotels.push({id,name,address,catalogId,defaultContactId:null});changed=true;
   }
-  return {hotels,links,aliases};
+  for(const seed of hotels.slice()){
+   if(!hotels.some(h=>h.id===seed.id))continue;
+   const matching=hotels.filter(h=>h.id!==seed.id&&sameRegisteredHotel(seed,h));
+   const group=[seed,...matching];
+   if(group.length<2||matching.some((h,i)=>matching.slice(i+1).some(other=>!sameRegisteredHotel(h,other))))continue;
+   const ids=new Set(group.map(h=>h.id)),people=contacts.filter(c=>ids.has(c.hotelId));
+   // Do not guess which contact to discard if both fiches explicitly link the same driver.
+   const driverIds=people.map(c=>c.driverId).filter(Boolean);
+   if(new Set(driverIds).size!==driverIds.length)continue;
+   const count=id=>people.filter(c=>c.hotelId===id).length;
+   group.sort((a,b)=>count(b.id)-count(a.id)||Number(!!b.defaultContactId)-Number(!!a.defaultContactId)||Number(!!b.catalogId)-Number(!!a.catalogId));
+   const primary=group[0],verified=group.find(h=>h.catalogId),old=group.slice(1);
+   const canonical=official.find(([id])=>id===(primary.catalogId||verified?.catalogId));
+   const aliases=[...new Set(group.flatMap(h=>[h.name,h.alias,...(h.hotelSearchAliases||[])]).filter(Boolean))].slice(0,30);
+   const master={...primary,name:canonical?.[1]||officialDirectoryHotelName(verified||primary),
+    address:primary.address||verified?.address||canonical?.[2]||old.find(h=>h.address)?.address||"",
+    defaultContactId:primary.defaultContactId||old.find(h=>h.defaultContactId)?.defaultContactId||null,
+    hotelSearchAliases:aliases};
+   if(!master.catalogId&&verified?.catalogId)master.catalogId=verified.catalogId;
+   const removed=new Set(old.map(h=>h.id));
+   for(const id of removed)redirects.set(id,master.id);
+   hotels=hotels.filter(h=>!removed.has(h.id)).map(h=>h.id===master.id?master:h);
+   contacts=contacts.map(c=>removed.has(c.hotelId)?{...c,hotelId:master.id}:c);
+   changed=true;
+  }
+  const relink=c=>redirects.has(c.hotelId)?{...c,hotelId:redirects.get(c.hotelId)}:c;
+  if(!changed)return state;
+  saved=saved.map(relink);
+  const next={...state,hotels,contacts,courses:state.courses.map(relink)};
+  if(state.savedPlaces!==undefined)next.savedPlaces=saved;
+  if(state.trash)next.trash=state.trash.map(row=>{
+   const course=relink(row.course);return course===row.course?row:{...row,course};
+  });
+  return next;
+ }
+ function directoryHotelView(state){
+  const contacted=new Set(state.contacts.map(c=>c.hotelId));
+  const hotels=state.hotelDirectorySimplified?state.hotels.filter(h=>contacted.has(h.id)||officialDirectoryHotelName(h)===doubleTreeBrusselsName):state.hotels;
+  const aliases=new Map(hotels.map(h=>[h.id,h.hotelSearchAliases||[]]));
+  return {hotels,links:new Map(),aliases};
  }
  function removeDirectory(s,kind,id){
   if(!["hotels","contacts","drivers"].includes(kind)||!s[kind].some(x=>x.id===id))throw Error("Élément inconnu");
@@ -972,7 +1027,7 @@ function makeCore(){
   if(s.courses.some(c=>c.status==="payment_pending"||c.refundPending))throw Error("Sauvegarde contenant un paiement incertain : restauration interdite.");
   return s;
  }
- return {customerReceiptCode,cashActual,correctCash,saveRecurring,importRecurring,reviseRecurring,suspendRecurring,removeRecurring,recurringTotal,saveExpense,removeExpense,periodTotals,savePersonalPlace,importPersonalPlaces,removePersonalPlace,nearbyPersonalPlaces,saveSavedPlace,migrateSavedPlaces,locationKey,locationPoint,parseWazePoint,savedPlaceRef,parseSavedPlaceRef,archivedMatches,monthlyHotelCommissions,validPlaceId,withPlaceRefs,defaultAirportCommission,commissionMessage,commissionMessageKey,isDoubleTreeHotel,doubleTreeShift,doubleTreeOrder,doubleTreePot,canEditDoubleTreePot,canChooseDoubleTreePapa,changeDoubleTreePot,saveFreeCommission,removeFreeCommission,directoryMatches,hotelContactHotelIds,linkHotelContact,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,canPrepareRideAmount,saveRideAmount,isBruFareDestination,rideFareProposal,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,addAppReceipt,appReceiptTotals,setFixed,fixedRows,saveFixedRow,removeFixedRow,dayTotals,monthTotals,monthToDate,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory,directoryHotelView,officialDirectoryHotelName};
+ return {customerReceiptCode,cashActual,correctCash,saveRecurring,importRecurring,reviseRecurring,suspendRecurring,removeRecurring,recurringTotal,saveExpense,removeExpense,periodTotals,savePersonalPlace,importPersonalPlaces,removePersonalPlace,nearbyPersonalPlaces,saveSavedPlace,migrateSavedPlaces,locationKey,locationPoint,parseWazePoint,savedPlaceRef,parseSavedPlaceRef,archivedMatches,monthlyHotelCommissions,validPlaceId,withPlaceRefs,defaultAirportCommission,commissionMessage,commissionMessageKey,isDoubleTreeHotel,doubleTreeShift,doubleTreeOrder,doubleTreePot,canEditDoubleTreePot,canChooseDoubleTreePapa,changeDoubleTreePot,saveFreeCommission,removeFreeCommission,directoryMatches,hotelContactHotelIds,linkHotelContact,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,canPrepareRideAmount,saveRideAmount,isBruFareDestination,rideFareProposal,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,addAppReceipt,appReceiptTotals,setFixed,fixedRows,saveFixedRow,removeFixedRow,dayTotals,monthTotals,monthToDate,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory,directoryHotelView,officialDirectoryHotelName,hotelIdentityKeys,consolidateRegisteredHotels};
 }
 if(typeof module==='object'&&module.exports)module.exports=makeCore();
 else if(typeof window!=='undefined')window.TaxiCleanCore=makeCore();

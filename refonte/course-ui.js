@@ -861,7 +861,7 @@ window.addEventListener("taxi-backup-result",e=>safe(()=>{
  if(d.action==="exported"){message("Sauvegarde enregistrée dans Téléchargements.");return;}
  if(d.action==="restore-approved"){
   if(!restoreDraft||$('accounts').hidden)throw Error("Restauration non confirmée.");
-  controller.restore(restoreDraft);simplifiedHotelNames=!!controller.snapshot().hotelDirectorySimplified;migrateSavedCatalogue();clearRestore();selected=null;renderLists();loadAccountFields();message("Sauvegarde restaurée localement.");return;
+  controller.restore(restoreDraft);simplifiedHotelNames=!!controller.snapshot().hotelDirectorySimplified;migrateSavedCatalogue();migrateHotelIdentities();clearRestore();selected=null;renderLists();loadAccountFields();message("Sauvegarde restaurée localement.");return;
  }
  if(d.action==="imported"){
   clearRestore();const candidate=window.TaxiCleanCore.readBackup(d.content);
@@ -1108,7 +1108,8 @@ let simplifiedHotelNames=!!controller.snapshot().hotelDirectorySimplified;
 const hotelDirectoryView=state=>window.TaxiCleanCore.directoryHotelView(state);
 const activeHotels=state=>hotelDirectoryView(state).hotels;
 const visibleHotelFor=(view,id)=>view.hotels.find(h=>h.id===(view.links.get(id)||id));
-const hotelLabel=hotel=>hotel?(simplifiedHotelNames?window.TaxiCleanCore.officialDirectoryHotelName(hotel):hotel.alias||hotel.name):"";
+const hotelBookingLabel=hotel=>hotel?window.TaxiCleanCore.officialDirectoryHotelName(hotel):"";
+const hotelLabel=hotel=>hotel?(simplifiedHotelNames||hotel.hotelSearchAliases||hotelBookingLabel(hotel)==="DoubleTree by Hilton Brussels City"?hotelBookingLabel(hotel):hotel.alias||hotel.name):"";
 function contactDisplayRows(contacts){
  return contacts.map(c=>contacts.some(other=>other.id!==c.id&&directoryKey(other.name)===directoryKey(c.name))?{...c,name:c.name+" · "+c.phone}:c);
 }
@@ -1324,7 +1325,7 @@ function contactHotelsPanel(contact,state){
  selected.className="muted";selected.setAttribute("role","status");
  add.type="submit";add.className="primary";
  function refresh(){
-  const found=available.filter(h=>addressWordsMatch(search.value,[h.name,h.alias,h.address,h.code].filter(Boolean).join(" ")))
+  const found=available.filter(h=>addressWordsMatch(search.value,window.TaxiCleanCore.hotelIdentityKeys(h).join(" ")))
    .sort((a,b)=>hotelLabel(a).localeCompare(hotelLabel(b),"fr-BE"));
   results.replaceChildren();
   for(const hotel of found.slice(0,8)){
@@ -1363,6 +1364,7 @@ function contactHotelsPanel(contact,state){
 let directoryVehicle="";
 $("hotel-directory-cleanup").onclick=()=>safe(()=>{
  const state=controller.snapshot(),enabled=!state.hotelDirectorySimplified;
+ if(enabled)migrateHotelIdentities();
  controller.setHotelDirectorySimplified(enabled);simplifiedHotelNames=enabled;
  directorySelected=null;resetHotel();renderDirectory();
  message(enabled?"Répertoire allégé. Contacts, courses et points Waze conservés.":"Toutes les fiches sont de nouveau visibles.");
@@ -1423,7 +1425,7 @@ function renderDirectory(){
    const row=localButton("","open",kind,item.id);row.className="directory-name";
    if(kind==="drivers"){const badge=document.createElement("span");badge.className="directory-priority";badge.dataset.rank=String(driverRank(item,s.contacts));badge.textContent=badge.dataset.rank+" "+driverPriorityLabel(Number(badge.dataset.rank));badge.setAttribute("aria-label","Priorité "+badge.textContent);row.append(badge);enableDriverGesture(badge,row,root,mode==="priority");}
    const info=document.createElement("span"),name=document.createElement("strong");name.textContent=kind==="hotels"?hotelWithContacts(item):item.name;info.append(name);
-   if(kind==="hotels"&&(item.alias||item.address)){const meta=document.createElement("small");meta.textContent=[!simplifiedHotelNames&&item.alias&&item.name,item.address].filter(Boolean).join(" · ");info.append(meta);}
+   if(kind==="hotels"&&(item.alias||item.address)){const meta=document.createElement("small");meta.textContent=[item.address].filter(Boolean).join(" · ");info.append(meta);}
    if(kind!=="hotels"){
     const meta=document.createElement("small");
     if(kind==="drivers"){
@@ -1582,7 +1584,7 @@ function setContactHotel(id){
 function renderContactHotelSuggestions(){
  const state=controller.snapshot(),query=contactHotelSearch.value.trim();
  const sort=(a,b)=>Number(directoryKey(b.name).startsWith(directoryKey(query)))-Number(directoryKey(a.name).startsWith(directoryKey(query)))||a.name.localeCompare(b.name,"fr-BE");
- const local=activeHotels(state).filter(h=>addressWordsMatch(query,[h.name,h.alias,h.address,h.code].filter(Boolean).join(" ")))
+ const local=activeHotels(state).filter(h=>addressWordsMatch(query,window.TaxiCleanCore.hotelIdentityKeys(h).join(" ")))
   .map(h=>({id:h.id,name:hotelLabel(h),detail:[h.address||"Adresse non renseignée",hotelContactSummary(h,state)].join(" · ")})).sort(sort);
  const catalog=(!query?[]:hotelCatalog.filter(item=>{
   const [id,name,address]=item;
@@ -1943,9 +1945,13 @@ $('hotel-form').addEventListener("submit",e=>{e.preventDefault();safe(()=>{
   code:$("hotel-code").value,address:$("hotel-address").value,catalogId:hotelCatalogChoice||old?.catalogId,
   defaultContactId:contact?.id||null},newContact,[...pendingHotelDrivers].map(driverId=>({driverId,id:newId()})));
  const returnToContacts=returnToContactsAfterHotel;
+ const savedBefore=controller.snapshot().hotels.find(h=>h.id===id);
+ safe(migrateHotelIdentities);
+ const after=controller.snapshot(),contactId=newContact?.id||contact?.id;
+ const savedId=after.hotels.some(h=>h.id===id)?id:after.contacts.find(c=>c.id===contactId)?.hotelId||after.hotels.find(h=>window.TaxiCleanCore.hotelIdentityKeys(h).includes(savedBefore?.name))?.id;
  resetHotel();renderDirectory();
- if(returnToContacts){openDirectoryTab("contacts");setContactHotel(id);message("Hôtel enregistré.");return;}
- const saved=[...$("hotels-list").querySelectorAll(".directory-name")].find(row=>row.dataset.dirId===id);
+ if(returnToContacts){openDirectoryTab("contacts");if(savedId)setContactHotel(savedId);message("Hôtel enregistré.");return;}
+ const saved=[...$("hotels-list").querySelectorAll(".directory-name")].find(row=>row.dataset.dirId===savedId);
  saved?.scrollIntoView({block:"nearest"});
  message("Hôtel enregistré.");
 });});
@@ -2642,6 +2648,7 @@ function card(c,archived=false,planningDate=null){
  kindLabel.textContent=({reservation:"Réservation",direct:"Course directe",free:"Course immédiate"})[c.kind]||"Course";
  const courseName=(c.client||(c.kind==="free"?"Course immédiate":"Course sans nom"))+(c.room?" · Chambre "+c.room:"");
  const h=document.createElement("h3");h.className="course-card-time";h.textContent=c.kind==="direct"&&!c.directScheduled?"Direct":(c.time||"—");
+ if(!archived&&/^([01]\d|2[0-3]):[0-5]\d$/.test(h.textContent))h.dataset.planningHour="";
  const p=document.createElement("p");p.className="course-card-route";
  const origin=document.createElement("span"),destination=document.createElement("span");
  origin.className="course-card-origin";
@@ -3951,6 +3958,13 @@ function migratePersonalPlaces(){
 function personalPlaceLabel(id){const label=personalPlaceLabels()[id];return typeof label==="string"&&isReadablePlaceLabel(label)?label:null;}
 const placeMigrationBackupKey=storeKey+":before-places-43";
 const placeModel=window.TaxiCleanCore;
+function migrateHotelIdentities(){
+ const key=storeKey+":before-hotel-identities-2285";
+ return controller.consolidateRegisteredHotels(hotelCatalog,raw=>{
+  if(!localStorage.getItem(key))localStorage.setItem(key,raw);
+  if(!localStorage.getItem(key))throw Error("Sauvegarde des hôtels impossible. Aucune fusion effectuée.");
+ });
+}
 function migrateSavedCatalogue(){
  controller.migrateSavedPlaces(raw=>{
   if(!localStorage.getItem(placeMigrationBackupKey))localStorage.setItem(placeMigrationBackupKey,raw);
@@ -4157,11 +4171,12 @@ function savedPlaceIsPickup(field){return field.name==="from";}
 function acceptSavedPlace(field,row){
  const pickup=savedPlaceIsPickup(field),ref=placeModel.savedPlaceRef(row,pickup);
  // A manual address without map coordinates remains routable without Google.
- const state=controller.snapshot(),hotel=state.hotelDirectorySimplified&&hotelForSavedDirectoryPlace(hotelDirectoryView(state),row,true);
- return assignAddress(field,hotel?hotelLabel(hotel):ref?row.label:row.address||row.label,ref||null,true,hotel?{...row,hotelId:hotel.id}:row);
+ const state=controller.snapshot(),hotel=hotelForSavedDirectoryPlace(hotelDirectoryView(state),row,true);
+ return assignAddress(field,hotel?hotelBookingLabel(hotel):ref?row.label:row.address||row.label,ref||null,true,hotel?{...row,hotelId:hotel.id}:row);
 }
 migratePersonalPlaces();
 safe(migrateSavedCatalogue);
+safe(migrateHotelIdentities);
 const fieldPlaceRefs=new WeakMap(),fieldPlaceMetadata=new WeakMap();
 const validPlaceRef=id=>window.TaxiCleanCore.validPlaceId(id);
 function setFieldPlaceRef(field,id){
@@ -4235,17 +4250,17 @@ function hotelForSavedDirectoryPlace(view,row,simplified){
  const byId=visibleHotelFor(view,row.hotelId);
  if(byId||row.hotelId||!simplified)return byId;
  const key=placeModel.locationKey(row.label),address=placeModel.locationKey(row.address);
- if(!address)return null;
  const matches=view.hotels.filter(h=>{
   const named=[h.name,h.alias,hotelLabel(h),...(view.aliases.get(h.id)||[])].some(x=>x&&placeModel.locationKey(x)===key);
   const knownAddress=placeModel.locationKey(h.address);
-  return named&&(!!knownAddress&&knownAddress===address||
-   hotelLabel(h)==="DoubleTree by Hilton Brussels City"&&/^rue gineste 3(?: |$)/.test(address));
+  const doubleTree=hotelLabel(h)==="DoubleTree by Hilton Brussels City";
+  const doubleAlias=doubleTree&&placeModel.officialDirectoryHotelName({name:row.label,address:row.address})===hotelLabel(h);
+  return (named||doubleAlias)&&(!!knownAddress&&knownAddress===address||doubleTree&&(!address||/^rue gineste 3(?: |$)/.test(address)));
  });
  return matches.length===1?matches[0]:null;
 }
 function favoriteSearchText(row,state){
- const view=hotelDirectoryView(state),hotel=hotelForSavedDirectoryPlace(view,row,state.hotelDirectorySimplified);
+ const view=hotelDirectoryView(state),hotel=hotelForSavedDirectoryPlace(view,row,true);
  return [row.label,row.address,hotel?.name,hotel?.alias,hotel?.address,hotelLabel(hotel),...(view.aliases.get(hotel?.id)||[])].filter(Boolean).join(" ");
 }
 const commonReservationDestinations=[
@@ -4256,10 +4271,9 @@ const commonReservationDestinations=[
 ];
 function placeSuggestions(state,field){
  const view=hotelDirectoryView(state),rows=favoriteAddressRows(state),simplified=state.hotelDirectorySimplified;
- const linked=row=>hotelForSavedDirectoryPlace(view,row,simplified);
+ const linked=row=>hotelForSavedDirectoryPlace(view,row,true);
  const hotelWazeRow=hotel=>{
-  if(!simplified)return uniqueHotelPlace(state,hotel.id);
-  const all=rows.filter(row=>linked(row)?.id===hotel.id);
+  const all=rows.filter(row=>linked(row)?.id===hotel.id&&(row.hotelId||row.address));
   const local=all.filter(row=>row.hotelId===hotel.id);
   const choose=list=>{
    const withRef=list.filter(row=>placeModel.savedPlaceRef(row,savedPlaceIsPickup(field)));
@@ -4268,10 +4282,10 @@ function placeSuggestions(state,field){
   };
   return choose(local)||choose(all);
  };
- const entries=[...rows.filter(row=>!simplified||(!row.hotelId&&!linked(row))).map(row=>({label:row.label,source:"saved",row,keywords:favoriteSearchText(row,state)})),
+ const entries=[...rows.filter(row=>!linked(row)&&(!simplified||!row.hotelId)).map(row=>({label:row.label,source:"saved",row,keywords:favoriteSearchText(row,state)})),
  ...view.hotels.map(hotel=>({
-  label:hotelLabel(hotel),source:"directory",hotelId:hotel.id,hotelName:hotel.name,
-  keywords:[hotel.name,hotel.alias,hotel.address,hotel.code,hotelDetails(hotel,state),...(view.aliases.get(hotel.id)||[]),...rows.filter(row=>simplified&&linked(row)?.id===hotel.id).flatMap(row=>[row.label,row.address])].filter(Boolean).join(" "),
+  label:hotelBookingLabel(hotel),source:"directory",hotelId:hotel.id,hotelName:hotel.name,
+  keywords:[hotel.name,hotel.alias,hotel.address,hotel.code,hotelDetails(hotel,state),...(view.aliases.get(hotel.id)||[]),...rows.filter(row=>linked(row)?.id===hotel.id).flatMap(row=>[row.label,row.address])].filter(Boolean).join(" "),
   detail:hotelDetails(hotel,state),
   row:hotelWazeRow(hotel)
  }))];
@@ -4627,8 +4641,8 @@ function attachAddressSuggestions(field){
    favorites.append(tools);
   }
   let target=null;
-  const view=hotelDirectoryView(state),simplified=state.hotelDirectorySimplified;
-  const favoriteHotels=simplified?new Map(rows.map(row=>[row,hotelForSavedDirectoryPlace(view,row,true)])):new Map();
+  const view=hotelDirectoryView(state);
+  const favoriteHotels=new Map(rows.map(row=>[row,hotelForSavedDirectoryPlace(view,row,true)]));
   const pinKey=row=>placeModel.savedPlaceRef(row,savedPlaceIsPickup(field))||placeModel.locationKey(row.address);
   const seenPins=new Set();
   for(const place of rows){
@@ -4638,7 +4652,7 @@ function attachAddressSuggestions(field){
    if(pin)seenPins.add(pin);
    const different=hotel&&rows.some(row=>favoriteHotels.get(row)?.id===hotel.id&&pinKey(row)!==pinKey(place));
    const b=document.createElement("button");b.type="button";b.dataset.placeSource="saved";
-   b.textContent=hotel?hotelLabel(hotel)+(different?" · "+(place.address||place.label):""):place.label;
+   b.textContent=hotel?hotelBookingLabel(hotel)+(different?" · "+(place.address||place.label):""):place.label;
    // Keep the text field stable until the explicit selection, even with the IME open.
    b.onmousedown=e=>e.preventDefault();
    b.onclick=e=>{
@@ -4673,8 +4687,8 @@ function attachAddressSuggestions(field){
   if(choice.hotelId){
    const hotel=controller.snapshot().hotels.find(h=>h.id===choice.hotelId);
    if(!hotel)return false;
-   if(choice.row)return acceptSavedPlace(field,controller.snapshot().hotelDirectorySimplified?{...choice.row,hotelId:hotel.id}:choice.row);
-   const ambiguous=controller.snapshot().hotels.filter(h=>directoryKey(hotelLabel(h))===directoryKey(choice.label)).length>1;
+   if(choice.row)return acceptSavedPlace(field,{...choice.row,hotelId:hotel.id});
+   const ambiguous=controller.snapshot().hotels.filter(h=>directoryKey(hotelBookingLabel(h))===directoryKey(choice.label)).length>1;
    return assignAddress(field,ambiguous&&hotel.address?hotel.address:choice.label,choice.placeId||null,true,{hotelId:hotel.id});
   }
   if(provider==="google-places")return acceptGoogleChoice(field,choice);

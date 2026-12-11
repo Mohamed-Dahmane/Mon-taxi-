@@ -127,6 +127,14 @@ function create(core,sumupEvent,storage,options={}){
     },
     saveDirectory(kind,item,decision){commit(core.saveDirectory(state,kind,clone(item),decision));},
     linkHotelContact(sourceId,links){commit(core.linkHotelContact(state,sourceId,clone(links)));},
+    consolidateRegisteredHotels(catalogue,backUp){
+      const next=core.consolidateRegisteredHotels(state,catalogue);
+      if(next===state)return false;
+      core.validateState(next);
+      if(typeof backUp!=="function")throw Error("Sauvegarde requise avant la fusion.");
+      backUp(core.backup(state));
+      commit(next);return true;
+    },
     setHotelDirectorySimplified(enabled){commit({...state,hotelDirectorySimplified:enabled===true});},
     removeDirectory(kind,id){commit(core.removeDirectory(state,kind,id));},
     setDriverPriority(id,priorityClass){

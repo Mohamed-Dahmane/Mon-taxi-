@@ -515,7 +515,7 @@ main:has(:is(#reservation,#direct):not([hidden]))>.notice,:is(#reservation,#dire
  --reservation:#47335c;--reservation-line:#cca8f5;--direct:#583827;--direct-line:#ffc48f;
  --immediate:#263f3e;--immediate-line:#81d2c3;--app:#493247;--app-line:#e6aed8;
  --planning-odd:#302639;--planning-even:#252d3b;--planning-today:#395059;--planning-today-ink:#dcfff8;
- --time-ink:#ffd18e;--origin-ink:#f6ecfa;--destination-ink:#9ce8d9;--room-fill:#4a365c;--room-ink:#f1d8ff;
+ --time-ink:#ffd18e;--planning-other-hour:#aca8b2;--origin-ink:#f6ecfa;--destination-ink:#9ce8d9;--room-fill:#4a365c;--room-ink:#f1d8ff;
  --vehicle-car:#263d60;--vehicle-car-line:#a9c8ff;--vehicle-van:#51394d;--vehicle-van-line:#ffc0e4;
  --vehicle-limousine:#3c3057;--vehicle-limousine-line:#d0baff;
  --service-day:#4f3b26;--service-day-line:#fbd092;--service-night:#372c5a;--service-night-line:#c8b3ff;
@@ -528,7 +528,7 @@ main:has(:is(#reservation,#direct):not([hidden]))>.notice,:is(#reservation,#dire
  --reservation:#f0e2fa;--reservation-line:#7e4ba2;--direct:#f9e6d4;--direct-line:#9a542d;
  --immediate:#d9efe8;--immediate-line:#267b6a;--app:#f2e1ed;--app-line:#914e82;
  --planning-odd:#fdf1f6;--planning-even:#edf3fa;--planning-today:#d5eee8;--planning-today-ink:#195a50;
- --time-ink:#7c4318;--origin-ink:#30233b;--destination-ink:#17645a;--room-fill:#eadcf4;--room-ink:#583175;
+ --time-ink:#7c4318;--planning-other-hour:#605b67;--origin-ink:#30233b;--destination-ink:#17645a;--room-fill:#eadcf4;--room-ink:#583175;
  --vehicle-car:#dfebff;--vehicle-car-line:#3f619d;--vehicle-van:#f8dfed;--vehicle-van-line:#854268;
  --vehicle-limousine:#ebe0fa;--vehicle-limousine-line:#6a4e95;
  --service-day:#fbead0;--service-day-line:#895526;--service-night:#eae0fa;--service-night-line:#614b92;
@@ -624,6 +624,11 @@ main:has(:is(#reservation,#direct,#free-ride,#ride,#payment,#cash,#sumup,#receip
 #course-list>article[data-course-kind="free"]{--course-border:var(--immediate-line);--course-tag:var(--immediate)}
 .course-card-kind{justify-self:start;display:inline-flex;align-items:center;padding:3px 8px;border:1px solid var(--course-border);border-radius:8px;background:var(--course-tag);color:var(--ink);font-size:.8rem;font-weight:750}
 #course-list .course-card-time{color:var(--time-ink)}
+#course-list .course-card-time[data-planning-hour]{color:var(--planning-other-hour)}
+#course-list article[data-planning-today] .course-card-time[data-planning-hour]{color:#fff;text-shadow:0 0 4px #fff5}
+@media(prefers-color-scheme:light){
+ #course-list article[data-planning-today] .course-card-time[data-planning-hour]{width:max-content;background:#46434c;border-radius:4px;box-shadow:0 0 0 2px #46434c}
+}
 #course-list .course-card-origin{color:var(--origin-ink)}
 #course-list .course-card-destination,#course-list .course-card-destination::before{color:var(--destination-ink)}
 #course-list article[data-planning-today] .course-card-time{font-size:28px;font-weight:800}
