@@ -1,0 +1,373 @@
+name: Mon Taxi Pro 2288 - preflight et APK signé
+on:
+  push:
+    branches: [feature/sms-commission-2288]
+
+permissions:
+  contents: read
+jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Vérifier les règles et la migration avant compilation
+        run: |
+          git cat-file -e 2707bcd5b3642527cd712fc598d99b6e5607682c^{commit} || git fetch origin 2707bcd5b3642527cd712fc598d99b6e5607682c
+          node tests/refonte-conformite-2233.cjs
+          node tests/refonte-reservation-room-contract.cjs
+          node tests/refonte-overlay-contract.cjs
+          node tests/refonte-google-places-contract.cjs
+          node tests/refonte-reliability.cjs
+          node tests/refonte-ticket-40.cjs
+          node tests/refonte-ticket-43.cjs
+          node tests/refonte-upgrade-2208.cjs
+          git cat-file -e 2c476e3ce8b330d2c9960c348072550560670fe2^{commit} || git fetch origin 2c476e3ce8b330d2c9960c348072550560670fe2
+          node tests/refonte-upgrade-2228.cjs
+          node tests/refonte-refund.cjs
+          node tests/refonte-fixed-costs.cjs
+          node tests/refonte-app-receipts.cjs
+          node tests/refonte-tip.cjs
+          node tests/refonte-cash-receipt.cjs
+          node tests/pro-airport-commission.cjs
+          node driver-directory.test.cjs
+          node tests/pro-2219-payment.cjs
+          node tests/pro-2221-native-rejection.cjs
+          node tests/sumup-oauth-payment-lookup.mjs
+          node tests/sumup-oauth-integration.mjs
+          node tests/refonte-receipt-credential.cjs
+      - name: Vérifier la saisie manuelle, le Planning et le Fold
+        run: |
+          npm install --no-save playwright
+          command -v google-chrome || npx playwright install --with-deps chromium
+          CHROME_PATH="$(command -v google-chrome || true)" node tests/refonte-active-delete-browser.cjs
+          CHROME_PATH="$(command -v google-chrome || true)" node tests/refonte-directory-usability-browser.cjs
+          CHROME_PATH="$(command -v google-chrome || true)" node tests/refonte-appli-fiche-browser.cjs
+          CHROME_PATH="$(command -v google-chrome || true)" node tests/refonte-ergonomie-audit.cjs
+          export CHROME_PATH="$(command -v google-chrome || true)"
+          export TAXI_BROWSER_WIDTHS=360,412
+          node tests/refonte-conformite-2233.cjs --browser
+          node tests/refonte-ticket-41-browser.cjs
+          node tests/refonte-ticket-43-browser.cjs
+          node tests/refonte-ticket-44-browser.cjs
+          node tests/refonte-catalogue-browser.cjs
+          node tests/refonte-ticket-45-browser.cjs
+          node tests/refonte-hotel-contact-simple-browser.cjs
+          node tests/refonte-directory-picker-browser.cjs
+          node tests/refonte-hotel-catalogue-picker-browser.cjs
+          node tests/refonte-contact-multi-hotels-browser.cjs
+          node tests/refonte-signature-lock-browser.cjs
+          node tests/refonte-course-calendar-browser.cjs
+          node tests/refonte-course-dictation-browser.cjs
+          node tests/refonte-system-back-browser.cjs
+          node tests/refonte-portrait-browser.cjs
+          node tests/refonte-planning-waze-browser.cjs
+          node tests/refonte-ride-amount-driver-browser.cjs
+          node tests/refonte-pickup-2272-browser.cjs
+          node tests/refonte-arrival-amount-2272-browser.cjs
+          node tests/refonte-arrival-keypad-2273-browser.cjs
+          node tests/refonte-bru-fare-2273-browser.cjs
+          node tests/refonte-commission-recipient-2274-browser.cjs
+          node tests/refonte-transport-receipt-2275-browser.cjs
+          node tests/refonte-paiement-simple-2279-browser.cjs
+          node tests/refonte-cloture-sans-encaissement-2280-browser.cjs
+          node tests/refonte-apporteur-reservation-2281-browser.cjs
+          node tests/refonte-reservation-favorites-browser.cjs
+          node tests/refonte-sounds-browser.cjs
+          node tests/refonte-commissions-2283-browser.cjs
+          node tests/refonte-hotel-cleanup-2284-browser.cjs
+          node tests/refonte-planning-hours-browser.cjs
+          node tests/refonte-reservation-call-2286-browser.cjs
+          node tests/refonte-planning-date-assignment-2287-browser.cjs
+          node tests/refonte-doubletree-entry-browser.cjs
+          node tests/refonte-doubletree-pot-edit-browser.cjs
+          node tests/refonte-trash-batch-browser.cjs
+          node tests/refonte-receipt-browser.cjs
+          node tests/refonte-course-shortcuts-2272-browser.cjs
+          node tests/refonte-refund-browser.cjs
+          node tests/refonte-position-name-browser.cjs
+          node tests/refonte-upgrade-2208.cjs --browser
+          node tests/refonte-upgrade-2228.cjs --browser
+      - name: Exécuter le service d’arrivée et le parcours Fold dans Docker
+        run: |
+          set -euo pipefail
+          mkdir -p test-evidence
+          gate_dir="$(mktemp -d)"
+          TAXI_NATIVE_SCENARIO_DIR="$gate_dir" python3 tests/refonte-ticket-44-native-service.py
+          docker run --rm -v "$PWD:/src:ro" -v "$gate_dir:/cases" -w /src eclipse-temurin:21-jdk-jammy bash -euc '
+            javac -d /tmp/out $(find /cases -name "*.java") app/src/main/java/be/montaxi/gestion/TaxiArrivalService.java app/src/main/java/be/montaxi/gestion/TaxiArrivalGate.java
+            java -cp /tmp/out be.montaxi.gestion.Scenario
+          ' | tee test-evidence/ticket-44-service.txt
+          docker run --rm --ipc=host -v "$PWD:/src:ro" -w /tmp mcr.microsoft.com/playwright:v1.52.0-noble bash -euc '
+            cp -a /src /tmp/taxi
+            cd /tmp/taxi
+            rm -rf node_modules
+            npm install --no-save playwright@1.52.0
+            export TAXI_BROWSER_WIDTHS=360,412
+            node tests/refonte-ticket-44-browser.cjs
+            node tests/refonte-pickup-2272-browser.cjs
+            node tests/refonte-arrival-amount-2272-browser.cjs
+            node tests/refonte-arrival-keypad-2273-browser.cjs
+            node tests/refonte-bru-fare-2273-browser.cjs
+            node tests/refonte-commission-recipient-2274-browser.cjs
+            node tests/refonte-transport-receipt-2275-browser.cjs
+          node tests/refonte-paiement-simple-2279-browser.cjs
+          node tests/refonte-cloture-sans-encaissement-2280-browser.cjs
+          node tests/refonte-apporteur-reservation-2281-browser.cjs
+          node tests/refonte-reservation-favorites-browser.cjs
+          node tests/refonte-sounds-browser.cjs
+          node tests/refonte-commissions-2283-browser.cjs
+          node tests/refonte-hotel-cleanup-2284-browser.cjs
+          node tests/refonte-planning-hours-browser.cjs
+          node tests/refonte-reservation-call-2286-browser.cjs
+          node tests/refonte-planning-date-assignment-2287-browser.cjs
+          node tests/refonte-doubletree-entry-browser.cjs
+          node tests/refonte-doubletree-pot-edit-browser.cjs
+          node tests/refonte-trash-batch-browser.cjs
+            node tests/refonte-course-shortcuts-2272-browser.cjs
+            node tests/refonte-position-name-browser.cjs
+            node tests/refonte-ticket-45-browser.cjs
+            node tests/refonte-hotel-contact-simple-browser.cjs
+            node tests/refonte-directory-picker-browser.cjs
+            node tests/refonte-hotel-catalogue-picker-browser.cjs
+            node tests/refonte-contact-multi-hotels-browser.cjs
+          ' | tee test-evidence/ticket-44-fold.txt
+      - name: Déposer les preuves des tests
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: preuves-transport-taxi-2288
+          path: test-evidence/
+          if-no-files-found: warn
+  receipts-native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '8.10.2'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+      - name: Compiler un test Android sans identifiants de production
+        run: |
+          set -euo pipefail
+          mkdir -p native-test/src/main/java/be/montaxi/gestion
+          cp app/src/main/java/be/montaxi/gestion/TaxiTransportReceiptPdf.java tests/native/TransportReceiptTest.java native-test/src/main/java/be/montaxi/gestion/
+          cat > native-test/settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          rootProject.name = 'TransportReceiptNativeTest'
+          EOF
+          cat > native-test/build.gradle <<'EOF'
+          plugins { id 'com.android.application' version '8.7.3' }
+          android {
+            namespace 'be.montaxi.gestion'
+            compileSdk 35
+            defaultConfig { applicationId 'be.montaxi.transportreceipttest'; minSdk 26; targetSdk 35 }
+          }
+          EOF
+          cat > native-test/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android"><application android:label="Transport Receipt Test"><activity android:name="be.montaxi.gestion.TransportReceiptTest" android:exported="true"/></application></manifest>
+          EOF
+          gradle -p native-test assembleDebug
+          mapfile -t native_apks < <(find native-test/build/outputs/apk/debug -name "*.apk" -type f)
+          test "${#native_apks[@]}" -eq 1
+          cp "${native_apks[0]}" transport-receipt-test.apk
+          command -v pdftotext >/dev/null || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          disable-animations: true
+          script: bash tests/native/run-transport-receipt-android.sh
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: apercus-recus-demonstration-2288
+          path: receipt-evidence/
+          if-no-files-found: error
+  android:
+    needs: [preflight, receipts-native]
+    if: github.ref_name == 'feature/sms-commission-2288'
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Contrôles bloquants avant compilation
+        env:
+          TAXI_GOOGLE_PLACES_ANDROID_KEY: ${{ secrets.TAXI_GOOGLE_PLACES_ANDROID_KEY }}
+          EXPECTED_CERT: ${{ secrets.TAXI_INSTALLED_SIGNING_CERT_SHA256 }}
+        run: |
+          python3 - <<'PY'
+          import os, re
+          if not re.fullmatch(r'AIza[A-Za-z0-9_-]{30,60}', os.environ.get('TAXI_GOOGLE_PLACES_ANDROID_KEY', '').strip()):
+              raise SystemExit('Configuration Google Places absente ou invalide : compilation bloquée.')
+          cert = re.sub(r'[:\s]', '', os.environ.get('EXPECTED_CERT', ''))
+          if not re.fullmatch(r'[0-9A-Fa-f]{64}', cert):
+              raise SystemExit('Empreinte de signature installée absente ou invalide : compilation bloquée.')
+          print('Contrôles préalables : OK')
+          PY
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '9.6.0'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-37.0 build-tools;36.0.0'
+      - name: Vérifier les ressources sources
+        run: |
+          set -euo pipefail
+          for f in refonte/interface.html refonte/clean-core.js refonte/course-controller.js refonte/sumup-course-payment.js refonte/course-ui.js app/mercedes-foreground.webp app/mercedes-studio.webp app/icon/mon_taxi.jpg.base64; do
+            test -s "$f"
+          done
+      - name: Préparer exclusivement les ressources Android de refonte
+        run: |
+          set -euo pipefail
+          rm -rf app/src/main/assets
+          mkdir -p app/src/main/assets/app app/src/main/res/drawable-nodpi
+          cp refonte/interface.html app/src/main/assets/index.html
+          cp refonte/clean-core.js refonte/course-controller.js refonte/sumup-course-payment.js refonte/course-ui.js app/src/main/assets/
+          cp app/mercedes-foreground.webp app/mercedes-studio.webp app/src/main/assets/app/
+          base64 -d app/icon/mon_taxi.jpg.base64 > app/src/main/res/drawable-nodpi/mon_taxi_icon.jpg
+          cmp refonte/interface.html app/src/main/assets/index.html
+          ! grep -rE 'taxi_management_backups|taxi_hotel_sync|github[.]io|taxi_sumup_transactions' app/src/main/assets --include='*.html' --include='*.js'
+      - name: Réutiliser les bases de secours de l'APK stable 2208 vérifiée
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/taxi-stable
+          gh release download mon-taxi-pro-2208 --repo "$GITHUB_REPOSITORY" --pattern Mon-Taxi-Pro-2208.apk --pattern Mon-Taxi-Pro-2208.sha256 --dir /tmp/taxi-stable
+          (cd /tmp/taxi-stable && sha256sum -c Mon-Taxi-Pro-2208.sha256)
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs /tmp/taxi-stable/Mon-Taxi-Pro-2208.apk | grep -Fi "Signer #1 certificate SHA-256 digest: 51194b5c8e43bfeb8abb1f8c6ecd8ea4234e2921dafe04735f2cdf341806c2e1"
+          python3 - <<'PY'
+          import sqlite3, zipfile
+          from pathlib import Path
+          with zipfile.ZipFile('/tmp/taxi-stable/Mon-Taxi-Pro-2208.apk') as z:
+              for name,tables in [('belgium-poi.sqlite',('poi',)),('belgium-streets.sqlite',('street','address'))]:
+                  dest=Path('app/src/main/assets',name)
+                  dest.write_bytes(z.read('assets/'+name))
+                  with sqlite3.connect(dest) as db:
+                      assert db.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
+                      for table in tables:
+                          assert db.execute('SELECT count(*) FROM '+table).fetchone()[0]>10000
+                  print(name, 'intégrité et tables : OK')
+          PY
+      - name: Vérifier les contacts Standard sur la refonte Android
+        run: node tests/refonte-standard-atomic.cjs
+      - name: Préparer la signature persistante
+        env:
+          TAXI_KEYSTORE_B64: ${{ secrets.TAXI_KEYSTORE_B64 }}
+          TAXI_SIGNING_STORE_PASSWORD: ${{ secrets.TAXI_SIGNING_STORE_PASSWORD }}
+          TAXI_SIGNING_KEY_ALIAS: ${{ secrets.TAXI_SIGNING_KEY_ALIAS }}
+          TAXI_SIGNING_KEY_PASSWORD: ${{ secrets.TAXI_SIGNING_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          for name in TAXI_KEYSTORE_B64 TAXI_SIGNING_STORE_PASSWORD TAXI_SIGNING_KEY_ALIAS TAXI_SIGNING_KEY_PASSWORD; do
+            test -n "${!name}" || { echo "Secret manquant : $name"; exit 1; }
+          done
+          python3 - <<'PY'
+          import base64, os, re
+          from pathlib import Path
+          value=re.sub(r"^(?:export\s+)?TAXI_KEYSTORE_B64\s*=\s*", "", os.environ["TAXI_KEYSTORE_B64"].strip()).strip("'\"")
+          value=re.sub(r"\s+", "", value.replace("\\r","").replace("\\n",""))
+          data=base64.b64decode(value+"="*(-len(value)%4),altchars=b"-_",validate=True)
+          Path(os.environ["RUNNER_TEMP"],"taxi-release.jks").write_bytes(data)
+          PY
+          echo "TAXI_SIGNING_STORE_FILE=$RUNNER_TEMP/taxi-release.jks" >> "$GITHUB_ENV"
+      - name: Compiler la Release signée
+        env:
+          EXPECTED_CERT: ${{ secrets.TAXI_INSTALLED_SIGNING_CERT_SHA256 }}
+          TAXI_GOOGLE_PLACES_ANDROID_KEY: ${{ secrets.TAXI_GOOGLE_PLACES_ANDROID_KEY }}
+          TAXI_SIGNING_STORE_PASSWORD: ${{ secrets.TAXI_SIGNING_STORE_PASSWORD }}
+          TAXI_SIGNING_KEY_ALIAS: ${{ secrets.TAXI_SIGNING_KEY_ALIAS }}
+          TAXI_SIGNING_KEY_PASSWORD: ${{ secrets.TAXI_SIGNING_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          gate_tests="$(mktemp -d)"
+          javac -d "$gate_tests" app/src/main/java/be/montaxi/gestion/TaxiArrivalGate.java app/src/test/java/be/montaxi/gestion/TaxiArrivalGateTest.java
+          java -cp "$gate_tests" be.montaxi.gestion.TaxiArrivalGateTest
+          javac -d "$gate_tests" app/src/main/java/be/montaxi/gestion/TaxiWazeFlow.java app/src/test/java/be/montaxi/gestion/TaxiWazeFlowTest.java
+          java -cp "$gate_tests" be.montaxi.gestion.TaxiWazeFlowTest
+          gradle --no-daemon --console=plain --stacktrace --max-workers=2 assembleRelease 2>&1 | tee android-build.log
+          test -s app/build/outputs/apk/release/app-release.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk > release-certificate.txt
+          actual=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' release-certificate.txt | tr '[:upper:]' '[:lower:]')
+          expected=$(printf '%s' "$EXPECTED_CERT" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')
+          test -n "$expected" && test "$actual" = "$expected" || { echo "Certificat stable absent ou différent : APK refusé"; exit 1; }
+          echo "Certificat de signature identique à la référence installée : OK"
+          badging=$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging app/build/outputs/apk/release/app-release.apk)
+          printf '%s\n' "$badging" | grep -F "package: name='be.montaxi.pro' versionCode='2288' versionName='Mon Taxi Pro 2288'" >/dev/null
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk dist/Mon-Taxi-Pro-2288.apk
+          (cd dist && sha256sum Mon-Taxi-Pro-2288.apk > Mon-Taxi-Pro-2288.sha256)
+      - name: Vérifier le contenu réellement embarqué dans l'APK
+        run: |
+          python3 - <<'PY'
+          import zipfile
+          from pathlib import Path
+          apk=Path('dist/Mon-Taxi-Pro-2288.apk')
+          expected={'index.html','clean-core.js','course-controller.js','sumup-course-payment.js','course-ui.js'}
+          with zipfile.ZipFile(apk) as z:
+              app_sources={n.removeprefix('assets/') for n in z.namelist() if n.startswith('assets/') and n.endswith(('.html','.js','.css')) and '/' not in n.removeprefix('assets/')}
+              assert app_sources==expected, f'Sources embarquées inattendues: {app_sources}'
+              for n in sorted(expected):
+                  original='interface.html' if n=='index.html' else n
+                  data=z.read('assets/'+n)
+                  assert data==Path('refonte',original).read_bytes(), n
+                  for forbidden in (b'taxi_management_backups',b'taxi_hotel_sync',b'taxi_sumup_transactions',b'github.io'):
+                      assert forbidden not in data,(n,forbidden)
+              for n in ('assets/app/mercedes-foreground.webp','assets/app/mercedes-studio.webp'):
+                  assert z.read(n)==Path(n.removeprefix('assets/')).read_bytes(), n
+              assert Path('app/src/main/assets/belgium-poi.sqlite').is_file()
+              assert Path('app/src/main/assets/belgium-streets.sqlite').is_file()
+              if Path('app/src/main/assets/belgium-poi.sqlite').exists():
+                  assert z.read('assets/belgium-poi.sqlite')==Path('app/src/main/assets/belgium-poi.sqlite').read_bytes()
+              if Path('app/src/main/assets/belgium-streets.sqlite').exists():
+                  assert z.read('assets/belgium-streets.sqlite')==Path('app/src/main/assets/belgium-streets.sqlite').read_bytes()
+              assert z.testzip() is None
+              print('APK : seules les sources Android de refonte sont embarquées, aucun ancien flux partagé.')
+          PY
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: journal-compilation-technique
+          path: android-build.log
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Déposer l’APK signé sans archive ZIP
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          path: dist/Mon-Taxi-Pro-2288.apk
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Mon-Taxi-Pro-2288-sha256
+          path: dist/Mon-Taxi-Pro-2288.sha256
+          if-no-files-found: error
+          retention-days: 14
