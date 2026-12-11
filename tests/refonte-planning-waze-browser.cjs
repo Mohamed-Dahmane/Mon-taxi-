@@ -26,7 +26,7 @@ await page.locator('[data-page=planning]').click();
 const waze=page.locator('[data-planning-waze=reservation]');
 assert.equal(await page.locator('[data-planning-waze=direct]').isVisible(),true);
 assert.equal(await page.locator('#course-list details[open]').count(),0);
-assert.equal(await page.locator("#planning-date").innerText(),"samedi 5 décembre 2026");
+assert.equal(await page.locator("#planning-date").innerText(),"Aujourd’hui · 05/12/2026");
 assert.equal(await page.locator("#planning-today").innerText(),"1");
 assert.equal(await page.locator("#planning-total").innerText(),"2");
 const todayCard=page.locator("#course-list article[data-planning-today]");
@@ -66,7 +66,7 @@ assert.equal(await page.locator('#course-list article:not([data-planning-today])
 await todayCard.locator("summary").click();
 assert.ok(await room.isVisible());
 assert.equal(await room.innerText(),"Chambre 204");
-assert.equal(await todayCard.locator(".course-today-badge").innerText(),"Aujourd’hui");
+assert.equal(await todayCard.locator(".course-card-schedule").innerText(),"Aujourd’hui · 05/12/2026");
 assert.ok(await waze.isVisible());
 assert.equal(await waze.evaluate(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.height>=48}),true);
 await waze.click();

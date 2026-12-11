@@ -12,7 +12,7 @@ android {
   version = release(37) { minorApiLevel = 0 }
  }
  compileOptions { coreLibraryDesugaringEnabled true; sourceCompatibility JavaVersion.VERSION_21; targetCompatibility JavaVersion.VERSION_21 }
- defaultConfig { applicationId 'be.montaxi.pro'; minSdk 26; targetSdk 35; versionCode 2286; versionName 'Mon Taxi Pro 2286'; buildConfigField 'String', 'PLACES_API_KEY', '"' + placesAndroidKey + '"' }
+ defaultConfig { applicationId 'be.montaxi.pro'; minSdk 26; targetSdk 35; versionCode 2287; versionName 'Mon Taxi Pro 2287'; buildConfigField 'String', 'PLACES_API_KEY', '"' + placesAndroidKey + '"' }
 }
 
 def signingFile = System.getenv('TAXI_SIGNING_STORE_FILE')

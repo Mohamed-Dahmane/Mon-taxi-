@@ -2650,13 +2650,35 @@ function reservationClientCall(course){
  });
  return button;
 }
+const planningWeekday=new Intl.DateTimeFormat("fr-BE",{weekday:"long",timeZone:"UTC"});
+function planningDayText(date,today){
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(date||""))return "Date à préciser";
+ const at=new Date(date+"T12:00:00Z");
+ if(!Number.isFinite(at.getTime()))return "Date à préciser";
+ const numeric=date.split("-").reverse().join("/");
+ if(date===today)return "Aujourd’hui · "+numeric;
+ const weekday=planningWeekday.format(at),day=weekday[0].toLocaleUpperCase("fr-BE")+weekday.slice(1);
+ const tomorrow=new Date(today+"T12:00:00Z");tomorrow.setUTCDate(tomorrow.getUTCDate()+1);
+ return (Number.isFinite(tomorrow.getTime())&&date===tomorrow.toISOString().slice(0,10)?"Demain · ":"")+day+" · "+numeric;
+}
 function card(c,archived=false,planningDate=null){
  const box=document.createElement("article");box.className="card";
  const compact=!archived&&c.kind==="reservation"&&c.status==="planned";
- if(planningDate&&c.date===planningDate){
-  box.dataset.planningToday="";
-  const badge=document.createElement("span");badge.className="course-today-badge";badge.textContent="Aujourd’hui";
-  box.append(badge);
+ if(planningDate&&c.date===planningDate)box.dataset.planningToday="";
+ const schedule=planningDate?document.createElement(c.date?"time":"span"):null;
+ if(schedule){
+  schedule.className="course-card-schedule";
+  schedule.textContent=planningDayText(c.date,planningDate);
+  if(c.date)schedule.dateTime=c.date;
+ }
+ const assigned=planningDate&&c.status==="planned"&&!c.cancelledAt&&!c.chargedByOtherAt&&c.driverIsMe===false&&c.driverId;
+ const assignment=assigned?document.createElement("p"):null;
+ if(assignment){
+  box.dataset.planningAssigned="";
+  assignment.className="course-assignment-alert";
+  const label=document.createElement("strong");label.textContent="Attribué à "+(c.driverName||"un chauffeur");
+  const hint=document.createElement("small");hint.textContent="Chargement à confirmer";
+  assignment.append(label,hint);
  }
  // Semantic category palette is defined in CSS for light/dark readability.
  if(["reservation","direct","free"].includes(c.kind))box.dataset.courseKind=c.kind;
@@ -2680,7 +2702,7 @@ function card(c,archived=false,planningDate=null){
  person.hidden=!c.client;
  const phone=document.createElement("p");phone.className="course-card-phone";phone.textContent=c.phone||"";phone.hidden=!c.phone;
  const detail=document.createElement("p");detail.className="course-card-meta";
- detail.textContent=[c.kind==="reservation"?"Course à venir":c.kind==="free"?"Immédiate":"Course directe",c.direction==="pickup"?"Pick-up":c.direction==="dropoff"?"Dépose":"",c.date?c.date.split("-").reverse().join("/"):"",c.closureType==="false"?"Fausse course"+(c.nonCompletionReason?" · "+c.nonCompletionReason:""):c.cancelledAt?"Annulée":c.chargedByOtherAt?"Chargé par "+c.driverName:c.unpaidExplicit&&c.status==="payment_pending"?"Clôturée · Paiement à vérifier":c.unpaidExplicit&&c.status==="awaiting_payment"?"Clôturée sans encaissement":labels[c.status]].filter(Boolean).join(" · ");
+ detail.textContent=[c.kind==="reservation"?"Course à venir":c.kind==="free"?"Immédiate":"Course directe",c.direction==="pickup"?"Pick-up":c.direction==="dropoff"?"Dépose":"",archived&&c.date?c.date.split("-").reverse().join("/"):"",c.closureType==="false"?"Fausse course"+(c.nonCompletionReason?" · "+c.nonCompletionReason:""):c.cancelledAt?"Annulée":c.chargedByOtherAt?"Chargé par "+c.driverName:c.unpaidExplicit&&c.status==="payment_pending"?"Clôturée · Paiement à vérifier":c.unpaidExplicit&&c.status==="awaiting_payment"?"Clôturée sans encaissement":labels[c.status]].filter(Boolean).join(" · ");
  const menu=document.createElement("details"),more=document.createElement("summary");
  more.textContent="Action";more.setAttribute("aria-label","Actions pour "+courseName);
  const activeRide=c.status!=="payment_pending"&&!c.refundPending;
@@ -2899,7 +2921,9 @@ function card(c,archived=false,planningDate=null){
  }else{
   heading.className="planning-card-heading";
   heading.removeAttribute("style");
+  if(schedule)box.append(schedule);
   heading.append(kindLabel,h,p,menu);box.append(heading);
+  if(assignment)box.append(assignment);
   if(room)box.append(room);
  }
  box.append(person,phone);
@@ -3079,14 +3103,17 @@ function card(c,archived=false,planningDate=null){
  }
  if(compact){
   box.dataset.compactReservation="";
-  const schedule=document.createElement("span");
-  schedule.className="course-card-schedule";
-  schedule.textContent=[c.date?c.date.split("-").reverse().join("/"):"Date à préciser",c.hotelName&&c.hotelName!==c.from?c.hotelName:""].filter(Boolean).join(" · ");
+  const hotelHint=c.hotelName&&c.hotelName!==c.from?c.hotelName:"";
   more.removeAttribute("style");
-  more.setAttribute("aria-label",["Détails et actions",h.textContent,schedule.textContent,route(c),roomLabel].filter(Boolean).join(" · "));
+  more.setAttribute("aria-label",["Détails et actions",h.textContent,schedule?.textContent,route(c),roomLabel,assignment?.querySelector("strong")?.textContent].filter(Boolean).join(" · "));
   more.replaceChildren(kindLabel,h,p);
   if(room)more.append(room);
-  more.append(alerts,schedule);
+  more.append(alerts);
+  if(schedule)more.append(schedule);
+  if(assignment)more.append(assignment);
+  if(hotelHint){
+   const hotel=document.createElement("span");hotel.className="course-card-hotel";hotel.textContent=hotelHint;more.append(hotel);
+  }
   const expanded=document.createElement("div");
   expanded.className="reservation-card-expanded";
   const actions=[...menu.children].filter(child=>child!==more);
@@ -3188,7 +3215,7 @@ function renderLists(){
  renderPlanningButton(counts);
  const dayLabel=$("planning-date");
  dayLabel.dateTime=day;
- dayLabel.textContent=calendarDayLabel.format(new Date(day+"T12:00:00"));
+ dayLabel.textContent=planningDayText(day,day);
  $("planning-today").textContent=String(counts.today);
  $("planning-total").textContent=String(active.length);
  $('planning-empty').hidden=active.length>0;$('archives-empty').hidden=filteredArchived.length>0;

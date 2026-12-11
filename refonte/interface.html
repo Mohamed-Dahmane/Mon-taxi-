@@ -606,7 +606,7 @@ main:has(:is(#reservation,#direct,#free-ride,#ride,#payment,#cash,#sumup,#receip
 .planning-heading{flex:1;min-width:0}
 .planning-counts{display:flex;gap:16px;font-size:.82rem;color:var(--muted);font-variant-numeric:tabular-nums}
 .planning-counts strong{color:var(--ink)}
-#planning-date{display:block;color:var(--ink);font-weight:750;margin-block:3px 6px}
+#planning-date{display:block;color:var(--ink);font-size:clamp(1.05rem,4.7vw,1.3rem);font-weight:800;line-height:1.2;margin-block:4px 8px}
 .planning-counts{align-items:center;flex-wrap:wrap;gap:6px 12px}
 .planning-counts .planning-today-count{padding:4px 8px;border-radius:8px;color:var(--planning-today-ink);background:var(--planning-today);font-size:.95rem;font-weight:700}
 #course-shortcuts{margin:8px 0}
@@ -632,7 +632,6 @@ main:has(:is(#reservation,#direct,#free-ride,#ride,#payment,#cash,#sumup,#receip
 #course-list .course-card-origin{color:var(--origin-ink)}
 #course-list .course-card-destination,#course-list .course-card-destination::before{color:var(--destination-ink)}
 #course-list article[data-planning-today] .course-card-time{font-size:28px;font-weight:800}
-.course-today-badge{align-self:start;justify-self:start;padding:3px 8px;border-radius:6px;color:var(--planning-today-ink);background:var(--planning-today);font-size:.82rem;font-weight:750}
 
 #archive-list{gap:12px}
 #course-list article[data-course-kind],#archive-list article[data-course-kind]{gap:8px}
@@ -653,7 +652,13 @@ main:has(:is(#reservation,#direct,#free-ride,#ride,#payment,#cash,#sumup,#receip
 #trash-list{display:grid;gap:10px}
 .commission-on-site{display:flex;align-items:center;gap:8px;min-height:48px;line-height:1.2}
 .commission-on-site input[type="checkbox"]{width:20px;min-width:20px;height:20px;min-height:20px;margin:0}
-.course-card-schedule{grid-column:1/-1;min-width:0;font-size:.95rem;color:var(--muted);overflow-wrap:anywhere}
+.course-card-schedule{grid-column:1/-1;min-width:0;font-size:clamp(1.08rem,4.6vw,1.25rem);font-weight:800;line-height:1.25;color:var(--ink);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.course-card-hotel{grid-column:1/-1;color:var(--muted);overflow-wrap:anywhere}
+#course-list>article[data-planning-assigned]{border-color:#eaa14e;background:#382d32}
+.course-assignment-alert{grid-column:1/-1;display:grid;gap:3px;min-width:0;padding:7px 9px;border-radius:8px;color:#271a10;background:#ffd39e;line-height:1.2;overflow-wrap:anywhere}
+.course-assignment-alert small{font-size:.84rem}
+@media(prefers-color-scheme:light){#course-list>article[data-planning-assigned]{background:#fff0dd;border-color:#a65917}}
+
 #course-list [data-compact-reservation] summary .course-card-route,.planning-card-heading .course-card-route{grid-column:2;grid-row:2;gap:3px;min-width:0;font-size:1.15rem}
 #course-list .course-card-room{grid-column:1/-1;justify-self:start;padding:3px 8px;border-radius:8px;font-size:1.4rem;line-height:1.2;background:var(--room-fill);color:var(--room-ink);overflow-wrap:anywhere}
 .planning-card-heading .course-card-kind,#course-list [data-compact-reservation] summary .course-card-kind{grid-column:1/-1;grid-row:1}
