@@ -25,7 +25,7 @@ app.plan({id:"ride",kind:"reservation",from:"Départ",to:"Arrivée",client:"Dém
   const rows=p.locator("#personal-places-list article"),contacts=p.locator("#hotel-saved-contacts");
   const modal=p.locator("#hotel-contact-dialog");
   await p.goto("http://taxi.test/");await p.locator("#menu-toggle").click();await p.locator("#main-menu [data-go=saved-places]").click();
-  assert.match(await rows.filter({hasText:"Double Tree by Hilton"}).innerText(),/Aucun contact enregistré/);
+  assert.match(await rows.filter({hasText:"DoubleTree by Hilton Brussels City"}).innerText(),/Aucun contact enregistré/);
   const standard=rows.filter({hasText:"The Standard"});
   assert.equal(await standard.count(),2);
   assert.match(await standard.filter({hasText:"Accueil Jour"}).innerText(),/Par défaut : Accueil Jour · 1 autre contact/);
