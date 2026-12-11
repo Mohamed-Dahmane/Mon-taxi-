@@ -2633,6 +2633,23 @@ function commissionSmsUrl(phone,text){
  if(!/^\+?[0-9]{3,20}$/.test(phone))throw Error("Renseigne le téléphone du destinataire de la commission.");
  return "sms:"+phone+"?body="+encodeURIComponent(text);
 }
+function reservationClientNumber(course){
+ if(course?.kind!=="reservation"||course.cancelledAt||course.closureType==="false"||course.status==="archived")return "";
+ const number=String(course.phone||"").replace(/[\s().-]/g,"").replace(/^00/,"+");
+ return /^\+?[0-9]{3,20}$/.test(number)?number:"";
+}
+function reservationClientCall(course){
+ if(!reservationClientNumber(course))return null;
+ const button=document.createElement("button");
+ button.type="button";button.className="reservation-client-call";button.textContent="Appeler le client";
+ button.onclick=()=>safe(()=>{
+  const live=controller.snapshot().courses.find(c=>c.id===course.id),number=reservationClientNumber(live);
+  if(!number)throw Error("Le numéro de téléphone du client n’est plus disponible.");
+  if(typeof window.TaxiContacts?.open!=="function")throw Error("L’appel est disponible sur Android.");
+  window.TaxiContacts.open("tel:"+number);
+ });
+ return button;
+}
 function card(c,archived=false,planningDate=null){
  const box=document.createElement("article");box.className="card";
  const compact=!archived&&c.kind==="reservation"&&c.status==="planned";
@@ -2886,6 +2903,7 @@ function card(c,archived=false,planningDate=null){
   if(room)box.append(room);
  }
  box.append(person,phone);
+ const callClient=!archived&&reservationClientCall(c);if(callClient)box.append(callClient);
  if(!compact||c.fixedPriceCents>0)box.append(alerts);
  box.append(detail);
  const doubleTreeControl=doubleTreePotControl(c,archived?"archive":"planning",pot=>{
@@ -3454,6 +3472,9 @@ function show(id,rideSubview){
    const alerts=courseAlerts(c),previousAlerts=$("ride-course-alerts");
    alerts.id="ride-course-alerts";
    if(previousAlerts)previousAlerts.replaceWith(alerts);else $("ride-route").after(alerts);
+   $("ride-call-client")?.remove();
+   const callClient=reservationClientCall(c);
+   if(callClient){callClient.id="ride-call-client";info.after(callClient);}
    $("ride-commission-recipient")?.remove();
    const doubleTreeControl=doubleTreePotControl(c,"ride",pot=>{
     renderLists();show("ride",rideSubview);
