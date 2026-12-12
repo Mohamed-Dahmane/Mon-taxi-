@@ -73,6 +73,7 @@ assert.equal(core.readBackup(c.backup()).hotels.length,2);
   assert.equal(await form.locator("[name=contactId]").inputValue(),"std-b-contact");
   await form.locator("[name=contactId]").selectOption(linked[0].id);
   await form.locator("[name=to]").fill("Adresse de destination 1, Bruxelles");
+  await p.locator("#reservation-options-open").click();
   await form.locator('[name=client]').fill("Course Démo");
   await form.locator('[name=time]').fill("15:15");
   await form.locator('button[type=submit]').click();

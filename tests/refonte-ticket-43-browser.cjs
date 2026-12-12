@@ -122,6 +122,7 @@ const core=require("../refonte/clean-core");
   await res.locator('[data-address-suggestions] button[data-place-source="saved"]').filter({hasText:"Gare du Midi"}).click();
   assert.equal(await departure.inputValue(),"Porte de Hal");
   assert.equal(await destination.inputValue(),"Gare du Midi");
+  await p.locator("#reservation-options-open").click();
   await res.locator('[name=client]').fill("Réservation Midi neuve");
   await res.locator('[name=time]').fill("1800");
   await res.evaluate(form=>form.requestSubmit());

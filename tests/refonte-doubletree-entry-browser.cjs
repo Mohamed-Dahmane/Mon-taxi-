@@ -57,7 +57,8 @@ assert.equal(core.readBackup(core.backup({...c.snapshot(),courses:[explicit]})).
   assert.ok(await field("reservation","doubletree-papa-field").isHidden());
   assert.equal(await field("reservation","doubletree-papa").isChecked(),false);
   assert.equal(await field("reservation","contact").inputValue(),"night");
-  await field("reservation","driver").selectOption("driver");
+  if(await p.locator("#reservation-options-open").getAttribute("aria-expanded")==="false")await p.locator("#reservation-options-open").click();
+   await field("reservation","driver").selectOption("driver");
   await next();
   assert.deepEqual(((x)=>[x.kind,x.time,x.doubleTreeCommissionPot,x.contactId,x.driverId])(await last()),["reservation","06:59","Night","night","driver"]);
   await open("reservation");

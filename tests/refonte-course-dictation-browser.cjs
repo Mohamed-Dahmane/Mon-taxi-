@@ -59,24 +59,26 @@ const create=require("../refonte/course-controller");
    assert.equal(await page.evaluate(()=>window.voiceToken),undefined);
    assert.equal(await reservation.locator("[data-dictate-course]:visible").count(),0);
    assert.equal(await page.locator("[data-dictate-reservation]").count(),0);
-   const amounts=reservation.locator(".reservation-amounts");
-   assert.equal(await amounts.evaluate(row=>row.nextElementSibling.id),"reservation-contact-field");
-   assert.equal(await amounts.evaluate(row=>row.nextElementSibling.nextElementSibling.id),"reservation-doubletree");
-   assert.equal(await amounts.evaluate(row=>row.nextElementSibling.nextElementSibling.nextElementSibling.tagName),"DETAILS");
-   for(const name of ["room","client","date","time","vehicle"]){
-    assert.ok(await amounts.evaluate((row,name)=>row.compareDocumentPosition(document.getElementById("reservation-"+name))&Node.DOCUMENT_POSITION_PRECEDING,name));
-   }
+   assert.deepEqual(await reservation.locator("form > .reservation-pair").evaluateAll(rows=>rows.map(row=>Array.from(row.querySelectorAll("label[for]"),label=>label.htmlFor))),[
+    ["reservation-room","reservation-commission"],["reservation-date","reservation-time"],["reservation-vehicle","reservation-fixed-price"]
+   ]);
+   assert.equal(await reservation.locator("#reservation-contact-field").evaluate(row=>row.nextElementSibling.id),"reservation-doubletree");
+   assert.equal(await reservation.locator("#reservation-doubletree").evaluate(row=>row.nextElementSibling.id),"reservation-options-open");
+   assert.equal(await reservation.locator("#reservation-options-open").evaluate(row=>row.nextElementSibling.id),"reservation-options");
+   assert.equal(await reservation.locator("#reservation-options #reservation-client").isVisible(),false);
    await page.locator("#reservation-from").fill("DoubleTree");
    await page.locator("#reservation-to").fill("Aéroport de Charleroi");
    await page.locator("#reservation-date").fill("2026-12-06");
    await page.locator("#reservation-time").fill("1425");
    await page.locator("#reservation-room").fill("305");
+   if(await page.locator("#reservation-options-open").getAttribute("aria-expanded")==="false")await page.locator("#reservation-options-open").click();
    await page.locator("#reservation-client").fill("Jean Dupont");
    await page.locator("#reservation-fixed-price").fill("70,50");
+   if(await page.locator("#reservation-options-open").getAttribute("aria-expanded")==="false")await page.locator("#reservation-options-open").click();
    await page.locator("#reservation-direction").selectOption("dropoff");
    await page.locator("#reservation-vehicle").selectOption("van");
    assert.deepEqual(await fields(["commission","room","client","fixed-price"]),["20","305","Jean Dupont","70,50"]);
-   await reservation.locator("summary").click();
+   await page.locator("#reservation-options-open").click();
    await page.locator("#reservation-doubletree-papa").check();
    assert.deepEqual(await courses(),[]);
    await reservation.locator("button[type=submit]").click();
@@ -89,6 +91,7 @@ const create=require("../refonte/course-controller");
    await openReservation();
    await page.locator("#reservation-from").fill("Deux Dominicaines");
    await page.locator("#reservation-to").fill("Aéroport de Bruxelles");
+   if(await page.locator("#reservation-options-open").getAttribute("aria-expanded")==="false")await page.locator("#reservation-options-open").click();
    await page.locator("#reservation-direction").selectOption("dropoff");
    await page.locator("#reservation-vehicle").selectOption("van");
    assert.deepEqual(await fields(["from","to","date","time","vehicle","direction","commission"]),["Deux Dominicaines","Aéroport de Bruxelles","2026-12-05","","van","dropoff","15"]);
@@ -97,8 +100,9 @@ const create=require("../refonte/course-controller");
    assert.equal(await page.locator("#reservation-commission").inputValue(),"18");
    await page.locator("#reservation-commission-default").click();
    assert.equal(await page.locator("#reservation-commission").inputValue(),"10");
-   await reservation.locator("summary").click();
+   assert.equal(await page.locator("#reservation-options-open").getAttribute("aria-expanded"),"true");
    assert.equal(await page.locator("#reservation-orderer").isVisible(),false,"pas de double saisie d’apporteur pour un hôtel");
+   if(await page.locator("#reservation-options-open").getAttribute("aria-expanded")==="false")await page.locator("#reservation-options-open").click();
    await page.locator("#reservation-client").fill("Course commission test");
    await reservation.locator("button[type=submit]").click();
    const incomplete=(await courses()).at(-1);
@@ -120,9 +124,11 @@ const create=require("../refonte/course-controller");
    assert.equal((await courses()).at(-1).contactId,"deux-b");
    await page.locator("#planning [data-planning-create=reservation]").tap();
    await page.locator("#reservation-to").fill("Aéroport de Charleroi");
+   if(await page.locator("#reservation-options-open").getAttribute("aria-expanded")==="false")await page.locator("#reservation-options-open").click();
    await page.locator("#reservation-direction").selectOption("dropoff");
    await page.locator("#reservation-vehicle").selectOption("van");
    assert.equal(await page.locator("#reservation-commission").inputValue(),"15");
+   if(await page.locator("#reservation-options-open").getAttribute("aria-expanded")==="false")await page.locator("#reservation-options-open").click();
    await page.locator("#reservation-commission-payment").check();
    await reservation.locator("button[type=submit]").click();
    await page.locator('[data-page=planning]').click();
@@ -137,18 +143,22 @@ const create=require("../refonte/course-controller");
    await page.locator("#reservation-from").fill("Thon Rogier");
    await page.locator("#reservation-to").fill("Gare Centrale");
    await page.locator("#reservation-fixed-price").fill("35,00");
-   await reservation.locator("summary").click();
+   await page.locator("#reservation-options-open").click();
    await reservation.getByRole("button",{name:"+ Ajouter un arrêt",exact:true}).click();
    await reservation.locator("[data-stop-address]").fill("Rue Neuve");
    assert.equal(await page.locator("#reservation-from").inputValue(),"Thon Rogier");
    assert.equal(await page.locator("#reservation-to").inputValue(),"Gare Centrale");
    assert.equal(await page.locator("#reservation-fixed-price").inputValue(),"35,00");
-   await page.locator("#reservation details").evaluate(el=>el.open=true);
+   assert.equal(await page.locator("#reservation-options-open").getAttribute("aria-expanded"),"true");
+   for(const name of ["commission-payment","driver"]){
+    assert.equal(await page.locator("#reservation-"+name).evaluate(field=>field.closest("details")?.id),"reservation-options");
+   }
    assert.equal(await page.locator("#reservation [data-stop-address]").inputValue(),"Rue Neuve");
-   for(const name of ["fixed-price","commission","commission-payment","vehicle","driver"]){
+   for(const name of ["fixed-price","commission","vehicle"]){
     assert.equal(await page.locator("#reservation-"+name).evaluate(field=>field.closest("details")),null);
    }
    await page.locator("#reservation-vehicle").selectOption("van");
+   if(await page.locator("#reservation-options-open").getAttribute("aria-expanded")==="false")await page.locator("#reservation-options-open").click();
    await page.locator("#reservation-commission-payment").check();
    await page.locator("#reservation form button[type=submit]").click();
    assert.equal((await courses()).at(-1).fixedPriceCents,3500);

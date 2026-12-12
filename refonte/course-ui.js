@@ -980,7 +980,10 @@ function refreshCourseContacts(kind,applyDefault=false,state=controller.snapshot
  updateDoubleTreeForm(kind,entry);
  selectOptions(select,contactDisplayRows(contacts),"Aucun",entry?entry.representative?.id||"":(applyDefault||wasDoubleTree)?preferred:select.value);
  const wrapper=$(kind+"-contact-field");if(wrapper)wrapper.hidden=!linked;
- if(kind==="reservation")syncReservationOrderer();
+ if(kind==="reservation"){
+  syncReservationOrderer();
+  $("reservation-hotel-display").textContent=linked?linked.name:"Rechercher un hôtel";
+ }
 }
 function linkCourseHotel(form){
  const {direction,from,to,hotelId,contactId}=form.elements;
@@ -1082,7 +1085,15 @@ reservationOrdererForm.addEventListener("reset",()=>{
  setReservationOrderer("",false);syncReservationOrderer();
 });
 const reservationOptions=$("reservation-options"),optionsButton=$("reservation-options-open");
-optionsButton.onclick=()=>{reservationOptions.open=!reservationOptions.open;optionsButton.setAttribute("aria-expanded",String(reservationOptions.open));if(reservationOptions.open)reservationOptions.scrollIntoView({block:"start"});};
+$("reservation-hotel-search").onclick=()=>{
+ const {from,to,direction}=reservationOrdererForm.elements,state=controller.snapshot();
+ const destinationHotel=direction.value==="pickup"&&!courseHotelFromField(from,state)&&courseHotelFromField(to,state);
+ (destinationHotel?to:from).focus();
+};
+reservationOrdererForm.addEventListener("invalid",event=>{
+ if(reservationOptions.contains(event.target))reservationOptions.open=true;
+},true);
+optionsButton.onclick=()=>{reservationOptions.open=!reservationOptions.open;optionsButton.setAttribute("aria-expanded",String(reservationOptions.open));if(reservationOptions.open)optionsButton.scrollIntoView({block:"start"});};
 reservationOptions.addEventListener("toggle",()=>optionsButton.setAttribute("aria-expanded",String(reservationOptions.open)));
 function refreshReservationDate(){
  const field=$("reservation-date"),date=field.value,output=$("reservation-weekday");
@@ -4598,7 +4609,7 @@ function installDraftClearButton(form){
   }else clearCourseDraft(form);
   message("Brouillon vidé. Aucune donnée enregistrée n’a été supprimée.");
  }));
- form.append(button);
+ (form.querySelector(".reservation-actions")||form).append(button);
 }
 for(const form of document.querySelectorAll("form[data-kind],#free-ride-form"))installDraftClearButton(form);
 installDraftClearButton($("apps-entry"));
@@ -4735,6 +4746,13 @@ function attachAddressSuggestions(field){
  const row=document.createElement("div");row.className="address-choice-row";field.before(row);row.append(field,star);
  const favorites=document.createElement("div");favorites.className="address-favorites";favorites.hidden=true;row.after(favorites);
  const reservationFavoriteField=field.id==="reservation-from"||field.id==="reservation-to";
+ if(reservationFavoriteField){
+  const display=document.createElement("span");display.className="reservation-address-text";
+  display.setAttribute("aria-hidden","true");field.after(display);
+  const update=()=>{display.textContent=field.value;};
+  for(const event of ["input","change","blur"])field.addEventListener(event,update);
+  field.form.addEventListener("reset",()=>queueMicrotask(update));queueMicrotask(update);
+ }
  const manageFavorites=()=>reservationFavoriteField&&field.form.elements.orderKind?.value==="reservation";
  if(reservationFavoriteField)field.form.elements.orderKind?.addEventListener("change",()=>setMode(false));
  let favoritesQuery="";
@@ -4988,9 +5006,10 @@ for(const form of draftForms){
  for(const event of ["input","change"])form.addEventListener(event,()=>{
   try{saveCourseDraft(form);}catch(error){message(error.message||"Brouillon non enregistré.",true);}
  });
- const cancel=document.createElement("button");cancel.type="button";cancel.className="danger-action";cancel.textContent="Annuler l’encodage";
+ const cancel=document.createElement("button");cancel.type="button";cancel.className="danger-action";cancel.textContent=form.dataset.kind==="reservation"?"Annuler":"Annuler l’encodage";
  cancel.addEventListener("click",()=>safe(()=>{if(!window.confirm("Supprimer définitivement ce brouillon ?"))return;clearCourseDraft(form);form.reset();show("home");message("Brouillon supprimé.");}));
- form.append(cancel);
+ const actions=form.querySelector(".reservation-actions")||form;
+ actions.append(cancel);
  if(form.elements.orderKind){
   const kindField=form.elements.orderKind;
   const kindButtons=[...form.querySelectorAll("[data-order-kind]")];
@@ -5010,7 +5029,7 @@ for(const form of draftForms){
   renderKind();
   // The retired Direct draft is left untouched; no migration button clutters the form.
   const save=document.createElement("button");save.type="submit";save.className="primary";save.textContent="Enregistrer";
-  form.append(save);
+  actions.append(save);
 
  }
 }
@@ -5021,6 +5040,12 @@ for(const form of [...draftForms,$("apps-entry")]){
  const button=document.createElement("button");button.type="button";button.textContent=form.id==="apps-entry"?"GPS":"Position actuelle";button.id=form.id==="apps-entry"?"apps-location":(form.dataset.kind||"free")+"-location";
  const result=document.createElement("div");result.setAttribute("role","status");result.hidden=true;
  if(form.id==="apps-entry"){field.closest(".field").append(button);field.closest(".field").after(result);}
+ else if(field.id==="reservation-from"){
+  button.setAttribute("aria-label","Position actuelle");button.title="Position actuelle";
+  button.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>';
+  field.closest(".address-choice-row").append(button);
+  field.closest(".field").after(result);
+ }
  else field.closest(".field").after(button,result);
  const invalidate=()=>{if(locationTarget?.form===form)locationTarget=null;result.hidden=true;++locationGeneration;};
  field.addEventListener("input",invalidate);

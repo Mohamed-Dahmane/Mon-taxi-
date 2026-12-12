@@ -37,8 +37,8 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),{chromium}=requ
    }
 
    async function checkFieldSpacing(kind){
-    const options=page.locator("#reservation"+" form > details");
-    await options.locator("summary").click();
+    const options=page.locator("#reservation-options-open");
+    await options.click();
     const contact=page.locator("#reservation"+"-contact");
     const contactRow=contact.locator("..");
     assert.equal(await contactRow.locator("select").count(),1,"un seul sélecteur de contact");
@@ -46,17 +46,20 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),{chromium}=requ
     const commission=await page.locator("#reservation"+"-commission").boundingBox();
     const payment=await page.locator("#reservation"+"-commission-payment").boundingBox();
     assert.ok(commission&&payment);
-    assert.ok(commission.y>payment.y+payment.height);
+    assert.ok(commission.y+commission.height<=payment.y,"Commission et paiement direct, dans deux groupes distincts");
     const direction=await page.locator("#reservation"+"-direction").boundingBox();
     const vehicle=await page.locator("#reservation"+"-vehicle").boundingBox();
-    assert.ok(direction&&vehicle&&vehicle.x>=direction.x+direction.width+8);
-    await options.locator("summary").click();
+    const fixedPrice=await page.locator("#reservation-fixed-price").boundingBox();
+    assert.ok(direction&&vehicle&&fixedPrice&&fixedPrice.x>=vehicle.x+vehicle.width+8&&vehicle.y+vehicle.height<=direction.y);
+    await options.click();
    }
    await open("reservation");
    await checkFieldSpacing("reservation");
    assert.equal(await date.inputValue(),"2026-12-05");
-   const onSite=page.getByRole("checkbox",{name:"Payé directement"});
+   const onSite=page.locator("#reservation-commission-payment");
+   assert.equal(await onSite.isVisible(),false);
    assert.equal(await onSite.isChecked(),false);
+   await page.locator("#reservation-options-open").click();
    await onSite.check();
    assert.equal(await page.locator("#reservation-date-open").count(),0);
    const price=page.locator("#reservation-fixed-price");

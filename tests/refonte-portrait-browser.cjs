@@ -82,7 +82,8 @@ async function metrics(page,selector){
   assert.equal(await page.locator("#home-month-days").innerText(),"0 jour travaillé");
   await page.locator('[data-go="reservation"]').click();
   const client=page.locator("#reservation-client"),destination=page.locator("#reservation-to");
-  await client.fill("Client fictif");
+  if(await page.locator("#reservation-options-open").getAttribute("aria-expanded")==="false")await page.locator("#reservation-options-open").click();
+   await client.fill("Client fictif");
   await destination.fill("Rue du Test 12");
   await destination.focus();
   const fieldMetrics=await metrics(page,"#reservation-to"),nav=await metrics(page,".nav");

@@ -92,6 +92,7 @@ c.saveSavedPlace({id:"fav-accent",label:"Parking de l’Étoile",address:"Bruxel
   await departure.fill("tand");
   await local(departure).getByRole("button",{name:/^The Standard/}).click();
   await destination.fill("Adresse libre 9, Bruxelles");
+  await p.locator("#reservation-options-open").click();
   await form.locator("[name=client]").fill("Recherche démo");
   await form.locator("[name=time]").fill("15:15");
   await form.locator("button[type=submit]").click();

@@ -33,11 +33,11 @@ function check(label,fn){try{fn()}catch(e){failures.push(label+": "+e.message)}}
   check("home "+width,()=>assert.equal(homeMetrics.horizontalOverflow,false));check("home actions "+width,()=>assert.deepEqual(homeMetrics.firstViewportButtons,["Réservation","Immédiate","Appli","Répertoire"]));
   check("cloche tactile "+width,()=>assert.ok(homeMetrics.sections["#taxi-confirmation-sounds"].height>=48));
   for(const [id,fields] of [
-   ["reservation",["#reservation-from","#reservation-to","#reservation-room","#reservation-client","#reservation-date","#reservation-time","#reservation-vehicle","#reservation form button[type=submit]"]],
+   ["reservation",["#reservation-from","#reservation-to","#reservation-room","#reservation-date","#reservation-time","#reservation-vehicle","#reservation form button[type=submit]"]],
    ["free-ride",["#free-ride-form [name=from]","#free-ride-form [name=to]","#free-ride-form button[type=submit]"]],
    ["apps",["#apps-amount","#apps-entry button[type=submit]"]]
   ]){await home();await p.locator('#home [data-go="'+id+'"]').click();const metrics=await metric(id,fields);check(id+" horizontal "+width,()=>assert.equal(metrics.horizontalOverflow,false));if(id==="reservation"){
-   assert.equal(await p.locator("#reservation form").evaluate(form=>form.lastElementChild.type),"submit");
+   assert.equal(await p.locator("#reservation form").evaluate(form=>form.lastElementChild.lastElementChild.type),"submit");
    const save=p.locator("#reservation button[type=submit]");await save.scrollIntoViewIfNeeded();
    assert.ok(await save.isVisible());
   }else check(id+" action "+width,()=>assert.ok(Object.values(metrics.sections).at(-1)?.aboveFold,id+" : action principale visible à "+width+" px"));}
