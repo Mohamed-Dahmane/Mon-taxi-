@@ -24,7 +24,7 @@ assert.equal(core.defaultAirportCommission("Marriott Grand Place","van","Airport
 for(const kind of ["reservation","direct"]){
  const fields={kind,commissionCents:2500,contactName:"Day",orderer:""};
  assert.deepEqual(core.commissionMessage({...fields,hotelName:"The Standard"}),{channel:"whatsapp",text:""});
- assert.deepEqual(core.commissionMessage({...fields,hotelName:"Deux Dominicaines",commissionCents:1000,to:"BRU",time:"12:00"}),{channel:"sms",text:"Deux Dominicaines 10"});
+ assert.deepEqual(core.commissionMessage({...fields,hotelName:"Deux Dominicaines",commissionCents:1000,to:"BRU",time:"12:00"}),{channel:"sms",text:kind==="reservation"?"Deux Dominicaines 10 12:00":"Deux Dominicaines 10"});
  assert.equal(core.commissionMessage({...fields,hotelName:"DoubleTree"}),null);
  assert.equal(core.commissionMessage({...fields,hotelName:"The Standard",orderer:"Autre personne"}).channel,"sms");
 }

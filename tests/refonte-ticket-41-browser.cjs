@@ -50,7 +50,7 @@ assert.throws(()=>unit.editCourse("test-ride",{ordererDriverId:"absent"}),/intro
   const search=card.getByRole("searchbox",{name:"Rechercher un chauffeur"});await search.fill("tx");assert.equal(await card.locator("dialog button[data-driver-service]").count(),2);
   await search.fill("beta");await card.getByRole("button",{name:/Conducteur Beta/}).click();
   await card.locator("summary").click();
-  await card.getByRole("button",{name:"Préparer le SMS de commission"}).click();
+  await card.getByRole("button",{name:"Confirmer et ouvrir Messages"}).click();
   assert.match(await p.evaluate(()=>window.calls.at(-2)),/^sms:\+32470000004/);
   assert.match(await p.evaluate(()=>window.calls.at(-1)),/^sms:\+32470000002/);
   assert.equal(await card.getByRole("button",{name:"WhatsApp · Contact hôtel"}).count(),0);

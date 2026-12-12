@@ -2587,26 +2587,21 @@ function canPrepareRideCommissionSms(course){
   !window.TaxiCleanCore.isDoubleTreeHotel(course.hotelName)&&(!isStandardHotel(course)||!!course.orderer)&&
   !!(course.hotelName||course.orderer);
 }
-function commissionRecipientButton(course,refresh,prepareSms=false){
- const button=document.createElement("button");button.type="button";if(!prepareSms)button.dataset.commissionRecipient=course.id;
+function commissionRecipientButton(course,refresh,forDraft=false){
+ const button=document.createElement("button");button.type="button";button.dataset.commissionRecipient=course.id;
  const name=course.orderer||course.contactName;
- button.textContent=prepareSms?"Préparer le SMS de commission":name?"Commission : "+name+" · Modifier":"Choisir le bénéficiaire de la commission";
+ button.textContent=forDraft?(name?"Modifier le destinataire":"Choisir le destinataire"):
+  name?"Commission : "+name+" · Modifier":"Choisir le bénéficiaire de la commission";
  button.setAttribute("aria-haspopup","dialog");
  button.onclick=()=>safe(()=>{
   const state=controller.snapshot(),current=state.courses.find(x=>x.id===course.id);
   if(!canChooseCommissionRecipient(current))throw Error("Bénéficiaire non modifiable.");
-  if(prepareSms){
-   if(!canPrepareRideCommissionSms(current))throw Error("Aucun SMS de commission à préparer pour cette course.");
-   if(!current.commissionCents)throw Error("Renseigne le montant de la commission dans Planning → Modifier la course.");
-   if(typeof window.TaxiContacts?.open!=="function")throw Error("Le SMS est disponible sur Android.");
-  }
   const picker=document.createElement("dialog");picker.className="card course-driver-picker";
-  const heading=prepareSms?"Destinataire du SMS de commission":"Bénéficiaire de la commission";
+  const heading=forDraft?"Destinataire du SMS de commission":"Bénéficiaire de la commission";
   picker.setAttribute("aria-label",heading);
   const title=document.createElement("h3");title.textContent=heading;
-  const hint=document.createElement("p");hint.className="muted";hint.textContent=prepareSms?"Choisis le destinataire. Tu enverras le SMS toi-même.":"Pour cette course uniquement.";
-  const smsError=document.createElement("p");smsError.setAttribute("role","alert");smsError.hidden=true;
-  const search=document.createElement("input");search.type="search";search.placeholder="Nom, téléphone ou hôtel";search.setAttribute("aria-label","Rechercher dans tout le répertoire");
+  const hint=document.createElement("p");hint.className="muted";hint.textContent="Pour cette course uniquement.";
+ const search=document.createElement("input");search.type="search";search.placeholder="Nom, téléphone ou hôtel";search.setAttribute("aria-label","Rechercher dans tout le répertoire");
   const list=document.createElement("div");list.className="actions commission-recipient-list";
   const close=document.createElement("button");close.type="button";close.textContent="Annuler";close.onclick=()=>picker.close();
   const hotelNames=new Map(state.hotels.map(h=>[h.id,hotelLabel(h)]));
@@ -2626,32 +2621,15 @@ function commissionRecipientButton(course,refresh,prepareSms=false){
     const row=document.createElement("button");row.type="button";row.textContent=p.name;
     const desc=document.createElement("small");desc.textContent=[p.detail,p.phone,isCurrent(p)?"Actuel":""].filter(Boolean).join(" · ");row.append(desc);
     row.onclick=()=>safe(()=>{
-     if(!prepareSms){
-      if(!isCurrent(p))controller.editCourse(current.id,{commissionDirectoryPerson:{kind:p.kind,id:p.id}});
-      picker.close();refresh();message("Bénéficiaire enregistré pour cette course.");return;
-     }
-     try{
-      const latest=controller.snapshot(),live=latest.courses.find(x=>x.id===current.id);
-      if(!canPrepareRideCommissionSms(live))throw Error("Aucun SMS de commission à préparer pour cette course.");
-      const person=(p.kind==="contact"?latest.contacts:latest.drivers).find(x=>x.id===p.id);
-      if(!person)throw Error("Ce destinataire n’est plus dans le répertoire.");
-      const hotelContact=p.kind==="contact"&&person.hotelId===live.hotelId;
-      // Use the ride's hotel and amount, not the recipient's hotel or the client's phone.
-      const draft=window.TaxiCleanCore.commissionMessage({...live,orderer:hotelContact?"":person.name,contactName:person.name});
-      if(draft?.channel!=="sms")throw Error("Aucun SMS à préparer. Vérifie le montant et le destinataire.");
-      const url=commissionSmsUrl(person.phone,draft.text);
-      if(typeof window.TaxiContacts?.open!=="function")throw Error("Le SMS est disponible sur Android.");
-      const linked=hotelContact?!live.orderer&&live.contactId===person.id:p.kind==="driver"?live.ordererDriverId===person.id:live.commissionDirectoryContactId===person.id;
-      if(!linked)controller.editCourse(live.id,{commissionDirectoryPerson:{kind:p.kind,id:p.id}});
-      picker.close();refresh();window.TaxiContacts.open(url);
-     }catch(error){smsError.textContent=error.message||"Impossible de préparer le SMS.";smsError.hidden=false;}
+     if(!isCurrent(p))controller.editCourse(current.id,{commissionDirectoryPerson:{kind:p.kind,id:p.id}});
+     picker.close();refresh();message("Bénéficiaire enregistré pour cette course.");
     });
     list.append(row);
    }
    if(!matches.length){const none=document.createElement("p");none.textContent="Aucun contact trouvé.";list.append(none);}
   };
   search.oninput=populate;picker.addEventListener("close",()=>picker.remove(),{once:true});
-  picker.append(title,hint,search,smsError,list,close);document.body.append(picker);populate();picker.showModal();
+  picker.append(title,hint,search,list,close);document.body.append(picker);populate();picker.showModal();
   // La liste est utilisable tout de suite sans ouvrir le clavier.
   close.focus({preventScroll:true});
  });
@@ -2661,6 +2639,65 @@ function commissionSmsUrl(phone,text){
  phone=String(phone||"").replace(/[\s().-]/g,"").replace(/^00/,"+");
  if(!/^\+?[0-9]{3,20}$/.test(phone))throw Error("Renseigne le téléphone du destinataire de la commission.");
  return "sms:"+phone+"?body="+encodeURIComponent(text);
+}
+// A draft is independent of the assignment SMS and kept during this app session.
+const editedCommissionSms=new Map();
+function currentCommissionRecipient(course,state){
+ const driverId=course.ordererDriverId,contactId=course.commissionDirectoryContactId||(!course.orderer?course.contactId:null);
+ const driver=driverId?state.drivers.find(row=>row.id===driverId):null;
+ const contact=!driverId&&contactId?state.contacts.find(row=>row.id===contactId):null;
+ const name=driver?.name||contact?.name||course.orderer||course.contactName||"";
+ const phone=driver?.phone||contact?.phone||(!driverId&&!contactId&&course.orderer?course.ordererPhone:"")||"";
+ return {name,phone,role:driver?"Chauffeur apporteur":contact&&contact.hotelId===course.hotelId?"Contact de l’hôtel":"Apporteur"};
+}
+function commissionSmsDraftBody(course){
+ if(!canPrepareRideCommissionSms(course))return "";
+ const msg=window.TaxiCleanCore.commissionMessage({...course,contactName:course.contactName||"Bénéficiaire"});
+ return msg?.channel==="sms"?msg.text:"";
+}
+function commissionSmsDraftPanel(course,refresh){
+ if(!canPrepareRideCommissionSms(course))return null;
+ const core=window.TaxiCleanCore;
+ if((course.commissionMessagesSent||[]).includes(core.commissionMessageKey(course)))return null;
+ const state=controller.snapshot(),recipient=currentCommissionRecipient(course,state),initial=commissionSmsDraftBody(course);
+ const panel=document.createElement("fieldset"),legend=document.createElement("legend");
+ panel.className="commission-sms-draft";panel.dataset.commissionSmsDraft=course.id;legend.textContent="SMS de commission";panel.append(legend);
+ const to=document.createElement("p"),name=document.createElement("strong");
+ name.textContent=recipient.name||"Aucun destinataire sélectionné";
+ to.append(name,document.createElement("br"),document.createTextNode(recipient.name?[recipient.role,recipient.phone||"Numéro indisponible"].join(" · "):""));
+ const change=commissionRecipientButton(course,refresh,true);
+ panel.append(to,change);
+ if(!initial){
+  const hint=document.createElement("p");hint.className="muted";hint.textContent="Renseigne le montant de la commission dans Planning → Modifier la course.";
+  panel.append(hint);return panel;
+ }
+ const label=document.createElement("label"),body=document.createElement("textarea");
+ label.className="field";label.textContent="Message";body.rows=2;body.maxLength=1000;
+ const prior=editedCommissionSms.get(course.id);
+ body.value=prior?.initial===initial?prior.text:initial;
+ body.addEventListener("input",()=>{
+  editedCommissionSms.delete(course.id);
+  if(body.value!==initial)editedCommissionSms.set(course.id,{initial,text:body.value});
+  if(editedCommissionSms.size>50)editedCommissionSms.delete(editedCommissionSms.keys().next().value);
+  confirm.disabled=!recipient.phone||!body.value.trim();
+ });
+ label.append(body);
+ const confirm=document.createElement("button");confirm.type="button";confirm.textContent="Confirmer et ouvrir Messages";
+ confirm.disabled=!recipient.phone||!body.value.trim();
+ confirm.onclick=()=>safe(()=>{
+  const latest=controller.snapshot(),live=latest.courses.find(row=>row.id===course.id);
+  if(!canPrepareRideCommissionSms(live)||(live.commissionMessagesSent||[]).includes(core.commissionMessageKey(live)))throw Error("Ce SMS de commission n’est plus disponible.");
+  const current=currentCommissionRecipient(live,latest);
+  if(current.name!==recipient.name||current.phone!==recipient.phone||core.commissionMessageKey(live)!==core.commissionMessageKey(course)||commissionSmsDraftBody(live)!==initial){
+   refresh();throw Error("La commission ou son destinataire a changé. Vérifie le nouveau brouillon.");
+  }
+  const text=body.value.trim();
+  if(!text||text.length>1000)throw Error("Vérifie le texte du SMS.");
+  if(typeof window.TaxiContacts?.open!=="function")throw Error("Le SMS est disponible sur Android.");
+  window.TaxiContacts.open(commissionSmsUrl(current.phone,text));
+ });
+ panel.append(label,confirm);
+ return panel;
 }
 function reservationClientNumber(course){
  if(course?.kind!=="reservation"||course.cancelledAt||course.closureType==="false"||course.status==="archived")return "";
@@ -2966,11 +3003,18 @@ function card(c,archived=false,planningDate=null){
   if(expanded)expanded.open=true;
   currentControl?.querySelector('input[value="'+pot+'"]')?.focus({preventScroll:true});
  });
+ const draftPanel=!archived?commissionSmsDraftPanel(c,()=>{
+  renderLists();
+  const next=[...$("course-list").querySelectorAll("[data-commission-sms-draft]")].find(node=>node.dataset.commissionSmsDraft===c.id);
+  const expanded=next?.closest("details");if(expanded)expanded.open=true;
+  next?.querySelector("[data-commission-recipient]")?.focus({preventScroll:true});
+ }):null;
  if(doubleTreeControl){
   // The compact booking card moves box contents into its expanded view.
   if(compact||archived)box.append(doubleTreeControl);
   else menu.append(doubleTreeControl);
- }else if(canChooseCommissionRecipient(c))box.append(commissionRecipientButton(c,renderLists));
+ }else if(draftPanel)box.append(draftPanel);
+ else if(canChooseCommissionRecipient(c))box.append(commissionRecipientButton(c,renderLists));
  if(!archived&&!c.cancelledAt&&!c.unpaidExplicit&&((c.status==="planned"&&c.from&&!personalPickup(c))||(c.status==="in_progress"&&target(c)))){
   const waze=document.createElement("button");waze.type="button";waze.className="planning-waze";
   waze.textContent=c.status==="planned"?"↗ Charger · Waze":"↗ Waze · Continuer";
@@ -2997,7 +3041,7 @@ function card(c,archived=false,planningDate=null){
    ...(msg?[{...msg,id:c.contactId,name:c.orderer||c.contactName,key:window.TaxiCleanCore.commissionMessageKey(c)}]:
     unassigned?[{channel:"sms",name:"Choisir un destinataire",key:null}]:[])];
   for(const item of messages){
-   if(item.channel==="whatsapp")continue;
+   if(item.channel==="whatsapp"||(draftPanel&&!item.key?.startsWith("correction:")))continue;
    const delivered=sent.includes(item.key),correction=item.key?.startsWith("correction:");
    const line=document.createElement("p");
    line.textContent=(correction?"Rectificatif · ":"Commission · ")+item.name
@@ -3537,13 +3581,13 @@ function show(id,rideSubview){
     renderLists();show("ride",rideSubview);
     $("ride-commission-recipient")?.querySelector('input[value="'+pot+'"]')?.focus({preventScroll:true});
    });
-   if(doubleTreeControl||canChooseCommissionRecipient(c)){
-    const recipient=doubleTreeControl||commissionRecipientButton(c,()=>show("ride"));
+   const draftPanel=doubleTreeControl?null:commissionSmsDraftPanel(c,()=>show("ride",rideSubview));
+   if(draftPanel){
+    draftPanel.id="ride-commission-sms";info.after(draftPanel);
+    draftPanel.querySelector("[data-commission-recipient]").id="ride-commission-recipient";
+   }else if(doubleTreeControl||canChooseCommissionRecipient(c)){
+    const recipient=doubleTreeControl||commissionRecipientButton(c,()=>show("ride",rideSubview));
     recipient.id="ride-commission-recipient";info.after(recipient);
-    if(!doubleTreeControl&&canPrepareRideCommissionSms(c)){
-     const sms=commissionRecipientButton(c,()=>show("ride",rideSubview),true);
-     sms.id="ride-commission-sms";recipient.after(sms);
-    }
    }
    let editor=$("ride-stops-editor");
    if(!editor){editor=document.createElement("details");editor.id="ride-stops-editor";editor.className="card";$("ride-next").after(editor);}

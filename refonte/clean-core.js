@@ -408,7 +408,8 @@ function makeCore(){
  function commissionMessage(c){
   if(!c||c.commissionPaidOnSite||c.closureType==="false"||(!c.hotelName&&!c.orderer)||!validAmount(c.commissionCents)||!c.commissionCents||doubleTreePot(c)||!(c.orderer||c.contactName))return null;
   const channel=!c.orderer&&/\bstandard\b/i.test(c.hotelName)?"whatsapp":"sms";
-  const text=channel==="whatsapp"?"":[c.hotelName?.trim(),String(c.commissionCents/100).replace(".",",")].filter(Boolean).join(" ");
+  const hour=c.kind==="reservation"&&/^([01]\d|2[0-3]):[0-5]\d$/.test(c.time||"")?c.time:"";
+  const text=channel==="whatsapp"?"":[c.hotelName?.trim(),String(c.commissionCents/100).replace(".",","),hour].filter(Boolean).join(" ");
   return {channel,text};
  }
  function ledgerAccountingDay(c,p){
