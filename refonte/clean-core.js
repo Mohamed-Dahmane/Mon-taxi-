@@ -834,6 +834,57 @@ function makeCore(){
   }
   return {latitude:(bounds[1][0]+bounds[1][1])/2,longitude:(bounds[0][0]+bounds[0][1])/2};
  }
+ // In older saved places the share link could be stored in the address box.
+ // Keep it out of the visible label and use it only as a fallback point.
+ function savedWazeLinkPoint(value){
+  const text=String(value||"").trim();
+  return /^(?:https:\/\/|waze:\/\/)[^\s<>"]+$/i.test(text)?parseWazePoint(text):null;
+ }
+ function savedRoutingRef(row,from){
+  const explicit=savedPlaceRef(row,from);
+  if(parseSavedPlaceRef(explicit))return explicit;
+  const legacy=savedWazeLinkPoint(row.address)||savedWazeLinkPoint(row.label);
+  return legacy?savedPlaceRef({point:legacy},from):explicit;
+ }
+ function savedRoutingLabel(row){
+  const label=String(row.label||"").trim(),address=String(row.address||"").trim();
+  if(savedWazeLinkPoint(label)&&address&&!savedWazeLinkPoint(address)&&!/^(?:https?:|waze:)/i.test(address))return address;
+  if(savedRoutingRef(row,false)||savedRoutingRef(row,true))return label;
+  return address||label;
+ }
+ function repairSavedWazeCourseLabels(state){
+  const labels=[new Map(),new Map()];
+  for(const row of state.savedPlaces||[]){
+   const label=savedRoutingLabel(row);
+   if(!label||/^(?:https?:|waze:)/i.test(label))continue;
+   for(const role of [0,1]){
+    const ref=savedRoutingRef(row,role===0);
+    if(!parseSavedPlaceRef(ref))continue;
+    const matches=labels[role].get(ref)||new Set();
+    matches.add(label);labels[role].set(ref,matches);
+   }
+  }
+  let changed=false;
+  const courses=state.courses.map(course=>{
+   if(!["planned","loaded","in_progress"].includes(course.status)||course.cancelledAt)return course;
+   const update=(value,ref,role)=>{
+    const point=savedWazeLinkPoint(value);
+    if(!point||ref&&!parseSavedPlaceRef(ref))return [value,ref];
+    const exact=ref||savedPlaceRef({point},role===0);
+    const matches=labels[role].get(exact);
+    return matches?.size===1?[[...matches][0],exact]:[value,ref];
+   };
+   const refs={...course.placeRefs};
+   const [from,fromRef]=update(course.from,refs.from,0),[to,toRef]=update(course.to,refs.to,1);
+   const stops=(course.stops||[]).map((text,i)=>i<(course.stopIndex||0)?[text,refs.stops?.[i]]:update(text,refs.stops?.[i],1));
+   if(from===course.from&&to===course.to&&stops.every(([text],i)=>text===course.stops[i]))return course;
+   const next={...course,from,to};
+   if(course.stops)next.stops=stops.map(([text])=>text);
+   changed=true;
+   return withPlaceRefs(next,{from:fromRef,to:toRef,stops:stops.map(([,ref])=>ref||null)});
+  });
+  return changed?{...state,courses}:state;
+ }
  function validateSavedPlaces(rows){
   if(!Array.isArray(rows)||rows.length>10000)throw Error("Répertoire Mes lieux invalide");
   const ids=new Set(),names=new Set(),googleIds=new Set(),points=new Set();
@@ -1027,7 +1078,7 @@ function makeCore(){
   if(s.courses.some(c=>c.status==="payment_pending"||c.refundPending))throw Error("Sauvegarde contenant un paiement incertain : restauration interdite.");
   return s;
  }
- return {customerReceiptCode,cashActual,correctCash,saveRecurring,importRecurring,reviseRecurring,suspendRecurring,removeRecurring,recurringTotal,saveExpense,removeExpense,periodTotals,savePersonalPlace,importPersonalPlaces,removePersonalPlace,nearbyPersonalPlaces,saveSavedPlace,migrateSavedPlaces,locationKey,locationPoint,parseWazePoint,savedPlaceRef,parseSavedPlaceRef,archivedMatches,monthlyHotelCommissions,validPlaceId,withPlaceRefs,defaultAirportCommission,commissionMessage,commissionMessageKey,isDoubleTreeHotel,doubleTreeShift,doubleTreeOrder,doubleTreePot,canEditDoubleTreePot,canChooseDoubleTreePapa,changeDoubleTreePot,saveFreeCommission,removeFreeCommission,directoryMatches,hotelContactHotelIds,linkHotelContact,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,canPrepareRideAmount,saveRideAmount,isBruFareDestination,rideFareProposal,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,addAppReceipt,appReceiptTotals,setFixed,fixedRows,saveFixedRow,removeFixedRow,dayTotals,monthTotals,monthToDate,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory,directoryHotelView,officialDirectoryHotelName,hotelIdentityKeys,consolidateRegisteredHotels};
+ return {customerReceiptCode,cashActual,correctCash,saveRecurring,importRecurring,reviseRecurring,suspendRecurring,removeRecurring,recurringTotal,saveExpense,removeExpense,periodTotals,savePersonalPlace,importPersonalPlaces,removePersonalPlace,nearbyPersonalPlaces,saveSavedPlace,migrateSavedPlaces,locationKey,locationPoint,parseWazePoint,savedWazeLinkPoint,savedRoutingRef,savedRoutingLabel,repairSavedWazeCourseLabels,savedPlaceRef,parseSavedPlaceRef,archivedMatches,monthlyHotelCommissions,validPlaceId,withPlaceRefs,defaultAirportCommission,commissionMessage,commissionMessageKey,isDoubleTreeHotel,doubleTreeShift,doubleTreeOrder,doubleTreePot,canEditDoubleTreePot,canChooseDoubleTreePapa,changeDoubleTreePot,saveFreeCommission,removeFreeCommission,directoryMatches,hotelContactHotelIds,linkHotelContact,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,canPrepareRideAmount,saveRideAmount,isBruFareDestination,rideFareProposal,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,addAppReceipt,appReceiptTotals,setFixed,fixedRows,saveFixedRow,removeFixedRow,dayTotals,monthTotals,monthToDate,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory,directoryHotelView,officialDirectoryHotelName,hotelIdentityKeys,consolidateRegisteredHotels};
 }
 if(typeof module==='object'&&module.exports)module.exports=makeCore();
 else if(typeof window!=='undefined')window.TaxiCleanCore=makeCore();

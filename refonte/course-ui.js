@@ -4250,15 +4250,24 @@ function legacyPickupRef(id){
  return row?.gps?placeModel.savedPlaceRef({point:row.gps},true):id;
 }
 function savedPlaceIsPickup(field){return field.name==="from";}
+function savedPlaceMenuLabel(row){return placeModel.savedWazeLinkPoint(row.label)?placeModel.savedRoutingLabel(row):row.label;}
+function savedPlaceAddressLabel(row,pickup){
+ return placeModel.savedRoutingRef(row,pickup)?placeModel.savedRoutingLabel(row):row.address||row.label;
+}
 function acceptSavedPlace(field,row){
- const pickup=savedPlaceIsPickup(field),ref=placeModel.savedPlaceRef(row,pickup);
+ const pickup=savedPlaceIsPickup(field),ref=placeModel.savedRoutingRef(row,pickup);
  // A manual address without map coordinates remains routable without Google.
  const state=controller.snapshot(),hotel=hotelForSavedDirectoryPlace(hotelDirectoryView(state),row,true);
- return assignAddress(field,hotel?hotelBookingLabel(hotel):ref?row.label:row.address||row.label,ref||null,true,hotel?{...row,hotelId:hotel.id}:row);
+ return assignAddress(field,hotel?hotelBookingLabel(hotel):savedPlaceAddressLabel(row,pickup),ref||null,true,hotel?{...row,hotelId:hotel.id}:row);
 }
 migratePersonalPlaces();
 safe(migrateSavedCatalogue);
 safe(migrateHotelIdentities);
+safe(()=>controller.repairSavedWazeCourseLabels(raw=>{
+ const key=storeKey+":before-waze-labels-2289";
+ if(!localStorage.getItem(key))localStorage.setItem(key,raw);
+ if(!localStorage.getItem(key))throw Error("Sauvegarde des réservations indisponible.");
+}));
 const fieldPlaceRefs=new WeakMap(),fieldPlaceMetadata=new WeakMap();
 const validPlaceRef=id=>window.TaxiCleanCore.validPlaceId(id);
 function setFieldPlaceRef(field,id){
@@ -4358,13 +4367,13 @@ function placeSuggestions(state,field){
   const all=rows.filter(row=>linked(row)?.id===hotel.id&&(row.hotelId||row.address));
   const local=all.filter(row=>row.hotelId===hotel.id);
   const choose=list=>{
-   const withRef=list.filter(row=>placeModel.savedPlaceRef(row,savedPlaceIsPickup(field)));
-   const refs=new Set(withRef.map(row=>placeModel.savedPlaceRef(row,savedPlaceIsPickup(field))));
+   const withRef=list.filter(row=>placeModel.savedRoutingRef(row,savedPlaceIsPickup(field)));
+   const refs=new Set(withRef.map(row=>placeModel.savedRoutingRef(row,savedPlaceIsPickup(field))));
    return refs.size===1?withRef[0]:list.length===1?list[0]:null;
   };
   return choose(local)||choose(all);
  };
- const entries=[...rows.filter(row=>!linked(row)&&(!simplified||!row.hotelId)).map(row=>({label:row.label,source:"saved",row,keywords:favoriteSearchText(row,state)})),
+ const entries=[...rows.filter(row=>!linked(row)&&(!simplified||!row.hotelId)).map(row=>({label:savedPlaceMenuLabel(row),source:"saved",row,keywords:favoriteSearchText(row,state)})),
  ...view.hotels.map(hotel=>({
   label:hotelBookingLabel(hotel),source:"directory",hotelId:hotel.id,hotelName:hotel.name,
   keywords:[hotel.name,hotel.alias,hotel.address,hotel.code,hotelDetails(hotel,state),...(view.aliases.get(hotel.id)||[]),...rows.filter(row=>linked(row)?.id===hotel.id).flatMap(row=>[row.label,row.address])].filter(Boolean).join(" "),
@@ -4561,8 +4570,8 @@ for(const form of document.querySelectorAll("form[data-kind]")){
   if(!hotel)return;
   const place=uniqueHotelPlace(state,hotel.id);
   if(place){
-   const ref=placeModel.savedPlaceRef(place,savedPlaceIsPickup(field));
-   field.value=ref?place.label:place.address||place.label;setFieldPlaceRef(field,ref);
+   const ref=placeModel.savedRoutingRef(place,savedPlaceIsPickup(field));
+   field.value=savedPlaceAddressLabel(place,savedPlaceIsPickup(field));setFieldPlaceRef(field,ref);
    fieldPlaceMetadata.set(field,place);
   }else{
    const duplicate=state.hotels.filter(h=>directoryKey(hotelLabel(h))===directoryKey(hotelLabel(hotel))).length>1;
@@ -4725,7 +4734,7 @@ function attachAddressSuggestions(field){
   let target=null;
   const view=hotelDirectoryView(state);
   const favoriteHotels=new Map(rows.map(row=>[row,hotelForSavedDirectoryPlace(view,row,true)]));
-  const pinKey=row=>placeModel.savedPlaceRef(row,savedPlaceIsPickup(field))||placeModel.locationKey(row.address);
+  const pinKey=row=>placeModel.savedRoutingRef(row,savedPlaceIsPickup(field))||placeModel.locationKey(row.address);
   const seenPins=new Set();
   for(const place of rows){
    const hotel=favoriteHotels.get(place);
@@ -4734,7 +4743,7 @@ function attachAddressSuggestions(field){
    if(pin)seenPins.add(pin);
    const different=hotel&&rows.some(row=>favoriteHotels.get(row)?.id===hotel.id&&pinKey(row)!==pinKey(place));
    const b=document.createElement("button");b.type="button";b.dataset.placeSource="saved";
-   b.textContent=hotel?hotelBookingLabel(hotel)+(different?" · "+(place.address||place.label):""):place.label;
+   b.textContent=hotel?hotelBookingLabel(hotel)+(different?" · "+(placeModel.savedWazeLinkPoint(place.address)?placeModel.savedRoutingLabel(place):place.address||place.label):""):savedPlaceMenuLabel(place);
    // Keep the text field stable until the explicit selection, even with the IME open.
    b.onmousedown=e=>e.preventDefault();
    b.onclick=e=>{

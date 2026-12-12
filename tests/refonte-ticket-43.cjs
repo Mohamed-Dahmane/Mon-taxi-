@@ -47,3 +47,33 @@ a.removeSavedPlace("bru");
 assert.equal(a.snapshot().savedPlaces.length,0);
 assert.deepEqual(a.snapshot().courses,before.courses);
 console.log("Ticket 43 : sauvegarde avant migration, redémarrage, imports anciens, anciennes courses, écritures, points par rôle et doublons vérifiés.");
+
+// A legacy Waze URL in the name/address is only routing data. An existing booking
+// is repairable by exact, unambiguous point and never changes its own GPS ref.
+{
+ const link="https://waze.com/ul?ll=50.8361%2C4.3342";
+ const extra="https://waze.com/ul?ll=50.8474%2C4.3572";
+ const orphan="https://waze.com/ul?ll=50.88%2C4.29";
+ const midi={id:"midi",label:"Gare du Midi",address:link,pickup:{latitude:50.836,longitude:4.335}};
+ const ro={id:"rogier",label:extra,address:"Place Rogier"};
+ const ref=(text)=>core.savedPlaceRef({point:core.parseWazePoint(text)},false);
+ assert.equal(core.savedRoutingLabel(midi),"Gare du Midi");
+ assert.equal(core.savedRoutingRef(midi,false),ref(link));
+ assert.deepEqual(core.parseSavedPlaceRef(core.savedRoutingRef(midi,true)),midi.pickup);
+ assert.equal(core.savedRoutingLabel(ro),"Place Rogier");
+ const source={...core.empty(),savedPlaces:[midi,ro],courses:[
+  {id:"old",status:"planned",from:"Départ",to:link,stops:[extra,orphan],commissionCents:1500},
+  {id:"ref",status:"in_progress",from:"Départ",to:link,placeRefs:{to:ref(link)},routeRevision:3},
+  {id:"fixed",status:"archived",to:link},
+  {id:"unmatched",status:"planned",to:orphan}
+ ]};
+ const fixed=core.repairSavedWazeCourseLabels(source);
+ assert.deepEqual(fixed.courses[0],{...source.courses[0],to:"Gare du Midi",stops:["Place Rogier",orphan],placeRefs:{to:ref(link),stops:[ref(extra),null]}});
+ assert.deepEqual(fixed.courses[1],{...source.courses[1],to:"Gare du Midi"});
+ assert.deepEqual(fixed.courses.slice(2),source.courses.slice(2));
+ assert.equal(fixed.savedPlaces,source.savedPlaces);assert.equal(fixed.ledger,source.ledger);
+ assert.equal(core.repairSavedWazeCourseLabels(fixed),fixed);
+ const ambiguous={...source,savedPlaces:[...source.savedPlaces,{id:"second",label:"Autre accès",address:link}]};
+ assert.equal(core.repairSavedWazeCourseLabels(ambiguous).courses[0].to,link);
+ console.log("Libellés Waze : points exacts par rôle, anciens trajets, ambiguïtés et historique préservés.");
+}

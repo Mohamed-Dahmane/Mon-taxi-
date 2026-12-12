@@ -191,6 +191,12 @@ function create(core,sumupEvent,storage,options={}){
       backup(core.backup(state));
       commit(core.migrateSavedPlaces(state));
     },
+    repairSavedWazeCourseLabels(backup){
+      const next=core.repairSavedWazeCourseLabels(state);
+      if(next===state)return;
+      backup(core.backup(state));
+      commit(next);
+    },
     saveSavedPlace(row,legacyId){
       if(state.personalPlaces?.length&&!state.placeMigration43)throw Error("La sauvegarde des anciens lieux doit être terminée avant toute modification.");
       const next=core.saveSavedPlace(state,clone(row));
