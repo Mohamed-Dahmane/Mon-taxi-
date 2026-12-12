@@ -40,7 +40,23 @@ assert.ok(await page.evaluate(()=>{
  const bell=box("taxi-confirmation-sounds"),clock=box("taxi-header-clock"),menu=box("menu-toggle");
  return [bell,menu].every(r=>r.height>=48&&r.width>=48&&r.right<=innerWidth)&&clock.right<=bell.left&&bell.right<=menu.left;
 }));
-if(width>=360&&width<=412)assert.ok(await todayCard.evaluate(e=>e.getBoundingClientRect().height<=220),"carte de test compacte sans couper les alertes");
+// Compare both densities in the same viewport and font engine. Fixed pixel limits
+// would reject a legitimate second text line on runners that use different fonts.
+const density=await todayCard.evaluate(card=>{
+ const styles=document.getElementById("planning-density-style").sheet;
+ const repeated=document.querySelectorAll("#planning-date,#planning .planning-counts");
+ const bounds=()=>({card:card.getBoundingClientRect().height,header:document.querySelector("header").getBoundingClientRect().height});
+ const compact=bounds();
+ try{
+  styles.disabled=true;
+  repeated.forEach(node=>node.hidden=false);
+  return {compact,before:bounds()};
+ }finally{
+  styles.disabled=false;repeated.forEach(node=>node.hidden=true);
+ }
+});
+assert.ok(density.before.card-density.compact.card>=18,JSON.stringify(density));
+assert.ok(density.before.header-density.compact.header>=12,JSON.stringify(density));
 
 assert.equal(await todayCard.locator(".course-card-kind").innerText(),"Réservation");
 assert.equal(await page.locator('#course-list [data-course-kind="direct"] .course-card-kind').innerText(),"Course directe");
