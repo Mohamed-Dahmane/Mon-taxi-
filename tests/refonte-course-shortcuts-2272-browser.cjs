@@ -20,7 +20,7 @@ const initial=app.snapshot();
   await ctx.addInitScript(s=>{
    localStorage.setItem("mon-taxi-android-refonte:v1",JSON.stringify({version:1,state:s}));
    window.waze=[];window.pay=[];
-   window.TaxiContacts={navigateWaze:(...args)=>waze.push(args),syncWazeCourses:()=>{},activateCourseBubble:()=>{}};
+   window.TaxiContacts={navigateWaze:(...args)=>waze.push(args),syncWazeCourses:()=>{},activateCourseBubble:()=>{},armWazeArrival:(courseId,arrivalLeg)=>{window.leg={courseId,arrivalLeg};},ackWazeReturn:()=>{}};
    window.TaxiSumUp={recover:()=>pay.push("recover"),checkout:()=>pay.push("checkout"),checkoutWithLocalReceipt:()=>pay.push("checkout")};
   },initial);
   const p=await ctx.newPage(),errors=[];p.setDefaultTimeout(7500);p.on("pageerror",err=>errors.push(err.message));
@@ -80,6 +80,23 @@ const initial=app.snapshot();
   assert.equal(await next.innerText(),"Je suis arrivé");
   await tab("payment").click();
   assert.equal(await p.locator("#ride-amount-finish").isVisible(),false);
+  // The driver can be editing the amount when Waze reports the final arrival.
+  await p.setViewportSize({width,height:580});
+  await p.evaluate(()=>scrollTo(0,0));
+  assert.equal(await p.evaluate(()=>scrollY),0);
+  await p.evaluate(()=>window.dispatchEvent(new CustomEvent("taxi-return-active-course",{detail:leg})));
+  const visible=(id)=>p.locator(id).evaluate(el=>{
+   const r=el.getBoundingClientRect();
+   return r.top>=0&&r.bottom<=innerHeight+1;
+  });
+  assert.equal(await visible("#ride-amount-value"),true);
+  assert.equal(await visible("#ride-amount-finish"),true);
+  assert.ok(await p.evaluate(()=>scrollY>0));
+  assert.equal(await p.locator("#ride-amount-value").inputValue(),"45,00");
+  assert.equal((await course("personal")).status,"in_progress");
+  assert.deepEqual(await p.evaluate(()=>pay),baselinePay);
+  await p.evaluate(()=>{scrollTo(0,0);window.dispatchEvent(new CustomEvent("taxi-return-active-course",{detail:leg}));});
+  assert.equal(await p.evaluate(()=>scrollY),0,"Un second retour Waze ne doit pas recapturer le défilement.");
   await tab("planning").click();
   await card("Démo attente").getByRole("button",{name:"Ouvrir le paiement",exact:true}).click();
   assert.ok(await p.locator("#sumup").isVisible());

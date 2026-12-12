@@ -553,6 +553,13 @@ function renderRideAmountMode(course){
  $("ride-amount-return").classList.toggle("primary",!reviewing);
  if(reviewing)openMoneyPad($("ride-amount-value")); // No focus jump or extra tap needed on arrival.
 }
+function showArrivalAmountBottom(){
+ const finish=$("ride-amount-finish");
+ if(finish.hidden||$("ride-amount").hidden)return;
+ // The keypad and shortcuts have been laid out. Keep the final action and
+ // amount in view without focusing a field or triggering any ride action.
+ $("ride-amount").querySelector(".fare-amount-card").scrollIntoView({block:"end",inline:"nearest",behavior:"instant"});
+}
 function returnFromRideAmount(){
  if(backTrail[backTrail.length-1]==="ride")backTrail.pop();
  const wasBack=navigatingBack;navigatingBack=true;
@@ -2372,6 +2379,7 @@ function showFinalArrival(course,manual=false){
  else renderRideAmountMode(course); // Preserve typing and the keypad if the amount was already open.
  if(!alreadyShown)window.TaxiContacts?.logArrivalScreen?.(course.id);
  message("Vérifie le montant avant de terminer la course.");
+ if(!alreadyShown||manual)showArrivalAmountBottom();
 }
 const rideArrivalVisible=()=>!$("ride").hidden||!$("ride-amount").hidden;
 function sameArrivalTarget(c,a){
@@ -3676,7 +3684,8 @@ function show(id,rideSubview){
  if(previous!==id&&id==="direct"&&!$("direct-from").value.trim()&&typeof window.TaxiLocation?.requestPosition==="function"&&!locationTarget)$("direct-location")?.click();
  if(previous!==id&&id==="free-ride"&&!$("free-ride-form").elements.from.value.trim()&&typeof window.TaxiLocation?.requestPosition==="function"&&!locationTarget)$("free-location")?.click();
  document.querySelectorAll('[data-page]').forEach(e=>{if(e.dataset.page===id)e.setAttribute('aria-current','page');else e.removeAttribute('aria-current')});
- window.scrollTo(0,0);
+ if(id==="ride-amount"&&$("ride-amount").hasAttribute("data-arrival-review"))showArrivalAmountBottom();
+ else window.scrollTo(0,0);
 }
 window.taxiSystemNavigateBack=function(nativeKeyboardHandled=false){
  if($("hotel-contact-dialog").open){

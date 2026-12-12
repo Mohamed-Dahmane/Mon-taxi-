@@ -71,11 +71,16 @@ assert.equal(core.rideFareProposal(preferred.snapshot(),preferred.snapshot().cou
   assert.equal((await c("c-van")).status,"awaiting_payment");
   await open("c-voiture");
   await tab("pickup").click();await p.locator("#ride-confirm-loaded").click();await p.locator("#ride-next").click();
-  await p.locator("#ride-next").click();await p.locator("#ride-next").click();
+  await p.locator("#ride-next").click();
+  await p.setViewportSize({width,height:580});
+  await p.locator("#ride-next").click();
   assert.equal(await editor.inputValue(),"64,80");
   assert.ok(await hint.isVisible());
   const finishBounds=await p.locator("#ride-amount-finish").boundingBox();
-  assert.ok(finishBounds.y+finishBounds.height<=780,"Le montant proposé et l’action restent visibles avec le pavé.");
+  assert.ok(finishBounds.y>=0&&finishBounds.y+finishBounds.height<=581,"Le montant proposé et l’action restent visibles avec le pavé.");
+  const amountBounds=await editor.boundingBox();
+  assert.ok(amountBounds.y>=0&&amountBounds.y+amountBounds.height<=581);
+  assert.ok(await p.evaluate(()=>scrollY>0));
   assert.equal((await c("c-voiture")).paymentDraftCents,undefined);
   assert.deepEqual((await snapshot()).ledger,[]);
   assert.deepEqual(await p.evaluate(()=>charges),[]);
