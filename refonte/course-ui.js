@@ -1065,6 +1065,9 @@ function renderQuickOrderer(){
  });
  if(query&&!count)$("reservation-quick-orderer-choice").textContent="Aucun chauffeur correspondant.";
 }
+// Commit the checkbox tap before blurring an address: dismissing its suggestions
+// on mousedown would move this control between mousedown and click.
+useHotelOrderer.closest("label").addEventListener("mousedown",event=>event.preventDefault());
 useHotelOrderer.addEventListener("change",()=>{
  reservationOrdererMode.value=useHotelOrderer.checked?"hotel":"directory";
  quickOrdererSearch.value="";quickOrdererResults.replaceChildren();$("reservation-quick-orderer-choice").textContent="";
