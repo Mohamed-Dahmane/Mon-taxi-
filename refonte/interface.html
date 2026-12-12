@@ -912,6 +912,30 @@ main:has(#reservation:not([hidden])){gap:6px;padding-inline:max(8px,env(safe-are
 #ride-tools>#ride-stops-editor summary::before{content:"▸";margin-inline-end:7px}
 #ride-tools>#ride-stops-editor[open] summary::before{content:"▾"}
 #ride-tools>#ride-stops-editor .stop-list:empty{display:none}
+/* Planning: the header owns the current clock/date; the nav owns the totals. */
+#planning #planning-date[hidden],#planning .planning-counts[hidden]{display:none}
+main:has(#planning:not([hidden])){gap:9px}
+main:has(#planning:not([hidden]))>header{display:grid;grid-template-columns:minmax(0,1fr) 48px auto;grid-template-areas:"brand bell menu" "clock bell menu";column-gap:5px;row-gap:1px}
+main:has(#planning:not([hidden])) :is(.taxi-header-identity,.taxi-header-time){display:contents}
+main:has(#planning:not([hidden])) .taxi-header-brand{grid-area:brand}
+main:has(#planning:not([hidden])) #taxi-header-clock{grid-area:clock;white-space:normal;line-height:1.15}
+main:has(#planning:not([hidden])) #taxi-confirmation-sounds{grid-area:bell}
+main:has(#planning:not([hidden])) #menu-toggle{grid-area:menu}
+#planning{gap:8px}
+#planning-create button{padding-block:5px}
+#course-list{gap:9px}
+#course-list>article[data-course-kind]{padding-block:8px;gap:6px}
+#course-list>article[data-compact-reservation]{padding:5px 10px}
+#course-list :is(.planning-card-heading,[data-compact-reservation]>details>summary){row-gap:4px;padding-block:4px}
+#course-list :is(.planning-card-heading,[data-compact-reservation]>details>summary) .course-card-kind{font-size:.77rem;line-height:1.15;padding:2px 6px}
+#course-list .course-card-time{letter-spacing:-.02em;line-height:1.08}
+#course-list :is(.planning-card-heading,[data-compact-reservation]>details>summary) .course-card-route{font-size:clamp(1rem,4.6vw,1.14rem);line-height:1.18;font-weight:650;gap:2px}
+#course-list .course-card-destination{font-weight:750}
+#course-list .course-card-room{font-size:1.3125rem;line-height:1.1;padding:2px 6px}
+#course-list .course-card-schedule{font-size:clamp(1.0625rem,4.3vw,1.2rem);line-height:1.2}
+#course-list .course-alerts{gap:4px}
+#course-list .course-alert{padding:3px 6px;line-height:1.2;font-size:.81rem}
+#course-list .course-assignment-alert{padding-block:5px}
 </style>
 </head>
 <body><main>
@@ -967,7 +991,7 @@ main:has(#reservation:not([hidden])){gap:6px;padding-inline:max(8px,env(safe-are
 <button class="primary" type="submit">Terminer</button>
 </form></section>
 <section class="screen" id="planning" hidden>
-<div class="list-heading"><div class="planning-heading"><h2>Planning</h2><time id="planning-date"></time><p class="planning-counts"><span class="planning-today-count">Aujourd’hui <strong id="planning-today">0</strong></span><span>Total <strong id="planning-total">0</strong></span></p></div><button type="button" id="planning-reverse" aria-label="Inverser l’ordre du planning" aria-pressed="false" title="Inverser l’ordre">⇅</button></div><div class="actions" id="planning-create" role="group" aria-label="Raccourcis du planning"><button type="button" data-planning-create="reservation">Réservation</button><button type="button" data-planning-create="free-ride">Immédiate</button><button type="button" data-go="directory" data-jump="drivers-sort">Répertoire</button></div><div class="card" id="planning-empty"><h3>Aucune course enregistrée</h3></div><div id="course-list"></div>
+<div class="list-heading"><div class="planning-heading"><h2>Planning</h2><time id="planning-date" hidden></time><p class="planning-counts" hidden><span class="planning-today-count">Aujourd’hui <strong id="planning-today">0</strong></span><span>Total <strong id="planning-total">0</strong></span></p></div><button type="button" id="planning-reverse" aria-label="Inverser l’ordre du planning" aria-pressed="false" title="Inverser l’ordre">⇅</button></div><div class="actions" id="planning-create" role="group" aria-label="Raccourcis du planning"><button type="button" data-planning-create="reservation">Réservation</button><button type="button" data-planning-create="free-ride">Immédiate</button><button type="button" data-go="directory" data-jump="drivers-sort">Répertoire</button></div><div class="card" id="planning-empty"><h3>Aucune course enregistrée</h3></div><div id="course-list"></div>
 </section>
 <section class="screen" id="reservation" hidden><div class="reservation-heading"><h2>Réservation</h2></div>
 <form class="card" data-kind="reservation">

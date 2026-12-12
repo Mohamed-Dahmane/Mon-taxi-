@@ -31,6 +31,17 @@ assert.equal(await page.locator("#planning-today").innerText(),"1");
 assert.equal(await page.locator("#planning-total").innerText(),"2");
 const todayCard=page.locator("#course-list article[data-planning-today]");
 assert.equal(await todayCard.count(),1);
+assert.equal(await page.locator("#planning-date").isVisible(),false,"la date courante n’est plus répétée");
+assert.equal(await page.locator("#planning .planning-counts").isVisible(),false,"les compteurs ne sont affichés qu’en navigation");
+assert.match(await page.locator('.nav [data-page="planning"]').getAttribute("aria-label"),/2 au total, 1 aujourd’hui/);
+assert.match(await page.locator("#taxi-header-clock").innerText(),/05\/12\/2026/);
+assert.ok(await page.evaluate(()=>{
+ const box=id=>document.getElementById(id).getBoundingClientRect();
+ const bell=box("taxi-confirmation-sounds"),clock=box("taxi-header-clock"),menu=box("menu-toggle");
+ return [bell,menu].every(r=>r.height>=48&&r.width>=48&&r.right<=innerWidth)&&clock.right<=bell.left&&bell.right<=menu.left;
+}));
+if(width>=360&&width<=412)assert.ok(await todayCard.evaluate(e=>e.getBoundingClientRect().height<=220),"carte de test compacte sans couper les alertes");
+
 assert.equal(await todayCard.locator(".course-card-kind").innerText(),"Réservation");
 assert.equal(await page.locator('#course-list [data-course-kind="direct"] .course-card-kind').innerText(),"Course directe");
 assert.ok(await page.locator("#course-list").evaluate(list=>{
