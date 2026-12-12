@@ -3521,8 +3521,8 @@ function setCourseShortcutView(id,subview){
  const visible=full&&["planning","ride","ride-amount","payment","sumup"].includes(id)||single;
  bar.hidden=!visible;
  if(!visible)return;
- const page=$(id),heading=page.firstElementChild;
- if(bar.parentElement!==page)heading.after(bar);
+ const page=$(id),anchor=id==="ride"?$("ride-main-actions"):page.firstElementChild;
+ if(anchor.nextElementSibling!==bar)anchor.after(bar);
  bar.toggleAttribute("data-single",single);
  const active=single?null:id==="planning"?"planning":id!=="ride"?"payment":subview||(c.status==="planned"?"pickup":"start");
  for(const button of bar.querySelectorAll("[data-course-shortcut]")){
@@ -3590,13 +3590,14 @@ function show(id,rideSubview){
   const c=current();if(!c||c.status==="archived")throw Error("Aucune course active");
   if(id!=="ride"&&c.status!=="awaiting_payment"&&!(id==="sumup"&&c.status==="payment_pending"))throw Error("La course doit être terminée avant le paiement");
   if(id==="ride"){
-   $('ride-step').textContent=labels[c.status];$('ride-route').textContent=route(c);let info=$("ride-course-info");if(!info){info=document.createElement("p");info.id="ride-course-info";$("ride-route").after(info);}info.textContent=[c.client,c.room?"Chambre "+c.room:"",c.phone,c.notes].filter(Boolean).join(" · ");info.hidden=!info.textContent;
+   $('ride-step').textContent=labels[c.status];
+   $('ride-route').textContent=route(c).replaceAll(" → ","\n→ ");let info=$("ride-course-info");if(!info){info=document.createElement("p");info.id="ride-course-info";$("ride-route").after(info);}info.textContent=[c.client,c.room?"Chambre "+c.room:"",c.phone,c.notes].filter(Boolean).join(" · ");info.hidden=!info.textContent;
    const alerts=courseAlerts(c),previousAlerts=$("ride-course-alerts");
    alerts.id="ride-course-alerts";
    if(previousAlerts)previousAlerts.replaceWith(alerts);else $("ride-route").after(alerts);
    $("ride-call-client")?.remove();
    const callClient=reservationClientCall(c);
-   if(callClient){callClient.id="ride-call-client";info.after(callClient);}
+   if(callClient){callClient.id="ride-call-client";$("ride-tools").prepend(callClient);}
    $("ride-commission-recipient")?.remove();
    $("ride-commission-sms")?.remove();
    const doubleTreeControl=doubleTreePotControl(c,"ride",pot=>{
@@ -3605,14 +3606,14 @@ function show(id,rideSubview){
    });
    const draftPanel=doubleTreeControl?null:commissionSmsDraftPanel(c,()=>show("ride",rideSubview));
    if(draftPanel){
-    draftPanel.id="ride-commission-sms";info.after(draftPanel);
+    draftPanel.id="ride-commission-sms";$("ride-tools").after(draftPanel);
     draftPanel.querySelector("[data-commission-recipient]").id="ride-commission-recipient";
    }else if(doubleTreeControl||canChooseCommissionRecipient(c)){
     const recipient=doubleTreeControl||commissionRecipientButton(c,()=>show("ride",rideSubview));
-    recipient.id="ride-commission-recipient";info.after(recipient);
+    recipient.id="ride-commission-recipient";$("ride-tools").after(recipient);
    }
    let editor=$("ride-stops-editor");
-   if(!editor){editor=document.createElement("details");editor.id="ride-stops-editor";editor.className="card";$("ride-next").after(editor);}
+   if(!editor){editor=document.createElement("details");editor.id="ride-stops-editor";editor.className="card";$("ride-tools").append(editor);}
    if(editor.dataset.course!==c.id){editor.open=false;editor.dataset.course=c.id;}editor.replaceChildren();editor.hidden=!["planned","loaded","in_progress"].includes(c.status)||!!c.cancelledAt;
    if(!editor.hidden){
     const heading=document.createElement("summary");heading.textContent="Arrêts intermédiaires";editor.append(heading);
