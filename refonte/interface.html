@@ -912,6 +912,25 @@ main:has(#reservation:not([hidden])){gap:6px;padding-inline:max(8px,env(safe-are
 #ride-tools>#ride-stops-editor summary::before{content:"▸";margin-inline-end:7px}
 #ride-tools>#ride-stops-editor[open] summary::before{content:"▾"}
 #ride-tools>#ride-stops-editor .stop-list:empty{display:none}
+/* At pickup, keep the exact booking facts readable without squeezing addresses. */
+#pickup-overview:not([hidden]){display:grid;gap:8px;min-width:0}
+.pickup-facts,.pickup-route,.pickup-facts dd,.pickup-route dd{margin:0;min-width:0}
+.pickup-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.pickup-facts>div{border:1px solid var(--line);border-radius:8px;background:var(--surface-inner);padding:5px 6px;min-width:0}
+.pickup-facts dt,.pickup-route dt{font-size:.77rem;line-height:1.15;font-weight:650;color:var(--muted)}
+.pickup-facts dd{font-weight:800;font-size:clamp(1.05rem,6.1vw,1.52rem);line-height:1.17;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.pickup-facts dd[data-unspecified]{font-size:.88rem;font-weight:650}
+#pickup-vehicle[data-van]{color:var(--focus)}
+.pickup-route{display:grid;gap:5px}
+.pickup-route>div{min-width:0}
+.pickup-route dd{font-size:clamp(1.125rem,5.4vw,1.35rem);font-weight:750;line-height:1.2;overflow-wrap:anywhere}
+#pickup-destination{color:var(--destination-ink)}
+#ride-overview:has(#pickup-overview:not([hidden])){gap:7px}
+#ride-amount[data-arrival-review] .ride-amount-entry{scroll-margin-block-start:10px}
+#payment>.card{gap:8px;padding:10px}
+#payment .pay{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#payment .pay>button{min-height:54px;padding-inline:5px;font-weight:750;line-height:1.2}
+#payment #payment-route{font-size:.9rem;line-height:1.3}
 </style>
 <style id="planning-density-style">
 /* Planning: the header owns the current clock/date; the nav owns the totals. */
@@ -1062,6 +1081,17 @@ main:has(#planning:not([hidden])) #menu-toggle{grid-area:menu}
 </div><small id="course-shortcuts-selection" class="muted" hidden></small></nav>
 <div class="card" id="ride-overview" aria-labelledby="ride-step">
 <h3 id="ride-step"></h3><p id="ride-shortcut-note" role="status" hidden></p><p id="ride-route"></p>
+<div id="pickup-overview" role="group" aria-label="Informations de prise en charge" hidden>
+<dl class="pickup-facts">
+<div><dt>Heure prévue</dt><dd id="pickup-time"></dd></div>
+<div><dt>Chambre</dt><dd id="pickup-room"></dd></div>
+<div><dt>Véhicule</dt><dd id="pickup-vehicle"></dd></div>
+</dl>
+<dl class="pickup-route">
+<div><dt>Départ</dt><dd id="pickup-origin"></dd></div>
+<div><dt>Destination</dt><dd id="pickup-destination"></dd></div>
+</dl>
+</div>
 <div id="ride-main-actions" role="group" aria-label="Actions de l’étape">
 <button id="ride-next" class="primary" type="button"></button><button id="ride-confirm-loaded" type="button" hidden>Déjà sur place</button>
 </div>
@@ -1073,15 +1103,15 @@ main:has(#planning:not([hidden])) #menu-toggle{grid-area:menu}
 <section class="screen" id="ride-amount" hidden><h2 id="ride-amount-heading">Montant de la course</h2><div class="card fare-amount-card">
 <p id="ride-amount-route" class="muted"></p>
 <p id="ride-amount-source" class="muted" hidden></p>
-<div class="field"><label for="ride-amount-value">Montant à payer (€)</label><div style="position:relative"><input id="ride-amount-value" type="text" inputmode="none" data-money autocomplete="off" placeholder="0,00" style="padding-right:52px"><span aria-hidden="true" style="position:absolute;right:14px;top:50%;transform:translateY(-50%);font-size:1.6rem;pointer-events:none">€</span></div></div>
+<div class="field ride-amount-entry"><label for="ride-amount-value">Montant à payer (€)</label><div style="position:relative"><input id="ride-amount-value" type="text" inputmode="none" data-money autocomplete="off" placeholder="0,00" style="padding-right:52px"><span aria-hidden="true" style="position:absolute;right:14px;top:50%;transform:translateY(-50%);font-size:1.6rem;pointer-events:none">€</span></div></div>
 <div class="actions"><button id="ride-amount-finish" type="button" class="primary" hidden>Terminer la course</button>
 <button id="ride-amount-return" type="button">Retour à la course</button></div>
 </div></section>
 <section class="screen" id="payment" hidden><h2>Paiement</h2><div class="card">
-<p id="payment-route"></p>
 <div class="field"><label for="amount">Montant à payer (€)</label><div style="position:relative"><input id="amount" type="text" inputmode="none" data-money data-replace-money autocomplete="off" placeholder="0,00" style="padding-right:52px"><span aria-hidden="true" style="position:absolute;right:14px;top:50%;transform:translateY(-50%);font-size:1.6rem;pointer-events:none">€</span></div></div>
+<div class="pay"><button class="cash" id="pay-cash" data-go="cash">Payer en espèces</button><button class="primary" id="pay-sumup" data-go="sumup">Payer par SumUp</button></div>
 <button type="button" id="tip-toggle" aria-expanded="false" aria-controls="tip-options">TIP</button><div id="tip-options" hidden><div class="tip-percentages" aria-label="Pourboire"><button type="button" data-tip="10">10 %</button><button type="button" data-tip="15">15 %</button><button type="button" data-tip="20">20 %</button><button type="button" data-tip="25">25 %</button></div><button type="button" id="tip-manual">Total manuel</button><button type="button" id="tip-none">Sans pourboire</button></div>
-<div class="pay"><button class="cash" id="pay-cash" data-go="cash">Payer en espèces</button><button class="primary" id="pay-sumup" data-go="sumup">Payer par SumUp</button></div><button id="payment-open-settings" type="button">Paramètres de paiement</button><button id="finish-unpaid" type="button" class="primary">Clôturer la course sans encaissement</button><button id="continue-course" type="button">Poursuivre la course</button><p class="muted">Les espèces sont enregistrées localement. Le paiement carte utilise uniquement le terminal SumUp.</p>
+<p id="payment-route"></p><button id="payment-open-settings" type="button">Paramètres de paiement</button><button id="finish-unpaid" type="button" class="primary">Clôturer la course sans encaissement</button><button id="continue-course" type="button">Poursuivre la course</button><p class="muted">Les espèces sont enregistrées localement. Le paiement carte utilise uniquement le terminal SumUp.</p>
 </div></section>
 <section class="screen" id="destination-change" hidden><h2>Nouvelle destination</h2><div class="card"><label for="new-destination">Nouvelle adresse</label><input id="new-destination" maxlength="250" autocomplete="off"><button id="destination-launch" class="primary">Lancer Waze</button><button id="destination-cancel">Annuler</button></div></section><section class="screen" id="cash" hidden><h2>Paiement en espèces</h2><div class="card"><p id="cash-route"></p><span class="muted">Montant effectivement reçu</span><strong class="amount" id="cash-confirm-amount"></strong><p>Valide uniquement après réception des espèces. La course sera alors archivée.</p><button id="cash-confirm" class="cash">Valider les espèces reçues</button><button data-go="payment">Retour au paiement</button></div></section>
 <section class="screen" id="sumup" hidden><h2>Paiement par carte</h2><div class="card"><p id="sumup-route"></p><strong class="amount" id="sumup-amount"></strong><p id="sumup-message" role="status" aria-live="polite"></p><button id="sumup-confirm" class="primary">Envoyer au terminal</button><button type="button" id="sumup-open-settings" hidden>Paramètres de paiement</button><button type="button" id="sumup-finish-unpaid" hidden>Clôturer la course sans encaissement</button><button id="sumup-back" data-go="payment">Retour au paiement</button></div><dialog id="sumup-finish-unpaid-dialog" class="card" aria-labelledby="sumup-finish-unpaid-title"><h3 id="sumup-finish-unpaid-title">Clôturer sans encaisser ?</h3><p id="sumup-finish-unpaid-note"></p><div class="actions"><button type="button" id="sumup-finish-unpaid-cancel" autofocus>Annuler</button><button type="button" class="primary" id="sumup-finish-unpaid-confirm">Confirmer la clôture</button></div></dialog></section>

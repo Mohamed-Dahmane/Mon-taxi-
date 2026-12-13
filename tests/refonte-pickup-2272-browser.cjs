@@ -2,8 +2,8 @@
 const assert=require("node:assert/strict"),fs=require("node:fs"),{chromium}=require("playwright");
 const create=require("../refonte/course-controller"),core=require("../refonte/clean-core");
 const app=create(),pickup={latitude:50.89842,longitude:4.48422},destination={latitude:50.84114,longitude:4.35732};
-app.plan({id:"personal-res",kind:"reservation",client:"Démo réservation",from:"Départ réservation",to:"Destination réservation",driverIsMe:true,placeRefs:{from:core.savedPlaceRef({point:pickup},true),to:core.savedPlaceRef({point:destination},false)}});
-app.plan({id:"personal-direct",kind:"direct",client:"Démo direct",from:"Départ direct",to:"Destination directe",driverIsMe:true});
+app.plan({id:"personal-res",kind:"reservation",client:"Démo réservation",room:"0204",time:"07:45",vehicle:"van",from:"Départ réservation",to:"Destination réservation",driverIsMe:true,placeRefs:{from:core.savedPlaceRef({point:pickup},true),to:core.savedPlaceRef({point:destination},false)}});
+app.plan({id:"personal-direct",kind:"direct",client:"Démo direct",vehicle:"car",from:"Départ direct",to:"Destination directe",driverIsMe:true});
 app.saveDirectory("drivers",{id:"driver-demo",name:"Chauffeur témoin",phone:"+32470000011"});
 app.plan({id:"assigned",kind:"reservation",client:"Démo attribuée",from:"Adresse autre",to:"Destination autre",commissionCents:1500,driverIsMe:true});
 app.assignDriver("assigned","driver-demo");
@@ -43,6 +43,7 @@ const initial=app.snapshot(),navLabel="Naviguer vers la prise en charge";
   await nav.click();
   assert.ok(await p.locator("#ride").isVisible(),JSON.stringify(await p.evaluate(()=>({status:document.querySelector("#status").textContent, calls, legs, selected:[...document.querySelectorAll(".screen:not([hidden])")].map(e=>e.id)}))));
   assert.equal(await next.innerText(),navLabel);
+  assert.ok(await p.locator("#pickup-overview").isHidden());
   assert.equal(await p.locator("#waze-reopen").isVisible(),false);
   assert.ok(await p.locator("#ride-confirm-loaded").isVisible());
   assert.equal((await course("personal-res")).status,"planned");
@@ -51,10 +52,22 @@ const initial=app.snapshot(),navLabel="Naviguer vers la prise en charge";
   assert.equal(await next.innerText(),navLabel);
   await p.evaluate(()=>window.dispatchEvent(new CustomEvent("taxi-return-active-course",{detail:legs[0]})));
   assert.equal(await next.innerText(),"Charger");
+  assert.ok(await p.locator("#pickup-overview").isVisible());
+  for(const [id,value] of [["time","07:45"],["room","0204"],["vehicle","Van"],["origin","Départ réservation"],["destination","Destination réservation"]]){
+   assert.equal(await p.locator("#pickup-"+id).innerText(),value);
+  }
+  assert.ok(await p.locator("#pickup-overview").evaluate(el=>{
+   const end=document.getElementById("ride-next").getBoundingClientRect();
+   const box=el.getBoundingClientRect();
+   return box.bottom<=end.top&&end.bottom<=innerHeight+1&&el.scrollWidth<=el.clientWidth+1&&
+     [...el.querySelectorAll("dd")].every(dd=>parseFloat(getComputedStyle(dd).fontSize)>=18);
+  }));
+
   assert.equal(await p.locator("#ride-confirm-loaded").isVisible(),false);
   assert.equal((await course("personal-res")).status,"planned");
   await next.click();
   assert.equal(await next.innerText(),"Démarrer la course");
+  assert.ok(await p.locator("#pickup-overview").isHidden());
   assert.equal((await course("personal-res")).status,"loaded");
   assert.equal(await p.evaluate(()=>calls.length),1);
   await next.click();
@@ -67,6 +80,9 @@ const initial=app.snapshot(),navLabel="Naviguer vers la prise en charge";
   await direct.getByRole("button",{name:"Déjà sur place",exact:true}).click();
   assert.equal(await next.innerText(),"Charger");
   assert.equal((await course("personal-direct")).status,"planned");
+  assert.equal(await p.locator("#pickup-vehicle").innerText(),"Voiture");
+  assert.equal(await p.locator("#pickup-room").innerText(),"Non renseigné");
+
   assert.equal(await p.evaluate(()=>calls.length),2,"aucune navigation vers la prise en charge");
   await next.click();
   assert.equal(await next.innerText(),"Démarrer la course");

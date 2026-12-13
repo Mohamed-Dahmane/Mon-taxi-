@@ -36,6 +36,7 @@ app.load("price");app.start("price");
   await key("done").click();
   await p.locator('#course-shortcuts [data-course-shortcut="start"]').click();
   await p.locator("#waze-reopen").click();
+  await p.setViewportSize({width,height:580});
   await nativeArrival();
   assert.ok(await review.isVisible());
   assert.equal(await amount.inputValue(),"60,00");
@@ -49,9 +50,9 @@ app.load("price");app.start("price");
    const input=document.querySelector("#ride-amount-value"),box=input.getBoundingClientRect();
    const finish=document.querySelector("#ride-amount-finish").getBoundingClientRect();
    const keys=[...document.querySelectorAll(".money-pad button")].filter(b=>b.getClientRects().length).map(b=>b.getBoundingClientRect());
-   return {font:getComputedStyle(input).fontSize,height:box.height,allFit:keys.every(k=>k.height>=48&&k.width>=48&&k.right<=innerWidth)&&finish.top>=Math.max(...keys.map(k=>k.bottom))&&finish.bottom<=innerHeight,horizontal:document.documentElement.scrollWidth<=innerWidth+1};
+   return {font:getComputedStyle(input).fontSize,height:box.height,amountAtTop:box.top>=0&&box.top<innerHeight/2,allFit:keys.every(k=>k.height>=48&&k.width>=48&&k.right<=innerWidth)&&finish.top>=Math.max(...keys.map(k=>k.bottom))&&finish.bottom<=innerHeight,horizontal:document.documentElement.scrollWidth<=innerWidth+1};
   });
-  assert.ok(parseFloat(geom.font)>=38&&geom.height>=90&&geom.allFit&&geom.horizontal,JSON.stringify(geom));
+  assert.ok(parseFloat(geom.font)>=38&&geom.height>=90&&geom.amountAtTop&&geom.allFit&&geom.horizontal,JSON.stringify(geom));
   for(const digit of ["7","1","decimal","5","back","4","0"])await key(digit).click();
   assert.equal(await amount.inputValue(),"71,40");
   await nativeArrival();
@@ -63,6 +64,13 @@ app.load("price");app.start("price");
   await finish.click();
   assert.ok(await p.locator("#payment").isVisible());
   assert.equal(await p.locator("#amount").inputValue(),"71,40");
+  assert.ok(await p.evaluate(()=>{
+   const rect=id=>document.getElementById(id).getBoundingClientRect();
+   const amount=rect("amount"),cash=rect("pay-cash"),card=rect("pay-sumup");
+   return scrollY===0&&[amount,cash,card].every(r=>r.top>=0&&r.left>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&r.height>=48)&&
+     amount.bottom<=cash.top&&Math.abs(cash.top-card.top)<1&&cash.right<=card.left;
+  }),"montant et deux moyens de paiement visibles sans défilement");
+
   assert.equal(await p.locator("#amount").evaluate(e=>getComputedStyle(e).fontSize),geom.font);
   assert.equal((await snapshot()).courses[0].status,"awaiting_payment");
   assert.deepEqual((await snapshot()).ledger,[]);

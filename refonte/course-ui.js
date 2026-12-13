@@ -556,9 +556,9 @@ function renderRideAmountMode(course){
 function showArrivalAmountBottom(){
  const finish=$("ride-amount-finish");
  if(finish.hidden||$("ride-amount").hidden)return;
- // The keypad and shortcuts have been laid out. Keep the final action and
- // amount in view without focusing a field or triggering any ride action.
- $("ride-amount").querySelector(".fare-amount-card").scrollIntoView({block:"end",inline:"nearest",behavior:"instant"});
+ // Anchor the editable amount above the keypad; the page stays scrollable on
+ // short screens. No focus jump, confirmation or charge is triggered here.
+ $("ride-amount-value").closest(".ride-amount-entry").scrollIntoView({block:"start",inline:"nearest",behavior:"instant"});
 }
 function returnFromRideAmount(){
  if(backTrail[backTrail.length-1]==="ride")backTrail.pop();
@@ -3590,10 +3590,34 @@ function show(id,rideSubview){
   const c=current();if(!c||c.status==="archived")throw Error("Aucune course active");
   if(id!=="ride"&&c.status!=="awaiting_payment"&&!(id==="sumup"&&c.status==="payment_pending"))throw Error("La course doit être terminée avant le paiement");
   if(id==="ride"){
-   $('ride-step').textContent=labels[c.status];
-   $('ride-route').textContent=route(c).replaceAll(" → ","\n→ ");let info=$("ride-course-info");if(!info){info=document.createElement("p");info.id="ride-course-info";$("ride-route").after(info);}info.textContent=[c.client,c.room?"Chambre "+c.room:"",c.phone,c.notes].filter(Boolean).join(" · ");info.hidden=!info.textContent;
+   const loadedReady=c.status==="planned"&&isPickupReady(c);
+   const pickupOverview=loadedReady&&!(c.driverIsMe===false&&c.driverId)&&rideSubview!=="start";
+   $("pickup-overview").hidden=!pickupOverview;
+   $("ride-route").hidden=pickupOverview;
+   if(pickupOverview){
+    const time=c.time||String(c.scheduledAt||"").match(/T(\d{2}:\d{2})/)?.[1]||"";
+    const van=c.vehicle==="van"||c.vehicleType==="van";
+    const vehicle=van?"Van":c.vehicle==="car"||c.vehicleType==="car"?"Voiture":"";
+    for(const [id,value] of [["pickup-time",time],["pickup-room",c.room],["pickup-vehicle",vehicle]]){
+     const fact=$(id);fact.textContent=value||"Non renseigné";fact.toggleAttribute("data-unspecified",!value);
+    }
+    $("pickup-vehicle").toggleAttribute("data-van",van);
+    $("pickup-origin").textContent=c.from||c.hotelName||"Départ à préciser";
+    $("pickup-destination").textContent=c.to||"Destination à préciser";
+   }
+   $("ride-step").textContent=pickupOverview?"À la prise en charge":labels[c.status];
+   $("ride-route").textContent=route(c).replaceAll(" → ","\n→ ");
+   let info=$("ride-course-info");
+   if(!info){info=document.createElement("p");info.id="ride-course-info";}
+   const infoAnchor=pickupOverview?$("ride-main-actions"):$("ride-route");
+   if(infoAnchor.nextElementSibling!==info)infoAnchor.after(info);
+   info.textContent=[c.client,!pickupOverview&&c.room?"Chambre "+c.room:"",c.phone,c.notes].filter(Boolean).join(" · ");info.hidden=!info.textContent;
    const alerts=courseAlerts(c),previousAlerts=$("ride-course-alerts");
    alerts.id="ride-course-alerts";
+   if(pickupOverview){
+    alerts.querySelector(".course-alert--van")?.remove();
+    alerts.hidden=!alerts.childElementCount;
+   }
    if(previousAlerts)previousAlerts.replaceWith(alerts);else $("ride-route").after(alerts);
    $("ride-call-client")?.remove();
    const callClient=reservationClientCall(c);
@@ -3634,7 +3658,6 @@ function show(id,rideSubview){
     :(c.status==="planned"?pickupActionLabel(c):actions[c.status])||"Accéder au paiement";
    $('ride-next').hidden=false;$('ride-next').disabled=c.status==="payment_pending";
    $("ride-shortcut-note").hidden=true;$("ride-shortcut-note").textContent="";
-   const loadedReady=c.status==="planned"&&isPickupReady(c);
    if(loadedReady&&!personalPickup(c)&&!(c.driverIsMe===false&&c.driverId))$("ride-next").textContent="Chargé";
    $("ride-confirm-loaded").hidden=!(c.status==="planned"&&c.from&&!(c.driverIsMe===false&&c.driverId)&&!loadedReady);
    $("ride-confirm-loaded").textContent=personalPickup(c)?"Déjà sur place":"Déjà sur place · confirmer le chargement";
