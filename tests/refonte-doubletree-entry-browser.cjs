@@ -2,7 +2,7 @@
 const assert=require("node:assert/strict"),fs=require("node:fs"),{chromium}=require("playwright");
 const create=require("../refonte/course-controller"),core=require("../refonte/clean-core");
 const c=create(),store="mon-taxi-android-refonte:v1";
-c.saveHotel({id:"double",name:"DoubleTree by Hilton",alias:"Mon DoubleTree"},{id:"day",name:"DoubleTree Day",phone:"+32470000001"});
+c.saveHotel({id:"double",name:"DoubleTree by Hilton",alias:"Mon DoubleTree",address:"Rue Gineste 3, 1210 Bruxelles"},{id:"day",name:"DoubleTree Day",phone:"+32470000001"});
 c.saveDirectory("contacts",{id:"night",hotelId:"double",name:"Night",phone:"+32470000002"});
 c.saveDirectory("contacts",{id:"papa",hotelId:"double",name:"Papa",phone:"+32470000003"});
 c.saveHotel({id:"other",name:"Autre Hôtel"},{id:"other-rep",name:"Réception",phone:"+32470000004"});
@@ -31,7 +31,8 @@ assert.equal(core.readBackup(core.backup({...c.snapshot(),courses:[explicit]})).
   });
   await ctx.addInitScript(({key,state})=>{
    if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({version:1,state}));
-   window.TaxiContacts={activateCourseBubble(){},syncWazeCourses(){},armWazeArrival(){},navigateWaze(){},navigateWazePlace(){},navigateWazeCoordinates(){}};
+   window.nav=[];
+   window.TaxiContacts={activateCourseBubble(){},syncWazeCourses(){},armWazeArrival(){},navigateWaze:(...args)=>nav.push(["address",...args]),navigateWazePlace:(...args)=>nav.push(["place",...args]),navigateWazeCoordinates:(...args)=>nav.push(["gps",...args]),navigateWazeSearch:(...args)=>nav.push(["search",...args])};
   },{key:store,state:c.snapshot()});
   const p=await ctx.newPage(),errors=[];p.setDefaultTimeout(7500);p.on("pageerror",error=>errors.push(error.message));
   await p.clock.setFixedTime(new Date("2026-12-10T05:30:00Z")); // 06:30 à Bruxelles
@@ -77,6 +78,20 @@ assert.equal(core.readBackup(core.backup({...c.snapshot(),courses:[explicit]})).
   await field("reservation","doubletree-papa").check();
   await next();
   assert.deepEqual(((x)=>[x.kind,x.time,x.doubleTreeCommissionPot,x.contactId])(await last()),["direct","23:59","Papa","papa"]);
+  const plannedDirect=await last();
+  await p.locator('[data-page="planning"]').click();
+  const directCard=p.locator("[data-course-card]").filter({hasText:"Mon DoubleTree"}).filter({has:p.locator('[data-planning-waze="'+plannedDirect.id+'"]')});
+  const papa=directCard.getByRole("radio",{name:"Papa"});
+  assert.ok(await papa.isVisible()&&await papa.isChecked(),"Papa identifiable sans ouvrir le menu du Planning");
+  await directCard.getByRole("button",{name:"Naviguer vers la prise en charge"}).click();
+  assert.deepEqual(await p.evaluate(()=>nav),[["address",plannedDirect.id,"Rue Gineste 3, 1210 Bruxelles"]]);
+  assert.ok(await p.locator("#ride").getByRole("radio",{name:"Papa"}).isChecked());
+  assert.ok(await p.locator("#ride-main-actions ~ #ride-commission-recipient ~ #ride-tools").count());
+  await p.evaluate(id=>window.dispatchEvent(new CustomEvent("taxi-waze-result",{detail:{courseId:id,status:"error"}})),plannedDirect.id);
+  await p.locator("#waze-search-fallback").click();
+  assert.deepEqual((await p.evaluate(()=>nav)).at(-1),["search",plannedDirect.id,"Rue Gineste 3, 1210 Bruxelles"]);
+  assert.deepEqual(await last(),plannedDirect,"naviguer ne charge pas ni ne réécrit la course");
+  await home();
   await open("free-ride");
   const free=p.locator("#free-ride-form");
   await free.locator("[name=from]").fill("Mon DoubleTree");

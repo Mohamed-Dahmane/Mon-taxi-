@@ -2271,11 +2271,24 @@ function wazeArrivalLeg(c){
  const pickup=c.status==="planned";
  return JSON.stringify([c.status,c.routeRevision||0,c.stopIndex||0,pickup?c.from:target(c),targetPlaceRef(c)||null]);
 }
+function wazeRouteAddress(c){
+ if(c.status!=="planned")return target(c);
+ const from=c.from;
+ // A hotel label is good for display, but its street address is better for Waze.
+ // Only substitute a known departure alias, never a different pickup or a destination hotel.
+ if(c.kind!=="direct"||!from||!doubleTreeCore.isDoubleTreeHotel(c.hotelName))return from;
+ const view=hotelDirectoryView(controller.snapshot());
+ const hotel=visibleHotelFor(view,c.hotelId);
+ const key=placeModel.locationKey(from);
+ if(hotel?.address&&key&&[hotel.name,hotel.alias,hotelBookingLabel(hotel),...(view.aliases.get(hotel.id)||[])].some(label=>placeModel.locationKey(label)===key))
+  return hotel.address;
+ return from;
+}
 function launchWaze(c){
  if(!["planned","in_progress"].includes(c.status))throw Error("Navigation indisponible pour ce statut.");
  if(!window.TaxiContacts||typeof window.TaxiContacts.navigateWaze!=="function")throw Error("Waze est disponible uniquement dans l’application Android.");
  activateCourseBubble(c);
- const placeId=targetPlaceRef(c),address=c.status==="planned"?c.from:target(c);
+ const placeId=targetPlaceRef(c),address=wazeRouteAddress(c);
  if(typeof window.TaxiContacts.armWazeArrival==="function")window.TaxiContacts.armWazeArrival(c.id,wazeArrivalLeg(c));
  const fallback=$("waze-search-fallback");if(fallback)fallback.hidden=true;
  // Precise selected airport access must override the generic BRU airport waypoint.
@@ -2328,7 +2341,7 @@ window.addEventListener("taxi-waze-result",e=>safe(()=>{
  const fallback=$("waze-search-fallback");
  fallback.hidden=true;
  if(d.status==="error"){
-  const address=c.status==="planned"?c.from:target(c);
+  const address=wazeRouteAddress(c);
   if(address&&typeof window.TaxiContacts?.navigateWazeSearch==="function"){
    fallback.hidden=false;fallback.onclick=()=>safe(()=>{
     const live=controller.snapshot().courses.find(x=>x.id===c.id);
@@ -2580,6 +2593,7 @@ function doubleTreePotControl(course,scope,refresh){
   const choice=document.createElement("input"),label=document.createElement("label");
   choice.type="radio";choice.name="doubletree-pot-"+scope+"-"+course.id;choice.value=pot;choice.checked=chosen===pot;
   choice.disabled=pot==="Papa"&&!papa&&chosen!=="Papa";
+  if(pot==="Papa")label.classList.add("doubletree-papa-choice");
   label.append(choice,document.createTextNode(pot));radioRow.append(label);
   choice.addEventListener("change",()=>{
    if(!choice.checked)return;
@@ -3055,7 +3069,8 @@ function card(c,archived=false,planningDate=null){
  }):null;
  if(doubleTreeControl){
   // The compact booking card moves box contents into its expanded view.
-  if(compact||archived)box.append(doubleTreeControl);
+  if(!archived&&c.kind==="direct"&&c.status==="planned")quickActions.after(doubleTreeControl);
+  else if(compact||archived)box.append(doubleTreeControl);
   else menu.append(doubleTreeControl);
  }else if(draftPanel)box.append(draftPanel);
  else if(canChooseCommissionRecipient(c))box.append(commissionRecipientButton(c,renderLists));
@@ -3657,7 +3672,9 @@ function show(id,rideSubview){
     draftPanel.querySelector("[data-commission-recipient]").id="ride-commission-recipient";
    }else if(doubleTreeControl||canChooseCommissionRecipient(c)){
     const recipient=doubleTreeControl||commissionRecipientButton(c,()=>show("ride",rideSubview));
-    recipient.id="ride-commission-recipient";$("ride-tools").after(recipient);
+    recipient.id="ride-commission-recipient";
+    if(doubleTreeControl)$("ride-main-actions").after(recipient);
+    else $("ride-tools").after(recipient);
    }
    let editor=$("ride-stops-editor");
    if(!editor){editor=document.createElement("details");editor.id="ride-stops-editor";editor.className="card";$("ride-tools").append(editor);}
