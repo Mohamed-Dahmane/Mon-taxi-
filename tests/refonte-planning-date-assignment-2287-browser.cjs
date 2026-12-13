@@ -31,12 +31,27 @@ for(const [id,date,kind] of [["jour","2026-12-31","reservation"],["lendemain","2
   const pending=card("lendemain"),color=()=>pending.evaluate(e=>getComputedStyle(e).backgroundColor);
   const old=await color();
   await pending.locator("summary").click();
-  await pending.getByRole("button",{name:"Attribuer à un chauffeur"}).click();
+  const assign=pending.getByRole("button",{name:"Attribuer à un chauffeur",exact:true});
+  const palette=locator=>locator.evaluate(el=>{const style=getComputedStyle(el);return [style.backgroundColor,style.color];});
+  const assignPalette=await palette(assign);
+  assert.deepEqual(assignPalette,["rgb(255, 211, 158)","rgb(39, 26, 16)"]);
+  assert.ok(await assign.evaluate(e=>{
+   const r=e.getBoundingClientRect();
+   const expanded=e.closest(".reservation-card-expanded"),group=e.closest(".planning-quick-actions");
+   return r.height>=48&&r.left>=0&&r.right<=innerWidth&&expanded.firstElementChild===group&&
+    [...group.querySelectorAll("button")].map(b=>b.textContent).join("|")==="Naviguer vers la prise en charge|Attribuer à un chauffeur|Déjà sur place|Ouvrir la course";
+  }));
+  const before=await p.evaluate(()=>localStorage.getItem("mon-taxi-android-refonte:v1"));
+  await assign.click();
+  await pending.getByRole("button",{name:"Annuler l’attribution"}).click();
+  assert.equal(await p.evaluate(()=>localStorage.getItem("mon-taxi-android-refonte:v1")),before);
+  await assign.click();
   await pending.getByRole("button",{name:/^Chauffeur témoin/}).click();
   assert.notEqual(await color(),old);
   assert.equal(await pending.locator("details").evaluate(e=>e.open),false);
   const badge=pending.locator(".course-assignment-alert");
   assert.ok(await badge.isVisible());
+  assert.deepEqual(await palette(badge),assignPalette);
   assert.match(await badge.innerText(),/Attribué à Chauffeur témoin[\s\S]*Chargement à confirmer/);
   assert.equal(await badge.evaluate(e=>getComputedStyle(e).animationName),"none");
   await pending.locator("summary").click();

@@ -2813,7 +2813,7 @@ function card(c,archived=false,planningDate=null){
  }
  let assign;
  if(!archived&&!c.cancelledAt&&c.status==="planned"){
-  assign=document.createElement("button");assign.type="button";assign.textContent="Attribuer à un chauffeur";
+  assign=document.createElement("button");assign.type="button";assign.className="course-assign-driver";assign.textContent="Attribuer à un chauffeur";
   const chooser=document.createElement("dialog");chooser.className="card course-driver-picker";
   chooser.setAttribute("aria-label","Choisir un chauffeur");
   assign.setAttribute("aria-haspopup","dialog");
@@ -3014,6 +3014,9 @@ function card(c,archived=false,planningDate=null){
   if(assignment)box.append(assignment);
   if(room)box.append(room);
  }
+ const quickActions=document.createElement("div");
+ quickActions.className="planning-quick-actions";quickActions.setAttribute("role","group");quickActions.setAttribute("aria-label","Actions principales de la course");
+ if(!archived)box.append(quickActions);
  box.append(person,phone);
  const callClient=!archived&&reservationClientCall(c);if(callClient)box.append(callClient);
  if(!compact||c.fixedPriceCents>0)box.append(alerts);
@@ -3170,20 +3173,20 @@ function card(c,archived=false,planningDate=null){
    const choices=document.createElement("div");choices.className="pickup-opening-actions";
    const onSite=document.createElement("button");onSite.type="button";onSite.textContent="Déjà sur place";
    onSite.onclick=()=>safe(()=>{const live=controller.snapshot().courses.find(x=>x.id===c.id);if(live)choosePickupOnSite(live);});
-   choices.append(load,onSite);if(assign)choices.append(assign);box.append(choices);
+   choices.append(load);if(assign)choices.append(assign);choices.append(onSite);quickActions.append(choices);
   }else if(assign){
    const actions=document.createElement("div");actions.className="grid course-planning-actions";
-   actions.append(load,assign);box.append(actions);
-  }else box.append(load);
+   actions.append(load,assign);quickActions.append(actions);
+  }else quickActions.append(load);
  }
  if(c.closureType!=="false"&&(!archived||["awaiting_payment","payment_pending"].includes(c.status))){
   const payment=c.status==="awaiting_payment"||c.status==="payment_pending";
   const open=document.createElement("button");
   open.type="button";open.dataset.course=c.id;
   if(payment){
-   open.className="primary";open.textContent=archived&&c.status==="payment_pending"?"Vérifier le paiement":"Ouvrir le paiement";box.append(open);
+   open.className="primary";open.textContent=archived&&c.status==="payment_pending"?"Vérifier le paiement":"Ouvrir le paiement";(archived?box:quickActions).append(open);
   }else if(compact){
-   open.textContent="Ouvrir la course";box.append(open);
+   open.textContent="Ouvrir la course";quickActions.append(open);
   }else{
    open.textContent=h.textContent;
    open.setAttribute("aria-label","Ouvrir la course · "+courseName+" · "+route(c));
@@ -3212,7 +3215,8 @@ function card(c,archived=false,planningDate=null){
   const expanded=document.createElement("div");
   expanded.className="reservation-card-expanded";
   const actions=[...menu.children].filter(child=>child!==more);
-  for(const child of [...box.children])if(child!==heading)expanded.append(child);
+  expanded.append(quickActions);
+  for(const child of [...box.children])if(child!==heading&&child!==quickActions)expanded.append(child);
   expanded.append(...actions);
   menu.append(expanded);
   box.replaceChildren(menu);

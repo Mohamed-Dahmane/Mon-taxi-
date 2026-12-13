@@ -480,7 +480,7 @@ main:has(:is(#reservation,#direct):not([hidden]))>.notice,:is(#reservation,#dire
 #driver-batch>button{width:100%;min-height:48px}
 /* Règle tactile globale : les actions ont leur propre ligne et 14 px d'espace.
    La navigation compacte et les touches des claviers gardent leur disposition. */
-:root{--taxi-action-gap:14px}
+:root{--taxi-action-gap:14px;--assignment-fill:#ffd39e;--assignment-ink:#271a10;--assignment-border:#bb8448}
 .card,.actions,.pay,.menu-group,.nav,#home>.actions,#receipt-profile .grid,
 #payment .card,#cash .card,#sumup .card,#success .card,
 #course-list details[open],#archive-list details[open],
@@ -660,8 +660,12 @@ main:has(:is(#reservation,#direct,#free-ride,#ride,#payment,#cash,#sumup,#receip
 .course-card-schedule{grid-column:1/-1;min-width:0;font-size:clamp(1.08rem,4.6vw,1.25rem);font-weight:800;line-height:1.25;color:var(--ink);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .course-card-hotel{grid-column:1/-1;color:var(--muted);overflow-wrap:anywhere}
 #course-list>article[data-planning-assigned]{border-color:#eaa14e;background:#382d32}
-.course-assignment-alert{grid-column:1/-1;display:grid;gap:3px;min-width:0;padding:7px 9px;border-radius:8px;color:#271a10;background:#ffd39e;line-height:1.2;overflow-wrap:anywhere}
+.course-assignment-alert{grid-column:1/-1;display:grid;gap:3px;min-width:0;padding:7px 9px;border-radius:8px;color:var(--assignment-ink);background:var(--assignment-fill);line-height:1.2;overflow-wrap:anywhere}
 .course-assignment-alert small{font-size:.84rem}
+#course-list .course-assign-driver{color:var(--assignment-ink);background:var(--assignment-fill);border-color:var(--assignment-border);font-weight:750}
+.planning-quick-actions{display:grid;min-width:0;gap:6px}
+.planning-quick-actions:empty{display:none}
+.planning-quick-actions button{min-height:48px}
 @media(prefers-color-scheme:light){#course-list>article[data-planning-assigned]{background:#fff0dd;border-color:#a65917}}
 
 #course-list [data-compact-reservation] summary .course-card-route,.planning-card-heading .course-card-route{grid-column:2;grid-row:2;gap:3px;min-width:0;font-size:1.15rem}
