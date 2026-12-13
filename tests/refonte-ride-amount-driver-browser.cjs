@@ -124,7 +124,7 @@ const bad=unit.snapshot();delete bad.courses.find(x=>x.id===archived.id).charged
   await standard.getByRole("button",{name:"Chargé par Chauffeur van",exact:true}).click();
   assert.equal(await card("standard-external").count(),0);assert.equal((await course("standard-external")).status,"archived");
   assert.equal((await assignmentSms()).length,2,"Se choisir soi-même ne doit pas ouvrir de SMS.");
-  const links=await p.evaluate(()=>window.calls.filter(value=>!String(value).startsWith("sms:")));assert.equal(links.length,1);const url=new URL(links[0]);assert.equal(url.pathname,"/32470000005");assert.equal(url.search,"");
+  const links=await p.evaluate(()=>window.calls.filter(value=>!String(value).startsWith("sms:")));assert.equal(links.length,1);const url=new URL(links[0]);assert.equal(url.pathname,"/32470000005");assert.equal(url.searchParams.get("text"),"Tt ");
   await card("doubletree-external").locator(".course-card-route").click();await p.locator("#ride-next").click();
   assert.equal(await card("doubletree-external").count(),0);assert.equal((await course("doubletree-external")).status,"archived");assert.deepEqual(await p.evaluate(()=>window.calls.filter(value=>!String(value).startsWith("sms:"))),links);
   assert.ok(await p.locator("#planning").isVisible());assert.equal((await course("planned-car")).status,"planned");
@@ -136,7 +136,7 @@ const bad=unit.snapshot();delete bad.courses.find(x=>x.id===archived.id).charged
   assert.equal(await legacy.getByRole("button",{name:"Ouvrir SMS",exact:true}).count(),0);
   const history=p.locator("#archive-list article").filter({hasText:"standard-external"});assert.equal(await history.getByRole("button",{name:"Ouvrir le paiement"}).count(),0);
   await history.getByRole("button",{name:"WhatsApp · Contact hôtel",exact:true}).click();
-  assert.equal(await p.evaluate(()=>window.calls.at(-1)),"https://wa.me/32470000005");
+  assert.equal(await p.evaluate(()=>window.calls.at(-1)),"https://wa.me/32470000005?text=Tt%20");
   assert.equal(core.dayTotals(await state(),core.paymentDay((await course("standard-external")).loadedAt)).commission,3000);
   await history.locator("summary").click();
   await history.getByRole("button",{name:"Remettre au planning"}).click();
@@ -150,7 +150,7 @@ const bad=unit.snapshot();delete bad.courses.find(x=>x.id===archived.id).charged
   await card("standard-orderer").getByRole("button",{name:"Naviguer vers la prise en charge",exact:true}).click();await p.locator("#ride-confirm-loaded").click();await p.locator("#ride-next").click();
   assert.equal((await course("standard-orderer")).status,"loaded");
   assert.deepEqual(await p.evaluate(()=>window.calls.filter(value=>String(value).startsWith("https://wa.me/"))),
-   ["https://wa.me/32470000005","https://wa.me/32470000005","https://wa.me/32470000005"]);
+   ["https://wa.me/32470000005?text=Tt%20","https://wa.me/32470000005?text=Tt%20","https://wa.me/32470000005?text=Tt%20"]);
   assert.deepEqual((await state()).ledger,[]);assert.deepEqual(errors,[]);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await ctx.close();
   console.log("Saisie anticipée, reprise Waze, attribution Van/Voiture et absence d’encaissement : "+width+" px OK");
  }}finally{await browser.close();}

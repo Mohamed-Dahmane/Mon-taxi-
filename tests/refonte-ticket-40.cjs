@@ -10,13 +10,21 @@ vm.createContext(ctx);vm.runInContext(source,ctx);
 for(const external of [false,true]){
  loaded={...course,...(external?{chargedByOtherAt:"now",driverName:"Autre"}:{})};
  ctx.loadFromPlanning(course);
- assert.equal(opened.at(-1),"https://wa.me/32470111222");
+ assert.equal(opened.at(-1),"https://wa.me/32470111222?text=Tt%20");
+ assert.equal(new URL(opened.at(-1)).searchParams.get("text"),"Tt ");
 }
 assert.equal(opened.length,2);
 confirm=false;ctx.loadFromPlanning(course);assert.equal(opened.length,2);
 confirm=true;loaded={...course,contactId:"foreign"};ctx.loadFromPlanning(course);assert.equal(opened.length,2);assert.match(messages.at(-1),/manquant/);
 assert.throws(()=>ctx.openStandardHotelWhatsApp({...course,contactId:null},state),/contact/);assert.equal(opened.length,2);
 loaded={...course,hotelName:"Autre hôtel"};ctx.loadFromPlanning(course);assert.equal(opened.length,2);
+loaded={...course,commissionPaidOnSite:true};ctx.loadFromPlanning(course);assert.equal(opened.length,2);
+loaded={...course,ordererDriverId:"driver"};ctx.loadFromPlanning(course);assert.equal(opened.length,2);
+const bridge=fs.readFileSync("app/src/main/java/be/montaxi/gestion/TaxiContactsBridge.java","utf8");
+const whatsapp=bridge.slice(bridge.indexOf('&&"wa.me".equals'),bridge.indexOf('else if("sms".equals(scheme))'));
+assert.match(whatsapp,/target\.appendQueryParameter\("text",text\)/);
+assert.match(whatsapp,/Intent\.ACTION_VIEW,target\.build\(\)/);
+assert.doesNotMatch(whatsapp,/text\.trim|Intent\.ACTION_SEND/);
 const native=fs.readFileSync("app/src/main/java/be/montaxi/gestion/TaxiReminderReceiver.java","utf8");
 assert.match(native,/getBoolean\(SOUND_ENABLED, true\)/);
 assert.match(native,/soundEnabled \? \(urgent \? URGENT_CHANNEL : CHANNEL\) : \(urgent \? SILENT_URGENT_CHANNEL : SILENT_CHANNEL\)/);
@@ -24,4 +32,4 @@ assert.match(native,/channel\.setSound\(soundEnabled \? ring : null, audio\)/);
 const soundSetter=native.slice(native.indexOf("static void setSoundEnabled("),native.indexOf("private static PendingIntent alarm("));
 assert.match(soundSetter,/putBoolean\(SOUND_ENABLED, enabled\)/);assert.doesNotMatch(soundSetter,/schedule\(|cancel\(/);
 assert.match(native,/manager\.notify\(id, urgent \? 30 : 60, notice\)/);
-console.log("Ticket 40 : contact hôtel strict, ouverture manuelle sans texte, aucun repli client, rappels visuels indépendants du son : OK (contrats source).");
+console.log("Ticket 40 : contact hôtel strict, brouillon Tt avec espace, ouverture manuelle, aucun repli client, rappels visuels indépendants du son : OK (contrats source).");

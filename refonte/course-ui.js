@@ -2476,7 +2476,7 @@ function openStandardHotelWhatsApp(course,state){
  if(!contact?.phone)throw Error("Renseigne le numéro du contact de l’hôtel Standard dans le répertoire.");
  const phone=commissionWhatsAppPhone(contact.phone);
  if(typeof window.TaxiContacts?.open!=="function")throw Error("L’ouverture de WhatsApp nécessite Android.");
- window.TaxiContacts.open("https://wa.me/"+phone);
+ window.TaxiContacts.open("https://wa.me/"+phone+"?text="+encodeURIComponent("Tt "));
 }
 function loadFromPlanning(c,afterLoad){
  const loaded=controller.load(c.id);
