@@ -2749,8 +2749,37 @@ function planningDayText(date,today){
  const tomorrow=new Date(today+"T12:00:00Z");tomorrow.setUTCDate(tomorrow.getUTCDate()+1);
  return (Number.isFinite(tomorrow.getTime())&&date===tomorrow.toISOString().slice(0,10)?"Demain · ":"")+day+" · "+numeric;
 }
+function appendNonCompletionActions(container,c,fromRide=false){
+ if(!controller.canCancelCourse(c.id))return;
+ const stillOpen=()=>!fromRide||(!$("ride").hidden&&selected===c.id);
+ const finish=messageText=>{
+  if(selected===c.id)selected=null;
+  if(fromRide)show("planning");else renderLists();
+  renderCashTotals();message(messageText);
+ };
+ const cancelRide=document.createElement("button");cancelRide.type="button";cancelRide.className="danger-action";cancelRide.textContent="Annuler cette course";
+ cancelRide.onclick=()=>safe(()=>{
+  if(!stillOpen()||!confirm("Annuler et conserver la course dans l’historique ?"))return;
+  controller.cancelCourse(c.id);finish("Course annulée et conservée dans l’historique.");
+ });
+ container.append(cancelRide);
+ if(!controller.canMarkFalseCourse(c.id))return;
+ const falseRide=document.createElement("button");falseRide.type="button";falseRide.textContent="Fausse course";
+ const form=document.createElement("form");form.hidden=true;
+ const label=document.createElement("label");label.className="field";label.textContent="Motif de la fausse course (facultatif)";
+ const reason=document.createElement("textarea");reason.maxLength=500;label.append(reason);
+ const confirmFalse=document.createElement("button");confirmFalse.type="submit";confirmFalse.textContent="Enregistrer comme fausse course";
+ const stop=document.createElement("button");stop.type="button";stop.textContent="Retour";
+ form.append(label,confirmFalse,stop);container.append(falseRide,form);
+ falseRide.onclick=()=>{form.hidden=false;falseRide.hidden=true;reason.focus();};
+ stop.onclick=()=>{form.hidden=true;falseRide.hidden=false;falseRide.focus();};
+ form.onsubmit=e=>{e.preventDefault();safe(()=>{
+  if(!stillOpen())return;
+  controller.markFalseCourse(c.id,reason.value);finish("Fausse course archivée sans encaissement.");
+ });};
+}
 function card(c,archived=false,planningDate=null){
- const box=document.createElement("article");box.className="card";
+ const box=document.createElement("article");box.className="card";box.dataset.courseCard=c.id;
  const compact=!archived&&c.kind==="reservation"&&c.status==="planned";
  if(planningDate&&c.date===planningDate)box.dataset.planningToday="";
  const schedule=planningDate?document.createElement(c.date?"time":"span"):null;
@@ -2907,17 +2936,7 @@ function card(c,archived=false,planningDate=null){
   remove.onclick=()=>safe(()=>{if(c.status==="payment_pending"){selected=c.id;tipDraft=null;show("sumup");recoverSumUp();}else message("Vérifie le remboursement dans cette course avant la suppression.",true);});
  }
 
- if(!archived&&!c.cancelledAt&&["planned","loaded","in_progress","awaiting_payment"].includes(c.status)){
-  const cancelRide=document.createElement("button");cancelRide.type="button";cancelRide.className="danger-action";cancelRide.textContent="Annuler cette course";
-  cancelRide.onclick=()=>safe(()=>{if(!confirm("Annuler et conserver la course dans l’historique ?"))return;controller.cancelCourse(c.id);if(selected===c.id)selected=null;renderLists();renderCashTotals();});menu.append(cancelRide);
-  if(c.status==="planned"){
-   const falseRide=document.createElement("button");falseRide.type="button";falseRide.textContent="Fausse course";
-   const form=document.createElement("form");form.hidden=true;const label=document.createElement("label");label.className="field";label.textContent="Motif de la fausse course (facultatif)";const reason=document.createElement("textarea");reason.maxLength=500;label.append(reason);
-   const confirmFalse=document.createElement("button");confirmFalse.type="submit";confirmFalse.textContent="Enregistrer comme fausse course";const stop=document.createElement("button");stop.type="button";stop.textContent="Retour";
-   form.append(label,confirmFalse,stop);menu.append(falseRide,form);falseRide.onclick=()=>{form.hidden=false;falseRide.hidden=true;reason.focus();};stop.onclick=()=>{form.hidden=true;falseRide.hidden=false;};
-   form.onsubmit=e=>{e.preventDefault();safe(()=>{controller.markFalseCourse(c.id,reason.value);if(selected===c.id)selected=null;renderLists();renderCashTotals();message("Fausse course archivée sans encaissement.");});};
-  }
- }
+ if(!archived)appendNonCompletionActions(menu,c);
 
  if(!c.refundPending&&["planned","loaded","in_progress","awaiting_payment","payment_pending","archived"].includes(c.status)){
   const edit=document.createElement("button");edit.type="button";edit.textContent="Modifier";
@@ -3666,6 +3685,21 @@ function show(id,rideSubview){
    $("ride-confirm-loaded").hidden=!(c.status==="planned"&&c.from&&!(c.driverIsMe===false&&c.driverId)&&!loadedReady);
    $("ride-confirm-loaded").textContent=personalPickup(c)?"Déjà sur place":"Déjà sur place · confirmer le chargement";
    $('waze-reopen').hidden=!(c.status==="planned"&&c.from&&!personalPickup(c)||c.status==="in_progress"&&target(c));$('waze-reopen').textContent=c.status==="planned"?"Charger · Waze":"Ouvrir Waze";
+   $("ride-secondary-actions")?.remove();
+   if(!c.unpaidExplicit&&!c.cancelledAt){
+    const options=document.createElement("details");options.id="ride-secondary-actions";options.className="card";
+    const title=document.createElement("summary");title.textContent="Autres actions de la course";options.append(title);
+    appendNonCompletionActions(options,c,true);
+    const all=document.createElement("button");all.type="button";all.textContent="Voir les actions dans le Planning";
+    all.onclick=()=>safe(()=>{
+     if($("ride").hidden||selected!==c.id)return;
+     show("planning");
+     const card=[...$("course-list").querySelectorAll("[data-course-card]")].find(node=>node.dataset.courseCard===c.id);
+     const menu=card?.querySelector("details");
+     if(menu){menu.open=true;menu.querySelector("summary")?.focus({preventScroll:true});menu.scrollIntoView({block:"start"});}
+    });
+    options.append(all);$("ride-tools").append(options);
+   }
    $('waze-overlay').hidden=!["planned","loaded","in_progress"].includes(c.status);$('change-destination').hidden=c.status!=="in_progress";
   }else {
    $('payment-route').textContent=route(c);

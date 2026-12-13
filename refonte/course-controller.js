@@ -21,6 +21,8 @@ function create(core,sumupEvent,storage,options={}){
   }
   const canReopen=c=>!c.payment&&!c.refundPending&&!c.unresolvedPaymentAttempts?.length&&
     ((c.status==="archived"&&!!c.chargedByOtherAt)||(c.status==="awaiting_payment"&&c.unpaidExplicit===true));
+  const canCancel=c=>["planned","loaded","in_progress","awaiting_payment"].includes(c.status)&&!c.cancelledAt&&!c.payment&&!c.refundPending;
+  const canMarkFalse=c=>canCancel(c)&&c.status==="planned"&&!c.loadedAt&&!c.startedAt;
   function purgeTrashCourses(ids){
     if(!Array.isArray(ids)||!ids.length||ids.some(id=>typeof id!=="string"))throw Error("Sélection de la corbeille invalide.");
     const selected=new Set(ids);
@@ -214,15 +216,17 @@ function create(core,sumupEvent,storage,options={}){
       commit({...state,courses:state.courses.map(course=>course.id===id?next:course)});
       return clone(get(id));
     },
+    canCancelCourse(id){return canCancel(get(id));},
+    canMarkFalseCourse(id){return canMarkFalse(get(id));},
     cancelCourse(id){
       const c=get(id);
-      if(!["planned","loaded","in_progress","awaiting_payment"].includes(c.status)||c.cancelledAt||c.payment||c.refundPending)throw Error("Annulation impossible");
+      if(!canCancel(c))throw Error("Annulation impossible");
       commit({...state,courses:state.courses.map(x=>x.id===id?{...x,status:"awaiting_payment",unpaidExplicit:true,cancelledAt:new Date().toISOString(),commissionCents:c.status==="planned"?0:c.commissionCents}:x)});
       return clone(get(id));
     },
     markFalseCourse(id,reason=""){
       const c=get(id);
-      if(c.status!=="planned"||c.cancelledAt||c.payment||c.loadedAt||c.startedAt||typeof reason!=="string"||reason.length>500)throw Error("Fausse course : réservée à une course non chargée.");
+      if(!canMarkFalse(c)||typeof reason!=="string"||reason.length>500)throw Error("Fausse course : réservée à une course non chargée.");
       const next={...c,status:"awaiting_payment",unpaidExplicit:true,cancelledAt:new Date().toISOString(),closureType:"false",nonCompletionReason:reason.trim(),commissionCents:0};
       commit({...state,courses:state.courses.map(x=>x.id===id?next:x)});return clone(get(id));
     },

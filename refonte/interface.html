@@ -910,11 +910,11 @@ main:has(#reservation:not([hidden])){gap:6px;padding-inline:max(8px,env(safe-are
 #ride #course-shortcuts{margin:0;border-top:1px solid var(--line);padding-top:4px}
 #ride #course-shortcuts:not([data-single]) button{background:transparent;border-color:transparent;border-radius:8px;font-size:.8rem}
 #ride #course-shortcuts:not([data-single]) button[aria-current=page]{box-shadow:none;background:var(--control);border-color:var(--line)}
-#ride-tools>#ride-stops-editor{margin:0;padding:0 10px 0;gap:6px}
-#ride-tools>#ride-stops-editor[open]{padding-bottom:10px}
-#ride-tools>#ride-stops-editor summary{min-height:48px;display:flex;align-items:center}
-#ride-tools>#ride-stops-editor summary::before{content:"▸";margin-inline-end:7px}
-#ride-tools>#ride-stops-editor[open] summary::before{content:"▾"}
+#ride-tools>:is(#ride-stops-editor,#ride-secondary-actions){margin:0;padding:0 10px 0;gap:6px}
+#ride-tools>:is(#ride-stops-editor,#ride-secondary-actions)[open]{padding-bottom:10px}
+#ride-tools>:is(#ride-stops-editor,#ride-secondary-actions) summary{min-height:48px;display:flex;align-items:center}
+#ride-tools>:is(#ride-stops-editor,#ride-secondary-actions) summary::before{content:"▸";margin-inline-end:7px}
+#ride-tools>:is(#ride-stops-editor,#ride-secondary-actions)[open] summary::before{content:"▾"}
 #ride-tools>#ride-stops-editor .stop-list:empty{display:none}
 /* At pickup, keep the exact booking facts readable without squeezing addresses. */
 #pickup-overview:not([hidden]){display:grid;gap:8px;min-width:0}
