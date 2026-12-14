@@ -75,7 +75,6 @@ public final class TaxiContactsBridge {
   }
  });}
  private final TaxiCourseOverlay overlay;
- private TaxiGooglePlaces places;
  private int navigationSequence=0;
  private String armedCourse,armedLeg,navigationCourse,navigationLeg;
  @JavascriptInterface public void armWazeArrival(String id,String leg){activity.runOnUiThread(()->{
@@ -143,31 +142,8 @@ public final class TaxiContactsBridge {
   if(!trusted()||!validCourseId(courseId))return;
   String address=destination==null?"":destination.trim();
   if(address.isEmpty()||address.length()>250){wazeResult(courseId,"error",false,"Adresse de navigation invalide.");return;}
-  final int seq=beginWaze(courseId);
-  final java.util.concurrent.atomic.AtomicBoolean delivered=new java.util.concurrent.atomic.AtomicBoolean();
-  Runnable timeout=()->{if(delivered.compareAndSet(false,true)&&currentWaze(courseId,seq))
-   routeWaze(courseId,seq,addressWazeUri(address,true));};
-  wazeHandler.postDelayed(timeout,6500);
-  new Thread(()->{
-   android.location.Address resolved=activity instanceof MainActivity main?main.exactOfflineTaxiAddress(address):null;
-   if(resolved==null)try{
-    java.util.List<android.location.Address> matches=new android.location.Geocoder(activity,java.util.Locale.getDefault()).getFromLocationName(address,2);
-    if(matches!=null&&matches.size()==1&&matches.get(0).hasLatitude()&&matches.get(0).hasLongitude())resolved=matches.get(0);
-    else if(matches!=null)for(android.location.Address candidate:matches){
-     if(!candidate.hasLatitude()||!candidate.hasLongitude())continue;
-     String line=candidate.getAddressLine(0);
-     if(line!=null&&line.trim().equalsIgnoreCase(address)){if(resolved!=null){resolved=null;break;}resolved=candidate;}
-    }
-   }catch(Exception ignored){}
-   final android.location.Address point=resolved;
-   activity.runOnUiThread(()->{
-    if(!delivered.compareAndSet(false,true))return;
-    wazeHandler.removeCallbacks(timeout);
-    if(!currentWaze(courseId,seq))return;
-    if(point==null){routeWaze(courseId,seq,addressWazeUri(address,true));return;}
-    routeWaze(courseId,seq,coordinatesUri(point.getLatitude(),point.getLongitude()));
-   });
-  },"taxi-address-geocode").start();
+  int seq=beginWaze(courseId);
+  routeWaze(courseId,seq,addressWazeUri(address,true));
  });}
  @JavascriptInterface public void navigateWazeSearch(String courseId,String address){activity.runOnUiThread(()->{
   if(!trusted()||!validCourseId(courseId)||address==null||address.trim().isEmpty()||address.length()>250)return;
@@ -218,18 +194,6 @@ public final class TaxiContactsBridge {
  @JavascriptInterface public void navigateAppWazeCoordinates(double lat,double lon){activity.runOnUiThread(()->{
   if(!trusted()||!validCoordinates(lat,lon)||!activity.hasWindowFocus())return;
   ++navigationSequence;openAppWaze(coordinatesUri(lat,lon));
- });}
- @JavascriptInterface public void navigateWazePlace(String courseId,String placeId){activity.runOnUiThread(()->{
-  if(!trusted()||!validCourseId(courseId))return;
-  if(!TaxiGooglePlaces.validPlaceId(placeId)){wazeResult(courseId,"error",false,"Lieu invalide.");return;}
-  final int seq=beginWaze(courseId);
-  if(places==null)places=new TaxiGooglePlaces(activity);
-  places.coordinates(placeId,point->{
-   if(!currentWaze(courseId,seq))return;
-   if(point==null){wazeResult(courseId,"error",false,"Point Google indisponible. Tu peux rechercher l’adresse dans Waze.");return;}
-   String coordinates=Double.toString(point.latitude)+","+Double.toString(point.longitude);
-   routeWaze(courseId,seq,new Uri.Builder().scheme("https").authority("waze.com").path("/ul").appendQueryParameter("ll",coordinates).appendQueryParameter("navigate","yes").build());
-  });
  });}
  private void openWaze(String courseId,Uri uri){
   Intent intent=new Intent(Intent.ACTION_VIEW,uri);
@@ -284,16 +248,6 @@ public final class TaxiContactsBridge {
  @JavascriptInterface public void navigateAppWazeLuxembourg(){activity.runOnUiThread(()->{
   if(!trusted())return;
   ++navigationSequence;openAppWaze(Uri.parse(TaxiLuxembourgSquare.WAZE_URL));
- });}
- @JavascriptInterface public void navigateAppWazePlace(String placeId){activity.runOnUiThread(()->{
-  if(!trusted()||!TaxiGooglePlaces.validPlaceId(placeId))return;
-  final int seq=++navigationSequence;
-  if(places==null)places=new TaxiGooglePlaces(activity);
-  places.coordinates(placeId,point->{
-   if(!trusted()||seq!=navigationSequence||!activity.hasWindowFocus())return;
-   if(point==null){appWazeResult("Lieu Google indisponible.");return;}
-   openAppWaze(new Uri.Builder().scheme("https").authority("waze.com").path("/ul").appendQueryParameter("ll",Double.toString(point.latitude)+","+Double.toString(point.longitude)).appendQueryParameter("navigate","yes").build());
-  });
  });}
  @JavascriptInterface public void cancelWazeLookup(){activity.runOnUiThread(()->{if(trusted())++navigationSequence;});}
  @JavascriptInterface public void enableWazeOverlay(){activity.runOnUiThread(()->{

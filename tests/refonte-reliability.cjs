@@ -234,16 +234,16 @@ console.log("Destination modifiée et reprise sans double encaissement OK.");
  for(const label of ["BRU","Brussels Airport","Aéroport de Bruxelles-National","Zaventem","Brussels Airport, Zaventem, Belgique","https://waze.com/ul/hu151tctd1","https://waze.com/ul/hu151tctde"])assert.equal(vm.runInContext("isBrusselsAirport("+JSON.stringify(label)+")",ctx),true,label);
  for(const label of ["CRL","Charleroi Airport","Sheraton Brussels Airport Hotel","Rue de l’Aéroport 12","Zaventem, Kerkplein","Brussels South Charleroi Airport"])assert.equal(vm.runInContext("isBrusselsAirport("+JSON.stringify(label)+")",ctx),false,label);
  const navStart=source.indexOf("function wazeArrivalLeg("),navEnd=source.indexOf("function continueAfterStop(",navStart);
- ctx.activateCourseBubble=()=>{};ctx.window.TaxiContacts={navigateWaze:(id,label)=>bridgeCalls.push(label),navigateWazeBru:id=>bridgeCalls.push("BRU navigation"),navigateWazeLuxembourg:id=>bridgeCalls.push("Luxembourg navigation"),navigateWazePlace:(id,place)=>bridgeCalls.push(place)};
+ ctx.activateCourseBubble=()=>{};ctx.window.TaxiContacts={navigateWaze:(id,label)=>bridgeCalls.push(label),navigateWazeBru:id=>bridgeCalls.push("BRU navigation"),navigateWazeLuxembourg:id=>bridgeCalls.push("Luxembourg navigation"),navigateWazePlace:()=>assert.fail("Navigation must not look up Places")};
  vm.runInContext(source.slice(navStart,navEnd),ctx);
  for(const [ride,expected] of [
-  [{id:"p",status:"planned",from:"BRU",placeRefs:{from:"google-id"}},"google-id"],
-  [{id:"r",status:"in_progress",to:"Brussels Airport",placeRefs:{to:"google-id"}},"google-id"],
+  [{id:"p",status:"planned",from:"BRU",placeRefs:{from:"google-id"}},"BRU navigation"],
+  [{id:"r",status:"in_progress",to:"Brussels Airport",placeRefs:{to:"google-id"}},"BRU navigation"],
   [{id:"s",status:"in_progress",to:"Hotel",stops:["Aéroport de Bruxelles"],stopIndex:0},"BRU navigation"],
-  [{id:"c",status:"in_progress",to:"CRL",placeRefs:{to:"crl-place"}},"crl-place"],
+  [{id:"c",status:"in_progress",to:"CRL",placeRefs:{to:"crl-place"}},"CRL"],
   [{id:"l",status:"planned",from:"Place du Luxembourg, Bruxelles"},"Luxembourg navigation"],
   [{id:"l",status:"in_progress",to:"https://waze.com/ul/hu1515wbn1"},"Luxembourg navigation"],
-  [{id:"l",status:"in_progress",to:"Place du Luxembourg",placeRefs:{to:"precise-place"}},"precise-place"],
+  [{id:"l",status:"in_progress",to:"Place du Luxembourg",placeRefs:{to:"precise-place"}},"Luxembourg navigation"],
   [{id:"l",status:"in_progress",to:"Rue du Luxembourg"},"Rue du Luxembourg"],
   [{id:"h",status:"in_progress",to:"Sheraton Brussels Airport Hotel"},"Sheraton Brussels Airport Hotel"]
  ]){ctx.ride=ride;vm.runInContext("launchWaze(ride)",ctx);assert.equal(bridgeCalls.at(-1),expected);}

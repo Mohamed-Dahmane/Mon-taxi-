@@ -8,6 +8,7 @@ c.saveHotel({id:"doubletree",name:"DoubleTree",address:"Rue Gineste 3, Bruxelles
 c.saveDirectory("contacts",{id:"double-night",hotelId:"doubletree",name:"Night",phone:"+32470000004"});
 c.saveDirectory("contacts",{id:"double-papa",hotelId:"doubletree",name:"Papa",phone:"+32470000005"});
 c.saveHotel({id:"cardo",name:"Cardo",address:"Avenue du Boulevard 14, Bruxelles"},{id:"cardo-main",name:"Réception",phone:"+32470000006"});
+c.plan({id:"legacy-demo",kind:"reservation",from:"Rue du Départ 40, Bruxelles",to:"Rue d’Arrivée 30, Bruxelles",placeRefs:{from:"legacy-pickup-id",to:"legacy-destination-id"},client:"Ancienne course"});
 c.plan({id:"airport-demo",kind:"reservation",from:"BRU",to:"BRU",placeRefs:{from:core.savedPlaceRef({point:start},true),to:core.savedPlaceRef({point:end},false)},client:"Vol démo"});
 (async()=>{
  const browser=await chromium.launch({...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{}),args:["--no-sandbox"]});
@@ -27,7 +28,7 @@ c.plan({id:"airport-demo",kind:"reservation",from:"BRU",to:"BRU",placeRefs:{from
     armWazeArrival(id,leg){legs.push({courseId:id,arrivalLeg:leg});},activateCourseBubble(){},ackWazeReturn(){},
     syncWazeCourses(ids,routes){routeState=JSON.parse(routes);},
     navigateWaze(id,address){calls.push([id,address]);},navigateWazeCoordinates(id,lat,lon){calls.push([id,lat,lon]);},
-    navigateWazePlace(id,place){calls.push([id,place]);window.dispatchEvent(new CustomEvent("taxi-waze-result",{detail:{courseId:id,status:"error",error:"Point Google indisponible"}}));},
+    navigateWazePlace(){throw Error("Quota Google Places épuisé : navigation interdite par ce chemin");},
     navigateWazeSearch(id,address){calls.push(["search",id,address]);}
    };
    window.TaxiLocation={
@@ -63,6 +64,16 @@ c.plan({id:"airport-demo",kind:"reservation",from:"BRU",to:"BRU",placeRefs:{from
   await form.locator('[name=from]').fill("Rue de la saisie libre 22, 1000 Bruxelles");
   await form.locator('[name=to]').fill("Adresse directe, 1900");
   assert.equal(await form.locator('[name=from]').inputValue(),"Rue de la saisie libre 22, 1000 Bruxelles");
+  await form.locator('button[type=submit]').click();
+  const direct=await p.evaluate(()=>JSON.parse(localStorage.getItem("mon-taxi-android-refonte:v1")).state.courses.at(-1));
+  assert.equal(direct.kind,"direct");
+  await p.locator('[data-page=planning]').click();
+  const directCard=p.locator('#course-list article').filter({hasText:"Rue de la saisie libre 22"});
+  await directCard.getByRole('button',{name:'Naviguer vers la prise en charge',exact:true}).click();
+  assert.deepEqual(await p.evaluate(()=>calls.at(-1)),[direct.id,"Rue de la saisie libre 22, 1000 Bruxelles"]);
+  await p.locator("#ride-confirm-loaded").click();
+  await p.locator("#ride-next").click();await p.locator("#ride-next").click();
+  assert.deepEqual(await p.evaluate(()=>calls.at(-1)),[direct.id,"Adresse directe, 1900"]);
   await p.locator('[data-page=home]').click();
   await p.locator('[data-go=free-ride]').click();
   await p.waitForFunction(()=>fixCount===2);
@@ -82,6 +93,8 @@ c.plan({id:"airport-demo",kind:"reservation",from:"BRU",to:"BRU",placeRefs:{from
   await p.locator('#destination-launch').click();
   assert.equal((await state()).courses.at(-1).to,"Avenue de la Liberté 83, 1081 Bruxelles");
   assert.deepEqual((await state()).savedPlaces||[],[]);
+  assert.deepEqual(await p.evaluate(()=>calls.at(-1)),[ride.id,"Avenue de la Liberté 83, 1081 Bruxelles"]);
+  await p.evaluate(id=>window.dispatchEvent(new CustomEvent("taxi-waze-result",{detail:{courseId:id,status:"error",error:"Waze indisponible"}})),ride.id);
   await p.locator('#waze-search-fallback').click();
   assert.deepEqual(await p.evaluate(()=>calls.at(-1)),["search",ride.id,"Avenue de la Liberté 83, 1081 Bruxelles"]);
   await p.locator('[data-page=planning]').click();
@@ -97,6 +110,15 @@ c.plan({id:"airport-demo",kind:"reservation",from:"BRU",to:"BRU",placeRefs:{from
   assert.equal(await p.locator("#ride-amount-finish").innerText(),"Terminer la course");
   assert.equal((await state()).courses.find(x=>x.id==="airport-demo").status,"in_progress");
   assert.equal((await state()).ledger.length,0);
+  await p.locator('[data-page=planning]').click();
+  const old=p.locator('#course-list article').filter({hasText:"Ancienne course"});
+  await old.locator('summary').click();
+  await old.getByRole('button',{name:'Naviguer vers la prise en charge',exact:true}).click();
+  assert.deepEqual(await p.evaluate(()=>calls.at(-1)),["legacy-demo","Rue du Départ 40, Bruxelles"]);
+  await p.locator("#ride-confirm-loaded").click();
+  await p.locator("#ride-next").click();await p.locator("#ride-next").click();
+  assert.deepEqual(await p.evaluate(()=>calls.at(-1)),["legacy-demo","Rue d’Arrivée 30, Bruxelles"]);
+  assert.deepEqual((await state()).courses.find(x=>x.id==="legacy-demo").placeRefs,{from:"legacy-pickup-id",to:"legacy-destination-id"});
   assert.deepEqual(errors,[]);
   await ctx.close();
   console.log("Ticket 44 : GPS par défaut, adresse libre, Places sans sauvegarde, secours, contacts Standard/DoubleTree/Cardo et navigation BRU à "+width+" px");

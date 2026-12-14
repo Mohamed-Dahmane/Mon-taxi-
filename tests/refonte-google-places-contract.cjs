@@ -10,7 +10,6 @@ assert.match(adapter,/RankPreference\.DISTANCE/);
 assert.match(adapter,/getPlaceTypes\(\)/);
 assert.match(adapter,/findAutocompletePredictions\(request\)/);
 assert.match(adapter,/prediction\.getTypes\(\)/);
-assert.match(adapter,/FetchPlaceRequest.builder\(id,Arrays.asList\(Place.Field.LOCATION\)\)/);
 assert.match(adapter,/prediction\.getPlaceId\(\)/);
 assert.match(adapter,/compareAndSet\(false,true\)/);
 assert.doesNotMatch(adapter,/https?:\/\/|AIza[A-Za-z0-9_-]{25,}/);
@@ -20,7 +19,7 @@ const fallback=native.slice(native.indexOf("private void publishGoogleNearby"),n
 assert.match(fallback,/reverseAndroidStreet/);assert.doesNotMatch(fallback,/reverseTaxiStreet|taxiStreetDatabase|belgium-poi/);
 assert.match(native,/else requestLocalNearby\(token,lat,lon\)/);
 assert.match(native,/else searchLocalTaxiAddress\(token,query\)/);
-for(const method of ["searchNearby","findAutocompletePredictions","fetchPlace"]){const call=adapter.indexOf("client()."+method+"("),guard=adapter.lastIndexOf("reserveRequest()",call);assert.ok(guard>0&&call-guard<160,method+" must reserve before dispatch");}
+for(const method of ["searchNearby","findAutocompletePredictions"]){const call=adapter.indexOf("client()."+method+"("),guard=adapter.lastIndexOf("reserveRequest()",call);assert.ok(guard>0&&call-guard<160,method+" must reserve before dispatch");}
 assert.match(adapter,/\.putInt\("count",count\)\.commit\(\)/);
 assert.match(native,/getSubThoroughfare\(\)/);
 assert.match(ui,/if\(key==="from"\|\|key==="to"\)\{attachAddressSuggestions\(input\)/);
@@ -47,17 +46,17 @@ assert.equal(vm.runInContext('registeredPickupName("DoubleTree by Hilton Brussel
 assert.equal(vm.runInContext('registeredPickupName("Café autre",[{name:"DoubleTree"}])',context),null);
 assert.ok(vm.runInContext('positionDistance(50.85,4.35,{latitude:50.85,longitude:4.35})',context)<1);
 const bridge=fs.readFileSync("app/src/main/java/be/montaxi/gestion/TaxiContactsBridge.java","utf8");
-assert.match(bridge,/navigateWazePlace/);
-assert.match(bridge,/appendQueryParameter\("ll",coordinates\)/);
-const googleNavigation=bridge.slice(bridge.indexOf("public void navigateWazePlace"),bridge.indexOf("private void openWaze"));
-assert.doesNotMatch(googleNavigation,/appendQueryParameter\("q"/);
-assert.match(googleNavigation,/currentWaze\(courseId,seq\)/);
+assert.doesNotMatch(bridge+native+ui,/navigate(?:App)?WazePlace|checkArrivalPlace|googlePlaces\(\)\.coordinates/);
+assert.doesNotMatch(adapter,/fetchPlace|FetchPlaceRequest/);
+const addressNav=bridge.slice(bridge.indexOf("public void navigateWaze("),bridge.indexOf("public void navigateWazeSearch("));
+assert.match(addressNav,/routeWaze\(courseId,seq,addressWazeUri\(address,true\)\)/);
+assert.doesNotMatch(addressNav,/Geocoder|TaxiGooglePlaces|new Thread/);
+assert.match(bridge,/appendQueryParameter\("q",address\)/);
+assert.match(bridge,/appendQueryParameter\("ll",lat\+","\+lon\)/);
+assert.match(bridge,/setPackage\("com.waze"\)/);
 assert.match(bridge,/seq==navigationSequence/);
-assert.match(native,/checkTaxiArrivalPlace/);
-// A selected precise access must win over the generic Brussels Airport GPS fallback.
 const arrivalBlock=ui.slice(ui.indexOf('function checkArrival(){'),ui.indexOf('function arrivalSampleValid('));
-assert.ok(arrivalBlock.indexOf('if(arrivalCheck.placeId)')>=0,'Selected arrival place branch missing');
-assert.ok(arrivalBlock.indexOf('if(arrivalCheck.placeId)')<arrivalBlock.indexOf('isBrusselsAirport(arrivalCheck.to)'),'BRU fallback must not override selected access');
+assert.ok(arrivalBlock.indexOf('if(exact)')>=0&&arrivalBlock.indexOf('if(exact)')<arrivalBlock.indexOf('else if(isBrusselsAirport'),'Selected GPS must override the generic airport point');
 console.log("Google Places: configuration externalisée, branches natives, attribution, rayon et repli Android vérifiés statiquement.");
 
 // A course's opaque references are independent of the locally recorded labels.
@@ -96,4 +95,4 @@ assert.match(ui,/acceptSavedPlace\(field,place\)/);
 
 // Both navigation and arrival must prioritize the selected precise airport access.
 const wazeBlock=ui.slice(ui.indexOf("function launchWaze(c){"),ui.indexOf("function continueAfterStop("));
-assert.ok(wazeBlock.indexOf("if(exact)")>=0&&wazeBlock.indexOf("if(exact)")<wazeBlock.indexOf("if(placeId)")&&wazeBlock.indexOf("if(placeId)")<wazeBlock.indexOf("isBrusselsAirport(address)"));
+assert.ok(wazeBlock.indexOf("if(exact)")>=0&&wazeBlock.indexOf("if(exact)")<wazeBlock.indexOf("}else if(isBrusselsAirport(address)"));

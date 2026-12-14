@@ -1371,7 +1371,6 @@ public class MainActivity extends Activity {
     @android.webkit.JavascriptInterface public void placeMap(String token,boolean aerial,double x1,double y1,double x2,double y2,int w,int h){runOnUiThread(()->requestSavedPlaceMap(token,aerial,x1,y1,x2,y2,w,h));}
     @android.webkit.JavascriptInterface public void checkArrivalCoordinates(String token,double lat,double lon){runOnUiThread(()->{if(Double.isFinite(lat)&&Double.isFinite(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180)checkTaxiArrivalFixed(token,lat,lon);});}
     @android.webkit.JavascriptInterface public void checkArrival(String token,String address){runOnUiThread(()->checkTaxiArrival(token,address));}
-    @android.webkit.JavascriptInterface public void checkArrivalPlace(String token,String id){runOnUiThread(()->checkTaxiArrivalPlace(token,id));}
     @android.webkit.JavascriptInterface public void checkArrivalBru(String token){runOnUiThread(()->checkTaxiArrivalBru(token));}
     @android.webkit.JavascriptInterface public void checkArrivalLuxembourg(String token){runOnUiThread(()->checkTaxiArrivalFixed(token,TaxiLuxembourgSquare.LATITUDE,TaxiLuxembourgSquare.LONGITUDE));}
    },"TaxiLocation");
@@ -1877,12 +1876,6 @@ public class MainActivity extends Activity {
     runOnUiThread(()->checkTaxiArrivalCoordinates(token,seq,target.getLatitude(),target.getLongitude()));
    }catch(Exception ignored){}
   }).start();
- }
- private void checkTaxiArrivalPlace(String token,String id){
-  if(!taxiLocationTrusted()||token==null||!token.matches("[0-9]{1,16}")||!TaxiGooglePlaces.validPlaceId(id))return;
-  if(checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)!=android.content.pm.PackageManager.PERMISSION_GRANTED||android.os.Build.VERSION.SDK_INT<30)return;
-  final int seq=++arrivalSequence;stopTaxiArrivalListener();
-  googlePlaces().coordinates(id,point->{if(point!=null)checkTaxiArrivalCoordinates(token,seq,point.latitude,point.longitude);});
  }
  private void checkTaxiArrivalCoordinates(String token,int seq,double lat,double lon){
   if(seq!=arrivalSequence||!taxiLocationTrusted())return;

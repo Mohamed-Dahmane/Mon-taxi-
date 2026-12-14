@@ -673,10 +673,10 @@ $("apps-entry").addEventListener("submit",e=>{e.preventDefault();safe(()=>{
 $("apps-waze").onclick=()=>safe(()=>{
  const field=$("apps-to"),destination=field.value.trim(),placeId=fieldPlaceRef(field);
  if(!destination)throw Error("Indique la destination.");
- const exact=window.TaxiCleanCore.parseSavedPlaceRef(placeId);
+ const exact=window.TaxiCleanCore.parseSavedPlaceRef(placeId)||(!isBrusselsAirport(destination)&&!isLuxembourgSquare(destination)?window.TaxiCleanCore.savedWazeLinkPoint(destination):null);
  if(exact){if(typeof window.TaxiContacts?.navigateAppWazeCoordinates!=="function")throw Error("Navigation GPS indisponible.");window.TaxiContacts.navigateAppWazeCoordinates(exact.latitude,exact.longitude);}
  else if(isBrusselsAirport(destination)){if(typeof window.TaxiContacts?.navigateAppWazeBru!=="function")throw Error("Navigation BRU indisponible sur cet appareil.");window.TaxiContacts.navigateAppWazeBru();}
- else if(placeId){if(typeof window.TaxiContacts?.navigateAppWazePlace!=="function")throw Error("Navigation indisponible sur cet appareil.");window.TaxiContacts.navigateAppWazePlace(placeId);}
+
  else if(isLuxembourgSquare(destination)){if(typeof window.TaxiContacts?.navigateAppWazeLuxembourg!=="function")throw Error("Navigation Luxembourg indisponible.");window.TaxiContacts.navigateAppWazeLuxembourg();}
  else{if(typeof window.TaxiContacts?.navigateAppWaze!=="function")throw Error("Navigation disponible sur Android.");window.TaxiContacts.navigateAppWaze(destination);}
 });
@@ -2272,17 +2272,15 @@ function wazeArrivalLeg(c){
  return JSON.stringify([c.status,c.routeRevision||0,c.stopIndex||0,pickup?c.from:target(c),targetPlaceRef(c)||null]);
 }
 function wazeRouteAddress(c){
- if(c.status!=="planned")return target(c);
- const from=c.from;
- // A hotel label is good for display, but its street address is better for Waze.
- // Only substitute a known departure alias, never a different pickup or a destination hotel.
- if(c.kind!=="direct"||!from||!doubleTreeCore.isDoubleTreeHotel(c.hotelName))return from;
- const view=hotelDirectoryView(controller.snapshot());
- const hotel=visibleHotelFor(view,c.hotelId);
- const key=placeModel.locationKey(from);
+ const address=c.status==="planned"?c.from:target(c);
+ // Substitute only an exact alias of this course's hotel, never another location.
+ if(!c.hotelId||!address)return address;
+ const state=controller.snapshot(),view=hotelDirectoryView(state);
+ const hotel=visibleHotelFor(view,c.hotelId)||state.hotels.find(h=>h.id===c.hotelId);
+ const key=placeModel.locationKey(address);
  if(hotel?.address&&key&&[hotel.name,hotel.alias,hotelBookingLabel(hotel),...(view.aliases.get(hotel.id)||[])].some(label=>placeModel.locationKey(label)===key))
   return hotel.address;
- return from;
+ return address;
 }
 function launchWaze(c){
  if(!["planned","in_progress"].includes(c.status))throw Error("Navigation indisponible pour ce statut.");
@@ -2292,13 +2290,11 @@ function launchWaze(c){
  if(typeof window.TaxiContacts.armWazeArrival==="function")window.TaxiContacts.armWazeArrival(c.id,wazeArrivalLeg(c));
  const fallback=$("waze-search-fallback");if(fallback)fallback.hidden=true;
  // Precise selected airport access must override the generic BRU airport waypoint.
- const exact=window.TaxiCleanCore.parseSavedPlaceRef(placeId);
+ // Opaque legacy Place IDs do not identify a point offline. Use the recorded address.
+ const exact=window.TaxiCleanCore.parseSavedPlaceRef(placeId)||(!isBrusselsAirport(address)&&!isLuxembourgSquare(address)?window.TaxiCleanCore.savedWazeLinkPoint(address):null);
  if(exact){
   if(typeof window.TaxiContacts.navigateWazeCoordinates!=="function")throw Error("Navigation GPS indisponible. La course reste enregistrée.");
   window.TaxiContacts.navigateWazeCoordinates(c.id,exact.latitude,exact.longitude);
- }else if(placeId){
-  if(typeof window.TaxiContacts.navigateWazePlace!=="function")throw Error("Navigation Google indisponible. La course reste enregistrée.");
-  window.TaxiContacts.navigateWazePlace(c.id,placeId);
  }else if(isBrusselsAirport(address)){
   if(typeof window.TaxiContacts.navigateWazeBru!=="function")throw Error("Navigation BRU indisponible sur cet appareil.");
   window.TaxiContacts.navigateWazeBru(c.id,c.status==="planned");
@@ -2420,12 +2416,9 @@ function checkArrival(){
  const token=String(now)+String(++arrivalSequence%1000).padStart(3,"0");
  arrivalCheck={token,id:c.id,to:target(c),placeId:targetPlaceRef(c),revision:(c.destinationHistory||[]).length,routeRevision:c.routeRevision||0,index:c.stopIndex||0,started:now,first:null};
  // A manually selected precise access always takes precedence over the generic BRU reference.
- const exact=window.TaxiCleanCore.parseSavedPlaceRef(arrivalCheck.placeId);
+ const exact=window.TaxiCleanCore.parseSavedPlaceRef(arrivalCheck.placeId)||(!isBrusselsAirport(arrivalCheck.to)&&!isLuxembourgSquare(arrivalCheck.to)?window.TaxiCleanCore.savedWazeLinkPoint(arrivalCheck.to):null);
  if(exact){
   if(typeof window.TaxiLocation.checkArrivalCoordinates==="function")window.TaxiLocation.checkArrivalCoordinates(token,exact.latitude,exact.longitude);
-  else arrivalCheck=null;
- }else if(arrivalCheck.placeId){
-  if(typeof window.TaxiLocation.checkArrivalPlace==="function")window.TaxiLocation.checkArrivalPlace(token,arrivalCheck.placeId);
   else arrivalCheck=null;
  }else if(isBrusselsAirport(arrivalCheck.to)){
   if(typeof window.TaxiLocation.checkArrivalBru==="function")window.TaxiLocation.checkArrivalBru(token);

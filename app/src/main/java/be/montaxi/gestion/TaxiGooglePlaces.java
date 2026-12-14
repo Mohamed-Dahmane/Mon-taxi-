@@ -6,7 +6,6 @@ import com.google.android.libraries.places.api.Places;
 import com.google.android.libraries.places.api.model.CircularBounds;
 import com.google.android.libraries.places.api.model.Place;
 import com.google.android.libraries.places.api.net.FindAutocompletePredictionsRequest;
-import com.google.android.libraries.places.api.net.FetchPlaceRequest;
 import com.google.android.libraries.places.api.net.PlacesClient;
 import com.google.android.libraries.places.api.net.SearchNearbyRequest;
 import org.json.JSONArray;
@@ -21,7 +20,6 @@ import android.os.Looper;
 /** Google Places (New): only transient lookup results; the restricted key never crosses the WebView bridge. */
 final class TaxiGooglePlaces {
  interface Result { void complete(JSONArray rows, boolean success); }
- interface Coordinates { void complete(LatLng point); }
  static boolean validPlaceId(String id){return id!=null&&id.matches("[A-Za-z0-9_-]{1,512}");}
  private final Context context;
  private PlacesClient client;
@@ -92,7 +90,7 @@ final class TaxiGooglePlaces {
  void autocomplete(String query,LatLng origin,Result completion){
   Result done=bounded(completion);
   try{
-   // Predictions are transient; a selected POI ID can be resolved later without storing its Google label.
+   // Predictions serve encoding only; course navigation never calls Places.
    FindAutocompletePredictionsRequest.Builder builder=FindAutocompletePredictionsRequest.builder()
     .setQuery(query).setRegionCode("BE");
    if(origin!=null)builder.setOrigin(origin).setLocationBias(CircularBounds.newInstance(origin,25000));
@@ -114,20 +112,4 @@ final class TaxiGooglePlaces {
    }).addOnFailureListener(error->done.complete(new JSONArray(),false));
   }catch(Exception e){done.complete(new JSONArray(),false);}
  }
- // Resolve only the location when navigation or arrival needs it. Never cache the coordinates.
- void coordinates(String id,Coordinates completion){
-  AtomicBoolean delivered=new AtomicBoolean(false);
-  Handler handler=new Handler(Looper.getMainLooper());
-  Runnable timeout=()->{if(delivered.compareAndSet(false,true))completion.complete(null);};
-  handler.postDelayed(timeout,12000);
-  Coordinates done=point->{if(delivered.compareAndSet(false,true)){handler.removeCallbacks(timeout);completion.complete(point);}};
-  if(!configured()||!validPlaceId(id)){done.complete(null);return;}
-  try{
-   if(!reserveRequest()){done.complete(null);return;}
-   client().fetchPlace(FetchPlaceRequest.builder(id,Arrays.asList(Place.Field.LOCATION)).build())
-    .addOnSuccessListener(response->done.complete(response.getPlace().getLocation()))
-    .addOnFailureListener(error->done.complete(null));
-  }catch(Exception e){done.complete(null);}
- }
-
 }

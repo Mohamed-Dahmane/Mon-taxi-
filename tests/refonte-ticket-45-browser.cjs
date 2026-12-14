@@ -26,7 +26,7 @@ c.saveSavedPlace({id:"fav-accent",label:"Parking de l’Étoile",address:"Bruxel
     activateCourseBubble(){},syncWazeCourses(){},armWazeArrival(){},
     navigateWaze(){route.push(["text",...arguments]);},
     navigateWazeCoordinates(){route.push(["gps",...arguments]);},
-    navigateWazePlace(){route.push(["google",...arguments]);}
+    navigateWazePlace(){throw Error("Quota Google Places épuisé : navigation interdite par ce chemin");}
    };
    window.TaxiLocation={
     requestPosition(){window.dispatchEvent(new CustomEvent("taxi-location",{detail:{latitude:50.85,longitude:4.35,accuracy:4}}));},
@@ -76,7 +76,7 @@ c.saveSavedPlace({id:"fav-accent",label:"Parking de l’Étoile",address:"Bruxel
   await free.locator("button[type=submit]").click();
   const external=(await state()).courses.at(-1);
   assert.equal(external.placeRefs.to,"exact-place-id");
-  assert.deepEqual(await p.evaluate(()=>route.at(-1)),["google",external.id,"exact-place-id"]);
+  assert.deepEqual(await p.evaluate(()=>route.at(-1)),["text",external.id,"Rue de la Loi 16, Bruxelles"]);
   await resetHome();
   await p.locator('#home [data-go=reservation]').click();
   const form=p.locator("#reservation form"),departure=form.locator("[name=from]"),destination=form.locator("[name=to]");
