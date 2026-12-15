@@ -6,8 +6,8 @@ assert.deepEqual(core.commissionMessage(standard),{channel:"whatsapp",text:""});
 for(const doubleTreeCommissionPot of ["Day","Night","Papa"])
  assert.equal(core.commissionMessage({...standard,hotelName:"DoubleTree",doubleTreeCommissionPot}),null);
 for(const [kind,directScheduled,time,head] of [
- ["reservation",undefined,"06:30"," Time: 06:30"],
- ["direct",true,"07:15"," Time: 07:15"],
+ ["reservation",undefined,"06:30"," 🕒 06:30"],
+ ["direct",true,"07:15"," 🕒 07:15"],
  ["direct",false,"07:15",""],
  ["direct",undefined,"07:15",""], // provenance absente dans les anciennes données
  ["free",undefined,"07:15",""]
@@ -24,7 +24,7 @@ c.plan({...base,id:"edited",client:"Heure modifiée"});
 const edited=c.editCourse("edited",{time:"07:15",commissionTimeEdited:true});
 assert.equal(edited.directScheduled,false);
 assert.equal(edited.commissionTimeSource,"manual");
-assert.equal(core.commissionSmsText(edited),hotel+" Time: 07:15   ");
+assert.equal(core.commissionSmsText(edited),hotel+" 🕒 07:15   ");
 assert.equal(core.readBackup(c.backup()).courses[0].commissionTimeSource,"manual");
 assert.equal(c.editCourse("edited",{time:"",commissionTimeEdited:true}).commissionTimeSource,"automatic");
 const cases=[];
@@ -69,7 +69,7 @@ const state=c.snapshot();
    await p.locator('#reservation form').evaluate(form=>form.requestSubmit());
    const row=(await snapshot()).courses.at(-1);
    assert.deepEqual([row.kind,row.time,row.directScheduled],["direct","07:15",manual]);
-   assert.equal(core.commissionSmsText(row).includes("Time: 07:15"),manual);
+   assert.equal(core.commissionSmsText(row).includes("🕒 07:15"),manual);
   }
   async function load(id){
    await planning();const link=p.locator('#course-list [data-course="'+id+'"]').first();
@@ -83,7 +83,7 @@ const state=c.snapshot();
   let opens=0,focuses=0;
   for(const {id,hour,room,commissionCents} of cases){
    await load(id);
-   const prefix=hotel+(room?" #"+room:"")+(hour?" Time: 07:15":"")+"   ",text=prefix+(commissionCents?"10 €":"");
+   const prefix=hotel+(room?" #"+room:"")+(hour?" 🕒 07:15":"")+"   ",text=prefix+(commissionCents?"10 €":"");
    assert.equal(await body.inputValue(),text);
    assert.equal(await p.evaluate(()=>calls.length),opens);
    if(!commissionCents){

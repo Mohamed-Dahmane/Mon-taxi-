@@ -408,7 +408,7 @@ function makeCore(){
  function commissionSmsText(c){
   const showTime=c.kind==="reservation"||c.kind==="direct"&&
    (c.commissionTimeSource==="manual"||c.commissionTimeSource===undefined&&c.directScheduled===true);
-  const time=showTime&&/^([01]\d|2[0-3]):[0-5]\d$/.test(c.time||"")?"Time: "+c.time:"";
+  const time=showTime&&/^([01]\d|2[0-3]):[0-5]\d$/.test(c.time||"")?"🕒 "+c.time:"";
   const room=String(c.room||"").trim().replace(/^#+\s*/,"");
   const amount=validAmount(c.commissionCents)&&c.commissionCents>0?
    (c.commissionCents/100).toFixed(c.commissionCents%100?2:0).replace(".",",")+" €":"";

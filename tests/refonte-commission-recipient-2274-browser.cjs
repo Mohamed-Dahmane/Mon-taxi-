@@ -90,7 +90,7 @@ assert.throws(()=>select("main",{kind:"contact",id:"z"}),/non modifiable/);
   const sms=p.locator("#ride-commission-sms"),smsPicker=p.getByRole("dialog",{name:"Destinataire du SMS de commission"});
   const before=await snapshot(),opens=await p.evaluate(()=>calls.length);
   assert.match(await sms.innerText(),/Contact initial[\s\S]*\+32470000101/);
-  assert.equal(await sms.getByRole("textbox",{name:"Message"}).inputValue(),"Hôtel Demo A Time: 08:30   25,50 €");
+  assert.equal(await sms.getByRole("textbox",{name:"Message"}).inputValue(),"Hôtel Demo A 🕒 08:30   25,50 €");
   assert.ok(await sms.boundingBox().then(r=>r.x>=0&&r.x+r.width<=width+1));
   assert.equal(await p.evaluate(()=>calls.length),opens);
   await sms.getByRole("textbox",{name:"Message"}).fill("Hôtel Demo A : 25,50 € à 08:30. Merci !");

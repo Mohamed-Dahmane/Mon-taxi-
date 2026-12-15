@@ -2,10 +2,10 @@
 const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/strict");
 const ui=fs.readFileSync("refonte/course-ui.js","utf8");
 const source=ui.slice(ui.indexOf("function commissionWhatsAppPhone("),ui.indexOf("function openDriverAssignmentSms("));
-const opened=[],messages=[],state={contacts:[{id:"h",hotelId:"std",name:"Contact hôtel",phone:"+32470111222"},{id:"foreign",hotelId:"other",phone:"+32470333444"}]};
+const opened=[],messages=[],drafts=[],state={contacts:[{id:"h",hotelId:"std",name:"Contact hôtel",phone:"+32470111222"},{id:"foreign",hotelId:"other",phone:"+32470333444"}]};
 const course={id:"r",hotelName:"The Standard",hotelId:"std",contactId:"h",phone:"+32470999999",ordererPhone:"+32470888888"};
 let confirm=true,loaded;
-const ctx={window:{TaxiContacts:{open:url=>opened.push(url)},confirm:()=>confirm},controller:{snapshot:()=>state,load:()=>loaded},playRideSound(){},message:m=>messages.push(m),renderLists(){},renderCashTotals(){},syncCourseBubble(){},show(){},activateCourseBubble(){},selected:null};
+const ctx={window:{TaxiContacts:{open:url=>opened.push(url)},confirm:()=>confirm},controller:{snapshot:()=>state,load:()=>loaded},playRideSound(){},prepareCommissionAfterLoad:c=>drafts.push(c),message:m=>messages.push(m),renderLists(){},renderCashTotals(){},syncCourseBubble(){},show(){},activateCourseBubble(){},selected:null};
 vm.createContext(ctx);vm.runInContext(source,ctx);
 for(const external of [false,true]){
  loaded={...course,...(external?{chargedByOtherAt:"now",driverName:"Autre"}:{})};
@@ -14,6 +14,7 @@ for(const external of [false,true]){
  assert.equal(new URL(opened.at(-1)).searchParams.get("text"),"Tt ");
 }
 assert.equal(opened.length,2);
+assert.deepEqual(drafts.map(c=>[c.id,!!c.chargedByOtherAt]),[["r",false],["r",true]]);
 confirm=false;ctx.loadFromPlanning(course);assert.equal(opened.length,2);
 confirm=true;loaded={...course,contactId:"foreign"};ctx.loadFromPlanning(course);assert.equal(opened.length,2);assert.match(messages.at(-1),/manquant/);
 assert.throws(()=>ctx.openStandardHotelWhatsApp({...course,contactId:null},state),/contact/);assert.equal(opened.length,2);
