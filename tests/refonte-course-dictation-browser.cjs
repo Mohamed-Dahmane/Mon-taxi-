@@ -120,7 +120,7 @@ const create=require("../refonte/course-controller");
    await recipientPicker.getByRole("button",{name:/Contact Bravo/}).click();
    assert.deepEqual(await page.evaluate(()=>window.smsLinks),[]);
    await orderCard.getByRole("button",{name:"Confirmer et ouvrir Messages"}).click();
-   assert.equal(decodeURIComponent(await page.evaluate(()=>window.smsLinks.at(-1))),"sms:+32470000092?body=Deux Dominicaines 10");
+   assert.equal(decodeURIComponent(await page.evaluate(()=>window.smsLinks.at(-1))),"sms:+32470000092?body=Deux Dominicaines   10 €");
    assert.equal((await courses()).at(-1).contactId,"deux-b");
    await page.locator("#planning [data-planning-create=reservation]").tap();
    await page.locator("#reservation-to").fill("Aéroport de Charleroi");
