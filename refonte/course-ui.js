@@ -2496,6 +2496,7 @@ function loadFromPlanning(c,afterLoad){
   renderLists();
   if(afterLoad)afterLoad();
  }
+ prepareCommissionAfterLoad(loaded);
  if(!isStandardHotel(loaded)||hasDirectoryCommissionOverride(loaded)||loaded.commissionPaidOnSite)return;
  const state=controller.snapshot(),contact=standardHotelContact(loaded,state);
  if(!contact?.phone){message("Course chargée. Numéro du contact Standard manquant.",true);return;}
@@ -2612,7 +2613,9 @@ function doubleTreePotControl(course,scope,refresh){
  return group;
 }
 function canPrepareRideCommissionSms(course){
- return canChooseCommissionRecipient(course)&&!course.commissionPaidOnSite&&
+ const assignedAndLoaded=course?.status==="archived"&&!!course.chargedByOtherAt&&
+  !course.cancelledAt&&!course.refundPending&&course.closureType!=="false"&&["reservation","direct"].includes(course.kind);
+ return (canChooseCommissionRecipient(course)||assignedAndLoaded)&&!course.commissionPaidOnSite&&
   !window.TaxiCleanCore.isDoubleTreeHotel(course.hotelName)&&(!isStandardHotel(course)||!!course.orderer)&&
   !!(course.hotelName||course.orderer);
 }
@@ -2681,8 +2684,28 @@ function currentCommissionRecipient(course,state){
 }
 function commissionSmsDraftBody(course){
  if(!canPrepareRideCommissionSms(course))return "";
- const msg=window.TaxiCleanCore.commissionMessage({...course,contactName:course.contactName||"Bénéficiaire"});
- return msg?.channel==="sms"?msg.text:"";
+ const core=window.TaxiCleanCore;
+ const msg=core.commissionMessage({...course,contactName:course.contactName||"Bénéficiaire"});
+ return msg?.channel==="sms"?msg.text:course.loadedAt?core.commissionSmsText(course):"";
+}
+function prepareCommissionAfterLoad(course){
+ if(!canPrepareRideCommissionSms(course))return;
+ let body;
+ if(course.chargedByOtherAt){
+  const panel=commissionSmsDraftPanel(course,()=>{});
+  if(!panel)return;
+  const dialog=document.createElement("dialog");dialog.className="card course-driver-picker";
+  dialog.setAttribute("aria-label","SMS de commission");
+  const close=document.createElement("button");close.type="button";close.textContent="Fermer";close.autofocus=true;
+  close.onclick=()=>dialog.close();
+  dialog.addEventListener("close",()=>dialog.remove(),{once:true});
+  dialog.append(panel,close);document.body.append(dialog);dialog.showModal();
+  body=panel.querySelector("textarea");
+ }else body=$("ride-commission-sms")?.querySelector("textarea");
+ if(!body||course.commissionCents>0)return;
+ body.focus();
+ body.setSelectionRange(body.value.length,body.value.length);
+ if(document.activeElement===body)window.TaxiCommissionKeyboard?.show?.();
 }
 function commissionSmsDraftPanel(course,refresh){
  if(!canPrepareRideCommissionSms(course))return null;
@@ -2694,8 +2717,8 @@ function commissionSmsDraftPanel(course,refresh){
  const to=document.createElement("p"),name=document.createElement("strong");
  name.textContent=recipient.name||"Aucun destinataire sélectionné";
  to.append(name,document.createElement("br"),document.createTextNode(recipient.name?[recipient.role,recipient.phone||"Numéro indisponible"].join(" · "):""));
- const change=commissionRecipientButton(course,refresh,true);
- panel.append(to,change);
+ panel.append(to);
+ if(canChooseCommissionRecipient(course))panel.append(commissionRecipientButton(course,refresh,true));
  if(!initial){
   const hint=document.createElement("p");hint.className="muted";hint.textContent="Renseigne le montant de la commission dans Planning → Modifier la course.";
   panel.append(hint);return panel;
@@ -2720,8 +2743,8 @@ function commissionSmsDraftPanel(course,refresh){
   if(current.name!==recipient.name||current.phone!==recipient.phone||core.commissionMessageKey(live)!==core.commissionMessageKey(course)||commissionSmsDraftBody(live)!==initial){
    refresh();throw Error("La commission ou son destinataire a changé. Vérifie le nouveau brouillon.");
   }
-  const text=body.value.trim();
-  if(!text||text.length>1000)throw Error("Vérifie le texte du SMS.");
+  const text=body.value;
+  if(!text.trim()||text.length>1000)throw Error("Vérifie le texte du SMS.");
   if(typeof window.TaxiContacts?.open!=="function")throw Error("Le SMS est disponible sur Android.");
   window.TaxiContacts.open(commissionSmsUrl(current.phone,text));
  });
@@ -2948,12 +2971,14 @@ function card(c,archived=false,planningDate=null){
  if(!c.refundPending&&["planned","loaded","in_progress","awaiting_payment","payment_pending","archived"].includes(c.status)){
   const edit=document.createElement("button");edit.type="button";edit.textContent="Modifier";
   const panel=document.createElement("form");panel.hidden=true;
+  let commissionTimeEdited=false;
   for(const [key,label,type] of [["client","Client","text"],["room","Chambre","text"],["phone","Téléphone","tel"],["from","Départ","text"],["to","Destination","text"],["date","Date","date"],["time","Heure","time"]]){
    const wrapper=document.createElement("label");wrapper.className="field";wrapper.textContent=label;
    const input=document.createElement("input");input.name=key;input.type=type;input.defaultValue=c[key]||"";input.value=input.defaultValue;input.maxLength=250;
    if(!["free","reservation"].includes(c.kind)&&["from","to"].includes(key))input.required=true;
    wrapper.append(input);panel.append(wrapper);
    if(key==="room")input.inputMode="numeric";
+   if(key==="time"&&c.kind==="direct")input.addEventListener("input",()=>{commissionTimeEdited=true;});
    if(key==="from"||key==="to"){attachAddressSuggestions(input);setFieldPlaceRef(input,c.placeRefs?.[key]);}
   }
   {const wrapper=document.createElement("label");wrapper.className="field";wrapper.textContent="Prix fixe (€) — facultatif";const input=document.createElement("input");input.type="text";input.name="fixedPrice";input.inputMode="decimal";input.value=c.fixedPriceCents?(c.fixedPriceCents/100).toFixed(2).replace(".",","):"";input.defaultValue=input.value;wrapper.append(input);panel.append(wrapper);}
@@ -3014,10 +3039,11 @@ function card(c,archived=false,planningDate=null){
   if(c.closureType==="false"){for(const name of ["commissionEuros","commissionContactId"])panel.elements[name]?.closest("label")?.remove();}
   panel.append(save,cancel);menu.append(edit);if(!pending&&c.closureType!=="false")menu.append(commission);menu.append(panel);
   edit.addEventListener("click",()=>{panel.hidden=false;edit.hidden=true;});
-  cancel.addEventListener("click",()=>{panel.reset();restoreFormPlaceRefs(panel,c.placeRefs);panel.hidden=true;edit.hidden=false;});
+  cancel.addEventListener("click",()=>{panel.reset();commissionTimeEdited=false;restoreFormPlaceRefs(panel,c.placeRefs);panel.hidden=true;edit.hidden=false;});
   panel.addEventListener("submit",e=>{e.preventDefault();safe(()=>{
    if(!panel.reportValidity())return;
    const patch=Object.fromEntries(new FormData(panel));
+   if(commissionTimeEdited)patch.commissionTimeEdited=true;
    if(panel.elements.commissionPayment&&!panel.elements.commissionPayment.checked)patch.commissionPayment="";
    if(!pending)patch.fixedPriceCents=entryCents(panel.elements.fixedPrice.value);
    patch.placeRefs={from:fieldPlaceRef(panel.elements.from),to:fieldPlaceRef(panel.elements.to)};

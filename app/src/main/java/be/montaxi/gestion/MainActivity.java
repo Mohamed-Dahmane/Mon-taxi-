@@ -1378,6 +1378,16 @@ public class MainActivity extends Activity {
    web.addJavascriptInterface(new TaxiRefundBridge(this,web,()->unlocked&&web!=null&&isLocalAppPage(web.getUrl())),"TaxiRefund");
    taxiContacts=new TaxiContactsBridge(this,web);
    web.addJavascriptInterface(taxiContacts,"TaxiContacts");
+   web.addJavascriptInterface(new Object(){
+    @android.webkit.JavascriptInterface public void show(){runOnUiThread(()->{
+     if(!unlocked||web==null||!web.hasWindowFocus()||!isLocalAppPage(web.getUrl()))return;
+     web.evaluateJavascript("document.activeElement?.matches('[data-commission-sms-draft] textarea') === true",focused->{
+      if(!"true".equals(focused)||!unlocked||web==null||!web.hasWindowFocus()||!isLocalAppPage(web.getUrl()))return;
+      android.view.inputmethod.InputMethodManager ime=getSystemService(android.view.inputmethod.InputMethodManager.class);
+      if(ime!=null)ime.showSoftInput(web,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+     });
+    });}
+   },"TaxiCommissionKeyboard");
    web.setWebChromeClient(new WebChromeClient());
    WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowFileAccessFromFileURLs(false);s.setAllowUniversalAccessFromFileURLs(false);s.setBlockNetworkLoads(true);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);s.setCacheMode(WebSettings.LOAD_NO_CACHE);
   }

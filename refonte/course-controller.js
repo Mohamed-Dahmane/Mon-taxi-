@@ -301,7 +301,7 @@ function create(core,sumupEvent,storage,options={}){
     editCourse(id,patch){
       const c=get(id);
       if(c.refundPending||!["planned","loaded","in_progress","awaiting_payment","payment_pending","archived"].includes(c.status))throw Error("Paiement ou remboursement en attente : modification interdite.");
-      if(c.status==="payment_pending"&&Object.keys(patch).some(key=>!["client","room","phone","from","to","date","time","notes","placeRefs"].includes(key)))throw Error("Paiement en attente : seuls les renseignements de la course sont modifiables.");
+      if(c.status==="payment_pending"&&Object.keys(patch).some(key=>!["client","room","phone","from","to","date","time","notes","placeRefs","commissionTimeEdited"].includes(key)))throw Error("Paiement en attente : seuls les renseignements de la course sont modifiables.");
       const allowed=["client","room","phone","from","to","date","time"];
       const next={...c};
       for(const key of allowed)if(Object.prototype.hasOwnProperty.call(patch,key)){
@@ -395,6 +395,10 @@ function create(core,sumupEvent,storage,options={}){
         next.commissionRevision=revision;
       }
       if(!["free","reservation"].includes(c.kind)&&(!next.from||!next.to))throw Error("Départ et destination obligatoires");
+      // Ne pas confondre l'heure locale préremplie avec une heure saisie.
+      // Un changement de provenance n'affecte ni le Planning ni le calcul des commissions.
+      if(c.kind==="direct"&&Object.hasOwn(patch,"time")&&(next.time!==c.time||patch.commissionTimeEdited===true))
+        next.commissionTimeSource=next.time?"manual":"automatic";
       if(next.date&&next.time){if(!/^\d{4}-\d{2}-\d{2}$/.test(next.date)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(next.time)||!Number.isFinite(Date.parse(next.date+"T"+next.time)))throw Error("Date ou heure invalide");next.scheduledAt=next.date+"T"+next.time;}
       else if(c.kind==="reservation")delete next.scheduledAt;
       if(c.kind==="reservation"&&!next.initialScheduledAt&&next.scheduledAt)next.initialScheduledAt=next.scheduledAt;

@@ -405,12 +405,19 @@ function makeCore(){
  function commissionMessageKey(c){
   return "commission:"+JSON.stringify([c.orderer?null:c.contactId,c.commissionCents,...(c.commissionRevision?[c.commissionRevision]:[]),...(c.orderer?[c.orderer,c.ordererPhone]:[]),...(c.ordererDriverId?[c.ordererDriverId]:[]),...(c.orderer&&c.commissionDirectoryContactId?[c.commissionDirectoryContactId]:[])]);
  }
+ function commissionSmsText(c){
+  const showTime=c.kind==="reservation"||c.kind==="direct"&&
+   (c.commissionTimeSource==="manual"||c.commissionTimeSource===undefined&&c.directScheduled===true);
+  const time=showTime&&/^([01]\d|2[0-3]):[0-5]\d$/.test(c.time||"")?"Time: "+c.time:"";
+  const room=String(c.room||"").trim().replace(/^#+\s*/,"");
+  const amount=validAmount(c.commissionCents)&&c.commissionCents>0?
+   (c.commissionCents/100).toFixed(c.commissionCents%100?2:0).replace(".",",")+" €":"";
+  return [c.hotelName?.trim(),room?"#"+room:"",time].filter(Boolean).join(" ")+"   "+amount;
+ }
  function commissionMessage(c){
   if(!c||c.commissionPaidOnSite||c.closureType==="false"||(!c.hotelName&&!c.orderer)||!validAmount(c.commissionCents)||!c.commissionCents||doubleTreePot(c)||!(c.orderer||c.contactName))return null;
   const channel=!c.orderer&&/\bstandard\b/i.test(c.hotelName)?"whatsapp":"sms";
-  const hour=c.kind==="reservation"&&/^([01]\d|2[0-3]):[0-5]\d$/.test(c.time||"")?c.time:"";
-  const text=channel==="whatsapp"?"":[c.hotelName?.trim(),String(c.commissionCents/100).replace(".",","),hour].filter(Boolean).join(" ");
-  return {channel,text};
+  return {channel,text:channel==="whatsapp"?"":commissionSmsText(c)};
  }
  function ledgerAccountingDay(c,p){
    const executionTime=c?.finishedAt||c?.startedAt||(c?.date&&validDay(c.date)?c.date+"T"+(c.time&&/^([01]\d|2[0-3]):[0-5]\d$/.test(c.time)?c.time:"12:00")+":00":null);
@@ -1079,7 +1086,7 @@ function makeCore(){
   if(s.courses.some(c=>c.status==="payment_pending"||c.refundPending))throw Error("Sauvegarde contenant un paiement incertain : restauration interdite.");
   return s;
  }
- return {customerReceiptCode,cashActual,correctCash,saveRecurring,importRecurring,reviseRecurring,suspendRecurring,removeRecurring,recurringTotal,saveExpense,removeExpense,periodTotals,savePersonalPlace,importPersonalPlaces,removePersonalPlace,nearbyPersonalPlaces,saveSavedPlace,migrateSavedPlaces,locationKey,locationPoint,parseWazePoint,savedWazeLinkPoint,savedRoutingRef,savedRoutingLabel,repairSavedWazeCourseLabels,savedPlaceRef,parseSavedPlaceRef,archivedMatches,monthlyHotelCommissions,validPlaceId,withPlaceRefs,defaultAirportCommission,commissionMessage,commissionMessageKey,isDoubleTreeHotel,doubleTreeShift,doubleTreeOrder,doubleTreePot,canEditDoubleTreePot,canChooseDoubleTreePapa,changeDoubleTreePot,saveFreeCommission,removeFreeCommission,directoryMatches,hotelContactHotelIds,linkHotelContact,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,canPrepareRideAmount,saveRideAmount,isBruFareDestination,rideFareProposal,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,addAppReceipt,appReceiptTotals,setFixed,fixedRows,saveFixedRow,removeFixedRow,dayTotals,monthTotals,monthToDate,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory,directoryHotelView,officialDirectoryHotelName,hotelIdentityKeys,consolidateRegisteredHotels};
+ return {customerReceiptCode,cashActual,correctCash,saveRecurring,importRecurring,reviseRecurring,suspendRecurring,removeRecurring,recurringTotal,saveExpense,removeExpense,periodTotals,savePersonalPlace,importPersonalPlaces,removePersonalPlace,nearbyPersonalPlaces,saveSavedPlace,migrateSavedPlaces,locationKey,locationPoint,parseWazePoint,savedWazeLinkPoint,savedRoutingRef,savedRoutingLabel,repairSavedWazeCourseLabels,savedPlaceRef,parseSavedPlaceRef,archivedMatches,monthlyHotelCommissions,validPlaceId,withPlaceRefs,defaultAirportCommission,commissionSmsText,commissionMessage,commissionMessageKey,isDoubleTreeHotel,doubleTreeShift,doubleTreeOrder,doubleTreePot,canEditDoubleTreePot,canChooseDoubleTreePapa,changeDoubleTreePot,saveFreeCommission,removeFreeCommission,directoryMatches,hotelContactHotelIds,linkHotelContact,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,canPrepareRideAmount,saveRideAmount,isBruFareDestination,rideFareProposal,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,addAppReceipt,appReceiptTotals,setFixed,fixedRows,saveFixedRow,removeFixedRow,dayTotals,monthTotals,monthToDate,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory,directoryHotelView,officialDirectoryHotelName,hotelIdentityKeys,consolidateRegisteredHotels};
 }
 if(typeof module==='object'&&module.exports)module.exports=makeCore();
 else if(typeof window!=='undefined')window.TaxiCleanCore=makeCore();
