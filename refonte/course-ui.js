@@ -5079,7 +5079,26 @@ for(const form of draftForms){
   if(form.dataset.kind==="reservation")form.querySelector("details").open=false;
  });
  const raw=localStorage.getItem(draftKey(form));
- if(raw){try{const values=JSON.parse(raw);if(form.dataset.kind&&values.commissionMode===undefined){values.commissionMode="manual";if(typeof values.commission==="string"&&/^\d+[,.]00$/.test(values.commission))values.commission=values.commission.split(/[,.]/)[0];}if(Array.isArray(values.stops)){values.stops.filter(x=>typeof x==="string").forEach(addRow);if(form.dataset.kind==="reservation"&&list.children.length)form.querySelector("details").open=true;}for(const [name,value] of Object.entries(values)){
+ if(raw){try{
+ const values=JSON.parse(raw);
+ // Restore old draft labels with the same exact-link checks as planned rides.
+ const resolve=placeModel.savedWazeLabelResolver(controller.snapshot().savedPlaces);
+ const refs=values.placeRefs&&typeof values.placeRefs==="object"?{...values.placeRefs}:{};
+ for(const [name,role] of [["from",0],["to",1]]){
+  const [label,ref]=resolve(values[name],refs[name],role);
+  if(label!==values[name]){values[name]=label;refs[name]=ref;}
+ }
+ if(Array.isArray(values.stops)){
+  const stopRefs=Array.isArray(refs.stops)?refs.stops.slice():[];
+  values.stops=values.stops.map((text,i)=>{
+   const [label,ref]=resolve(text,stopRefs[i],1);
+   if(label!==text)stopRefs[i]=ref;
+   return label;
+  });
+  if(stopRefs.some(Boolean))refs.stops=stopRefs;
+ }
+ values.placeRefs=refs;
+ if(form.dataset.kind&&values.commissionMode===undefined){values.commissionMode="manual";if(typeof values.commission==="string"&&/^\d+[,.]00$/.test(values.commission))values.commission=values.commission.split(/[,.]/)[0];}if(Array.isArray(values.stops)){values.stops.filter(x=>typeof x==="string").forEach(addRow);if(form.dataset.kind==="reservation"&&list.children.length)form.querySelector("details").open=true;}for(const [name,value] of Object.entries(values)){
  const field=form.elements.namedItem(name);
  if(field&&typeof value==="string"){if(name==="commissionPayment")field.checked=value==="on-site";else if(name==="doubleTreePapa")field.checked=value==="yes";else field.value=value;if(name==="hotelId")field.dispatchEvent(new Event("change",{bubbles:true}));}
  }restoreFormPlaceRefs(form,values.placeRefs);
