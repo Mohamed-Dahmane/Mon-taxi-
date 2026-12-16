@@ -21,6 +21,15 @@ for(const [destination,car,van] of [["Airport BRU",10,15],["Airport Charleroi",1
  assert.equal(core.defaultAirportCommission("", "van","Hôtel",destination,"dropoff",true,true),van);
 }
 assert.equal(core.defaultAirportCommission("Marriott Grand Place","van","Airport Charleroi","Hôtel","pickup",true,true),10);
+for(const hotel of ["DoubleTree by Hilton Brussels City","The Standard Hotel"]){
+ for(const vehicle of ["car","van"]){
+  for(const orderDefaults of [false,true]){
+   assert.equal(core.defaultAirportCommission(hotel,vehicle,hotel,"Gare du Midi","dropoff",true,orderDefaults),null);
+   assert.equal(core.defaultAirportCommission(hotel,vehicle,hotel,"Bruxelles-Midi / Brussel-Zuid","dropoff",true,orderDefaults),null);
+  }
+  assert.equal(core.defaultAirportCommission(hotel,vehicle,"Gare du Midi",hotel,"pickup",true,true),0);
+ }
+}
 for(const kind of ["reservation","direct"]){
  const fields={kind,commissionCents:2500,contactName:"Day",orderer:""};
  assert.deepEqual(core.commissionMessage({...fields,hotelName:"The Standard"}),{channel:"whatsapp",text:""});
@@ -29,3 +38,13 @@ for(const kind of ["reservation","direct"]){
  assert.equal(core.commissionMessage({...fields,hotelName:"The Standard",orderer:"Autre personne"}).channel,"sms");
 }
 console.log("PASS: BRU/CRL voiture/van, exceptions, autres hôtels 30 €, absence de tarif hors aéroport.");
+for(const origin of ["Gare du Midi","Bruxelles-Midi / Brussel-Zuid","Airport BRU","Aéroport de Charleroi"]){
+ for(const vehicle of ["car","van"])assert.equal(core.defaultAirportCommission("",vehicle,"Quai de Hembeek 23, Bruxelles",origin,"dropoff",true,true),10);
+}
+assert.equal(core.defaultAirportCommission("","van","Airport BRU","Quai de Hembeek","pickup",true,true),15);
+assert.equal(core.defaultAirportCommission("","van","Centre-ville","Quai de Hembeek","dropoff",true,true),null);
+const named={id:"target",name:"Tx Van Mohamed 70",phone:"+32000000000"};
+assert.equal(core.quaiHembeekContact([],[{id:"wrong",name:"Mohamed 70"},named]).row,named);
+assert.equal(core.quaiHembeekContact([],[named,{...named,id:"duplicate"}]),null);
+assert.equal(core.quaiHembeekContact([{...named,id:"linked",driverId:named.id}],[named]).kind,"contact");
+assert.equal(core.commissionMessage({kind:"reservation",time:"08:00",from:"Quai de Hembeek",to:"Gare du Midi",orderer:named.name,commissionCents:1000}).text,"Quai de Hembeek 🕒 08:00   10 €");

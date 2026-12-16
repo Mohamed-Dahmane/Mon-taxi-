@@ -2617,7 +2617,7 @@ function canPrepareRideCommissionSms(course){
   !course.cancelledAt&&!course.refundPending&&course.closureType!=="false"&&["reservation","direct"].includes(course.kind);
  return (canChooseCommissionRecipient(course)||assignedAndLoaded)&&!course.commissionPaidOnSite&&
   !window.TaxiCleanCore.isDoubleTreeHotel(course.hotelName)&&(!isStandardHotel(course)||!!course.orderer)&&
-  !!(course.hotelName||course.orderer);
+  !!(course.hotelName||course.orderer||window.TaxiCleanCore.quaiHembeekCommission(course.from,course.to));
 }
 function commissionRecipientButton(course,refresh,forDraft=false){
  const button=document.createElement("button");button.type="button";button.dataset.commissionRecipient=course.id;
@@ -3945,7 +3945,13 @@ document.addEventListener("submit",e=>{
   const orderer=s.drivers.find(x=>x.id===fields.ordererDriverId);
   if(fields.ordererDriverId&&!orderer)throw Error("Apporteur introuvable.");
   if((fields.hotelId&&!hotel)||(fields.contactId&&!contact)||(fields.driverId&&!driver))throw Error("Répertoire modifié : vérifier la sélection.");
-  controller.plan({id:newId(),...course,...(orderer?apporteurDriverFields(orderer):{}),...formPlaceRefs(form),hotelId:hotel?.id||null,hotelName:hotel?.name||"",contactId:contact?.id||null,contactName:contact?.name||"",driverId:driver?.id||null,driverName:driver?.name||"Moi",driverPhone:driver?.phone||"",driverIsMe:!driver});
+  // Resolve only the requested recipient, never the client's phone or a similar name.
+  const quaiDefault=!orderer&&!course.orderer&&!course.doubleTreeCommissionPot&&
+   window.TaxiCleanCore.quaiHembeekCommission(course.from,course.to);
+  const quaiContact=quaiDefault?window.TaxiCleanCore.quaiHembeekContact(s.contacts,s.drivers):null;
+  const recipient=orderer?apporteurDriverFields(orderer):quaiContact?.kind==="driver"?apporteurDriverFields(quaiContact.row):
+   quaiContact?{commissionDirectoryContactId:quaiContact.row.id,orderer:quaiContact.row.name,ordererPhone:quaiContact.row.phone||""}:{};
+  controller.plan({id:newId(),...course,...recipient,...formPlaceRefs(form),hotelId:hotel?.id||null,hotelName:hotel?.name||"",contactId:quaiDefault?null:contact?.id||null,contactName:quaiDefault?"":contact?.name||"",driverId:driver?.id||null,driverName:driver?.name||"Moi",driverPhone:driver?.phone||"",driverIsMe:!driver});
   clearCourseDraft(form);form.reset();show("home");
   message(draft.movedToTomorrow?"Course enregistrée pour demain à "+course.time+".":"Course enregistrée dans le planning.");
  });
@@ -4415,7 +4421,7 @@ function legacyPickupRef(id){
  return row?.gps?placeModel.savedPlaceRef({point:row.gps},true):id;
 }
 function savedPlaceIsPickup(field){return field.name==="from";}
-function savedPlaceMenuLabel(row){return placeModel.savedWazeLinkPoint(row.label)?placeModel.savedRoutingLabel(row):row.label;}
+function savedPlaceMenuLabel(row){return placeModel.isSavedWazeLink(row.label)?placeModel.savedRoutingLabel(row):row.label;}
 function savedPlaceAddressLabel(row,pickup){
  return placeModel.savedRoutingRef(row,pickup)?placeModel.savedRoutingLabel(row):row.address||row.label;
 }
@@ -4915,7 +4921,7 @@ function attachAddressSuggestions(field){
    if(pin)seenPins.add(pin);
    const different=hotel&&rows.some(row=>favoriteHotels.get(row)?.id===hotel.id&&pinKey(row)!==pinKey(place));
    const b=document.createElement("button");b.type="button";b.dataset.placeSource="saved";
-   b.textContent=hotel?hotelBookingLabel(hotel)+(different?" · "+(placeModel.savedWazeLinkPoint(place.address)?placeModel.savedRoutingLabel(place):place.address||place.label):""):savedPlaceMenuLabel(place);
+   b.textContent=hotel?hotelBookingLabel(hotel)+(different?" · "+(placeModel.isSavedWazeLink(place.address)&&pinKey(place)?placeModel.savedRoutingLabel(place):place.address||place.label):""):savedPlaceMenuLabel(place);
    // Keep the text field stable until the explicit selection, even with the IME open.
    b.onmousedown=e=>e.preventDefault();
    b.onclick=e=>{

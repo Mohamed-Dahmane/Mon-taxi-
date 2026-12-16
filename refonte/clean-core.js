@@ -386,15 +386,28 @@ function makeCore(){
   if(pot==="Papa"&&!day)throw Error("Papa est disponible uniquement pour les courses de jour.");
   return {...c,doubleTreeCommissionPot:pot,doubleTreePapaDayEligible:day};
  }
+ const isGareDuMidi=value=>/\bgare du midi\b|\bbruxelles midi\b|\bbrussel zuid\b/.test(locationKey(value));
+ const isQuaiHembeek=value=>/^(?:k ?2 ?mb$|(?:\d+ )?quai de hembeek(?: |$))/.test(locationKey(value));
+ function quaiHembeekCommission(from,to){
+  return isQuaiHembeek(from)&&(isGareDuMidi(to)||bruFareName(to)||
+   /\b(?:bru|crl)\b|\b(?:airport|aeroport|luchthaven) (?:de )?(?:charleroi|brussels south)\b|\b(?:charleroi|brussels south) (?:airport|aeroport|luchthaven)\b|\bbrussels south charleroi\b/.test(locationKey(to)));
+ }
+ function quaiHembeekContact(contacts,drivers){
+  const match=p=>locationKey(p.name)==="tx van mohamed 70";
+  const found=contacts.filter(match),linked=new Set(found.map(p=>p.driverId).filter(Boolean));
+  const options=[...found.map(row=>({row,kind:"contact"})),...drivers.filter(p=>match(p)&&!linked.has(p.id)).map(row=>({row,kind:"driver"}))];
+  return options.length===1?options[0]:null;
+ }
  function defaultAirportCommission(hotel,vehicle,from,to,direction,allowWithoutHotel=false,orderDefaults=false){
-  const normalize=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
-  const name=normalize(hotel),address=normalize(direction==="pickup"?from:to);
+  const name=locationKey(hotel),address=locationKey(direction==="pickup"?from:to);
   if(!allowWithoutHotel&&(!name||!["car","van"].includes(vehicle)))return null;
+  if(quaiHembeekCommission(from,to))return 10;
   const crl=/\bcrl\b|\b(charleroi|brussels south) (airport|aeroport)\b|\b(airport|aeroport) (de )?(charleroi|brussels south)\b|\bbrussels south charleroi\b/.test(address);
   const bru=/\bbru\b|\b(brussels|bruxelles|zaventem) (airport|aeroport|luchthaven)\b|\b(airport|aeroport|luchthaven) (de )?(brussels|bruxelles|zaventem)\b/.test(address);
+  const doubleTree=/\bdouble\s*tree\b/.test(name),standard=/\b(the )?standard\b/.test(name),marriottBourse=/\bmarriott\b/.test(name)&&/\b(bourse|grand place)\b/.test(name);
+  if(direction!=="pickup"&&(doubleTree||standard)&&isGareDuMidi(to))return null;
   if(orderDefaults&&/\bgare du midi\b/.test(address))return 0;
   if(crl===bru)return null;
-  const doubleTree=/\bdouble\s*tree\b/.test(name),standard=/\b(the )?standard\b/.test(name),marriottBourse=/\bmarriott\b/.test(name)&&/\b(bourse|grand place)\b/.test(name);
   if(orderDefaults)return vehicle==="car"||marriottBourse||doubleTree&&bru?10:vehicle==="van"?doubleTree?20:15:null;
   if(bru)return doubleTree||marriottBourse||vehicle==="car"?10:vehicle==="van"?15:null;
   if(doubleTree)return 20;
@@ -412,10 +425,10 @@ function makeCore(){
   const room=String(c.room||"").trim().replace(/^#+\s*/,"");
   const amount=validAmount(c.commissionCents)&&c.commissionCents>0?
    (c.commissionCents/100).toFixed(c.commissionCents%100?2:0).replace(".",",")+" €":"";
-  return [c.hotelName?.trim(),room?"#"+room:"",time].filter(Boolean).join(" ")+"   "+amount;
+  return [quaiHembeekCommission(c.from,c.to)?"Quai de Hembeek":c.hotelName?.trim(),room?"#"+room:"",time].filter(Boolean).join(" ")+"   "+amount;
  }
  function commissionMessage(c){
-  if(!c||c.commissionPaidOnSite||c.closureType==="false"||(!c.hotelName&&!c.orderer)||!validAmount(c.commissionCents)||!c.commissionCents||doubleTreePot(c)||!(c.orderer||c.contactName))return null;
+  if(!c||c.commissionPaidOnSite||c.closureType==="false"||(!c.hotelName&&!c.orderer&&!quaiHembeekCommission(c.from,c.to))||!validAmount(c.commissionCents)||!c.commissionCents||doubleTreePot(c)||!(c.orderer||c.contactName))return null;
   const channel=!c.orderer&&/\bstandard\b/i.test(c.hotelName)?"whatsapp":"sms";
   return {channel,text:channel==="whatsapp"?"":commissionSmsText(c)};
  }
@@ -829,7 +842,7 @@ function makeCore(){
    return locationPoint(point)?point:null;
   }
   if(argsLL.length||argsH.length>1||(short&&argsH.length))return null;
-  const hash=short?.[1]||((path==="/live-map"||path==="/livemap")?argsH[0]:"");
+  const hash=short?.[1]||((path==="/ul"||path==="/live-map"||path==="/livemap")?argsH[0]:"");
   if(!/^[0123456789bcdefghjkmnpqrstuvwxyz]{9,12}$/.test(hash||""))return null;
   const bounds=[[-180,180],[-90,90]],alphabet="0123456789bcdefghjkmnpqrstuvwxyz";
   let bit=0;
@@ -854,9 +867,17 @@ function makeCore(){
   const legacy=savedWazeLinkPoint(row.address)||savedWazeLinkPoint(row.label);
   return legacy?savedPlaceRef({point:legacy},from):explicit;
  }
+ function isSavedWazeLink(value){
+  try{
+   const url=new URL(String(value||"").trim());
+   return !url.username&&!url.password&&!url.port&&
+    (url.protocol==="https:"&&["waze.com","www.waze.com"].includes(url.hostname)||url.protocol==="waze:"&&url.hostname==="");
+  }catch(_){return false;}
+ }
  function savedRoutingLabel(row){
   const label=String(row.label||"").trim(),address=String(row.address||"").trim();
-  if(savedWazeLinkPoint(label)&&address&&!savedWazeLinkPoint(address)&&!/^(?:https?:|waze:)/i.test(address))return address;
+  if(isSavedWazeLink(label)&&address&&!/^(?:https?:|waze:)/i.test(address)&&
+   (savedRoutingRef(row,false)||savedRoutingRef(row,true)))return address;
   if(savedRoutingRef(row,false)||savedRoutingRef(row,true))return label;
   return address||label;
  }
@@ -877,7 +898,7 @@ function makeCore(){
    if(!["planned","loaded","in_progress"].includes(course.status)||course.cancelledAt)return course;
    const update=(value,ref,role)=>{
     const point=savedWazeLinkPoint(value);
-    if(!point||ref&&!parseSavedPlaceRef(ref))return [value,ref];
+    if((!point&&!(isSavedWazeLink(value)&&parseSavedPlaceRef(ref)))||ref&&!parseSavedPlaceRef(ref))return [value,ref];
     const exact=ref||savedPlaceRef({point},role===0);
     const matches=labels[role].get(exact);
     return matches?.size===1?[[...matches][0],exact]:[value,ref];
@@ -1086,7 +1107,7 @@ function makeCore(){
   if(s.courses.some(c=>c.status==="payment_pending"||c.refundPending))throw Error("Sauvegarde contenant un paiement incertain : restauration interdite.");
   return s;
  }
- return {customerReceiptCode,cashActual,correctCash,saveRecurring,importRecurring,reviseRecurring,suspendRecurring,removeRecurring,recurringTotal,saveExpense,removeExpense,periodTotals,savePersonalPlace,importPersonalPlaces,removePersonalPlace,nearbyPersonalPlaces,saveSavedPlace,migrateSavedPlaces,locationKey,locationPoint,parseWazePoint,savedWazeLinkPoint,savedRoutingRef,savedRoutingLabel,repairSavedWazeCourseLabels,savedPlaceRef,parseSavedPlaceRef,archivedMatches,monthlyHotelCommissions,validPlaceId,withPlaceRefs,defaultAirportCommission,commissionSmsText,commissionMessage,commissionMessageKey,isDoubleTreeHotel,doubleTreeShift,doubleTreeOrder,doubleTreePot,canEditDoubleTreePot,canChooseDoubleTreePapa,changeDoubleTreePot,saveFreeCommission,removeFreeCommission,directoryMatches,hotelContactHotelIds,linkHotelContact,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,canPrepareRideAmount,saveRideAmount,isBruFareDestination,rideFareProposal,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,addAppReceipt,appReceiptTotals,setFixed,fixedRows,saveFixedRow,removeFixedRow,dayTotals,monthTotals,monthToDate,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory,directoryHotelView,officialDirectoryHotelName,hotelIdentityKeys,consolidateRegisteredHotels};
+ return {customerReceiptCode,cashActual,correctCash,saveRecurring,importRecurring,reviseRecurring,suspendRecurring,removeRecurring,recurringTotal,saveExpense,removeExpense,periodTotals,savePersonalPlace,importPersonalPlaces,removePersonalPlace,nearbyPersonalPlaces,saveSavedPlace,migrateSavedPlaces,locationKey,locationPoint,parseWazePoint,isSavedWazeLink,savedWazeLinkPoint,savedRoutingRef,savedRoutingLabel,repairSavedWazeCourseLabels,savedPlaceRef,parseSavedPlaceRef,archivedMatches,monthlyHotelCommissions,validPlaceId,withPlaceRefs,defaultAirportCommission,quaiHembeekCommission,quaiHembeekContact,commissionSmsText,commissionMessage,commissionMessageKey,isDoubleTreeHotel,doubleTreeShift,doubleTreeOrder,doubleTreePot,canEditDoubleTreePot,canChooseDoubleTreePapa,changeDoubleTreePot,saveFreeCommission,removeFreeCommission,directoryMatches,hotelContactHotelIds,linkHotelContact,empty,setReceiptProfile,addCourse,apply,savePaymentDraft,canPrepareRideAmount,saveRideAmount,isBruFareDestination,rideFareProposal,recordCash,recordRefund,prepareRefund,confirmRefund,fields,setDay,addAppReceipt,appReceiptTotals,setFixed,fixedRows,saveFixedRow,removeFixedRow,dayTotals,monthTotals,monthToDate,validateState,backup,readBackup,paymentDay,saveDirectory,removeDirectory,moveDirectory,directoryHotelView,officialDirectoryHotelName,hotelIdentityKeys,consolidateRegisteredHotels};
 }
 if(typeof module==='object'&&module.exports)module.exports=makeCore();
 else if(typeof window!=='undefined')window.TaxiCleanCore=makeCore();

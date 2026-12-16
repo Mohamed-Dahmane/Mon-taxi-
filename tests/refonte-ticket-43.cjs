@@ -77,3 +77,22 @@ console.log("Ticket 43 : sauvegarde avant migration, redémarrage, imports ancie
  assert.equal(core.repairSavedWazeCourseLabels(ambiguous).courses[0].to,link);
  console.log("Libellés Waze : points exacts par rôle, anciens trajets, ambiguïtés et historique préservés.");
 }
+
+{
+ const link="https://www.waze.com/ul?h=u151tct9s&navigate=yes";
+ const point=core.parseWazePoint("https://www.waze.com/ul/hu151tct9s");
+ assert.deepEqual(core.parseWazePoint(link),point);
+ assert.equal(core.parseWazePoint(link+"&from=elsewhere"),null);
+ assert.equal(core.parseWazePoint(link+"&ll=50.8,4.3"),null);
+ const legacy="https://www.waze.com/fr/live-map/directions/lieu-personnel";
+ const place={id:"midi-pin",label:legacy,address:"Gare du Midi",dropoff:{latitude:50.8361,longitude:4.3342}};
+ const ref=core.savedPlaceRef(place,false);
+ assert.equal(core.savedRoutingLabel(place),"Gare du Midi");
+ const courses=[
+  {id:"safe",status:"planned",from:"Départ",to:legacy,placeRefs:{to:ref}},
+  {id:"other",status:"planned",to:"https://example.test/other",placeRefs:{to:ref}},
+  {id:"unmapped",status:"planned",to:legacy}
+ ];
+ const fixed=core.repairSavedWazeCourseLabels({...core.empty(),savedPlaces:[place],courses});
+ assert.deepEqual(fixed.courses,[{...courses[0],to:"Gare du Midi"},...courses.slice(1)]);
+}
