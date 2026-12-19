@@ -39,6 +39,7 @@ for(const [id,to,client] of fixtures)app.plan({id,kind:"reservation",direction:"
   await choose("DT");await show();
   assert.equal(await title.textContent(),"DoubleTree by Hilton Brussels City");
   assert.ok(await title.isVisible());
+  assert.equal(await name.textContent(),fixtures[0][2].replace(" ","\n"));
   const titleFits=()=>title.evaluate(e=>getComputedStyle(e).whiteSpace==="nowrap"&&e.scrollWidth<=e.clientWidth);
   assert.ok(await titleFits());
   const narrow=await name.evaluate(e=>parseFloat(getComputedStyle(e).fontSize));

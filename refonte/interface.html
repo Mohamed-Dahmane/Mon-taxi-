@@ -923,8 +923,8 @@ main:has(#reservation:not([hidden])){gap:6px;padding-inline:max(8px,env(safe-are
 #welcome-board-brand-file{width:100%;padding:6px}
 #welcome-board-display{height:100%;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:8px}
 #welcome-board-display:has(#welcome-board-brand:not([hidden])){grid-template-rows:auto minmax(0,1fr) auto}
-#welcome-board-area{display:grid;place-items:center;min-width:0;min-height:0;overflow:hidden}
-#welcome-board-name{margin:0;width:100%;text-align:center;line-height:1.05;font-weight:800;letter-spacing:-.035em;overflow-wrap:anywhere;white-space:pre-wrap;text-wrap:balance}
+#welcome-board-area{display:grid;grid-template-columns:minmax(0,1fr);place-items:center;min-width:0;min-height:0;overflow:hidden}
+#welcome-board-name{margin:0;width:100%;text-align:center;line-height:1.05;font-weight:800;letter-spacing:-.035em;white-space:pre}
 #welcome-board-return{justify-self:end;background:#142c49;color:#f9edce;border-color:#b99654;border-radius:999px;padding-inline:16px}
 #welcome-board-return::before{content:"←";margin-inline-end:7px}
 #welcome-board-return:focus-visible{outline-color:#fcfdff}
@@ -1422,7 +1422,8 @@ main:has(#planning:not([hidden])) #menu-toggle{grid-area:menu}
 <dialog id="welcome-board" aria-label="Panneau d’accueil">
 <form id="welcome-board-form" class="actions">
 <h3>Panneau d’accueil</h3>
-<label class="field" for="welcome-board-input">Prénom et nom à afficher<input id="welcome-board-input" maxlength="160" autocomplete="off" required></label>
+<label class="field" for="welcome-board-input">Prénom · ligne du haut<input id="welcome-board-input" maxlength="160" autocomplete="off"></label>
+<label class="field" for="welcome-board-surname">Nom de famille · ligne du bas<input id="welcome-board-surname" maxlength="160" autocomplete="off"></label>
 <div id="welcome-board-brand-options" hidden>
 <label><input id="welcome-board-brand-enabled" type="checkbox"> Afficher l’établissement</label>
 <details id="welcome-board-brand-config"><summary>Logo de la destination</summary>
