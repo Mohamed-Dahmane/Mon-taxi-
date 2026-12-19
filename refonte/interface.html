@@ -910,11 +910,20 @@ main:has(#reservation:not([hidden])){gap:6px;padding-inline:max(8px,env(safe-are
 .pickup-client-messaging button{min-height:48px;padding-inline:5px}
 #welcome-board{box-sizing:border-box;width:min(calc(100% - 24px),390px);max-width:100%;margin:auto;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:14px}
 #welcome-board::backdrop{background:#000b}
-#welcome-board[data-display]{inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:12px;border:0;border-radius:0;background:#fff;color:#111;overflow:hidden}
+#welcome-board[data-display]{inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:clamp(14px,4vw,36px);border:0;border-radius:0;background:#f8fafc;color:#142332;overflow:hidden}
+#welcome-board-brand{display:grid;place-items:center;gap:6px;min-width:0;text-align:center;border-bottom:1px solid #d5dee6;padding:0 6px clamp(8px,2vh,18px)}
+#welcome-board-brand-name{font-size:clamp(16px,3vw,26px);font-weight:750;color:#35495c;overflow-wrap:anywhere;line-height:1.15}
+#welcome-board-brand-logo{display:block;width:auto;height:auto;max-width:min(48vw,248px);max-height:min(13vh,92px);object-fit:contain}
+#welcome-board-brand-options{display:grid;gap:6px;font-size:.92em;min-width:0}
+#welcome-board-brand-options label{display:flex;align-items:center;gap:8px;min-height:48px}
+#welcome-board-brand-options input[type=checkbox]{min-height:22px;width:22px;accent-color:#688db5}
+#welcome-board-brand-editor{display:grid;gap:8px}
+#welcome-board-brand-file{width:100%;padding:6px}
 #welcome-board-display{height:100%;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:8px}
+#welcome-board-display:has(#welcome-board-brand:not([hidden])){grid-template-rows:auto minmax(0,1fr) auto}
 #welcome-board-area{display:grid;place-items:center;min-width:0;min-height:0;overflow:hidden}
 #welcome-board-name{margin:0;width:100%;text-align:center;line-height:1.04;font-weight:850;overflow-wrap:anywhere;white-space:pre-wrap}
-#welcome-board-return{justify-self:end;background:#f5f5f5;color:#111;border-color:#aaa}
+#welcome-board-return{justify-self:end;background:transparent;color:#36516b;border-color:#b4c3d1}
 #welcome-board-return:focus-visible{outline-color:#111}
 #ride-main-actions,#ride-tools{display:grid;min-width:0;gap:6px}
 #ride-main-actions:not(:has(>button:not([hidden]))),#ride-tools:not(:has(>:not([hidden]))){display:none}
@@ -1411,10 +1420,24 @@ main:has(#planning:not([hidden])) #menu-toggle{grid-area:menu}
 <form id="welcome-board-form" class="actions">
 <h3>Panneau d’accueil</h3>
 <label class="field" for="welcome-board-input">Prénom et nom à afficher<input id="welcome-board-input" maxlength="160" autocomplete="off" required></label>
+<div id="welcome-board-brand-options" hidden>
+<label><input id="welcome-board-brand-enabled" type="checkbox"> Afficher l’établissement</label>
+<details id="welcome-board-brand-config"><summary>Logo de la destination</summary>
+<div id="welcome-board-brand-editor">
+<p id="welcome-board-brand-destination"></p>
+<label class="field" for="welcome-board-brand-label">Nom de l’établissement<input id="welcome-board-brand-label" maxlength="80" autocomplete="off"></label>
+<label class="field" for="welcome-board-brand-file">Importer une image<input id="welcome-board-brand-file" type="file" accept="image/png,image/jpeg,image/webp"></label>
+<img id="welcome-board-brand-preview" alt="Aperçu du logo" width="100" hidden>
+<p id="welcome-board-brand-message" role="status"></p>
+<button type="button" id="welcome-board-brand-save">Mémoriser pour cette destination</button>
+<button type="button" id="welcome-board-brand-remove" hidden>Retirer le logo et le nom enregistrés</button>
+</div></details>
+</div>
 <button id="welcome-board-show" class="primary" type="submit" autofocus>Afficher le panneau</button>
 <button id="welcome-board-cancel" type="button">Annuler</button>
 </form>
 <div id="welcome-board-display" hidden>
+<div id="welcome-board-brand" hidden><img id="welcome-board-brand-logo" alt="" hidden><span id="welcome-board-brand-name" hidden></span></div>
 <div id="welcome-board-area"><p id="welcome-board-name" dir="auto"></p></div>
 <button id="welcome-board-return" type="button" aria-label="Retour à la course">Retour</button>
 </div>

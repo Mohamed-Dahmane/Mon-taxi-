@@ -43,12 +43,64 @@ import android.util.Base64;
 import org.json.JSONObject;
 
 public class MainActivity extends Activity {
+ private static final int WELCOME_LOGO_PICK=7461;
+ private ValueCallback<android.net.Uri[]> welcomeLogoCallback;
+ private boolean welcomeBoardVisible;
+ private static final String[] WELCOME_LOGO_MIMES={"image/png","image/jpeg","image/webp"};
  private WebView web;
  private android.window.OnBackInvokedCallback androidBackCallback;
  private boolean backInProgress;
  private TaxiContactsBridge taxiContacts;
  private boolean recoveryShown=false;
  private final Handler webHealthHandler=new Handler(Looper.getMainLooper());
+ private void finishWelcomeLogoPick(android.net.Uri[] data){
+  ValueCallback<android.net.Uri[]> callback=welcomeLogoCallback;
+  welcomeLogoCallback=null;
+  if(callback!=null)callback.onReceiveValue(data);
+ }
+ private boolean welcomeLogoChooser(WebView view,ValueCallback<android.net.Uri[]> callback,WebChromeClient.FileChooserParams params){
+  if(view!=web||!unlocked||!isLocalAppPage(view.getUrl())||params.getMode()!=WebChromeClient.FileChooserParams.MODE_OPEN)return false;
+  java.util.Set<String> accepts=new java.util.HashSet<>();
+  if(params.getAcceptTypes()==null)return false;
+  for(String value:params.getAcceptTypes())for(String type:value.split(","))if(!type.trim().isEmpty())accepts.add(type.trim());
+  if(!accepts.equals(new java.util.HashSet<>(java.util.Arrays.asList(WELCOME_LOGO_MIMES))))return false;
+  finishWelcomeLogoPick(null);
+  welcomeLogoCallback=callback;
+  try{
+   Intent picker=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+   picker.addCategory(Intent.CATEGORY_OPENABLE);
+   picker.setType("image/*");
+   picker.putExtra(Intent.EXTRA_MIME_TYPES,WELCOME_LOGO_MIMES);
+   startActivityForResult(picker,WELCOME_LOGO_PICK);
+  }catch(Exception e){
+   finishWelcomeLogoPick(null);
+   Toast.makeText(this,"Sélecteur d’images indisponible.",Toast.LENGTH_SHORT).show();
+  }
+  return true;
+ }
+ private void resizeTaxiWeb(WebView view,View parent){
+  if(view!=web||view.getParent()!=parent||!(view.getLayoutParams() instanceof FrameLayout.LayoutParams))return;
+  int available=parent.getWidth()-parent.getPaddingLeft()-parent.getPaddingRight();
+  if(available<=0)return;
+  float density=getResources().getDisplayMetrics().density;
+  int widthDp=Math.round(available/density);
+  android.content.SharedPreferences layout=getSharedPreferences("taxi_phone_layout",MODE_PRIVATE);
+  int width=FrameLayout.LayoutParams.MATCH_PARENT;
+  if(widthDp<600){
+   if(layout.getInt("phone_width_dp",0)!=widthDp)layout.edit().putInt("phone_width_dp",widthDp).apply();
+  }else if(!welcomeBoardVisible){
+   width=Math.min(available,Math.round(layout.getInt("phone_width_dp",360)*density));
+  }
+  FrameLayout.LayoutParams params=(FrameLayout.LayoutParams)view.getLayoutParams();
+  if(params.width!=width){params.width=width;view.setLayoutParams(params);}
+ }
+ private void setWelcomeBoardVisible(boolean visible){
+  int flag=WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON;
+  if(visible)getWindow().addFlags(flag);else getWindow().clearFlags(flag);
+  if(welcomeBoardVisible==visible)return;
+  welcomeBoardVisible=visible;
+  if(web!=null&&web.getParent() instanceof View)resizeTaxiWeb(web,(View)web.getParent());
+ }
  private void verifyWebContent(){
   if(!unlocked||web==null||recoveryShown)return;
   web.evaluateJavascript("(function(){try{var m=document.querySelector('main');var g=document.querySelector('.taxi-access');return document.readyState==='complete'&&!!((m&&!m.hidden)||(g&&!g.hidden))}catch(e){return false}})()",value->{
@@ -1164,6 +1216,13 @@ public class MainActivity extends Activity {
  }
  @Override protected void onActivityResult(int requestCode,int resultCode,android.content.Intent data){
   super.onActivityResult(requestCode,resultCode,data);
+  if(requestCode==WELCOME_LOGO_PICK){
+   android.net.Uri uri=resultCode==RESULT_OK&&data!=null?data.getData():null;
+   if(uri!=null&&"content".equals(uri.getScheme())&&unlocked&&web!=null&&isLocalAppPage(web.getUrl())){
+    finishWelcomeLogoPick(new android.net.Uri[]{uri});
+   }else finishWelcomeLogoPick(null);
+   return;
+  }
   if(requestCode==RECEIPT_PROFILE_PICK){readReceiptProfile(resultCode,data);return;}
   if(requestCode==CASH_RECEIPT_PICK){finishCashReceiptExport(resultCode,data);return;}
   if(requestCode==BACKUP_PICK){readLocalBackup(resultCode,data);return;}
@@ -1237,7 +1296,8 @@ public class MainActivity extends Activity {
    web.setWebViewClient(new WebViewClient(){
     @Override public void onPageStarted(WebView view,String url,android.graphics.Bitmap favicon){
      super.onPageStarted(view,url,favicon);
-     getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+     setWelcomeBoardVisible(false);
+     finishWelcomeLogoPick(null);
     }
     @Override public void onPageFinished(WebView view,String url){super.onPageFinished(view,url);webHealthHandler.postDelayed(MainActivity.this::verifyWebContent,9000L);}
     @Override public void onReceivedError(WebView view,WebResourceRequest req,WebResourceError error){
@@ -1252,7 +1312,8 @@ public class MainActivity extends Activity {
      webHealthHandler.removeCallbacksAndMessages(null);
      if(view.getParent() instanceof android.view.ViewGroup)
       ((android.view.ViewGroup)view.getParent()).removeView(view);
-     getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+     setWelcomeBoardVisible(false);
+     finishWelcomeLogoPick(null);
      view.destroy();
      if(web==view)web=null;
      recoveryShown=false;
@@ -1381,9 +1442,7 @@ public class MainActivity extends Activity {
    },"TaxiLocation");
    web.addJavascriptInterface(new Object(){
     @android.webkit.JavascriptInterface public void keepScreenOn(boolean enabled){runOnUiThread(()->{
-     int flag=android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON;
-     if(enabled&&resumed&&unlocked&&web!=null&&isLocalAppPage(web.getUrl()))getWindow().addFlags(flag);
-     else getWindow().clearFlags(flag);
+     setWelcomeBoardVisible(enabled&&resumed&&unlocked&&web!=null&&isLocalAppPage(web.getUrl()));
     });}
    },"TaxiWelcomeBoard");
    web.addJavascriptInterface(gmailBridge, "TaxiGmail");
@@ -1400,7 +1459,11 @@ public class MainActivity extends Activity {
      });
     });}
    },"TaxiCommissionKeyboard");
-   web.setWebChromeClient(new WebChromeClient());
+   web.setWebChromeClient(new WebChromeClient(){
+    @Override public boolean onShowFileChooser(WebView view,ValueCallback<android.net.Uri[]> callback,FileChooserParams params){
+     return welcomeLogoChooser(view,callback,params);
+    }
+   });
    WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowFileAccessFromFileURLs(false);s.setAllowUniversalAccessFromFileURLs(false);s.setBlockNetworkLoads(true);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);s.setCacheMode(WebSettings.LOAD_NO_CACHE);
   }
   // L APK Android utilise exclusivement son interface embarquee, independante de Chrome.
@@ -1412,24 +1475,9 @@ public class MainActivity extends Activity {
   FrameLayout.LayoutParams phoneLayout=new FrameLayout.LayoutParams(-1,-1,Gravity.CENTER_HORIZONTAL);
   content.addView(web,0,phoneLayout);
   final WebView taxiView=web;
-  content.addOnLayoutChangeListener((container,left,top,right,bottom,ol,ot,or,ob)->{
-   if(taxiView.getParent()!=container)return;
-   int available=right-left-container.getPaddingLeft()-container.getPaddingRight();
-   if(available<=0)return;
-   float density=getResources().getDisplayMetrics().density;
-   int widthDp=Math.round(available/density);
-   android.content.SharedPreferences layout=getSharedPreferences("taxi_phone_layout",MODE_PRIVATE);
-   int width=FrameLayout.LayoutParams.MATCH_PARENT;
-   if(widthDp<600){
-    if(layout.getInt("phone_width_dp",0)!=widthDp)layout.edit().putInt("phone_width_dp",widthDp).apply();
-   }else{
-    width=Math.min(available,Math.round(layout.getInt("phone_width_dp",360)*density));
-   }
-   if(phoneLayout.width!=width){
-    phoneLayout.width=width;
-    taxiView.post(()->{if(taxiView.getParent()==container)taxiView.setLayoutParams(phoneLayout);});
-   }
-  });
+  content.addOnLayoutChangeListener((container,left,top,right,bottom,ol,ot,or,ob)->
+   taxiView.post(()->resizeTaxiWeb(taxiView,container)));
+  taxiView.post(()->resizeTaxiWeb(taxiView,content));
   web.onResume();
  }
  private Runnable showStartupPhoto(FrameLayout content){
@@ -1968,14 +2016,14 @@ public class MainActivity extends Activity {
  @Override protected void onPause(){
   super.onPause();
   resumed=false;
-  getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+  setWelcomeBoardVisible(false);
   ++arrivalSequence;stopTaxiArrivalListener();
  }
  @Override protected void onResume(){
   super.onResume();
   retryReceiptPublications(false);
-  if(unlocked&&web!=null&&isLocalAppPage(web.getUrl()))web.evaluateJavascript("window.dispatchEvent(new Event('taxi-native-resume'))",null);
   resumed=true;
+  if(unlocked&&web!=null&&isLocalAppPage(web.getUrl()))web.evaluateJavascript("window.dispatchEvent(new Event('taxi-native-resume'))",null);
   if(unlocked)publishSumUp();
   if(unlocked)prepareIdleSumUpReader();
   else scheduleFingerprint();
@@ -1992,6 +2040,7 @@ public class MainActivity extends Activity {
   }
  }
  @Override protected void onDestroy(){
+  finishWelcomeLogoPick(null);
   savedPlaceMapWorker.shutdownNow();
   if(paymentSpeech!=null){paymentSpeech.shutdown();paymentSpeech=null;}
   if(paymentSoundPool!=null){paymentSoundPool.release();paymentSoundPool=null;}

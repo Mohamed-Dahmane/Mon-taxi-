@@ -2790,21 +2790,122 @@ function pickupClientMessaging(course){
 function canShowWelcomeBoard(course){
  return !!course&&course.direction==="pickup"&&personalPickup(course)&&!course.cancelledAt&&!course.unpaidExplicit;
 }
-// Defined lazily: the app script also runs in older test harnesses without the dialog.
+const welcomeBrandKey="mon-taxi-welcome-brands:v1";
+const welcomeBrandPresets=[
+ ["Baxter",/^(?:baxter(?: belgium| lessines| belgium lessines)?|boulevard rene branquart 80(?: 7860)? lessines(?: belgique)?)$/],
+ ["DoubleTree by Hilton Brussels City",/^(?:double ?tree(?: by hilton)?(?: brussels city| brussels| bruxelles)?|rue gineste 3(?: 1210)? (?:bruxelles|saint josse ten noode)(?: belgique)?)$/],
+ ["The Standard, Brussels",/^(?:the standard(?: brussels| bruxelles)?|(?:boulevard|bd) roi albert ii 30(?: 1000)? bruxelles(?: belgique)?)$/]
+];
+function welcomeBrandDestination(course){
+ const core=window.TaxiCleanCore,to=String(course.to||"").trim(),ref=course.placeRefs?.to||"";
+ if(!to)return null;
+ const state=controller.snapshot(),name=core.locationKey(to);
+ const matches=(state.savedPlaces||[]).filter(row=>{
+  const labelMatches=[row.label,row.address,core.savedRoutingLabel(row)].some(value=>core.locationKey(value)===name);
+  if(!ref)return labelMatches;
+  const rowRef=core.savedRoutingRef(row,false);
+  return labelMatches&&(!rowRef||rowRef===ref);
+ });
+ const row=matches.length===1?matches[0]:null;
+ const identities=[row?.label,row?.address,to].map(core.locationKey);
+ const preset=welcomeBrandPresets.find(([,pattern])=>identities.some(t=>pattern.test(t)));
+ const key=row?"saved:"+row.id:ref?"ref:"+ref+":"+name:"name:"+name;
+ return {key,to:row?.label||to,preset:preset?.[0]||""};
+}
+function welcomeBrands(){
+ try{const rows=JSON.parse(localStorage.getItem(welcomeBrandKey)||"[]");return new Map(Array.isArray(rows)?rows:[]);}
+ catch(_){return new Map();}
+}
+function cachedWelcomeLogo(value){return typeof value==="string"&&value.length<=280000&&/^data:image\/webp;base64,[A-Za-z0-9+/=]+$/.test(value)?value:"";}
+async function prepareWelcomeLogo(file){
+ if(!file||!["image/png","image/jpeg","image/webp"].includes(file.type)||file.size>8_000_000)throw Error("Choisis un PNG, JPEG ou WebP de moins de 8 Mo.");
+ const bmp=await createImageBitmap(file);
+ try{
+  if(!bmp.width||!bmp.height)throw Error("Image illisible.");
+  const ratio=Math.min(1,640/bmp.width,256/bmp.height),canvas=document.createElement("canvas");
+  canvas.width=Math.max(1,Math.round(bmp.width*ratio));canvas.height=Math.max(1,Math.round(bmp.height*ratio));
+  canvas.getContext("2d").drawImage(bmp,0,0,canvas.width,canvas.height);
+  const logo=cachedWelcomeLogo(canvas.toDataURL("image/webp",.9));
+  if(!logo)throw Error("Cette image ne peut pas être enregistrée.");
+  return logo;
+ }finally{bmp.close();}
+}
 function openWelcomeBoard(course,trigger){
  const dialog=$("welcome-board"),form=$("welcome-board-form"),input=$("welcome-board-input");
  const display=$("welcome-board-display"),area=$("welcome-board-area"),name=$("welcome-board-name");
  const back=$("welcome-board-return");
  if(dialog.open)return;
+ const brand=welcomeBrandDestination(course),brandOptions=$("welcome-board-brand-options");
+ const brandEnabled=$("welcome-board-brand-enabled"),brandConfig=$("welcome-board-brand-config");
+ const brandLabel=$("welcome-board-brand-label"),brandFile=$("welcome-board-brand-file");
+ const brandPreview=$("welcome-board-brand-preview"),brandMessage=$("welcome-board-brand-message");
+ const brandSave=$("welcome-board-brand-save"),brandRemove=$("welcome-board-brand-remove");
+ const brandDisplay=$("welcome-board-brand"),brandImage=$("welcome-board-brand-logo"),brandName=$("welcome-board-brand-name");
+ let savedBrand=brand?welcomeBrands().get(brand.key):null;
+ let logo="",pending=false,importSequence=0;
+ const setImage=(element,value)=>{
+  element.hidden=!value;
+  if(value)element.src=value;else element.removeAttribute("src");
+ };
+ const resetBrandDraft=()=>{
+  logo=cachedWelcomeLogo(savedBrand?.logo);
+  brandLabel.value=savedBrand?.label||brand?.preset||"";
+  brandFile.value="";setImage(brandPreview,logo);
+  brandRemove.hidden=!savedBrand;
+ };
+ brandConfig.open=false;brandOptions.hidden=!brand;
+ $("welcome-board-brand-destination").textContent=brand?.to||"";
+ brandMessage.textContent="";resetBrandDraft();
+ brandEnabled.checked=!!(brandLabel.value||logo);brandSave.disabled=false;
+ brandImage.onerror=()=>{
+  if(brandImage.hidden)return;
+  setImage(brandImage,"");brandName.hidden=!brandName.textContent;
+  brandDisplay.hidden=brandName.hidden;
+ };
+ brandFile.onchange=async()=>{
+  if(!brandFile.files[0])return;
+  const sequence=++importSequence;
+  pending=true;brandSave.disabled=true;brandMessage.textContent="Préparation de l’image…";
+  try{
+   const result=await prepareWelcomeLogo(brandFile.files[0]);
+   if(sequence!==importSequence||!dialog.open)return;
+   logo=result;setImage(brandPreview,logo);brandEnabled.checked=true;
+   brandMessage.textContent="Image prête. Mémorise-la pour la retrouver au prochain pick-up.";
+  }catch(_){
+   if(sequence===importSequence&&dialog.open)brandMessage.textContent="Image illisible. Choisis un PNG, JPEG ou WebP de moins de 8 Mo.";
+  }finally{
+   if(sequence===importSequence){pending=false;brandSave.disabled=false;if(dialog.open)brandFile.value="";}
+  }
+ };
+ brandLabel.oninput=()=>{if(brandLabel.value.trim())brandEnabled.checked=true;};
+ const storeBrand=value=>{
+  if(!brand||!liveCourseIsEligible()||pending)return;
+  try{
+   const rows=welcomeBrands();
+   if(value){
+    if(!rows.has(brand.key)&&rows.size>=40)throw Error("Limite de 40 destinations avec logo ou nom.");
+    rows.set(brand.key,value);
+   }else rows.delete(brand.key);
+   localStorage.setItem(welcomeBrandKey,JSON.stringify([...rows]));
+   savedBrand=value;resetBrandDraft();brandEnabled.checked=!!(brandLabel.value||logo);
+   brandMessage.textContent=value?"Mémorisé pour cette destination, sur ce téléphone.":"Personnalisation retirée.";
+  }catch(err){brandMessage.textContent=err.message?.startsWith("Limite")?err.message:"Pas assez d’espace pour enregistrer ce logo.";}
+ };
+ brandSave.onclick=()=>{
+  const label=brandLabel.value.trim();
+  if(!label&&!logo){brandMessage.textContent="Ajoute un nom d’établissement ou un logo.";return;}
+  storeBrand({label,logo});
+ };
+ brandRemove.onclick=()=>storeBrand(null);
  input.value=String(course.client||"").trim();input.setCustomValidity("");
  const liveCourseIsEligible=()=>!$("ride").hidden&&selected===course.id&&canShowWelcomeBoard(current());
  const setAwake=()=>window.TaxiWelcomeBoard?.keepScreenOn?.(dialog.open&&!display.hidden&&!document.hidden);
  const fit=()=>{
   if(display.hidden||!area.clientWidth||!area.clientHeight)return;
-  let min=10,max=140;
+  let min=10,max=Math.min(250,Math.max(34,Math.round(area.clientWidth*.29)));
   while(min<max){
    const size=Math.ceil((min+max)/2);name.style.fontSize=size+"px";
-   if(name.scrollWidth<=area.clientWidth&&name.offsetHeight<=area.clientHeight)min=size;
+   if(name.scrollWidth<=area.clientWidth&&name.getBoundingClientRect().height<=area.getBoundingClientRect().height-1)min=size;
    else max=size-1;
   }
   name.style.fontSize=min+"px";
@@ -2817,6 +2918,8 @@ function openWelcomeBoard(course,trigger){
   lifecycle.abort();observer.disconnect();
   display.hidden=true;form.hidden=false;dialog.removeAttribute("data-display");
   name.textContent="";input.value="";setAwake();
+  ++importSequence;brandFile.value="";setImage(brandImage,"");setImage(brandPreview,"");
+  brandDisplay.hidden=true;brandName.textContent="";
   if(trigger.isConnected)trigger.focus({preventScroll:true});
  },{once:true});
  $("welcome-board-cancel").onclick=back.onclick=()=>dialog.close();
@@ -2824,9 +2927,15 @@ function openWelcomeBoard(course,trigger){
  form.onsubmit=event=>{
   event.preventDefault();
   if(!liveCourseIsEligible()){dialog.close();return;}
+  if(pending){brandMessage.textContent="Attends que l’image soit prête.";return;}
   const value=input.value.trim().replace(/\s+/gu," ");
   if(!value){input.setCustomValidity("Saisis le nom à afficher.");input.reportValidity();return;}
-  input.blur();name.textContent=value;form.hidden=true;display.hidden=false;
+  const displayLogo=brandEnabled.checked?logo:"";
+  const displayLabel=brandEnabled.checked?brandLabel.value.trim():"";
+  setImage(brandImage,displayLogo);brandImage.alt=displayLogo?(displayLabel||brand?.to||"Logo de la destination"):"";
+  brandName.textContent=displayLabel;brandName.hidden=!!displayLogo||!displayLabel;
+  brandDisplay.hidden=!(displayLabel||displayLogo);
+  document.activeElement?.blur();name.textContent=value;form.hidden=true;display.hidden=false;
   dialog.setAttribute("data-display","");fit();setAwake();back.focus({preventScroll:true});
  };
  dialog.showModal();
