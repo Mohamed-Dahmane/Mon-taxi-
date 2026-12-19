@@ -42,9 +42,12 @@ for(const [id,to,client] of fixtures)app.plan({id,kind:"reservation",direction:"
   const narrow=await name.evaluate(e=>parseFloat(getComputedStyle(e).fontSize));
   for(const [width,height] of [[720,840],[840,720],[920,720]]){
    await p.setViewportSize({width,height});
-   await p.waitForFunction(()=>getComputedStyle(document.getElementById("welcome-board-name")).fontSize.replace("px","")>=70);
-   assert.ok(await dialog.evaluate(e=>e.getBoundingClientRect().width>=innerWidth-1));
-   assert.ok(await name.evaluate((e,old)=>parseFloat(getComputedStyle(e).fontSize)>old,narrow));
+   await p.waitForFunction(({width,old})=>{
+    const board=document.getElementById("welcome-board"), name=document.getElementById("welcome-board-name");
+    const box=name.getBoundingClientRect(),area=name.parentElement.getBoundingClientRect();
+    return Math.abs(innerWidth-width)<=1&&board.getBoundingClientRect().width>=innerWidth-1
+     &&parseFloat(getComputedStyle(name).fontSize)>old&&box.top>=area.top&&box.bottom<=area.bottom;
+   },{width,old:narrow});
   }
   await close();await choose("ST");await show();
   assert.equal(await title.textContent(),"The Standard, Brussels");await close();

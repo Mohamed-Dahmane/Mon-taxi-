@@ -2902,7 +2902,7 @@ function openWelcomeBoard(course,trigger){
  const setAwake=()=>window.TaxiWelcomeBoard?.keepScreenOn?.(dialog.open&&!display.hidden&&!document.hidden);
  const fit=()=>{
   if(display.hidden||!area.clientWidth||!area.clientHeight)return;
-  let min=10,max=Math.min(250,Math.max(34,Math.round(area.clientWidth*.29)));
+  let min=10,max=Math.min(250,Math.max(34,Math.round(area.clientWidth*(name.textContent.length<=12?.27:.18))));
   while(min<max){
    const size=Math.ceil((min+max)/2);name.style.fontSize=size+"px";
    if(name.scrollWidth<=area.clientWidth&&name.getBoundingClientRect().height<=area.getBoundingClientRect().height-1)min=size;
