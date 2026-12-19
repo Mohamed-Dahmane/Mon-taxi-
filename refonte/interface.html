@@ -914,7 +914,7 @@ main:has(#reservation:not([hidden])){gap:6px;padding-inline:max(8px,env(safe-are
 #welcome-board[data-display]::before{content:"";position:absolute;inset:var(--board-inset);border:1px solid #b99654;border-radius:clamp(12px,2.2vw,24px);pointer-events:none}
 #welcome-board-brand{display:grid;place-items:center;gap:clamp(6px,1.2vh,12px);min-width:0;text-align:center;padding:0 6px clamp(4px,1.4vh,14px)}
 #welcome-board-brand::after{content:"";display:block;width:clamp(42px,8vw,92px);height:2px;background:#b99654;border-radius:2px}
-#welcome-board-brand-name{font-family:Georgia,"Noto Serif",serif;font-size:clamp(18px,3.25vw,32px);font-weight:600;letter-spacing:.015em;color:#f2d89d;overflow-wrap:anywhere;line-height:1.15}
+#welcome-board-brand-name{font-family:Georgia,"Noto Serif",serif;font-size:clamp(18px,4.6vw,48px);font-weight:600;letter-spacing:.015em;color:#f2d89d;width:100%;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.15}
 #welcome-board-brand-logo{display:block;width:auto;height:auto;max-width:min(48vw,248px);max-height:min(13vh,92px);object-fit:contain;padding:7px 12px;border-radius:8px;background:#fff}
 #welcome-board-brand-options{display:grid;gap:6px;font-size:.92em;min-width:0}
 #welcome-board-brand-options label{display:flex;align-items:center;gap:8px;min-height:48px}

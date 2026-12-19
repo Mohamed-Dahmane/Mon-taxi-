@@ -2902,6 +2902,15 @@ function openWelcomeBoard(course,trigger){
  const setAwake=()=>window.TaxiWelcomeBoard?.keepScreenOn?.(dialog.open&&!display.hidden&&!document.hidden);
  const fit=()=>{
   if(display.hidden||!area.clientWidth||!area.clientHeight)return;
+  if(!brandDisplay.hidden&&!brandName.hidden){
+   let low=9,high=Math.min(48,Math.max(18,Math.round(area.clientWidth*.055)));
+   while(low<high){
+    const size=Math.ceil((low+high)/2);brandName.style.fontSize=size+"px";
+    if(brandName.scrollWidth<=brandName.clientWidth)low=size;
+    else high=size-1;
+   }
+   brandName.style.fontSize=low+"px";
+  }
   let min=10,max=Math.min(250,Math.max(34,Math.round(area.clientWidth*(name.textContent.length<=12?.27:.18))));
   while(min<max){
    const size=Math.ceil((min+max)/2);name.style.fontSize=size+"px";
@@ -2933,7 +2942,7 @@ function openWelcomeBoard(course,trigger){
   const displayLogo=brandEnabled.checked?logo:"";
   const displayLabel=brandEnabled.checked?brandLabel.value.trim():"";
   setImage(brandImage,displayLogo);brandImage.alt=displayLogo?(displayLabel||brand?.to||"Logo de la destination"):"";
-  brandName.textContent=displayLabel;brandName.hidden=!!displayLogo||!displayLabel;
+  brandName.textContent=displayLabel;brandName.title=displayLabel;brandName.hidden=!!displayLogo||!displayLabel;
   brandDisplay.hidden=!(displayLabel||displayLogo);
   document.activeElement?.blur();name.textContent=value;form.hidden=true;display.hidden=false;
   dialog.setAttribute("data-display","");fit();setAwake();back.focus({preventScroll:true});

@@ -39,6 +39,8 @@ for(const [id,to,client] of fixtures)app.plan({id,kind:"reservation",direction:"
   await choose("DT");await show();
   assert.equal(await title.textContent(),"DoubleTree by Hilton Brussels City");
   assert.ok(await title.isVisible());
+  const titleFits=()=>title.evaluate(e=>getComputedStyle(e).whiteSpace==="nowrap"&&e.scrollWidth<=e.clientWidth);
+  assert.ok(await titleFits());
   const narrow=await name.evaluate(e=>parseFloat(getComputedStyle(e).fontSize));
   for(const [width,height] of [[720,840],[840,720],[920,720]]){
    await p.setViewportSize({width,height});
@@ -48,7 +50,9 @@ for(const [id,to,client] of fixtures)app.plan({id,kind:"reservation",direction:"
     return Math.abs(innerWidth-width)<=1&&board.getBoundingClientRect().width>=innerWidth-1
      &&parseFloat(getComputedStyle(name).fontSize)>old&&box.top>=area.top&&box.bottom<=area.bottom;
    },{width,old:narrow});
+   assert.ok(await titleFits());
   }
+  assert.ok(await title.evaluate(e=>parseFloat(getComputedStyle(e).fontSize)>32));
   await close();await choose("ST");await show();
   assert.equal(await title.textContent(),"The Standard, Brussels");await close();
   await choose("OT");await show();assert.equal(await brand.isVisible(),false);await close();
