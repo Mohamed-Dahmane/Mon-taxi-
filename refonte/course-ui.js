@@ -2768,6 +2768,69 @@ function reservationClientCall(course){
  });
  return button;
 }
+function pickupClientMessaging(course){
+ if(course.direction!=="pickup"||course.unpaidExplicit||!reservationClientNumber(course))return null;
+ const group=document.createElement("div");
+ group.className="pickup-client-messaging";group.setAttribute("role","group");group.setAttribute("aria-label","Écrire au client");
+ for(const [label,whatsapp] of [["WhatsApp",true],["SMS",false]]){
+  const button=document.createElement("button");button.type="button";button.textContent=label;
+  button.onclick=()=>safe(()=>{
+   const live=controller.snapshot().courses.find(c=>c.id===course.id),number=reservationClientNumber(live);
+   if(live?.direction!=="pickup"||live.unpaidExplicit||!number)throw Error("Le numéro du client n’est plus disponible.");
+   if(typeof window.TaxiContacts?.open!=="function")throw Error("L’ouverture de la messagerie nécessite Android.");
+   if(!whatsapp){window.TaxiContacts.open("sms:"+number);return;}
+   const international=/^0[1-9][0-9]{7,8}$/.test(number)?"+32"+number.slice(1):number;
+   if(!/^\+[1-9][0-9]{6,14}$/.test(international))throw Error("Indique l’indicatif du pays pour WhatsApp (ex. +32). Tu peux aussi choisir SMS.");
+   window.TaxiContacts.open("https://wa.me/"+international.slice(1));
+  });
+  group.append(button);
+ }
+ return group;
+}
+function canShowWelcomeBoard(course){
+ return !!course&&course.direction==="pickup"&&personalPickup(course)&&!course.cancelledAt&&!course.unpaidExplicit;
+}
+// Defined lazily: the app script also runs in older test harnesses without the dialog.
+function openWelcomeBoard(course,trigger){
+ const dialog=$("welcome-board"),form=$("welcome-board-form"),input=$("welcome-board-input");
+ const display=$("welcome-board-display"),area=$("welcome-board-area"),name=$("welcome-board-name");
+ const back=$("welcome-board-return");
+ if(dialog.open)return;
+ input.value=String(course.client||"").trim();input.setCustomValidity("");
+ const liveCourseIsEligible=()=>!$("ride").hidden&&selected===course.id&&canShowWelcomeBoard(current());
+ const setAwake=()=>window.TaxiWelcomeBoard?.keepScreenOn?.(dialog.open&&!display.hidden&&!document.hidden);
+ const fit=()=>{
+  if(display.hidden||!area.clientWidth||!area.clientHeight)return;
+  let min=10,max=140;
+  while(min<max){
+   const size=Math.ceil((min+max)/2);name.style.fontSize=size+"px";
+   if(name.scrollWidth<=area.clientWidth&&name.offsetHeight<=area.clientHeight)min=size;
+   else max=size-1;
+  }
+  name.style.fontSize=min+"px";
+ };
+ const observer=new ResizeObserver(fit);observer.observe(area);
+ const lifecycle=new AbortController(),options={signal:lifecycle.signal};
+ document.addEventListener("visibilitychange",setAwake,options);
+ window.addEventListener("taxi-native-resume",setAwake,options);
+ dialog.addEventListener("close",()=>{
+  lifecycle.abort();observer.disconnect();
+  display.hidden=true;form.hidden=false;dialog.removeAttribute("data-display");
+  name.textContent="";input.value="";setAwake();
+  if(trigger.isConnected)trigger.focus({preventScroll:true});
+ },{once:true});
+ $("welcome-board-cancel").onclick=back.onclick=()=>dialog.close();
+ input.oninput=()=>input.setCustomValidity("");
+ form.onsubmit=event=>{
+  event.preventDefault();
+  if(!liveCourseIsEligible()){dialog.close();return;}
+  const value=input.value.trim().replace(/\s+/gu," ");
+  if(!value){input.setCustomValidity("Saisis le nom à afficher.");input.reportValidity();return;}
+  input.blur();name.textContent=value;form.hidden=true;display.hidden=false;
+  dialog.setAttribute("data-display","");fit();setAwake();back.focus({preventScroll:true});
+ };
+ dialog.showModal();
+}
 const planningWeekday=new Intl.DateTimeFormat("fr-BE",{weekday:"long",timeZone:"UTC"});
 function planningDayText(date,today){
  if(!/^\d{4}-\d{2}-\d{2}$/.test(date||""))return "Date à préciser";
@@ -3071,6 +3134,7 @@ function card(c,archived=false,planningDate=null){
  if(!archived)box.append(quickActions);
  box.append(person,phone);
  const callClient=!archived&&reservationClientCall(c);if(callClient)box.append(callClient);
+ const clientMessaging=!archived&&pickupClientMessaging(c);if(clientMessaging)box.append(clientMessaging);
  if(!compact||c.fixedPriceCents>0)box.append(alerts);
  box.append(detail);
  const doubleTreeControl=doubleTreePotControl(c,archived?"archive":"planning",pot=>{
@@ -3618,6 +3682,7 @@ $("course-shortcuts").addEventListener("click",event=>{
 });
 function show(id,rideSubview){
  const previous=screens.find(e=>!e.hidden)?.id;
+ if(id!=="ride"&&$("welcome-board")?.open)$("welcome-board").close();
  if(id!=="trash"){clearTrashPurgeRequest();trashSelection.clear();}
  if(previous!==id){window.TaxiContacts?.cancelWazeLookup?.();$("waze-search-fallback").hidden=true;}
  closeMenu();
@@ -3679,6 +3744,19 @@ function show(id,rideSubview){
    $("ride-call-client")?.remove();
    const callClient=reservationClientCall(c);
    if(callClient){callClient.id="ride-call-client";$("ride-tools").prepend(callClient);}
+   $("ride-client-messaging")?.remove();$("ride-welcome-board")?.remove();
+   let contactAnchor=callClient;
+   const clientMessaging=pickupClientMessaging(c);
+   if(clientMessaging){
+    clientMessaging.id="ride-client-messaging";
+    if(contactAnchor)contactAnchor.after(clientMessaging);else $("ride-tools").prepend(clientMessaging);
+    contactAnchor=clientMessaging;
+   }
+   if(canShowWelcomeBoard(c)){
+    const board=document.createElement("button");board.id="ride-welcome-board";board.type="button";board.textContent="Panneau d’accueil";
+    board.onclick=()=>safe(()=>{if(!$("ride").hidden&&selected===c.id&&canShowWelcomeBoard(current()))openWelcomeBoard(current(),board);});
+    if(contactAnchor)contactAnchor.after(board);else $("ride-tools").prepend(board);
+   }
    $("ride-commission-recipient")?.remove();
    $("ride-commission-sms")?.remove();
    const doubleTreeControl=doubleTreePotControl(c,"ride",pot=>{
@@ -3800,6 +3878,10 @@ function show(id,rideSubview){
  else window.scrollTo(0,0);
 }
 window.taxiSystemNavigateBack=function(nativeKeyboardHandled=false){
+ if($("welcome-board")?.open){
+  if(!nativeKeyboardHandled&&document.activeElement===$("welcome-board-input")){$("welcome-board-input").blur();return true;}
+  $("welcome-board").close();return true;
+ }
  if($("hotel-contact-dialog").open){
   if(!nativeKeyboardHandled&&document.activeElement?.matches("#hotel-contact-dialog input")){document.activeElement.blur();return true;}
   $("hotel-contact-dialog").close();return true;

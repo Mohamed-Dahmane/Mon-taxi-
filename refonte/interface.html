@@ -906,6 +906,16 @@ main:has(#reservation:not([hidden])){gap:6px;padding-inline:max(8px,env(safe-are
 #ride-step{font-size:.84rem;line-height:1.2;color:var(--muted);font-weight:750}
 #ride-route{font-size:clamp(1.05rem,4.7vw,1.22rem);font-weight:700;line-height:1.28;overflow-wrap:anywhere;white-space:pre-line}
 #ride-course-info{color:var(--muted);font-size:.875rem;line-height:1.3}
+ .pickup-client-messaging{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;min-width:0}
+.pickup-client-messaging button{min-height:48px;padding-inline:5px}
+#welcome-board{box-sizing:border-box;width:min(calc(100% - 24px),390px);max-width:100%;margin:auto;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:14px}
+#welcome-board::backdrop{background:#000b}
+#welcome-board[data-display]{inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:12px;border:0;border-radius:0;background:#fff;color:#111;overflow:hidden}
+#welcome-board-display{height:100%;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:8px}
+#welcome-board-area{display:grid;place-items:center;min-width:0;min-height:0;overflow:hidden}
+#welcome-board-name{margin:0;width:100%;text-align:center;line-height:1.04;font-weight:850;overflow-wrap:anywhere;white-space:pre-wrap}
+#welcome-board-return{justify-self:end;background:#f5f5f5;color:#111;border-color:#aaa}
+#welcome-board-return:focus-visible{outline-color:#111}
 #ride-main-actions,#ride-tools{display:grid;min-width:0;gap:6px}
 #ride-main-actions:not(:has(>button:not([hidden]))),#ride-tools:not(:has(>:not([hidden]))){display:none}
 #ride-next{min-height:54px;padding-inline:12px;line-height:1.25;font-weight:800}
@@ -1396,5 +1406,17 @@ main:has(#planning:not([hidden])) #menu-toggle{grid-area:menu}
 <div class="calendar-grid" aria-hidden="true"><span>Lu</span><span>Ma</span><span>Me</span><span>Je</span><span>Ve</span><span>Sa</span><span>Di</span></div>
 <div id="course-calendar-days" class="calendar-grid"></div>
 <div class="actions"><button type="button" id="course-calendar-clear">Effacer la date</button><button type="button" id="course-calendar-cancel">Annuler</button></div>
+</dialog>
+<dialog id="welcome-board" aria-label="Panneau d’accueil">
+<form id="welcome-board-form" class="actions">
+<h3>Panneau d’accueil</h3>
+<label class="field" for="welcome-board-input">Prénom et nom à afficher<input id="welcome-board-input" maxlength="160" autocomplete="off" required></label>
+<button id="welcome-board-show" class="primary" type="submit" autofocus>Afficher le panneau</button>
+<button id="welcome-board-cancel" type="button">Annuler</button>
+</form>
+<div id="welcome-board-display" hidden>
+<div id="welcome-board-area"><p id="welcome-board-name" dir="auto"></p></div>
+<button id="welcome-board-return" type="button" aria-label="Retour à la course">Retour</button>
+</div>
 </dialog>
 </body></html>

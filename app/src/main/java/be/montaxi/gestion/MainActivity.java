@@ -1235,6 +1235,10 @@ public class MainActivity extends Activity {
    settings.setUserAgentString(settings.getUserAgentString()+" MonTaxiNativeSplash");
    settings.setMediaPlaybackRequiresUserGesture(false);
    web.setWebViewClient(new WebViewClient(){
+    @Override public void onPageStarted(WebView view,String url,android.graphics.Bitmap favicon){
+     super.onPageStarted(view,url,favicon);
+     getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
     @Override public void onPageFinished(WebView view,String url){super.onPageFinished(view,url);webHealthHandler.postDelayed(MainActivity.this::verifyWebContent,9000L);}
     @Override public void onReceivedError(WebView view,WebResourceRequest req,WebResourceError error){
      if(!req.isForMainFrame())return;
@@ -1248,6 +1252,7 @@ public class MainActivity extends Activity {
      webHealthHandler.removeCallbacksAndMessages(null);
      if(view.getParent() instanceof android.view.ViewGroup)
       ((android.view.ViewGroup)view.getParent()).removeView(view);
+     getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
      view.destroy();
      if(web==view)web=null;
      recoveryShown=false;
@@ -1374,6 +1379,13 @@ public class MainActivity extends Activity {
     @android.webkit.JavascriptInterface public void checkArrivalBru(String token){runOnUiThread(()->checkTaxiArrivalBru(token));}
     @android.webkit.JavascriptInterface public void checkArrivalLuxembourg(String token){runOnUiThread(()->checkTaxiArrivalFixed(token,TaxiLuxembourgSquare.LATITUDE,TaxiLuxembourgSquare.LONGITUDE));}
    },"TaxiLocation");
+   web.addJavascriptInterface(new Object(){
+    @android.webkit.JavascriptInterface public void keepScreenOn(boolean enabled){runOnUiThread(()->{
+     int flag=android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON;
+     if(enabled&&resumed&&unlocked&&web!=null&&isLocalAppPage(web.getUrl()))getWindow().addFlags(flag);
+     else getWindow().clearFlags(flag);
+    });}
+   },"TaxiWelcomeBoard");
    web.addJavascriptInterface(gmailBridge, "TaxiGmail");
    web.addJavascriptInterface(new TaxiRefundBridge(this,web,()->unlocked&&web!=null&&isLocalAppPage(web.getUrl())),"TaxiRefund");
    taxiContacts=new TaxiContactsBridge(this,web);
@@ -1956,6 +1968,7 @@ public class MainActivity extends Activity {
  @Override protected void onPause(){
   super.onPause();
   resumed=false;
+  getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
   ++arrivalSequence;stopTaxiArrivalListener();
  }
  @Override protected void onResume(){
